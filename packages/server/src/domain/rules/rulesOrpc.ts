@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { ruleActionsOf, toOldRuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
   type Rule,
@@ -19,13 +20,13 @@ import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
 import { applyRulePayloadSchema } from './rulesJob';
 import { previewRule } from './rulePreview';
-import { ruleProblem } from './ruleValidation';
+import { actionProblems, type RuleProblems, ruleProblems, wholeProblem } from './ruleValidation';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(rulesContract).$context<Context>().use(enforceAccess);
 
-const toApi = (rule: RuleDb, problem: string | null): Rule => ({
+const toApi = (rule: RuleDb, problems: RuleProblems): Rule => ({
   id: rule.id,
   code: rule.code,
   entity_type_id: rule.entity_type_id,
@@ -34,20 +35,38 @@ const toApi = (rule: RuleDb, problem: string | null): Rule => ({
   ...rule.definition,
   // Left out when it cannot say the same
   ...toOldRule(rule.definition.record_filter),
-  problem
+  ...toOldRuleActions(rule.definition),
+  actions: rule.definition.actions.map((action, index) => ({
+    ...action,
+    problem: problems.actions[index] ?? null
+  })),
+  problem: wholeProblem(problems)
 });
 
 const definitionOf = ({
   record_filter,
   family_ids = [],
   conditions,
-  target,
-  action
+  ...rule
 }: RuleInput): RuleDefinition => ({
   record_filter: record_filter ?? fromOldRule({ family_ids, conditions }),
-  target,
-  action
+  ...ruleActionsOf(rule)
 });
+
+const refusal = (rule: RuleDb, problems: RuleProblems) => {
+  const [first] = actionProblems(problems);
+  if (problems.rule === null && first === undefined) return null;
+  // Which action it is only matters when there are several
+  const message =
+    problems.rule ??
+    (rule.definition.actions.length > 1
+      ? `Action ${first!.action + 1}: ${first!.message}`
+      : first!.message);
+  return new ORPCError('BAD_REQUEST', {
+    message,
+    data: { action_problems: actionProblems(problems) }
+  });
+};
 
 /**
  * Refuses a rule that cannot be applied, and gives it as it is stored. A rule whose definition is
@@ -56,14 +75,14 @@ const definitionOf = ({
 const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => {
   const unchanged = previous && isDeepStrictEqual(previous.definition, rule.definition);
   if (!rule.enabled && unchanged) return rule;
-  const problem = await ruleProblem(db, rule);
-  if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+  const refused = refusal(rule, await ruleProblems(db, rule));
+  if (refused) throw refused;
   return withParsedValues(db, rule);
 };
 
 /** The rule with the values in it as their attributes store them. Give it a rule without problems. */
 const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
-  const { action, record_filter, target } = rule.definition;
+  const { actions, record_filter } = rule.definition;
   const parsed = async (attributeId: string, value: unknown) => {
     const attribute = (await db.attributes.getAttribute(rule.workspace_id, attributeId))!;
     return parseForAttribute(db, rule.workspace_id, attribute, value);
@@ -82,10 +101,13 @@ const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<Rule
           )
         )
       },
-      action:
-        action.kind === 'default'
-          ? { ...action, value: await parsed(target.attribute_id, action.value) }
-          : action
+      actions: await Promise.all(
+        actions.map(async action =>
+          action.kind === 'default'
+            ? { ...action, value: await parsed(action.attribute_id, action.value) }
+            : action
+        )
+      )
     }
   };
 };
@@ -128,7 +150,9 @@ export const rulesRouter = base.router({
     list: base.rules.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const rules = await context.db.rules.listRules(input.workspace);
-      return Promise.all(rules.map(async rule => toApi(rule, await ruleProblem(context.db, rule))));
+      return Promise.all(
+        rules.map(async rule => toApi(rule, await ruleProblems(context.db, rule)))
+      );
     }),
 
     create: base.rules.create.handler(async ({ input, context }) => {
@@ -151,7 +175,7 @@ export const rulesRouter = base.router({
         updated_at: now
       });
       await save(context, input.workspace, undefined, rule);
-      return toApi(rule, null);
+      return toApi(rule, { rule: null, actions: [] });
     }),
 
     preview: base.rules.preview.handler(async ({ input, context }) => {
@@ -190,16 +214,25 @@ export const rulesRouter = base.router({
         created_at: existing?.created_at ?? now,
         updated_at: now
       };
-      const problem = await ruleProblem(db, rule);
-      if (problem !== null) return { problem, truncated: false, records: [] };
+      const problems = await ruleProblems(db, rule);
+      const problem = wholeProblem(problems);
+      const action_problems = actionProblems(problems);
+      if (problem !== null) return { problem, action_problems, truncated: false, records: [] };
+      const applicable: RuleDb = {
+        ...rule,
+        definition: {
+          ...rule.definition,
+          actions: rule.definition.actions.filter((_, index) => problems.actions[index] === null)
+        }
+      };
       const tried = await previewRule(
         db,
         context.event.context.access!,
-        await withParsedValues(db, rule),
+        await withParsedValues(db, applicable),
         existing,
         input.entity_ids
       );
-      return { problem: null, ...tried };
+      return { problem: null, action_problems, ...tried };
     }),
 
     update: base.rules.update.handler(async ({ input, context }) => {
@@ -218,7 +251,7 @@ export const rulesRouter = base.router({
         current
       );
       await save(context, input.workspace, current, rule);
-      return toApi(rule, await ruleProblem(db, rule));
+      return toApi(rule, await ruleProblems(db, rule));
     }),
 
     delete: base.rules.delete.handler(async ({ input, context }) => {

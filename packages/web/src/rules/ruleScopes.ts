@@ -1,5 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { RulePreview, RuleTarget } from '@hyllahq/api-types/rulesContract';
+import type { RulePreview } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 
 /** The languages and channels a rule is for. */
@@ -52,17 +52,31 @@ type Place = { locale: string; channel: string };
 
 const placeKey = ({ locale, channel }: Place) => `${locale}|${channel}`;
 
-/** The languages and channels a rule runs for in which a preview changed and reported nothing. */
+/** The languages and channels in which the rule writes at least one of its attributes. */
+export const placesWritten = (
+  { locales, channels }: RuleScopes,
+  written: readonly Pick<Attribute, 'localizable' | 'scopable'>[]
+): Place[] => [
+  ...new Map(
+    written
+      .flatMap(({ localizable, scopable }) =>
+        (localizable ? locales : [unscoped]).flatMap(locale =>
+          (scopable ? channels : [unscoped]).map(channel => ({ locale, channel }))
+        )
+      )
+      .map(place => [placeKey(place), place])
+  ).values()
+];
+
+/** Those of the places in which a preview changed and reported nothing. */
 export const placesWithoutResult = (
-  { locales, channels }: Pick<RuleTarget, 'locales' | 'channels'>,
+  places: readonly Place[],
   records: RulePreview['records']
 ): Place[] => {
   const found = new Set(
     records.flatMap(({ changes, errors }) => [...changes, ...errors].map(placeKey))
   );
-  return locales
-    .flatMap(locale => channels.map(channel => ({ locale, channel })))
-    .filter(place => !found.has(placeKey(place)));
+  return places.filter(place => !found.has(placeKey(place)));
 };
 
 /** The labels of a place, leaving out what the attribute does not vary by. */

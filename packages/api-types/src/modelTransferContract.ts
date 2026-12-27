@@ -22,7 +22,8 @@ import {
   familyConditionSchema,
   MAX_FILTER_CONDITIONS
 } from './recordFilter';
-import { ruleCurrencySchema, ruleModes } from './rulesContract';
+import { hasWholeActions } from './ruleActionConversion';
+import { MAX_RULE_ACTIONS, ruleCurrencySchema, ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
 export const MODEL_FORMAT = 'hyllahq.model';
@@ -58,6 +59,33 @@ const modelRuleFilterSchema = z.object({
 
 /** The filter of a rule, with the codes of attributes and families in place of their ids. */
 export type ModelRuleFilter = z.infer<typeof modelRuleFilterSchema>;
+
+/** The kinds of actions of a rule, each with these fields beside its own. */
+const ruleActionsOfKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>(
+  onDefault: Default,
+  onOther: Other
+) =>
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('default'), value: z.unknown(), ...onDefault }),
+    z.object({
+      kind: z.literal('copy'),
+      from: z
+        .object({
+          attribute: code,
+          locale: z.string().optional(),
+          channel: z.string().optional()
+        })
+        .describe('As on a rule: without a locale or channel, the one written is copied from'),
+      ...onOther
+    }),
+    z.object({ kind: z.literal('derive'), template: z.string(), ...onOther }),
+    z.object({
+      kind: z.literal('calculate'),
+      formula: z.string(),
+      currency: ruleCurrencySchema.optional(),
+      ...onOther
+    })
+  ]);
 
 const modelCriteriaSchema = z.object({
   entity_type: code,
@@ -296,32 +324,31 @@ export const modelSectionSchemas = {
       .optional()
       .describe('In older documents; left out keeps the conditions of the workspace')
       .meta({ deprecated: true }),
-    target: z.object({
-      attribute: code,
-      locales: z.array(z.string()),
-      channels: z.array(z.string())
-    }),
-    action: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('default'), value: z.unknown() }),
-      z.object({
-        kind: z.literal('copy'),
-        from: z
-          .object({
-            attribute: code,
-            locale: z.string().optional(),
-            channel: z.string().optional()
-          })
-          .describe('As on a rule: without a locale or channel, the one written is copied from'),
-        mode: z.enum(ruleModes)
-      }),
-      z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) }),
-      z.object({
-        kind: z.literal('calculate'),
-        formula: z.string(),
-        currency: ruleCurrencySchema.optional(),
-        mode: z.enum(ruleModes)
+    locales: z.array(z.string()).optional(),
+    channels: z.array(z.string()).optional(),
+    mode: z.enum(ruleModes).optional(),
+    actions: z
+      .array(ruleActionsOfKinds({ attribute: code }, { attribute: code }))
+      .min(1)
+      .max(MAX_RULE_ACTIONS)
+      .optional()
+      .describe(
+        'As on a rule, with `locales`, `channels` and `mode`. Left out in older documents, which ' +
+          'have `target` and `action`'
+      ),
+    target: z
+      .object({
+        attribute: code,
+        locales: z.array(z.string()),
+        channels: z.array(z.string())
       })
-    ])
+      .optional()
+      .describe('In older documents; not read beside `actions`')
+      .meta({ deprecated: true }),
+    action: ruleActionsOfKinds({}, { mode: z.enum(ruleModes) })
+      .optional()
+      .describe('In older documents, beside `target`')
+      .meta({ deprecated: true })
   }),
   import_sources: z.object({
     code,
@@ -371,7 +398,11 @@ export const modelDocumentSchema = z.object({
   asset_roles: section(modelSectionSchemas.asset_roles),
   quality_criteria: section(modelSectionSchemas.quality_criteria),
   ignored_words: section(modelSectionSchemas.ignored_words),
-  rules: section(modelSectionSchemas.rules),
+  rules: section(
+    modelSectionSchemas.rules.refine(hasWholeActions, {
+      message: 'Give locales, channels, mode and actions'
+    })
+  ),
   import_sources: section(modelSectionSchemas.import_sources),
   roles: section(modelSectionSchemas.roles)
 });

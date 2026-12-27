@@ -1,6 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
-  NEW_FORM,
   OLD_FORM,
   type StoredFilterDb,
   type StoredFilterKind,
@@ -13,11 +12,11 @@ export class SqliteStoredFiltersDatabase
   implements StoredFiltersDatabase
 {
   async listOld(kind: StoredFilterKind) {
-    const { table, column, always } = storedFilterColumns[kind];
+    const { table, column, always, newForm } = storedFilterColumns[kind];
     return this.all(
       `SELECT workspace_id, id, ${column} AS value FROM ${table}
        WHERE ${column} NOT LIKE ? ${always ? '' : `AND ${column} LIKE ?`}`,
-      [NEW_FORM, ...(always ? [] : [OLD_FORM])],
+      [newForm, ...(always ? [] : [OLD_FORM])],
       row => ({ ...row }) as unknown as StoredFilterDb
     );
   }

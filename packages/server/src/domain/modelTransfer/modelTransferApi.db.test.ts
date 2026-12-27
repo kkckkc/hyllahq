@@ -317,10 +317,10 @@ describe('copying the model between workspaces', () => {
     const document = await exportOf('default');
     expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
     const { rules } = await exportOf('target');
-    expect(rules!.find(rule => rule.code === 'summary')!.action).toEqual({
-      kind: 'copy',
-      from: { attribute: 'name' },
-      mode: 'fill_empty'
+    expect(rules!.find(rule => rule.code === 'summary')).toMatchObject({
+      locales: ['en', 'sv-SE'],
+      mode: 'fill_empty',
+      actions: [{ kind: 'copy', attribute: 'summary', from: { attribute: 'name' } }]
     });
     expect((await preview('target', document)).changes).toEqual([]);
   });
@@ -351,7 +351,10 @@ describe('copying the model between workspaces', () => {
       problems: []
     });
     const { rules } = await exportOf('target');
-    expect(rules!.find(rule => rule.code === 'price')!.action).toEqual(action);
+    expect(rules!.find(rule => rule.code === 'price')).toMatchObject({
+      mode: 'fill_empty',
+      actions: [{ kind: 'calculate', attribute: 'price', formula: '10 * 1.25', currency: 'EUR' }]
+    });
   });
 
   it('carries navigation placements and the category requirement, which older documents keep', async () => {
@@ -546,6 +549,26 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).rules).toMatchObject([{ record_filter: any }]);
     document.rules = [{ ...rest, families }];
     expect((await preview('target', document)).changes).toEqual([]);
+  });
+
+  it('carries rules with several actions, and reads documents from before them', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const [rule] = document.rules!;
+    const { locales, channels, mode, actions, ...rest } = rule!;
+    expect(rest).not.toHaveProperty('target');
+    expect((await apply('target', document)).applied).toBe(true);
+
+    // The same in the old form is no change
+    const { attribute, ...only } = actions![0]!;
+    const target = { attribute, locales: locales!, channels: channels! };
+    const action = only.kind === 'default' ? only : { ...only, mode: mode! };
+    document.rules = [{ ...rest, target, action }];
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    // Neither form is no rule
+    document.rules = [rest];
+    await expect(preview('target', document)).rejects.toThrow();
   });
 
   it('names a deleted family of a rule by its id, so that the rule does not get wider', async () => {

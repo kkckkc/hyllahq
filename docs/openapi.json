@@ -97200,164 +97200,6 @@
                       "enabled": {
                         "type": "boolean"
                       },
-                      "target": {
-                        "type": "object",
-                        "properties": {
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locales": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
-                          },
-                          "channels": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
-                          }
-                        },
-                        "required": [
-                          "attribute_id",
-                          "locales",
-                          "channels"
-                        ]
-                      },
-                      "action": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "default"
-                              },
-                              "value": {
-                                "description": "The value set where there is none"
-                              }
-                            },
-                            "required": [
-                              "kind"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "copy"
-                              },
-                              "from": {
-                                "type": "object",
-                                "properties": {
-                                  "attribute_id": {
-                                    "type": "string"
-                                  },
-                                  "locale": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
-                                  },
-                                  "channel": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
-                                  }
-                                },
-                                "required": [
-                                  "attribute_id"
-                                ]
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "from",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "derive"
-                              },
-                              "template": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "template",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "calculate"
-                              },
-                              "formula": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
-                              },
-                              "currency": {
-                                "type": "string",
-                                "pattern": "^[A-Z]{3}$",
-                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "formula",
-                              "mode"
-                            ]
-                          }
-                        ]
-                      },
                       "record_filter": {
                         "type": "object",
                         "properties": {
@@ -97586,6 +97428,206 @@
                         ],
                         "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
                       },
+                      "locales": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "mode": {
+                        "enum": [
+                          "fill_empty",
+                          "keep_in_sync"
+                        ],
+                        "type": "string",
+                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "default"
+                                },
+                                "value": {
+                                  "description": "The value set where there is none"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why this action cannot be applied as it is; the others still are"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id",
+                                "problem"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "copy"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why this action cannot be applied as it is; the others still are"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "attribute_id",
+                                "problem"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "derive"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why this action cannot be applied as it is; the others still are"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "template",
+                                "attribute_id",
+                                "problem"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "calculate"
+                                },
+                                "formula": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why this action cannot be applied as it is; the others still are"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "formula",
+                                "attribute_id",
+                                "problem"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -97653,75 +97695,6 @@
                         "deprecated": true,
                         "description": "In the old form, beside `family_ids`; all must hold"
                       },
-                      "problem": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "Why the rule cannot be applied as it is, such as a removed locale"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "code",
-                      "entity_type_id",
-                      "name",
-                      "enabled",
-                      "target",
-                      "action",
-                      "record_filter",
-                      "problem"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "rules.create",
-        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
-        "parameters": [
-          {
-            "name": "workspace",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9_]*$"
-                  },
-                  "entity_type_id": {
-                    "type": "string"
-                  },
-                  "rule": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "enabled": {
-                        "type": "boolean"
-                      },
                       "target": {
                         "type": "object",
                         "properties": {
@@ -97738,7 +97711,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
+                            "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
                           },
                           "channels": {
                             "type": "array",
@@ -97750,14 +97723,16 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
+                            "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
                           }
                         },
                         "required": [
                           "attribute_id",
                           "locales",
                           "channels"
-                        ]
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, for a rule with one action"
                       },
                       "action": {
                         "anyOf": [
@@ -97810,7 +97785,7 @@
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -97837,7 +97812,7 @@
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -97869,7 +97844,7 @@
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -97878,7 +97853,80 @@
                               "mode"
                             ]
                           }
-                        ]
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, beside `target`"
+                      },
+                      "problem": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Why nothing of the rule can be applied as it is, such as a removed locale. When only some of its actions cannot, the reason is on those"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "entity_type_id",
+                      "name",
+                      "enabled",
+                      "record_filter",
+                      "locales",
+                      "channels",
+                      "mode",
+                      "actions",
+                      "problem"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "rules.create",
+        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "entity_type_id": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enabled": {
+                        "type": "boolean"
                       },
                       "record_filter": {
                         "type": "object",
@@ -98397,6 +98445,158 @@
                         ],
                         "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
                       },
+                      "locales": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "mode": {
+                        "enum": [
+                          "fill_empty",
+                          "keep_in_sync"
+                        ],
+                        "type": "string",
+                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "default"
+                                },
+                                "value": {
+                                  "description": "The value set where there is none"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "copy"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "derive"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "template",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "calculate"
+                                },
+                                "formula": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "formula",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -98463,13 +98663,173 @@
                         },
                         "deprecated": true,
                         "description": "In the old form, beside `family_ids`; all must hold"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, for a rule with one action"
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "mode"
+                            ]
+                          }
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, beside `target`"
                       }
                     },
                     "required": [
                       "name",
-                      "enabled",
-                      "target",
-                      "action"
+                      "enabled"
                     ]
                   }
                 },
@@ -98508,164 +98868,6 @@
                     },
                     "enabled": {
                       "type": "boolean"
-                    },
-                    "target": {
-                      "type": "object",
-                      "properties": {
-                        "attribute_id": {
-                          "type": "string"
-                        },
-                        "locales": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 100,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                          },
-                          "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
-                        },
-                        "channels": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 100,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                          },
-                          "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
-                        }
-                      },
-                      "required": [
-                        "attribute_id",
-                        "locales",
-                        "channels"
-                      ]
-                    },
-                    "action": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "default"
-                            },
-                            "value": {
-                              "description": "The value set where there is none"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "copy"
-                            },
-                            "from": {
-                              "type": "object",
-                              "properties": {
-                                "attribute_id": {
-                                  "type": "string"
-                                },
-                                "locale": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
-                                },
-                                "channel": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
-                                }
-                              },
-                              "required": [
-                                "attribute_id"
-                              ]
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "from",
-                            "mode"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "derive"
-                            },
-                            "template": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000,
-                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "template",
-                            "mode"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "calculate"
-                            },
-                            "formula": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000,
-                              "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
-                            },
-                            "currency": {
-                              "type": "string",
-                              "pattern": "^[A-Z]{3}$",
-                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "formula",
-                            "mode"
-                          ]
-                        }
-                      ]
                     },
                     "record_filter": {
                       "type": "object",
@@ -98895,6 +99097,206 @@
                       ],
                       "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
                     },
+                    "locales": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                    },
+                    "mode": {
+                      "enum": [
+                        "fill_empty",
+                        "keep_in_sync"
+                      ],
+                      "type": "string",
+                      "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          }
+                        ]
+                      },
+                      "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                    },
                     "family_ids": {
                       "type": "array",
                       "maxItems": 100,
@@ -98962,6 +99364,168 @@
                       "deprecated": true,
                       "description": "In the old form, beside `family_ids`; all must hold"
                     },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locales": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                        },
+                        "channels": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locales",
+                        "channels"
+                      ],
+                      "deprecated": true,
+                      "description": "In the old form, for a rule with one action"
+                    },
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "default"
+                            },
+                            "value": {
+                              "description": "The value set where there is none"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "copy"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "derive"
+                            },
+                            "template": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "template",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "calculate"
+                            },
+                            "formula": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$",
+                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "formula",
+                            "mode"
+                          ]
+                        }
+                      ],
+                      "deprecated": true,
+                      "description": "In the old form, beside `target`"
+                    },
                     "problem": {
                       "anyOf": [
                         {
@@ -98971,7 +99535,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Why the rule cannot be applied as it is, such as a removed locale"
+                      "description": "Why nothing of the rule can be applied as it is, such as a removed locale. When only some of its actions cannot, the reason is on those"
                     }
                   },
                   "required": [
@@ -98980,9 +99544,11 @@
                     "entity_type_id",
                     "name",
                     "enabled",
-                    "target",
-                    "action",
                     "record_filter",
+                    "locales",
+                    "channels",
+                    "mode",
+                    "actions",
                     "problem"
                   ]
                 }
@@ -99026,164 +99592,6 @@
                       },
                       "enabled": {
                         "type": "boolean"
-                      },
-                      "target": {
-                        "type": "object",
-                        "properties": {
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locales": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
-                          },
-                          "channels": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
-                          }
-                        },
-                        "required": [
-                          "attribute_id",
-                          "locales",
-                          "channels"
-                        ]
-                      },
-                      "action": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "default"
-                              },
-                              "value": {
-                                "description": "The value set where there is none"
-                              }
-                            },
-                            "required": [
-                              "kind"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "copy"
-                              },
-                              "from": {
-                                "type": "object",
-                                "properties": {
-                                  "attribute_id": {
-                                    "type": "string"
-                                  },
-                                  "locale": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
-                                  },
-                                  "channel": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
-                                  }
-                                },
-                                "required": [
-                                  "attribute_id"
-                                ]
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "from",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "derive"
-                              },
-                              "template": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "template",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "calculate"
-                              },
-                              "formula": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
-                              },
-                              "currency": {
-                                "type": "string",
-                                "pattern": "^[A-Z]{3}$",
-                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "formula",
-                              "mode"
-                            ]
-                          }
-                        ]
                       },
                       "record_filter": {
                         "type": "object",
@@ -99702,6 +100110,158 @@
                         ],
                         "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
                       },
+                      "locales": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "mode": {
+                        "enum": [
+                          "fill_empty",
+                          "keep_in_sync"
+                        ],
+                        "type": "string",
+                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "default"
+                                },
+                                "value": {
+                                  "description": "The value set where there is none"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "copy"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "derive"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "template",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "calculate"
+                                },
+                                "formula": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "formula",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -99768,13 +100328,173 @@
                         },
                         "deprecated": true,
                         "description": "In the old form, beside `family_ids`; all must hold"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, for a rule with one action"
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "mode"
+                            ]
+                          }
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, beside `target`"
                       }
                     },
                     "required": [
                       "name",
-                      "enabled",
-                      "target",
-                      "action"
+                      "enabled"
                     ]
                   },
                   "id": {
@@ -99822,6 +100542,28 @@
                         }
                       ],
                       "description": "Why the rule cannot be applied as it is; then no records are tried"
+                    },
+                    "action_problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Its place among the actions, from 0"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "message"
+                        ]
+                      },
+                      "description": "The actions that cannot be applied as they are; the others are tried without them"
                     },
                     "truncated": {
                       "type": "boolean",
@@ -99923,6 +100665,7 @@
                   },
                   "required": [
                     "problem",
+                    "action_problems",
                     "truncated",
                     "records"
                   ]
@@ -99972,164 +100715,6 @@
                       },
                       "enabled": {
                         "type": "boolean"
-                      },
-                      "target": {
-                        "type": "object",
-                        "properties": {
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locales": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
-                          },
-                          "channels": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 100,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                            },
-                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
-                          }
-                        },
-                        "required": [
-                          "attribute_id",
-                          "locales",
-                          "channels"
-                        ]
-                      },
-                      "action": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "default"
-                              },
-                              "value": {
-                                "description": "The value set where there is none"
-                              }
-                            },
-                            "required": [
-                              "kind"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "copy"
-                              },
-                              "from": {
-                                "type": "object",
-                                "properties": {
-                                  "attribute_id": {
-                                    "type": "string"
-                                  },
-                                  "locale": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
-                                  },
-                                  "channel": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
-                                  }
-                                },
-                                "required": [
-                                  "attribute_id"
-                                ]
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "from",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "derive"
-                              },
-                              "template": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "template",
-                              "mode"
-                            ]
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "const": "calculate"
-                              },
-                              "formula": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000,
-                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
-                              },
-                              "currency": {
-                                "type": "string",
-                                "pattern": "^[A-Z]{3}$",
-                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
-                              },
-                              "mode": {
-                                "enum": [
-                                  "fill_empty",
-                                  "keep_in_sync"
-                                ],
-                                "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "formula",
-                              "mode"
-                            ]
-                          }
-                        ]
                       },
                       "record_filter": {
                         "type": "object",
@@ -100648,6 +101233,158 @@
                         ],
                         "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
                       },
+                      "locales": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "mode": {
+                        "enum": [
+                          "fill_empty",
+                          "keep_in_sync"
+                        ],
+                        "type": "string",
+                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "default"
+                                },
+                                "value": {
+                                  "description": "The value set where there is none"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "copy"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "derive"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "template",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "calculate"
+                                },
+                                "formula": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "formula",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -100714,13 +101451,173 @@
                         },
                         "deprecated": true,
                         "description": "In the old form, beside `family_ids`; all must hold"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, for a rule with one action"
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "mode"
+                            ]
+                          }
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, beside `target`"
                       }
                     },
                     "required": [
                       "name",
-                      "enabled",
-                      "target",
-                      "action"
+                      "enabled"
                     ]
                   }
                 },
@@ -100757,164 +101654,6 @@
                     },
                     "enabled": {
                       "type": "boolean"
-                    },
-                    "target": {
-                      "type": "object",
-                      "properties": {
-                        "attribute_id": {
-                          "type": "string"
-                        },
-                        "locales": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 100,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                          },
-                          "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
-                        },
-                        "channels": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 100,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
-                          },
-                          "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
-                        }
-                      },
-                      "required": [
-                        "attribute_id",
-                        "locales",
-                        "channels"
-                      ]
-                    },
-                    "action": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "default"
-                            },
-                            "value": {
-                              "description": "The value set where there is none"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "copy"
-                            },
-                            "from": {
-                              "type": "object",
-                              "properties": {
-                                "attribute_id": {
-                                  "type": "string"
-                                },
-                                "locale": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
-                                },
-                                "channel": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
-                                }
-                              },
-                              "required": [
-                                "attribute_id"
-                              ]
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "from",
-                            "mode"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "derive"
-                            },
-                            "template": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000,
-                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "template",
-                            "mode"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "const": "calculate"
-                            },
-                            "formula": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000,
-                              "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
-                            },
-                            "currency": {
-                              "type": "string",
-                              "pattern": "^[A-Z]{3}$",
-                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
-                            },
-                            "mode": {
-                              "enum": [
-                                "fill_empty",
-                                "keep_in_sync"
-                              ],
-                              "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "formula",
-                            "mode"
-                          ]
-                        }
-                      ]
                     },
                     "record_filter": {
                       "type": "object",
@@ -101144,6 +101883,206 @@
                       ],
                       "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
                     },
+                    "locales": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                    },
+                    "mode": {
+                      "enum": [
+                        "fill_empty",
+                        "keep_in_sync"
+                      ],
+                      "type": "string",
+                      "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          }
+                        ]
+                      },
+                      "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                    },
                     "family_ids": {
                       "type": "array",
                       "maxItems": 100,
@@ -101211,6 +102150,168 @@
                       "deprecated": true,
                       "description": "In the old form, beside `family_ids`; all must hold"
                     },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locales": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                        },
+                        "channels": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locales",
+                        "channels"
+                      ],
+                      "deprecated": true,
+                      "description": "In the old form, for a rule with one action"
+                    },
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "default"
+                            },
+                            "value": {
+                              "description": "The value set where there is none"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "copy"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "derive"
+                            },
+                            "template": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "template",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "calculate"
+                            },
+                            "formula": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$",
+                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "formula",
+                            "mode"
+                          ]
+                        }
+                      ],
+                      "deprecated": true,
+                      "description": "In the old form, beside `target`"
+                    },
                     "problem": {
                       "anyOf": [
                         {
@@ -101220,7 +102321,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Why the rule cannot be applied as it is, such as a removed locale"
+                      "description": "Why nothing of the rule can be applied as it is, such as a removed locale. When only some of its actions cannot, the reason is on those"
                     }
                   },
                   "required": [
@@ -101229,9 +102330,11 @@
                     "entity_type_id",
                     "name",
                     "enabled",
-                    "target",
-                    "action",
                     "record_filter",
+                    "locales",
+                    "channels",
+                    "mode",
+                    "actions",
                     "problem"
                   ]
                 }
@@ -145390,6 +146493,137 @@
                             "deprecated": true,
                             "description": "In older documents; left out keeps the conditions of the workspace"
                           },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "mode": {
+                            "enum": [
+                              "fill_empty",
+                              "keep_in_sync"
+                            ],
+                            "type": "string"
+                          },
+                          "actions": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "default"
+                                    },
+                                    "value": {},
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "copy"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute"
+                                      ],
+                                      "description": "As on a rule: without a locale or channel, the one written is copied from"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "derive"
+                                    },
+                                    "template": {
+                                      "type": "string"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "template",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "calculate"
+                                    },
+                                    "formula": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "formula",
+                                    "attribute"
+                                  ]
+                                }
+                              ]
+                            },
+                            "description": "As on a rule, with `locales`, `channels` and `mode`. Left out in older documents, which have `target` and `action`"
+                          },
                           "target": {
                             "type": "object",
                             "properties": {
@@ -145415,7 +146649,9 @@
                               "attribute",
                               "locales",
                               "channels"
-                            ]
+                            ],
+                            "deprecated": true,
+                            "description": "In older documents; not read beside `actions`"
                           },
                           "action": {
                             "anyOf": [
@@ -145521,16 +146757,16 @@
                                   "mode"
                                 ]
                               }
-                            ]
+                            ],
+                            "deprecated": true,
+                            "description": "In older documents, beside `target`"
                           }
                         },
                         "required": [
                           "code",
                           "entity_type",
                           "name",
-                          "enabled",
-                          "target",
-                          "action"
+                          "enabled"
                         ]
                       }
                     },
@@ -148367,6 +149603,137 @@
                               "deprecated": true,
                               "description": "In older documents; left out keeps the conditions of the workspace"
                             },
+                            "locales": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "channels": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string"
+                            },
+                            "actions": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "default"
+                                      },
+                                      "value": {},
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "copy"
+                                      },
+                                      "from": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "locale": {
+                                            "type": "string"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute"
+                                        ],
+                                        "description": "As on a rule: without a locale or channel, the one written is copied from"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "from",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "derive"
+                                      },
+                                      "template": {
+                                        "type": "string"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "template",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "calculate"
+                                      },
+                                      "formula": {
+                                        "type": "string"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "formula",
+                                      "attribute"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "description": "As on a rule, with `locales`, `channels` and `mode`. Left out in older documents, which have `target` and `action`"
+                            },
                             "target": {
                               "type": "object",
                               "properties": {
@@ -148392,7 +149759,9 @@
                                 "attribute",
                                 "locales",
                                 "channels"
-                              ]
+                              ],
+                              "deprecated": true,
+                              "description": "In older documents; not read beside `actions`"
                             },
                             "action": {
                               "anyOf": [
@@ -148498,16 +149867,16 @@
                                     "mode"
                                   ]
                                 }
-                              ]
+                              ],
+                              "deprecated": true,
+                              "description": "In older documents, beside `target`"
                             }
                           },
                           "required": [
                             "code",
                             "entity_type",
                             "name",
-                            "enabled",
-                            "target",
-                            "action"
+                            "enabled"
                           ]
                         }
                       },
@@ -152556,6 +153925,137 @@
                               "deprecated": true,
                               "description": "In older documents; left out keeps the conditions of the workspace"
                             },
+                            "locales": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "channels": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string"
+                            },
+                            "actions": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "default"
+                                      },
+                                      "value": {},
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "copy"
+                                      },
+                                      "from": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "locale": {
+                                            "type": "string"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute"
+                                        ],
+                                        "description": "As on a rule: without a locale or channel, the one written is copied from"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "from",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "derive"
+                                      },
+                                      "template": {
+                                        "type": "string"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "template",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "calculate"
+                                      },
+                                      "formula": {
+                                        "type": "string"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "formula",
+                                      "attribute"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "description": "As on a rule, with `locales`, `channels` and `mode`. Left out in older documents, which have `target` and `action`"
+                            },
                             "target": {
                               "type": "object",
                               "properties": {
@@ -152581,7 +154081,9 @@
                                 "attribute",
                                 "locales",
                                 "channels"
-                              ]
+                              ],
+                              "deprecated": true,
+                              "description": "In older documents; not read beside `actions`"
                             },
                             "action": {
                               "anyOf": [
@@ -152687,16 +154189,16 @@
                                     "mode"
                                   ]
                                 }
-                              ]
+                              ],
+                              "deprecated": true,
+                              "description": "In older documents, beside `target`"
                             }
                           },
                           "required": [
                             "code",
                             "entity_type",
                             "name",
-                            "enabled",
-                            "target",
-                            "action"
+                            "enabled"
                           ]
                         }
                       },

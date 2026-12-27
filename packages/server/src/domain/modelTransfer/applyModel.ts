@@ -29,7 +29,12 @@ import {
   type PlannedChange,
   reconcile
 } from './diffModel';
-import { filterFromCodes, filterOfOldItem, recordFilterFromCodes } from './filterCodes';
+import {
+  filterFromCodes,
+  filterOfOldItem,
+  recordFilterFromCodes,
+  ruleActionsOfItem
+} from './filterCodes';
 import { leaveOutRecordCriteria, missingReferences } from './modelCriteria';
 import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import { criterionItems, exportModel } from './exportModel';
@@ -822,7 +827,7 @@ const planSteps = ({
 
   upserts('rules', async ({ db, api }, item) => {
     const lookup = createLookup(db, workspace);
-    const { action, target } = item;
+    const { locales, channels, mode, actions } = ruleActionsOfItem(item);
     const copied = async ({ attribute, ...scopes }: { attribute: string }) => ({
       attribute_id: await lookup.attributeId(attribute),
       ...scopes
@@ -834,12 +839,15 @@ const planSteps = ({
         attribute: lookup.attributeId,
         family: family => lookup.familyId(item.entity_type, family)
       }),
-      target: {
-        attribute_id: await lookup.attributeId(target.attribute),
-        locales: target.locales,
-        channels: target.channels
-      },
-      action: action.kind === 'copy' ? { ...action, from: await copied(action.from) } : action
+      locales,
+      channels,
+      mode,
+      actions: await Promise.all(
+        actions.map(async ({ attribute, ...action }) => ({
+          ...(action.kind === 'copy' ? { ...action, from: await copied(action.from) } : action),
+          attribute_id: await lookup.attributeId(attribute)
+        }))
+      )
     };
     const entity_type_id = await lookup.typeId(item.entity_type);
     const mine = (await db.rules.listRules(workspace)).find(other => other.code === item.code);

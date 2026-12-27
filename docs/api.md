@@ -151,7 +151,8 @@ Elsewhere `op` is `any_of` or `none_of`. For an attribute it is one of these, as
 
 The parameters below still work, and so do `filter`, `query` (saved views) and `rule` (smart categories)
 in bodies and responses, and `family_ids` with `conditions` in rules. Use `record_filter`, `list_options`
-and `criteria` instead.
+and `criteria` instead. In rules, `target` with `action` also still work for a rule with one action; use `actions` with
+`locales`, `channels` and `mode` instead.
 
 - A search takes one form or the other (400). A body may have both when they ask the same, so that a response
   can be sent back.

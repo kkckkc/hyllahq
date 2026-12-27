@@ -8,7 +8,7 @@ import {
 } from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAttributeConfig } from '../attributes/attributeConfig';
-import { filterOfOldItem } from './filterCodes';
+import { filterOfOldItem, ruleActionsOfItem } from './filterCodes';
 
 export type ModelProblem = { section: ModelSection; key: string; message: string };
 
@@ -169,11 +169,15 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
         )
       }
     }),
-    target: {
-      ...item.target,
-      locales: sorted(item.target.locales),
-      channels: sorted(item.target.channels)
-    }
+    ...(item.locales && { locales: sorted(item.locales) }),
+    ...(item.channels && { channels: sorted(item.channels) }),
+    ...(item.target && {
+      target: {
+        ...item.target,
+        locales: sorted(item.target.locales),
+        channels: sorted(item.target.channels)
+      }
+    })
   }),
   import_sources: item => ({
     ...item,
@@ -558,9 +562,10 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
 
   if (result.rules) {
     const mineByCode = keyed(current, 'rules');
-    // Older documents have no filter, which is not a difference in itself
-    result.rules = result.rules.map(({ families, conditions, ...rule }) => ({
+    // Older documents have no filter or list of actions, which is not a difference in itself
+    result.rules = result.rules.map(({ families, conditions, target, action, ...rule }) => ({
       ...rule,
+      ...ruleActionsOfItem({ ...rule, target, action }),
       record_filter:
         rule.record_filter ??
         filterOfOldItem({ families, conditions }, mineByCode.get(rule.code)?.record_filter)

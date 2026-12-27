@@ -1,5 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import { RULE_PREVIEW_SCAN, type RuleInput } from '@hyllahq/api-types/rulesContract';
+import { RULE_PREVIEW_SCAN, type RulePreview as Preview } from '@hyllahq/api-types/rulesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation } from '@tanstack/react-query';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -8,7 +8,17 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './RulePreview.module.css';
-import { conditionReads, labelOf, placeLabels, placesWithoutResult } from './ruleScopes';
+import { type NewRuleInput, writtenBy } from './ruleDraft';
+import {
+  conditionReads,
+  labelOf,
+  placeLabels,
+  placesWithoutResult,
+  placesWritten
+} from './ruleScopes';
+
+/** Why one of the actions of a rule, by its place from 0, cannot be applied. */
+export type ActionProblem = Preview['action_problems'][number];
 
 const errorLabel = (code: string) =>
   ({
@@ -25,13 +35,13 @@ type Named = readonly { code: string; label: string }[];
  * where the rule runs, so a value that a record shows from another language does not count.
  */
 const readAt = (
-  { record_filter, target }: RuleInput,
+  rule: NewRuleInput,
   attributes: readonly Attribute[],
   locales: Named,
   channels: Named
 ): { names: string; places: string } | null => {
   const { byLocale, byChannel } = conditionReads(
-    (record_filter?.conditions ?? []).map(one =>
+    rule.record_filter.conditions.map(one =>
       one.field === 'attribute' ? one.attribute_id : undefined
     ),
     undefined,
@@ -40,8 +50,8 @@ const readAt = (
   const varying = [...new Set([...byLocale, ...byChannel])];
   if (varying.length === 0) return null;
   const places = [
-    ...(byLocale.length > 0 ? target.locales.map(code => labelOf(locales, code)) : []),
-    ...(byChannel.length > 0 ? target.channels.map(code => labelOf(channels, code)) : [])
+    ...(byLocale.length > 0 ? rule.locales.map(code => labelOf(locales, code)) : []),
+    ...(byChannel.length > 0 ? rule.channels.map(code => labelOf(channels, code)) : [])
   ];
   return { names: varying.map(({ label }) => label).join(', '), places: places.join(', ') };
 };
@@ -64,15 +74,18 @@ export const RulePreview = ({
   code,
   attributes,
   locales,
-  channels
+  channels,
+  onProblems
 }: {
-  input: RuleInput | null;
+  input: NewRuleInput | null;
   entityTypeId: string;
   ruleId: string | undefined;
   code: string;
   attributes: readonly Attribute[];
   locales: Named;
   channels: Named;
+  /** Told which actions could not be tried */
+  onProblems: (problems: ActionProblem[]) => void;
 }) => {
   const workspace = useWorkspaceId();
   const preview = useMutation({
@@ -83,7 +96,8 @@ export const RulePreview = ({
         rule: input!,
         ...(ruleId === undefined ? {} : { id: ruleId }),
         ...(/^[a-z][a-z0-9_]*$/.test(code) ? { code } : {})
-      })
+      }),
+    onSuccess: ({ action_problems }) => onProblems(action_problems)
   });
   const result = preview.data;
   const read =
@@ -99,11 +113,24 @@ export const RulePreview = ({
       attributes.find(({ id }) => id === at.attribute_id)?.label ?? at.attribute_id,
       ...placeLabels(at, locales, channels)
     ].join(' · ');
+  const left = result?.problem === null ? result.action_problems : [];
   const without =
     input && affected.length > 0
-      ? placesWithoutResult(input.target, affected).map(place =>
-          placeLabels(place, locales, channels).join(' · ')
+      ? placesWithoutResult(
+          placesWritten(
+            input,
+            writtenBy(
+              input.actions
+                .filter((_, index) => !left.some(({ action }) => action === index))
+                .map(({ attribute_id }) => ({ attributeId: attribute_id })),
+              attributes
+            )
+          ),
+          affected
         )
+          .map(place => placeLabels(place, locales, channels).join(' · '))
+          // One that varies by neither has no place to name
+          .filter(place => place !== '')
       : [];
 
   return (
@@ -129,6 +156,13 @@ export const RulePreview = ({
       {result?.problem && (
         <p className={styles.error} role="alert">
           {result.problem}
+        </p>
+      )}
+      {left.length > 0 && (
+        <p className={styles.error} role="alert">
+          {t('rules.previewLeftOut', {
+            actions: left.map(({ action }) => t('rules.action', { number: action + 1 })).join(', ')
+          })}
         </p>
       )}
       {result && result.problem === null && affected.length === 0 && (

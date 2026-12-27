@@ -1,30 +1,31 @@
+import {
+  fromOldRuleActions,
+  type OldRuleActions,
+  type RuleActions
+} from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
-import type {
-  OldRuleCondition,
-  RuleAction,
-  RuleFilter,
-  RuleTarget
-} from '@hyllahq/api-types/rulesContract';
+import type { OldRuleCondition, RuleFilter } from '@hyllahq/api-types/rulesContract';
 
 /** What a rule does and to which records of its entity type. Locales and channels use '*' for none. */
-export type RuleDefinition = {
+export type RuleDefinition = RuleActions & {
   /** Which records the rule writes to */
   record_filter: RuleFilter;
-  target: RuleTarget;
-  action: RuleAction;
 };
 
-/** As it was stored before rules had a filter; those from before conditions (#565) have none. */
-export type OldRuleDefinition = Omit<RuleDefinition, 'record_filter'> & {
-  family_ids: string[];
-  conditions?: OldRuleCondition[];
-};
+/**
+ * As it was stored before rules could have several actions, and before they had a filter; those
+ * from before conditions (#565) have none.
+ */
+export type OldRuleDefinition = OldRuleActions &
+  ({ record_filter: RuleFilter } | { family_ids: string[]; conditions?: OldRuleCondition[] });
 
-/** Reads a stored definition in either form. */
+/** Reads a stored definition in any form. */
 export const readRuleDefinition = (stored: RuleDefinition | OldRuleDefinition): RuleDefinition => {
-  if ('record_filter' in stored) return stored;
-  const { family_ids, conditions, ...rest } = stored;
-  return { record_filter: fromOldRule({ family_ids, conditions }), ...rest };
+  if ('actions' in stored) return stored;
+  return {
+    record_filter: 'record_filter' in stored ? stored.record_filter : fromOldRule(stored),
+    ...fromOldRuleActions(stored)
+  };
 };
 
 export const parseDefinition = (text: string) =>

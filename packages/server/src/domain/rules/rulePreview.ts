@@ -114,7 +114,7 @@ export const previewRule = async (
   rule: RuleDb,
   existing: RuleDb | null,
   ids: readonly string[] | undefined
-): Promise<Omit<RulePreview, 'problem'>> => {
+): Promise<Omit<RulePreview, 'problem' | 'action_problems'>> => {
   const workspace = rule.workspace_id;
   const { records, truncated } = await recordsToTry(db, access, rule, ids);
   if (records.length === 0) return { records: [], truncated };

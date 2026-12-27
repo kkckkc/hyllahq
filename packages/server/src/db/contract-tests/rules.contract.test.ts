@@ -48,8 +48,13 @@ for (const { driver, create, skip } of databases) {
             }
           ]
         },
-        target: { attribute_id: 'a', locales: ['*'], channels: ['*'] },
-        action: { kind: 'default', value: { amount: 1, unit: 'kg' } }
+        locales: ['*'],
+        channels: ['*'],
+        mode: 'keep_in_sync',
+        actions: [
+          { kind: 'default', attribute_id: 'a', value: { amount: 1, unit: 'kg' } },
+          { kind: 'derive', attribute_id: 'c', template: '{a}' }
+        ]
       },
       created_at: now,
       updated_at: now
@@ -76,11 +81,14 @@ for (const { driver, create, skip } of databases) {
       expect(await db.rules.getRule('default', first.id)).toBeNull();
     });
 
-    it('reads rules stored before they had a filter, and before conditions', async () => {
+    it('reads rules stored before they had several actions, a filter and conditions', async () => {
       const family: Condition = { field: 'family', op: 'any_of', values: ['f'] };
       const equals = { attribute_id: 'b', value: 'x' };
       const held: Condition = { field: 'attribute', op: 'equals', ...equals };
+      const target = { attribute_id: 'a', locales: ['en'], channels: ['*'] };
+      const action = { kind: 'derive', template: '{b}', mode: 'keep_in_sync' };
       for (const [code, form, conditions] of [
+        ['filter', { record_filter: { match: 'all', conditions: [held] } }, [held]],
         ['none', { family_ids: [] }, []],
         ['families', { family_ids: ['f'] }, [family]],
         [
@@ -90,12 +98,14 @@ for (const { driver, create, skip } of databases) {
         ]
       ] as const) {
         const old = rule(code);
-        const { record_filter: _, ...rest } = old.definition;
-        const definition = { ...form, ...rest } as unknown as RuleDb['definition'];
+        const definition = { ...form, target, action } as unknown as RuleDb['definition'];
         await db.rules.createRule({ ...old, definition });
         expect((await db.rules.getRule('default', old.id))?.definition).toEqual({
           record_filter: { match: 'all', conditions },
-          ...rest
+          locales: ['en'],
+          channels: ['*'],
+          mode: 'keep_in_sync',
+          actions: [{ kind: 'derive', attribute_id: 'a', template: '{b}' }]
         });
       }
     });

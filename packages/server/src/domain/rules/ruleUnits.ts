@@ -14,6 +14,7 @@ import {
   roundTo
 } from '@hyllahq/api-types/ruleFormula';
 import type { AttributeCondition, FamilyCondition } from '@hyllahq/api-types/recordFilter';
+import type { RuleAction } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { Installed } from '../../plugins/extensions';
 import type { PluginRule } from '../../plugins/rules';
@@ -142,18 +143,19 @@ const escapeHtml = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /**
- * The units of a rule, one for each locale and channel of its target. None when it refers to an
- * attribute that is gone or archived, or to a family that is not among `families`, also in a
- * condition: without it the rule would write more.
+ * The units of one action of a rule, one for each locale and channel of the rule that its attribute
+ * varies by. None when it refers to an attribute that is gone or archived, or the conditions of the
+ * rule do or to a family that is not among `families`: without a condition it would write more.
  */
-export const unitsOfRule = (
+export const unitsOfAction = (
   rule: Pick<RuleDb, 'code' | 'entity_type_id' | 'definition'>,
+  action: RuleAction,
   attributes: readonly AttributeDb[],
   families: ReadonlySet<string>
 ): RuleUnit[] => {
-  const { record_filter, target, action } = rule.definition;
+  const { record_filter, locales, channels, mode } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
-  const targetAttribute = usable.find(attribute => attribute.id === target.attribute_id);
+  const targetAttribute = usable.find(attribute => attribute.id === action.attribute_id);
   if (!targetAttribute) return [];
   const { match, conditions } = record_filter;
   const tests = conditions.flatMap((condition): Test[] => {
@@ -206,8 +208,9 @@ export const unitsOfRule = (
     };
   };
 
-  return target.locales.flatMap(locale =>
-    target.channels.flatMap(channel => {
+  // An attribute that varies by neither is written once, whatever the rule runs for
+  return (targetAttribute.localizable ? locales : [unscoped]).flatMap(locale =>
+    (targetAttribute.scopable ? channels : [unscoped]).flatMap(channel => {
       const address = {
         attributeId: targetAttribute.id,
         locale: stored(locale),
@@ -216,7 +219,7 @@ export const unitsOfRule = (
       if (action.kind === 'default') {
         return [unit(address, [], true, () => action.value)];
       }
-      const fillEmpty = action.mode === 'fill_empty';
+      const fillEmpty = mode === 'fill_empty';
       if (action.kind === 'copy') {
         const { attribute_id, locale: fromLocale, channel: fromChannel } = action.from;
         const source = usable.find(attribute => attribute.id === attribute_id);
@@ -298,6 +301,14 @@ export const unitsOfRule = (
   );
 };
 
+/** The units of all actions of a rule. An action that cannot be applied leaves the others as they are. */
+export const unitsOfRule = (
+  rule: Pick<RuleDb, 'code' | 'entity_type_id' | 'definition'>,
+  attributes: readonly AttributeDb[],
+  families: ReadonlySet<string>
+): RuleUnit[] =>
+  rule.definition.actions.flatMap(action => unitsOfAction(rule, action, attributes, families));
+
 /** The unit of a plugin's rule, which reads and writes without a locale or channel. */
 export const unitsOfPluginRule = (
   { code, item, config }: Installed<PluginRule>,
@@ -355,4 +366,33 @@ export const orderUnits = <U extends Pick<RuleUnit, 'target' | 'inputs'>>(
     waiting.set(key, waiting.get(key)! - 1);
   }
   return { ordered: [...ordered, ...left], cyclic: left };
+};
+
+/** The units that are part of a cycle: what they write leads back to what they read. */
+export const unitsInCycles = <U extends Pick<RuleUnit, 'target' | 'inputs'>>(
+  units: readonly U[]
+): Set<U> => {
+  // Those that only follow a cycle cannot be placed either
+  const { cyclic } = orderUnits(units);
+  const readers = new Map<string, U[]>();
+  for (const unit of cyclic) {
+    for (const input of unit.inputs) {
+      const key = addressKey(input);
+      readers.set(key, [...(readers.get(key) ?? []), unit]);
+    }
+  }
+  const leadsBack = (start: U) => {
+    const seen = new Set<U>();
+    const left = [start];
+    for (let unit = left.pop(); unit; unit = left.pop()) {
+      for (const reader of readers.get(addressKey(unit.target)) ?? []) {
+        if (reader === start) return true;
+        if (seen.has(reader)) continue;
+        seen.add(reader);
+        left.push(reader);
+      }
+    }
+    return false;
+  };
+  return new Set(cyclic.filter(leadsBack));
 };

@@ -459,12 +459,17 @@ smart categories, releases, recurring definitions and workspace publications sto
 
 ## Rules
 
-A rule writes one attribute as the source `rule:<code>`, so the ownership policy and resolution
+A rule has one or more actions that each write one attribute, all as the source `rule:<code>`, so the ownership policy and resolution
 decide what shows, and provenance names the rule. Rules an administrator defines (`derivation_rule`)
-and rules of plugins run as the same units: one per target address, ordered so that each follows
+and rules of plugins run as the same units: one per action and target address, ordered so that each follows
 those it reads (`server/src/domain/rules`). Saving refuses two rules writing one address for the
 same records, unless their conditions exclude each other, and cycles.
 
+- **Actions.** The actions of a rule share its conditions, locales, channels and `mode`, and are kept as a list
+  in its definition. Each writes another attribute. One can read what those before it write; reading what a
+  later one writes is refused. Clashes and cycles are found per action. An action that can no longer be applied, or
+  fails on a record, leaves the others running: its reason is on the action, and `problem` of the rule is only set
+  when nothing of it can be applied. A rule is not saved while an action has a problem.
 - **When they run.** In the transaction and change set of a write to an input, on the record and
   the variants that inherit from it; and when a record is created, merged, moved or changes family.
   Writes of rules start no runs of their own: the run that made them goes on.
@@ -487,11 +492,12 @@ same records, unless their conditions exclude each other, and cycles.
   same attribute or on the family. What cannot be shown is refused, such as two options of a
   multi-select, which a record can have both of. What one of them wrote does not count as another source
   for the other, so the order they run in does not matter.
-- **Older rules** had `family_ids` and `conditions` with an `operator`. They are read in either form, and
-  `convertStoredFilters` rewrites them when the server starts. `equals` keeps its meaning, but for a
-  reference to several records, whose order no longer counts.
-- **Locales and channels.** The target names the locales and channels a rule runs for, one unit for each
-  combination. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
+- **Older rules** had `family_ids` and `conditions` with an `operator`, and one `target` and `action` in place of
+  `actions`. They are read in either form, and `convertStoredFilters` rewrites them when the server starts. `equals`
+  keeps its meaning, but for a reference to several records, whose order no longer counts. A server from before this
+  cannot read the result.
+- **Locales and channels.** A rule names the locales and channels it runs for, one unit for each combination
+  that the attribute of an action varies by; an attribute that varies by neither is written once. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
   or `channel` of its own. A plain list is stored, so ones added later are not included.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.

@@ -3,11 +3,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export type Direction = 'up' | 'down';
 
 /**
- * Keeps the keyboard focus and says what happened when a table row is moved with `MoveButtons`.
+ * Keeps the keyboard focus and says what happened when a row is moved with `MoveButtons`.
  * The rows carry their id in `data-move-id`, inside the element that gets `container`.
  */
-export const useRowMoves = (ids: readonly string[]) => {
-  const container = useRef<HTMLTableSectionElement>(null);
+export const useRowMoves = <Container extends HTMLElement = HTMLTableSectionElement>(
+  ids: readonly string[]
+) => {
+  const container = useRef<Container>(null);
   /** The button that moved a row, which can lose focus when the row moves in the page */
   const refocus = useRef<{ id: string; direction: Direction } | null>(null);
   // One message per move, for a status region that is always present

@@ -19,11 +19,19 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { numericBound } from '../entities/db/entitiesDatabase';
 import { filterProblems } from '../filters/filterProblems';
 import { parseForAttribute, ValueError } from '../values/valueService';
-import type { RuleDb } from './db/rulesDatabase';
+import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
 import { type AttributeCondition, isEmptyValue } from '@hyllahq/api-types/recordFilter';
 import { mutuallyExclusive } from './ruleConditions';
 import { familiesAskedFor } from './ruleFamilies';
-import { addressKey, orderUnits, ruleSource, unitsOfPluginRule, unitsOfRule } from './ruleUnits';
+import {
+  addressKey,
+  type RuleUnit,
+  ruleSource,
+  unitsInCycles,
+  unitsOfAction,
+  unitsOfPluginRule,
+  unitsOfRule
+} from './ruleUnits';
 
 const TEMPLATE_TARGETS = ['text', 'rich_text'];
 const CALCULATED_TARGETS = ['number', 'measurement', 'price'];
@@ -130,15 +138,15 @@ const formulaProblem = (
 
 const actionProblem = async (
   db: DatabaseAdapter,
-  rule: RuleDb,
+  workspace: string,
+  action: RuleAction,
   target: AttributeDb,
   attributes: readonly AttributeDb[],
   scopes: Scopes
 ): Promise<string | null> => {
-  const { action } = rule.definition;
   if (action.kind === 'default') {
     try {
-      await parseForAttribute(db, rule.workspace_id, target, action.value);
+      await parseForAttribute(db, workspace, target, action.value);
       return null;
     } catch (error) {
       if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
@@ -220,19 +228,31 @@ const valuesProblem = async (
   return null;
 };
 
-/** Why a condition cannot be tested at every address of the target, or null when all can. */
+/** Why a condition cannot be read at every address of the target, or null when all can. */
+const conditionScopeProblem = (
+  { record_filter }: RuleDefinition,
+  target: AttributeDb,
+  attributes: readonly AttributeDb[]
+): string | null => {
+  for (const condition of record_filter.conditions) {
+    if (condition.field === 'family') continue;
+    const attribute = attributes.find(({ id }) => id === condition.attribute_id);
+    const problem = attribute ? inputScopeProblem(attribute, target) : null;
+    if (problem !== null) return problem;
+  }
+  return null;
+};
+
+/** Why a condition cannot be tested, whatever is written, or null when all can. */
 const conditionProblem = async (
   db: DatabaseAdapter,
   rule: RuleDb,
-  target: AttributeDb,
   attributes: readonly AttributeDb[]
 ): Promise<string | null> => {
   for (const condition of rule.definition.record_filter.conditions) {
     if (condition.field === 'family') continue;
     const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
     if (!attribute || attribute.archived) return 'The attribute of a condition is gone or archived';
-    const problem = inputScopeProblem(attribute, target);
-    if (problem !== null) return problem;
     const tests = ruleTestsOf(attribute.type);
     if (!tests.includes(condition.op)) {
       return tests.includes('equals')
@@ -272,66 +292,166 @@ const familyProblem = async (db: DatabaseAdapter, rule: RuleDb): Promise<string 
   return null;
 };
 
-/** Why the rule clashes with the other enabled rules: two writing one address, or a cycle. */
-const clash = async (
+/** Why the locales and channels of the rule are not those of what it writes. */
+const ruleScopeProblem = (
+  { locales, channels, actions }: RuleDefinition,
+  attributes: readonly AttributeDb[],
+  scopes: Scopes
+): string | null => {
+  // Those that are archived count, so that the others are not blamed for the scopes they needed
+  const targets = actions.flatMap(
+    ({ attribute_id }) => attributes.find(({ id }) => id === attribute_id) ?? []
+  );
+  const problemOf = (
+    codes: readonly string[],
+    varies: 'localizable' | 'scopable',
+    known: Set<string>,
+    kind: 'locale' | 'channel'
+  ) => {
+    // One that varies decides, as the others are written once. One that is gone may have varied
+    const target =
+      targets.find(attribute => attribute[varies]) ??
+      (targets.length === actions.length ? targets[0] : undefined);
+    return target ? scopeProblem(codes, target[varies], known, kind, target) : null;
+  };
+  return (
+    problemOf(locales, 'localizable', scopes.locales, 'locale') ??
+    problemOf(channels, 'scopable', scopes.channels, 'channel')
+  );
+};
+
+const keysOf = (units: readonly RuleUnit[]) => new Set(units.map(unit => addressKey(unit.target)));
+
+/** What the actions of a rule can clash with: each other, the other enabled rules and plugins. */
+const loadClashes = async (
   db: DatabaseAdapter,
   rule: RuleDb,
   attributes: readonly AttributeDb[]
-): Promise<string | null> => {
-  const others = (await db.rules.listRules(rule.workspace_id)).filter(
-    other => other.enabled && other.id !== rule.id && other.entity_type_id === rule.entity_type_id
-  );
+) => {
+  const { actions, record_filter } = rule.definition;
+  // Rules that are turned off write nothing, and neither does this one while it is
+  const others = rule.enabled
+    ? (await db.rules.listRules(rule.workspace_id)).filter(
+        other =>
+          other.enabled && other.id !== rule.id && other.entity_type_id === rule.entity_type_id
+      )
+    : [];
   const known = await familiesAskedFor(db, rule.workspace_id, [rule, ...others]);
-  const own = unitsOfRule(rule, attributes, known);
-  const targets = new Set(own.map(unit => addressKey(unit.target)));
-  for (const other of others) {
-    const theirs = other.definition.record_filter;
-    if (mutuallyExclusive(rule.definition.record_filter, theirs, attributes)) continue;
-    if (unitsOfRule(other, attributes, known).some(unit => targets.has(addressKey(unit.target)))) {
+  const own = actions.map(action => unitsOfAction(rule, action, attributes, known));
+  // What the actions themselves read: a condition is read by all of them, so moving one is no help
+  const unconditional = {
+    ...rule,
+    definition: { ...rule.definition, record_filter: { match: 'all' as const, conditions: [] } }
+  };
+  const written = own.map(keysOf);
+  const read = actions.map(
+    action =>
+      new Set(
+        unitsOfAction(unconditional, action, attributes, known).flatMap(unit =>
+          unit.inputs.map(addressKey)
+        )
+      )
+  );
+  const plugin = rule.enabled
+    ? listRules().flatMap(item => unitsOfPluginRule(item, attributes))
+    : [];
+  const theirs = others.map(other => ({
+    code: other.code,
+    exclusive: mutuallyExclusive(record_filter, other.definition.record_filter, attributes),
+    units: unitsOfRule(other, attributes, known)
+  }));
+  const inCycles = rule.enabled
+    ? unitsInCycles([...plugin, ...theirs.flatMap(({ units }) => units), ...own.flat()])
+    : new Set<RuleUnit>();
+
+  const codeOf = (index: number) =>
+    attributes.find(({ id }) => id === actions[index]!.attribute_id)?.code ?? '';
+
+  /** Why the action clashes with others of the rule */
+  const within = (index: number): string | null => {
+    const first = actions.findIndex(
+      ({ attribute_id }) => attribute_id === actions[index]!.attribute_id
+    );
+    if (first < index) return `Action ${first + 1} already writes '${codeOf(index)}'`;
+    const later = written.findIndex(
+      (targets, other) => other > index && !targets.isDisjointFrom(read[index]!)
+    );
+    return later === -1
+      ? null
+      : `It reads '${codeOf(later)}', which action ${later + 1} writes; move it below that action`;
+  };
+
+  /** Why the action clashes with other rules, or reads what it writes */
+  const outside = (index: number): string | null => {
+    const writes = (unit: RuleUnit) => written[index]!.has(addressKey(unit.target));
+    const other = theirs.find(({ exclusive, units }) => !exclusive && units.some(writes));
+    if (other) {
       return `Rule '${other.code}' already writes the same attribute for some of these records`;
     }
-  }
-  const plugin = listRules().flatMap(item => unitsOfPluginRule(item, attributes));
-  const taken = plugin.find(unit => targets.has(addressKey(unit.target)));
-  if (taken) return `Rule '${taken.code}' of a plugin already writes the same attribute`;
-
-  if (own.some(unit => unit.inputs.some(i => addressKey(i) === addressKey(unit.target)))) {
-    return 'The rule reads what it writes';
-  }
-  const all = [
-    ...plugin,
-    ...others.flatMap(other => unitsOfRule(other, attributes, known)),
-    ...own
-  ];
-  return orderUnits(all).cyclic.length > 0 ? 'The rule would form a cycle with other rules' : null;
+    const taken = plugin.find(writes);
+    if (taken) return `Rule '${taken.code}' of a plugin already writes the same attribute`;
+    if (
+      rule.enabled &&
+      own[index]!.some(unit => unit.inputs.some(i => addressKey(i) === addressKey(unit.target)))
+    ) {
+      return 'The rule reads what it writes';
+    }
+    return own[index]!.some(unit => inCycles.has(unit))
+      ? 'The rule would form a cycle with other rules'
+      : null;
+  };
+  return { within, outside };
 };
 
-/** Why the rule cannot be applied as it is, or null when it can. */
-export const ruleProblem = async (db: DatabaseAdapter, rule: RuleDb): Promise<string | null> => {
-  const { workspace_id: workspace } = rule;
-  const { target } = rule.definition;
-  const refused = await familyProblem(db, rule);
-  if (refused !== null) return refused;
-  const attributes = await db.attributes.listAttributes(workspace, true);
-  const attribute = attributes.find(candidate => candidate.id === target.attribute_id);
-  if (!attribute || attribute.archived) return 'The attribute to write is gone or archived';
+/** Why a rule cannot be applied as it is: all of it, or some of its actions. */
+export type RuleProblems = {
+  rule: string | null;
+  /** One for each action, in order; null for those that can be applied */
+  actions: (string | null)[];
+};
 
+/** Why nothing of the rule can be applied, or null when at least one action can. */
+export const wholeProblem = ({ rule, actions }: RuleProblems): string | null =>
+  rule ?? (actions.every(problem => problem !== null) ? (actions[0] ?? null) : null);
+
+/** The actions that cannot be applied, by their place. */
+export const actionProblems = ({ actions }: RuleProblems) =>
+  actions.flatMap((message, action) => (message === null ? [] : [{ action, message }]));
+
+/** Why the rule cannot be applied as it is, with the reason for each action on its own. */
+export const ruleProblems = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleProblems> => {
+  const { workspace_id: workspace, definition } = rule;
+  const { actions } = definition;
+  const whole = (problem: string): RuleProblems => ({
+    rule: problem,
+    actions: actions.map(() => null)
+  });
+  const family = await familyProblem(db, rule);
+  if (family !== null) return whole(family);
+  const attributes = await db.attributes.listAttributes(workspace, true);
   const scopes = {
     locales: new Set((await db.locales.listLocales(workspace)).map(locale => locale.code)),
     channels: new Set((await db.locales.listChannels(workspace)).map(channel => channel.code))
   };
-  const problem =
-    scopeProblem(target.locales, attribute.localizable, scopes.locales, 'locale', attribute) ??
-    scopeProblem(target.channels, attribute.scopable, scopes.channels, 'channel', attribute);
-  if (problem !== null) return problem;
+  const refused =
+    ruleScopeProblem(definition, attributes, scopes) ??
+    (await conditionProblem(db, rule, attributes));
+  if (refused !== null) return whole(refused);
 
-  const policy = await policyOf(db, workspace, attribute);
-  if (!mayWrite(policy.sources, ruleSource(rule.code))) {
-    return `The source precedence of '${attribute.code}' does not let this rule write it`;
-  }
-  return (
-    (await conditionProblem(db, rule, attribute, attributes)) ??
-    (await actionProblem(db, rule, attribute, attributes, scopes)) ??
-    (rule.enabled ? await clash(db, rule, attributes) : null)
-  );
+  const clashes = await loadClashes(db, rule, attributes);
+  const problemOf = async (action: RuleAction, index: number): Promise<string | null> => {
+    const attribute = attributes.find(candidate => candidate.id === action.attribute_id);
+    if (!attribute || attribute.archived) return 'The attribute to write is gone or archived';
+    const policy = await policyOf(db, workspace, attribute);
+    if (!mayWrite(policy.sources, ruleSource(rule.code))) {
+      return `The source precedence of '${attribute.code}' does not let this rule write it`;
+    }
+    return (
+      conditionScopeProblem(definition, attribute, attributes) ??
+      (await actionProblem(db, workspace, action, attribute, attributes, scopes)) ??
+      clashes.within(index) ??
+      clashes.outside(index)
+    );
+  };
+  return { rule: null, actions: await Promise.all(actions.map(problemOf)) };
 };
