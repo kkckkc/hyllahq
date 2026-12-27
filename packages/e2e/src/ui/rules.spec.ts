@@ -211,7 +211,6 @@ test('counts what a rule would do and says why a chosen record does not match', 
       .first()
   ).toBeVisible();
 
-  await page.screenshot({ path: '/var/folders/gj/xyhfr79d0ks3s16052yv99mc0000gn/T//a.png', fullPage: true });
   // Changing the rule takes the counts away, as they are of another rule
   await form.getByRole('button', { name: 'Add condition' }).click();
   const condition = form.getByRole('group', { name: /^Condition 1/ });
@@ -236,7 +235,6 @@ test('counts what a rule would do and says why a chosen record does not match', 
   await expect(
     form.getByRole('list', { name: 'Conditions that fail' }).getByText(/GTIN.*No such code/)
   ).toBeVisible();
-  await page.screenshot({ path: '/var/folders/gj/xyhfr79d0ks3s16052yv99mc0000gn/T//b.png', fullPage: true });
 });
 
 test('stops counting when asked to, and when the rule is changed', async ({ page }) => {
