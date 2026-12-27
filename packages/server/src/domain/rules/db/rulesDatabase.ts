@@ -6,6 +6,7 @@ import {
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import type {
   OldRuleCondition,
+  RuleCheck,
   RuleDraft,
   RuleFilter,
   RuleOutput,
@@ -19,6 +20,8 @@ export type RuleDefinition = RuleActions & {
   record_filter: RuleFilter;
   /** Whether its values are written or proposed for review */
   output: RuleOutput;
+  /** Set for a rule that checks values, which has no actions */
+  check?: RuleCheck;
 };
 
 /** As it was stored before rules could propose. */

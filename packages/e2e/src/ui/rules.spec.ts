@@ -730,3 +730,110 @@ test('saves an unfinished draft, activates it, and shows the records it had erro
     await deleteRules(page, code);
   }
 });
+
+test('checks values for a channel, and is content once the value is there', async ({ page }) => {
+  const stamp = Date.now();
+  const code = `e2e_check_${stamp}`;
+  const title = `E2E Check ${stamp}`;
+  const message = 'Say which brand it is';
+  const readIn = async <T>(path: string) =>
+    (await (await page.request.get(`${base}/${path}`)).json()) as T;
+  const idOf = async (path: string, wanted: string) =>
+    (await readIn<{ id: string; code: string }[]>(path)).find(item => item.code === wanted)!.id;
+  const channel = `e2e_check_${stamp}`;
+  const made = await page.request.post(`${base}/channels`, {
+    data: { code: channel, label: 'Checked shop', locale_codes: [] }
+  });
+  expect(made.ok()).toBe(true);
+  try {
+    const at = { locale: '*', channel: '*' };
+    const created = await page.request.post(`${base}/entities`, {
+      data: {
+        entity_type_id: await idOf('entity-types', 'product'),
+        values: [
+          { attribute_id: await idOf('attributes', 'name'), ...at, locale: 'en', value: title },
+          // One that no other test uses
+          { attribute_id: await idOf('attributes', 'vat_rate'), ...at, value: 95 }
+        ]
+      }
+    });
+    expect(created.ok()).toBe(true);
+
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByRole('radio', { name: 'Check values' }).check();
+    await form.getByLabel('Name', { exact: true }).fill('Has a brand');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    const channels = form.getByRole('group', { name: 'Channels' });
+    await channels.getByRole('button', { name: 'Clear' }).click();
+    await channels.getByRole('checkbox', { name: 'Checked shop' }).check();
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+
+    const when = form.getByRole('region', { name: 'When' });
+    await when.getByRole('button', { name: 'Add condition' }).click();
+    const about = when.getByRole('group', { name: /^Condition 1/ });
+    await choose(about, 'Field', 'VAT rate (%)');
+    await choose(about, 'Test', 'Equals');
+    await about.getByLabel('Value to match').fill('95');
+    const mustHold = form.getByRole('region', { name: 'Must hold' });
+    await mustHold.getByRole('button', { name: 'Add condition' }).click();
+    const required = mustHold.getByRole('group', { name: /^Condition 1/ });
+    await choose(required, 'Field', 'Brand');
+    await choose(required, 'Test', 'Is not empty');
+    await form.getByRole('radio', { name: 'Block', exact: true }).check();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    await form.getByLabel('Message').fill(message);
+
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    const totals = form.getByRole('region', { name: 'All records' });
+    await expect(totals.getByText(/records of the type are counted/)).toBeVisible({
+      timeout: 30_000
+    });
+    await expect(totals).toContainText(/Records that match\s*1/);
+    await expect(totals).toContainText(/Records that fail\s*1/);
+    await expect(totals).toContainText(/Of those, already live\s*0/);
+    const failing = form.getByRole('region', { name: 'Preview' }).getByRole('table');
+    await expect(failing).toContainText(title);
+    await expect(failing.getByRole('row', { name: /Checked shop.*Brand.*No/ })).toBeVisible();
+
+    await form.getByRole('button', { name: 'Activate' }).click();
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Check · Block');
+
+    const { id } = (await created.json()) as { id: string };
+    const product = await idOf('entity-types', 'product');
+    await page.goto(`/default/catalog/${product}/${id}?tab=readiness`);
+    const shop = page
+      .getByRole('navigation', { name: 'Channels' })
+      .getByRole('button', { name: /Checked shop/ });
+    await shop.click();
+    const issue = page.getByRole('listitem').filter({ hasText: message });
+    await expect(issue).toContainText('From the rule Has a brand.');
+    await expect(issue.getByRole('link', { name: 'Open rule' })).toHaveAttribute(
+      'href',
+      new RegExp(`/rules/${code}/edit$`)
+    );
+    await issue.getByRole('link', { name: 'Edit value' }).click();
+    // Also among what needs attention on the record itself
+    await expect(page.getByRole('region', { name: 'Needs attention' })).toContainText(message);
+    await page.getByLabel('Brand', { exact: true }).fill('Nordkap');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText(message)).toHaveCount(0);
+    await page
+      .getByRole('navigation', { name: 'Record sections' })
+      .getByRole('link', { name: /^Readiness/ })
+      .click();
+    await shop.click();
+    await expect(shop).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByText(message)).toHaveCount(0);
+
+    // What it is stays as it was once activated
+    await page.goto(`/default/rules/${code}/edit`);
+    await expect(form.getByLabel('Message')).toHaveValue(message);
+    await expect(form.getByRole('radio', { name: 'Write values' })).toHaveCount(0);
+  } finally {
+    await deleteRules(page, code);
+    await page.request.delete(`${base}/channels/${channel}`);
+  }
+});

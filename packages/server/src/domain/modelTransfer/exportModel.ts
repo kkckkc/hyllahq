@@ -121,6 +121,8 @@ export const exportModel = async (
     return { entity_type: typeCode(family?.entity_type_id ?? ''), code: family?.code ?? id };
   };
 
+  const ruleCodes = { attribute: attributeCode, family: (id: string) => familyRef(id).code };
+
   const scopeOf = ({ scope_kind, scope_id }: ScopeDb): ModelItem<'attributes'>['scope'] => {
     if (scope_kind === 'global') return { kind: 'global' };
     if (scope_kind === 'entity_type') return { kind: 'entity_type', code: typeCode(scope_id!) };
@@ -385,7 +387,7 @@ export const exportModel = async (
         name,
         status,
         entity_type_id,
-        definition: { record_filter, actions, ...scopes }
+        definition: { record_filter, check, actions, ...scopes }
       }) =>
         status === 'draft'
           ? []
@@ -396,9 +398,9 @@ export const exportModel = async (
                 name,
                 enabled: status === 'active',
                 status,
-                record_filter: filterToCodes(record_filter, {
-                  attribute: attributeCode,
-                  family: id => familyRef(id).code
+                record_filter: filterToCodes(record_filter, ruleCodes),
+                ...(check && {
+                  check: { ...check, requirement: filterToCodes(check.requirement, ruleCodes) }
                 }),
                 ...scopes,
                 actions: actions.map(({ attribute_id, ...action }) => ({

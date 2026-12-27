@@ -8,7 +8,9 @@ export const familiesAskedFor = async (
   rules: readonly Pick<RuleDb, 'definition'>[]
 ): Promise<ReadonlySet<string>> => {
   const asked = rules.some(({ definition }) =>
-    definition.record_filter.conditions.some(({ field }) => field === 'family')
+    [definition.record_filter, definition.check?.requirement].some(filter =>
+      filter?.conditions.some(({ field }) => field === 'family')
+    )
   );
   return new Set(asked ? (await db.entities.listFamilies(workspaceId)).map(({ id }) => id) : []);
 };

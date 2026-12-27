@@ -22,6 +22,7 @@ import { assetPreviewQuery } from '../assets/channelAssetQueries';
 import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries';
 import { format, t } from '../i18n/i18n';
 import { useCan } from '../auth/workspaceAccess';
+import { rulesQuery } from '../rules/ruleQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AmazonStatus } from './AmazonStatus';
 import { MerchantStatus } from './MerchantStatus';
@@ -221,6 +222,10 @@ const Issues = ({
   const dismiss = useDismissRejection(workspace, entityId);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const roles = useQuery(assetRolesQuery(workspace));
+  const rules = useQuery({
+    ...rulesQuery(workspace),
+    enabled: isAdmin && readiness.issues.some(({ code }) => code === 'check')
+  });
   const roleLabel = (code: string | null) =>
     roles.data?.find(role => role.code === code)?.label ?? code ?? '';
   const blocking = readiness.issues.filter(issue => issue.severity === 'blocking');
@@ -258,6 +263,8 @@ const Issues = ({
         return t('readiness.invalid', { attribute });
       case 'rule_warning':
         return t('readiness.ruleWarning', { attribute });
+      case 'check':
+        return issue.message ?? issue.rule_name ?? '';
       case 'asset_rule':
         return t('readiness.assetRule');
       case 'alt_text': {
@@ -284,6 +291,7 @@ const Issues = ({
   const issueDetail = (issue: ReadinessIssue) => {
     if (issue.code === 'required') return t('readiness.requiredDetail');
     if (issue.code === 'category') return t('readiness.categoryDetail');
+    if (issue.code === 'check') return t('readiness.checkDetail', { rule: issue.rule_name ?? '' });
     if (issue.code === 'archived_component') return t('readiness.archivedComponentDetail');
     if (issue.code === 'fallback') {
       return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
@@ -333,7 +341,7 @@ const Issues = ({
           ? t('readiness.sourceAssets')
           : issue.code === 'archived_component'
             ? t('readiness.sourceBundle')
-            : issue.code === 'invalid' || issue.code === 'rule_warning'
+            : issue.code === 'invalid' || issue.code === 'rule_warning' || issue.code === 'check'
               ? t('readiness.sourceRule')
               : t('readiness.sourceRequirement');
 
@@ -386,6 +394,19 @@ const Issues = ({
             {t('readiness.openChannel')}
           </Link>
         ) : null;
+      case 'rule': {
+        const rule = rules.data?.find(({ id }) => id === fix.ruleId);
+        return rule ? (
+          <Link
+            key="rule"
+            to="/$workspace/rules/$code/edit"
+            params={{ workspace, code: rule.code }}
+            className={styles.action}
+          >
+            {t('readiness.openRule')}
+          </Link>
+        ) : null;
+      }
       case 'dismiss':
         return canEdit ? (
           <Button
@@ -422,6 +443,7 @@ const Issues = ({
                 issue.asset_kind,
                 issue.asset_expires,
                 issue.component_id,
+                issue.rule_id,
                 issue.rejection?.id
               ])}
               className={styles.issue}

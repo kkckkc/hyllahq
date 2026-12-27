@@ -171,6 +171,8 @@ const issueReason = ({ reason }: PublicationIssue) => {
           return issue.message ?? t('readiness.invalid', { attribute });
         case 'rule_warning':
           return issue.message ?? t('readiness.ruleWarning', { attribute });
+        case 'check':
+          return issue.message ?? issue.rule_name ?? '';
         case 'asset_rule':
           return issue.message ?? t('readiness.assetRule');
         case 'alt_text':

@@ -3,7 +3,8 @@ import type { Translation } from '../translation';
 
 export const rules: Translation<typeof en.rules> = {
   title: 'Regler',
-  subtitle: 'Sätt standardvärden, och kopiera och härled värden när poster ändras.',
+  subtitle:
+    'Sätt standardvärden, och kopiera och härled värden när poster ändras, och kontrollera att de stämmer.',
   newRule: 'Ny regel',
   new: 'Ny',
   kind: 'Åtgärd',
@@ -194,5 +195,50 @@ export const rules: Translation<typeof en.rules> = {
     'Värdena som regeln har skrivit tas bort från alla poster i bakgrunden. Regeln förblir pausad.',
   deleteDraft: 'Utkastet har inte skrivit något, så inga poster ändras.',
   draftUnreadable:
-    'En längd i regeln är inte ett heltal. Rätta eller töm den för att spara utkastet.'
+    'En längd i regeln är inte ett heltal. Rätta eller töm den för att spara utkastet.',
+  rowDoes: 'Gör',
+  doesWrite: 'Skriver värden',
+  doesCheck: 'Kontrollerar värden',
+  doesWriteHint: 'Sätter, kopierar eller räknar ut värden på posterna.',
+  doesCheckHint:
+    'Säger till när en post inte uppfyller det du kräver, och kan hålla tillbaka den från kanaler. Den ändrar aldrig ett värde.',
+  doesFixed: 'Det går inte att ändra när regeln har aktiverats.',
+  checkedInBackground: 'Beredskapen räknas om i bakgrunden när du sparar.',
+  checkPausedHint:
+    'Kontrollen är pausad: inga poster flaggas eller hålls tillbaka förrän den återupptas.',
+  checkPauseHint: 'Kontrollen stannar, och inga poster flaggas eller hålls tillbaka av den.',
+  deleteCheckWarning:
+    'Inga poster flaggas eller hålls längre tillbaka av kontrollen. Inga värden ändras.',
+  checkWithoutLocales: 'Inget som kontrollen läser varierar per språk, så inga språk väljs.',
+  checkForHint:
+    'Poster bedöms efter värdena som de här kanalerna får, med ärvda värden och reservspråk, och bara där en kanal får posten.',
+  rowMustHold: 'Måste gälla',
+  theyMeet: 'De måste uppfylla',
+  requirementNone: 'Lägg till minst ett villkor som posterna måste uppfylla.',
+  checkJudged:
+    'Ett tomt värde är inte lika med eller inom något, så det uppfyller inte ett sådant villkor.',
+  rowOtherwise: 'Annars',
+  severityWarning: 'Varna',
+  severityBlocking: 'Blockera',
+  severityWarningHint: 'Meddelandet visas på posten och under dess beredskap. Posten skickas ändå.',
+  severityBlockingHint:
+    'Posten är inte redo för kanalerna: den hålls utanför releaser och avvisas i leveranser. En som redan är publicerad kan försvinna från en kanal som får alla sina produkter varje gång. Uppdateringar av bara pris och lager skickas ändå.',
+  checkMessage: 'Meddelande',
+  checkMessageHint:
+    'Säg vad som är fel och vad man ska göra åt det, för dem som arbetar med posten.',
+  assetRulesElsewhere:
+    'Regler för bilder, video och dokument sätts på varje kanal, under dess resurser.',
+  assetRulesShow: 'Öppna kanaler',
+  kindCheck: 'Kontroll · {{severity}}',
+  mustHoldSummary: 'Måste gälla:',
+  checkPreviewHint:
+    'Visar några poster som inte klarar kontrollen som den är, utan att spara något, och räknar sedan alla. Arkiverade poster tas inte med.',
+  checkNoFailures: 'Ingen av de provade posterna underkänns av kontrollen.',
+  checkFailsIn: 'Underkänd för',
+  checkUnmet: 'Gäller inte',
+  checkLive: 'Redan publicerad',
+  totalsFailing: 'Poster som underkänns',
+  totalsFailingLive: 'Av dem, redan publicerade',
+  recordPasses: 'Posten klarar kontrollen.',
+  recordNotSent: '{{name}} skickas inte till kontrollens kanaler.'
 };

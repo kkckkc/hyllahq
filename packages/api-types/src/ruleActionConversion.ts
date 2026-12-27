@@ -1,4 +1,5 @@
 import { sorted } from './recordFilterConversion';
+import { unscoped } from './valuesContract';
 import type { OldRuleAction, OldRuleTarget, RuleAction, RuleMode } from './rulesContract';
 
 /** What a rule does, where and how it gives way. */
@@ -55,6 +56,17 @@ export const toOldRuleActions = ({
   };
 };
 
+/** What a check does to values: nothing. Its locales and channels say where it is judged. */
+export const noActions = ({
+  locales,
+  channels
+}: Pick<RuleActions, 'locales' | 'channels'>): RuleActions => ({
+  locales,
+  channels,
+  mode: 'fill_empty',
+  actions: []
+});
+
 type InEitherForm = {
   [K in keyof RuleActions]?: RuleActions[K] | undefined;
 } & {
@@ -68,8 +80,32 @@ const newFormOf = ({ locales, channels, mode, actions }: InEitherForm): RuleActi
 const oldFormOf = ({ target, action }: InEitherForm): OldRuleActions | null =>
   target && action ? { target, action } : null;
 
+type WithCheck = { check?: unknown };
+
+const isCheck = ({ check }: WithCheck) => check !== undefined && check !== null;
+
+/** For `refine`: that a check says where it is judged and for which channels, and does nothing. */
+export const checksOrActs = (
+  rule: WithCheck & {
+    locales?: string[] | undefined;
+    channels?: string[] | undefined;
+    actions?: unknown[] | undefined;
+    target?: unknown;
+    action?: unknown;
+  }
+) =>
+  !isCheck(rule) ||
+  (rule.locales !== undefined &&
+    rule.channels !== undefined &&
+    !rule.channels.includes(unscoped) &&
+    (rule.actions?.length ?? 0) === 0 &&
+    rule.target === undefined &&
+    rule.action === undefined);
+
 /** For `refine`: that a rule has all of one form, and nothing of one it only has a part of. */
-export const hasWholeActions = (rule: { [K in keyof InEitherForm]?: unknown }) => {
+export const hasWholeActions = (rule: WithCheck & { [K in keyof InEitherForm]?: unknown }) => {
+  if (isCheck(rule)) return true;
+  if (Array.isArray(rule.actions) && rule.actions.length === 0) return false;
   const given = (part: unknown) => part !== undefined;
   const newForm = [rule.locales, rule.channels, rule.mode, rule.actions];
   return newForm.some(given) ? newForm.every(given) : given(rule.target) && given(rule.action);

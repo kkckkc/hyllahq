@@ -110,5 +110,7 @@ export const readiness = {
   merchantAccepted: 'Accepted',
   merchantIssues: 'Has problems',
   merchantDeleted: 'Deleted',
-  merchantOfferId: 'Id {{id}}'
+  merchantOfferId: 'Id {{id}}',
+  checkDetail: 'From the rule {{rule}}.',
+  openRule: 'Open rule'
 };

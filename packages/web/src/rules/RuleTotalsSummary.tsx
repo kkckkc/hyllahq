@@ -12,8 +12,9 @@ export const RuleTotalsSummary = ({
   status,
   sum,
   error,
+  isCheck,
   onCancel
-}: TotalsState & { onCancel: () => void }) => {
+}: TotalsState & { isCheck: boolean; onCancel: () => void }) => {
   const ruleNames = useRuleNames();
   if (status === 'idle') return null;
   const number = (value: number) => format().number(value);
@@ -49,14 +50,19 @@ export const RuleTotalsSummary = ({
       {sum && (
         <>
           <dl className={styles.counts}>
-            {(
-              [
-                [t('rules.totalsMatched'), sum.matched],
-                [t('rules.totalsSet'), sum.set],
-                [t('rules.totalsRemoved'), sum.removed],
-                [t('rules.totalsErrors'), sum.errors],
-                [t('rules.totalsSkipped'), sum.skipped.reduce((all, { count }) => all + count, 0)]
-              ] as const
+            {(isCheck
+              ? ([
+                  [t('rules.totalsMatched'), sum.matched],
+                  [t('rules.totalsFailing'), sum.failing],
+                  [t('rules.totalsFailingLive'), sum.failing_live]
+                ] as const)
+              : ([
+                  [t('rules.totalsMatched'), sum.matched],
+                  [t('rules.totalsSet'), sum.set],
+                  [t('rules.totalsRemoved'), sum.removed],
+                  [t('rules.totalsErrors'), sum.errors],
+                  [t('rules.totalsSkipped'), sum.skipped.reduce((all, { count }) => all + count, 0)]
+                ] as const)
             ).map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>

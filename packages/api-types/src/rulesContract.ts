@@ -14,7 +14,7 @@ import {
   ruleFormsAgree
 } from './ruleFilterConversion';
 import { MAX_FILTER_VALUES } from './recordBasics';
-import { hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
+import { checksOrActs, hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
 import { templateLimitSchema } from './templateLimit';
 import { provenanceSchema, scopeSchema } from './valuesContract';
 
@@ -160,16 +160,20 @@ const ruleActionOutputSchema = actionKinds(
 const actionsSchema = <Action extends z.ZodType>(action: Action) =>
   z
     .array(action)
-    .min(1)
     .max(MAX_RULE_ACTIONS)
     .describe(
-      'What the rule writes, one attribute each. An action can read what those before it write, ' +
+      'What the rule writes, one attribute each: at least one, but none for a check. An action can read what those before it write, ' +
         'and not what those after it do'
     );
 
 /** The one target of a rule from before it could have several actions. */
 const oldTargetSchema = z.object({ attribute_id: z.string(), ...scopesSchema });
 const oldActionSchema = actionKinds({}, { mode: modeSchema });
+
+export const ruleSeverities = ['warning', 'blocking'] as const;
+export type RuleSeverity = (typeof ruleSeverities)[number];
+
+export const MAX_CHECK_MESSAGE = 500;
 
 /** Types a condition can only test for being empty: their values are no single thing to compare */
 export const NON_EQUALS_TYPES: readonly string[] = ['price', 'rich_text', 'table'];
@@ -218,6 +222,39 @@ export const ruleFilterInputSchema = recordFilterInputSchema
   })
   // Anything else has been refused
   .transform(filter => filter as RuleFilter);
+
+const severitySchema = z
+  .enum(ruleSeverities)
+  .describe(
+    'What a record that fails gets in the channels of the rule. warning: it is only flagged; ' +
+      'blocking: it is not ready, and is kept out of releases and rejected by deliveries, except ' +
+      'for the price and stock updates of the fast path'
+  );
+
+const CHECK =
+  'Makes the rule a check, which writes nothing and has no actions: records that meet ' +
+  '`record_filter` must also meet `requirement`. It is about the records its `channels` are sent, ' +
+  'and reads the values as they are sent them, with those of fallback locales. Its `locales` are ' +
+  "where it is judged, or ['*'] when nothing it reads has locales. A rule that has been activated " +
+  'does not change between a check and one that writes';
+
+const checkMessage = z.string().trim().min(1).max(MAX_CHECK_MESSAGE);
+
+export const ruleCheckSchema = z.object({
+  requirement: ruleFilterSchema.describe(
+    'What must hold; an empty value is not equal to or within anything'
+  ),
+  severity: severitySchema,
+  message: checkMessage.describe('What is said about a record that fails')
+});
+
+export type RuleCheck = z.infer<typeof ruleCheckSchema>;
+
+export const ruleCheckInputSchema = ruleCheckSchema.extend({
+  requirement: ruleFilterInputSchema.refine(({ conditions }) => conditions.length > 0, {
+    message: 'Give at least one condition that must hold'
+  })
+});
 
 /** A condition in the form from before rules had a filter. */
 const ruleConditionSchema = z.discriminatedUnion('operator', [
@@ -288,6 +325,7 @@ export const ruleInputSchema = z
     channels: scopesSchema.channels.optional(),
     mode: modeSchema.optional(),
     actions: actionsSchema(ruleActionSchema).optional(),
+    check: ruleCheckInputSchema.nullable().optional().describe(CHECK),
     output: outputSchema
       .optional()
       .describe('As on a rule. Left out, a new rule writes and one that exists stays as it is'),
@@ -302,6 +340,9 @@ export const ruleInputSchema = z
   })
   .refine(ruleFormsAgree, {
     message: 'record_filter and the deprecated family_ids and conditions ask different things'
+  })
+  .refine(checksOrActs, {
+    message: 'A check needs locales and the channels it is for, and has no actions'
   })
   .refine(hasWholeActions, { message: 'Give locales, channels, mode and actions' })
   .refine(ruleActionsAgree, {
@@ -342,18 +383,29 @@ const ruleDraftConditionSchema = z.object({
 
 const draftScopes = z.array(scopeSchema).max(100);
 
+const ruleDraftFilterSchema = z.object({
+  match: z.enum(['all', 'any']),
+  conditions: z.array(ruleDraftConditionSchema).max(MAX_FILTER_CONDITIONS)
+});
+
 /** A rule that is still being written: as a rule, but anything in it can be missing. */
 export const ruleDraftSchema = z.object({
   name: ruleName,
-  record_filter: z.object({
-    match: z.enum(['all', 'any']),
-    conditions: z.array(ruleDraftConditionSchema).max(MAX_FILTER_CONDITIONS)
-  }),
+  record_filter: ruleDraftFilterSchema,
   locales: draftScopes,
   channels: draftScopes,
   mode: modeSchema,
   output: outputSchema,
-  actions: z.array(ruleDraftActionSchema).max(MAX_RULE_ACTIONS)
+  actions: z.array(ruleDraftActionSchema).max(MAX_RULE_ACTIONS),
+  check: z
+    .object({
+      requirement: ruleDraftFilterSchema,
+      severity: severitySchema,
+      message: z.string().max(MAX_CHECK_MESSAGE)
+    })
+    .nullable()
+    .optional()
+    .describe('For a draft of a check')
 });
 
 export type RuleDraft = z.infer<typeof ruleDraftSchema>;
@@ -388,7 +440,10 @@ export const ruleSchema = z.object({
   output: outputSchema,
   actions: z
     .array(ruleActionOutputSchema)
-    .describe('As in the input, with what is wrong with each; a draft can have none'),
+    .describe('As in the input, with what is wrong with each; a check has none, and a draft can'),
+  check: ruleCheckSchema
+    .nullable()
+    .describe(`${CHECK}. Null for one that writes, and for a draft of a check that is unfinished`),
   ...oldForm,
   problem: z
     .string()
@@ -497,7 +552,17 @@ export const rulePreviewSchema = z.object({
         .describe('The conditions that keep the rule from the record, where they do'),
       skipped: z
         .array(rulePreviewSkipSchema)
-        .describe('The values the rule leaves as they are although the conditions are met')
+        .describe('The values the rule leaves as they are although the conditions are met'),
+      failures: z
+        .array(
+          placeSchema.extend({
+            conditions: z
+              .array(z.number().int())
+              .describe('The conditions of the requirement that do not hold, by place from 0'),
+            live: z.boolean().describe('Whether a delivery target of the channel holds the record')
+          })
+        )
+        .describe('For a check: where the record fails')
     })
   )
 });
@@ -516,6 +581,11 @@ export const ruleTotalsSchema = z.object({
   set: z.number().int().describe('Values that would be set or changed'),
   removed: z.number().int().describe('Values that would be gone'),
   errors: z.number().int().describe('Values the rule could not work out'),
+  failing: z.number().int().describe('For a check: records that fail in at least one place'),
+  failing_live: z
+    .number()
+    .int()
+    .describe('For a check: those that a delivery target holds of a channel they fail for'),
   skipped: z.array(
     z.object({
       reason: skipReasonSchema,
@@ -626,7 +696,7 @@ export const rulesContract = {
             .max(20)
             .optional()
             .describe(
-              `The records to try; by default the first ${RULE_PREVIEW_SAMPLE} the rule applies to`
+              `The records to try; by default the first ${RULE_PREVIEW_SAMPLE} the rule applies to, or that fail a check`
             )
         })
       )

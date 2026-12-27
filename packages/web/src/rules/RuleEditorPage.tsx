@@ -3,7 +3,6 @@ import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { type Rule, RULE_CODE_MAX, type RuleMode } from '@hyllahq/api-types/rulesContract';
-import { MAX_FILTER_CONDITIONS } from '@hyllahq/api-types/recordFilter';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
@@ -15,17 +14,6 @@ import { type FormEvent, useState } from 'react';
 import editorStyles from '../attributes/AttributeEditorPage.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
-import { ConditionEditor } from '../criteria/ConditionEditor';
-import {
-  type ConditionRow,
-  replaceRow,
-  rowAbout,
-  testsFor,
-  withEmptyRow,
-  withoutRow,
-  withTest
-} from '../criteria/conditionRows';
-import { fieldLabel } from '../criteria/ConditionControls';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { relativeTime } from '../catalog/relativeTime';
 import { t } from '../i18n/i18n';
@@ -38,17 +26,19 @@ import { Choice, identified } from './Choice';
 import {
   draftOf,
   newDraft,
+  readByCheck,
   type RuleDraft,
   ruleOf,
-  testsOf,
   unfinishedOf,
-  withAttribute,
   writtenBy
 } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { type ActionProblem, RulePreview } from './RulePreview';
 import { ruleActivityQuery, rulesKey, rulesQuery } from './ruleQueries';
 import { RuleActions } from './RuleActions';
+import { RuleConditions } from './RuleConditions';
+import { isCheck } from './ruleLabels';
+import { RuleOutcome } from './RuleOutcome';
 import { precedenceNotes } from './rulePrecedence';
 import { RuleLastRun } from './RuleLastRun';
 import { RulePrecedenceNotes } from './RulePrecedenceNotes';
@@ -138,7 +128,7 @@ const RuleFacts = ({ rule }: { rule: Rule }) => {
           ? t('rules.changedBy', { name: rule.updated_by.name, when })
           : t('rules.changed', { when })}
       </span>
-      {held && rule.status !== 'draft' && (
+      {held && rule.status !== 'draft' && !isCheck(rule) && (
         <span>{t('rules.valuesHeld', { count: held.values })}</span>
       )}
       {held?.last_run && (
@@ -198,33 +188,15 @@ const Editor = ({
   const placed = !adminOnly && draft.entityTypeId !== '' && code !== '';
   const complete = !adminOnly && input !== null && draft.entityTypeId !== '' && code !== '';
 
-  const usable = attributes.filter(attribute => !attribute.archived);
-  const conditionFields = [
-    {
-      label: t('conditions.groupProduct'),
-      choices:
-        (families.data?.length ?? 0) > 1
-          ? [{ field: 'family' as const, label: fieldLabel('family') }]
-          : []
-    },
-    {
-      label: t('conditions.groupAttributes'),
-      choices: usable.map(({ id, label }) => ({
-        field: 'attribute' as const,
-        attributeId: id,
-        label
-      }))
-    }
-  ];
-  const changeCondition = (key: number, next: (row: ConditionRow) => ConditionRow) => {
-    const row = draft.conditions.find(one => one.key === key);
-    if (row) change({ conditions: replaceRow(draft.conditions, next(row)) });
-  };
   const written = writtenBy(draft.actions, attributes);
   // One that has nothing chosen yet can still get an attribute that varies
   const open = written.length < draft.actions.length;
-  const byLocale = open || written.some(({ localizable }) => localizable);
-  const byChannel = open || written.some(({ scopable }) => scopable);
+  const { checks } = draft;
+  // A check is for channels, and is judged once for all languages unless something it reads varies
+  const byLocale = checks
+    ? readByCheck(draft, attributes).some(({ localizable }) => localizable)
+    : open || written.some(({ localizable }) => localizable);
+  const byChannel = checks || open || written.some(({ scopable }) => scopable);
   const asked = draft.conditions.map(({ attributeId }) => attributeId);
   const { fixed } = conditionReads(asked, undefined, attributes);
   const localeItems = scopeItems(locales, draft.locales);
@@ -295,7 +267,13 @@ const Editor = ({
         </div>
         <h1 className={editorStyles.title}>{rule ? rule.name : t('rules.newRule')}</h1>
         <p className={editorStyles.subtitle}>
-          {isPaused ? t('rules.pausedHint') : t('rules.updatedInBackground')}
+          {checks
+            ? isPaused
+              ? t('rules.checkPausedHint')
+              : t('rules.checkedInBackground')
+            : isPaused
+              ? t('rules.pausedHint')
+              : t('rules.updatedInBackground')}
         </p>
         {rule && <RuleFacts rule={rule} />}
       </header>
@@ -323,14 +301,39 @@ const Editor = ({
             />
           </div>
 
+          {(isDraft || checks) && (
+            <section aria-label={t('rules.rowDoes')} className={styles.section}>
+              <h2 className={styles.heading}>{t('rules.rowDoes')}</h2>
+              <div className={styles.content}>
+                {isDraft && (
+                  <Segments
+                    label={t('rules.rowDoes')}
+                    options={[
+                      { value: 'write', label: t('rules.doesWrite') },
+                      { value: 'check', label: t('rules.doesCheck') }
+                    ]}
+                    value={checks ? 'check' : 'write'}
+                    onChange={does => change({ checks: does === 'check' })}
+                  />
+                )}
+                <p className={styles.note}>
+                  {checks ? t('rules.doesCheckHint') : t('rules.doesWriteHint')}{' '}
+                  {isDraft && t('rules.doesFixed')}
+                </p>
+              </div>
+            </section>
+          )}
+
           <section aria-label={t('rules.rowFor')} className={styles.section}>
             <h2 className={styles.heading}>{t('rules.rowFor')}</h2>
             <div className={styles.content}>
               {!byLocale ? (
                 <p className={styles.note}>
-                  {written.length === 1
-                    ? t('rules.targetWithoutLocales', { name: labels(written) })
-                    : t('rules.targetsWithoutLocales')}
+                  {checks
+                    ? t('rules.checkWithoutLocales')
+                    : written.length === 1
+                      ? t('rules.targetWithoutLocales', { name: labels(written) })
+                      : t('rules.targetsWithoutLocales')}
                 </p>
               ) : (
                 localeItems.length > 0 && (
@@ -358,149 +361,168 @@ const Editor = ({
                   />
                 )
               )}
-              {(byLocale || byChannel) && <p className={styles.note}>{t('rules.forHint')}</p>}
+              {(byLocale || byChannel) && (
+                <p className={styles.note}>
+                  {checks ? t('rules.checkForHint') : t('rules.forHint')}
+                </p>
+              )}
             </div>
           </section>
 
           <section aria-label={t('rules.rowWhen')} className={styles.section}>
             <h2 className={styles.heading}>{t('rules.rowWhen')}</h2>
             <div className={styles.content}>
-              <div className={styles.sentence}>
-                <span>{t('rules.recordsOfType')}</span>
-                <Choice
-                  inline
-                  label={t('rules.entityType')}
-                  items={identified(entityTypes)}
-                  value={draft.entityTypeId}
-                  disabled={rule !== null}
-                  onChange={entityTypeId =>
-                    change({
-                      entityTypeId,
-                      // Another type has other families
-                      conditions: draft.conditions.filter(({ field }) => field !== 'family')
-                    })
-                  }
-                />
-                <span>{t('rules.thatMatch')}</span>
-                <Segments
-                  label={t('conditions.match')}
-                  options={[
-                    { value: 'all', label: t('conditions.matchAll') },
-                    { value: 'any', label: t('conditions.matchAny') }
-                  ]}
-                  value={draft.match}
-                  onChange={match => change({ match })}
-                />
-                <span>{t('conditions.matchOf')}</span>
-              </div>
-              <ConditionEditor
-                inline
-                rows={draft.conditions}
-                noneText={t('rules.conditionsNone')}
-                maxRows={MAX_FILTER_CONDITIONS}
-                attributes={attributes}
-                // The values to choose from are those of the entity type
-                groupsOf={() => (draft.entityTypeId === '' ? [] : conditionFields)}
-                testsOf={(row, attribute) => (attribute ? testsOf(attribute) : testsFor(row.field))}
-                contextOf={() => ({
-                  entityTypeId: draft.entityTypeId,
-                  families: families.data ?? [],
-                  facetFilter: {},
-                  countValues: false,
-                  placed: false
-                })}
-                onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
-                onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}
-                onField={(key, { field, attributeId }) => {
-                  const attribute = attributes.find(({ id }) => id === attributeId);
-                  changeCondition(key, row =>
-                    attribute ? withAttribute(row, attribute) : rowAbout(key, field)
-                  );
-                }}
-                onTest={(key, test) => changeCondition(key, row => withTest(row, test))}
-                onAsked={(key, asked) =>
-                  changeCondition(key, row => ({ ...row, asked: { ...row.asked, ...asked } }))
+              <RuleConditions
+                lead={
+                  <>
+                    <span>{t('rules.recordsOfType')}</span>
+                    <Choice
+                      inline
+                      label={t('rules.entityType')}
+                      items={identified(entityTypes)}
+                      value={draft.entityTypeId}
+                      disabled={rule !== null}
+                      onChange={entityTypeId => {
+                        // Another type has other families
+                        const kept = (rows: RuleDraft['conditions']) =>
+                          rows.filter(({ field }) => field !== 'family');
+                        change({
+                          entityTypeId,
+                          conditions: kept(draft.conditions),
+                          requirement: {
+                            ...draft.requirement,
+                            conditions: kept(draft.requirement.conditions)
+                          }
+                        });
+                      }}
+                    />
+                    <span>{t('rules.thatMatch')}</span>
+                  </>
                 }
-                onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
+                filter={draft}
+                noneText={t('rules.conditionsNone')}
+                entityTypeId={draft.entityTypeId}
+                families={families.data ?? []}
+                attributes={attributes}
+                onChange={change}
               />
-              {fixed.length > 0 && (byLocale || byChannel) && (
+              {!checks && fixed.length > 0 && (byLocale || byChannel) && (
                 <p className={styles.note}>
                   {t('rules.conditionsFixed', { names: labels(fixed) })}
                 </p>
               )}
-              <p className={styles.note}>
-                {t('rules.conditionsJudged')}{' '}
-                {t(draft.output === 'propose' ? 'rules.unmatchedProposes' : 'rules.unmatchedLoses')}
-              </p>
-            </div>
-          </section>
-
-          <section aria-label={t('rules.rowThen')} className={styles.section}>
-            <h2 className={styles.heading}>{t('rules.rowThen')}</h2>
-            <div className={styles.content}>
-              <RuleActions
-                actions={draft.actions}
-                attributes={attributes}
-                locales={locales}
-                channels={channels}
-                asked={asked}
-                problemOf={index =>
-                  refused?.input === inputKey
-                    ? refused.problems.find(({ action }) => action === index)?.message
-                    : undefined
-                }
-                onChange={actions => change({ actions })}
-              />
-            </div>
-          </section>
-
-          <section aria-label={t('rules.rowOverwrite')} className={styles.section}>
-            <h2 className={styles.heading}>{t('rules.rowOverwrite')}</h2>
-            <div className={styles.content}>
-              {!onlyDefaults && (
-                <>
-                  <Segments
-                    label={t('rules.rowOverwrite')}
-                    options={modesFor(rule?.mode, isAdmin).map(mode => ({
-                      value: mode,
-                      label: modeLabel(mode)
-                    }))}
-                    value={draft.mode}
-                    onChange={mode => change({ mode })}
-                  />
-                  <p className={styles.note}>{modeHint(draft.mode)}</p>
-                </>
+              {!checks && (
+                <p className={styles.note}>
+                  {t('rules.conditionsJudged')}{' '}
+                  {t(
+                    draft.output === 'propose' ? 'rules.unmatchedProposes' : 'rules.unmatchedLoses'
+                  )}
+                </p>
               )}
-              {hasDefault && <p className={styles.note}>{t('rules.modeDefaultHint')}</p>}
-              <RulePrecedenceNotes notes={precedence} />
             </div>
           </section>
 
-          <section aria-label={t('rules.rowOutput')} className={styles.section}>
-            <h2 className={styles.heading}>{t('rules.rowOutput')}</h2>
-            <div className={styles.content}>
-              <Segments
-                label={t('rules.rowOutput')}
-                options={[
-                  { value: 'write', label: t('rules.outputWrite') },
-                  { value: 'propose', label: t('rules.outputPropose') }
-                ]}
-                value={draft.output}
-                onChange={output => change({ output })}
-              />
-              <p className={styles.note}>
-                {t(
-                  draft.output === 'propose' ? 'rules.outputProposeHint' : 'rules.outputWriteHint'
-                )}
-              </p>
-            </div>
-          </section>
+          {checks ? (
+            <>
+              <section aria-label={t('rules.rowMustHold')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowMustHold')}</h2>
+                <div className={styles.content}>
+                  <RuleConditions
+                    lead={<span>{t('rules.theyMeet')}</span>}
+                    filter={draft.requirement}
+                    noneText={t('rules.requirementNone')}
+                    entityTypeId={draft.entityTypeId}
+                    families={families.data ?? []}
+                    attributes={attributes}
+                    onChange={next => change({ requirement: { ...draft.requirement, ...next } })}
+                  />
+                  <p className={styles.note}>{t('rules.checkJudged')}</p>
+                </div>
+              </section>
+              <section aria-label={t('rules.rowOtherwise')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowOtherwise')}</h2>
+                <div className={styles.content}>
+                  <RuleOutcome
+                    severity={draft.severity}
+                    message={draft.message}
+                    onChange={change}
+                  />
+                </div>
+              </section>
+            </>
+          ) : (
+            <>
+              <section aria-label={t('rules.rowThen')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowThen')}</h2>
+                <div className={styles.content}>
+                  <RuleActions
+                    actions={draft.actions}
+                    attributes={attributes}
+                    locales={locales}
+                    channels={channels}
+                    asked={asked}
+                    problemOf={index =>
+                      refused?.input === inputKey
+                        ? refused.problems.find(({ action }) => action === index)?.message
+                        : undefined
+                    }
+                    onChange={actions => change({ actions })}
+                  />
+                </div>
+              </section>
+
+              <section aria-label={t('rules.rowOverwrite')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowOverwrite')}</h2>
+                <div className={styles.content}>
+                  {!onlyDefaults && (
+                    <>
+                      <Segments
+                        label={t('rules.rowOverwrite')}
+                        options={modesFor(rule?.mode, isAdmin).map(mode => ({
+                          value: mode,
+                          label: modeLabel(mode)
+                        }))}
+                        value={draft.mode}
+                        onChange={mode => change({ mode })}
+                      />
+                      <p className={styles.note}>{modeHint(draft.mode)}</p>
+                    </>
+                  )}
+                  {hasDefault && <p className={styles.note}>{t('rules.modeDefaultHint')}</p>}
+                  <RulePrecedenceNotes notes={precedence} />
+                </div>
+              </section>
+
+              <section aria-label={t('rules.rowOutput')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowOutput')}</h2>
+                <div className={styles.content}>
+                  <Segments
+                    label={t('rules.rowOutput')}
+                    options={[
+                      { value: 'write', label: t('rules.outputWrite') },
+                      { value: 'propose', label: t('rules.outputPropose') }
+                    ]}
+                    value={draft.output}
+                    onChange={output => change({ output })}
+                  />
+                  <p className={styles.note}>
+                    {t(
+                      draft.output === 'propose'
+                        ? 'rules.outputProposeHint'
+                        : 'rules.outputWriteHint'
+                    )}
+                  </p>
+                </div>
+              </section>
+            </>
+          )}
         </div>
 
         <div className={styles.preview}>
           <RulePreview
             key={inputKey}
             input={adminOnly ? null : input}
+            checks={checks}
             entityTypeId={draft.entityTypeId}
             ruleId={rule?.id}
             code={code}
@@ -548,7 +570,7 @@ const Editor = ({
             variant="outline"
             tone="neutral"
             disabled={adminOnly || setStatus.isPending || save.isPending}
-            title={t('rules.pauseHint')}
+            title={checks ? t('rules.checkPauseHint') : t('rules.pauseHint')}
             onClick={() => setStatus.mutate({ id: rule.id, status: 'paused' })}
           >
             {t('rules.pause')}

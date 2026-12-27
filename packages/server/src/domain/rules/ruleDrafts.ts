@@ -1,7 +1,8 @@
-import { withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
+import { noActions, withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
 import {
   type RuleAction,
   ruleActionSchema,
+  ruleCheckInputSchema,
   type RuleDraft,
   type RuleFilter,
   ruleFilterInputSchema
@@ -20,6 +21,11 @@ const finishedCondition = (
 ): RuleFilter['conditions'] =>
   ruleFilterInputSchema.safeParse({ match: 'all', conditions: [condition] }).data?.conditions ?? [];
 
+const finishedFilter = ({ match, conditions }: RuleDraft['record_filter']): RuleFilter => ({
+  match,
+  conditions: conditions.flatMap(finishedCondition)
+});
+
 /** What is finished in a draft, as a definition that everything that reads rules can read. */
 export const finishedPartOf = ({
   record_filter,
@@ -27,17 +33,30 @@ export const finishedPartOf = ({
   channels,
   mode,
   output,
-  actions
-}: RuleDraft): RuleDefinition => ({
-  record_filter: {
-    match: record_filter.match,
-    conditions: record_filter.conditions.flatMap(finishedCondition)
-  },
-  output,
-  ...withUsedMode({
-    locales,
-    channels,
-    mode,
-    actions: actions.flatMap(finishedAction)
-  })
-});
+  actions,
+  check
+}: RuleDraft): RuleDefinition => {
+  const filter = finishedFilter(record_filter);
+  if (check) {
+    const finished = ruleCheckInputSchema.safeParse({
+      ...check,
+      requirement: finishedFilter(check.requirement)
+    });
+    return {
+      record_filter: filter,
+      output: 'write',
+      ...noActions({ locales, channels }),
+      ...(finished.success && { check: finished.data })
+    };
+  }
+  return {
+    record_filter: filter,
+    output,
+    ...withUsedMode({
+      locales,
+      channels,
+      mode,
+      actions: actions.flatMap(finishedAction)
+    })
+  };
+};

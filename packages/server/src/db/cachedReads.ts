@@ -10,7 +10,8 @@ export const MODEL_READS = {
     'listEntityTypeGroups',
     'listFamilyGroups',
     'listHiddenAttributes',
-    'listFamilyHiddenAttributes'
+    'listFamilyHiddenAttributes',
+    'listFamilies'
   ],
   locales: ['getLocale', 'getChannel', 'listLocales', 'listChannels'],
   assetDelivery: ['listChannelConfigs'],

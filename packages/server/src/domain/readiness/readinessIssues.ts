@@ -15,6 +15,8 @@ export const issueOf = (
   locale: null,
   fallback_locale: null,
   message: null,
+  rule_id: null,
+  rule_name: null,
   asset_link_id: null,
   asset_rule_id: null,
   asset_role: null,

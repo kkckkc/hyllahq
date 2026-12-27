@@ -1,6 +1,7 @@
 export const rules = {
   title: 'Rules',
-  subtitle: 'Set defaults, and copy and derive values as records change.',
+  subtitle:
+    'Set defaults, and copy and derive values as records change, and check that they are right.',
   newRule: 'New rule',
   new: 'New',
   kind: 'Action',
@@ -192,5 +193,48 @@ export const rules = {
     'The values the rule wrote are removed from all records in the background. The rule stays paused.',
   deleteDraft: 'The draft has written nothing, so no records change.',
   draftUnreadable:
-    'A length in the rule is not a whole number. Correct or clear it to save the draft.'
+    'A length in the rule is not a whole number. Correct or clear it to save the draft.',
+  rowDoes: 'Does',
+  doesWrite: 'Write values',
+  doesCheck: 'Check values',
+  doesWriteHint: 'Sets, copies or works out values on the records.',
+  doesCheckHint:
+    'Says when a record does not meet what you ask for, and can hold it back from channels. It never changes a value.',
+  doesFixed: 'This cannot be changed once the rule is activated.',
+  checkedInBackground: 'Readiness is worked out again in the background when you save.',
+  checkPausedHint: 'The check is paused: no record is flagged or held back until it is resumed.',
+  checkPauseHint: 'The check stops, and no record is flagged or held back by it.',
+  deleteCheckWarning: 'No record is flagged or held back by the check any more. No values change.',
+  checkWithoutLocales: 'Nothing the check reads varies by language, so no languages are chosen.',
+  checkForHint:
+    'Records are judged on the values these channels are sent, with inherited values and fallback languages, and only where a channel is sent the record.',
+  rowMustHold: 'Must hold',
+  theyMeet: 'They must meet',
+  requirementNone: 'Add at least one condition that the records must meet.',
+  checkJudged: 'An empty value is not equal to or within anything, so it fails such a condition.',
+  rowOtherwise: 'Otherwise',
+  severityWarning: 'Warn',
+  severityBlocking: 'Block',
+  severityWarningHint:
+    'The message is shown on the record and under its readiness. The record is still sent.',
+  severityBlockingHint:
+    'The record is not ready for the channels: it is kept out of releases and rejected by deliveries. One that is already live can disappear from a channel that is sent all its products each time. Updates of only price and stock still go out.',
+  checkMessage: 'Message',
+  checkMessageHint:
+    'Say what is wrong and what to do about it, for those who work with the record.',
+  assetRulesElsewhere:
+    'Rules on images, video and documents are set on each channel, under its assets.',
+  assetRulesShow: 'Open channels',
+  kindCheck: 'Check · {{severity}}',
+  mustHoldSummary: 'Must hold:',
+  checkPreviewHint:
+    'Shows some records that fail the check as it stands, without saving anything, then counts all of them. Archived records are left out.',
+  checkNoFailures: 'None of the records tried fail the check.',
+  checkFailsIn: 'Fails for',
+  checkUnmet: 'Does not hold',
+  checkLive: 'Already live',
+  totalsFailing: 'Records that fail',
+  totalsFailingLive: 'Of those, already live',
+  recordPasses: 'The record passes the check.',
+  recordNotSent: '{{name}} is not sent to the channels of the check.'
 };

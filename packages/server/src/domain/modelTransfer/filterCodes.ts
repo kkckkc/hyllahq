@@ -5,7 +5,7 @@ import type {
   ModelRuleFilter
 } from '@hyllahq/api-types/modelTransferContract';
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
-import { fromOldActions, withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
+import { fromOldActions, noActions, withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import type { OldRuleCondition, RuleFilter } from '@hyllahq/api-types/rulesContract';
 
@@ -114,13 +114,18 @@ export const ruleActionsOfItem = ({
   mode,
   actions,
   target,
-  action
+  action,
+  check
 }: Pick<
   ModelRule,
-  'locales' | 'channels' | 'mode' | 'actions' | 'target' | 'action'
->): ModelRuleActions =>
-  withUsedMode(
+  'check' | 'locales' | 'channels' | 'mode' | 'actions' | 'target' | 'action'
+>): ModelRuleActions => {
+  // A check without locales or channels has been refused
+  if (check)
+    return { ...noActions({ locales: locales ?? [], channels: channels ?? [] }), actions: [] };
+  return withUsedMode(
     locales && channels && mode && actions
       ? { locales, channels, mode, actions }
       : (fromOldActions({ target: target!, action: action! }) as ModelRuleActions)
   );
+};

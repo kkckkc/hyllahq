@@ -48,9 +48,11 @@ const inputOf = ({
   updated_at,
   updated_by,
   draft,
+  check,
   ...rest
 }: Rule) => ({
   ...rest,
+  ...(check && { check }),
   actions: actions.map(({ problem: _, ...action }) => action)
 });
 
@@ -100,6 +102,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'summary',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Summary',
       enabled: true,
@@ -139,6 +142,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'swedish',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Swedish name',
       enabled: true,
@@ -183,6 +187,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'sales_price',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Sales price',
       enabled: true,
@@ -217,6 +222,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'sales_price',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Sales price',
       enabled: true,
@@ -251,6 +257,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'summer',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Summer',
       enabled: true,
@@ -331,6 +338,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'gone',
       entity_type_id: 'product',
+      check: null,
       output: 'write',
       name: 'Gone',
       enabled: true,
@@ -387,6 +395,91 @@ describe('the actions of a draft', () => {
   });
 });
 
+describe('a check', () => {
+  const resistance = attribute('resistance', { type: 'number' });
+  const all = [...attributes, resistance];
+  const enough = { ...withAttribute(newRow, resistance), asked: { min: '10000' } };
+  const draft: RuleDraft = {
+    ...newDraft(starting),
+    name: 'Water resistance',
+    entityTypeId: 'product',
+    checks: true,
+    requirement: { match: 'any', conditions: [{ ...enough, test: 'range' }] },
+    severity: 'blocking',
+    message: ' Too little '
+  };
+
+  it('writes nothing, and is judged once unless something it reads has languages', () => {
+    expect(ruleOf(draft, all)).toEqual({
+      name: 'Water resistance',
+      record_filter: { match: 'all', conditions: [] },
+      locales: ['*'],
+      channels: ['web'],
+      mode: 'fill_empty',
+      output: 'write',
+      actions: [],
+      check: {
+        requirement: {
+          match: 'any',
+          conditions: [
+            { field: 'attribute', attribute_id: 'resistance', op: 'range', min: '10000' }
+          ]
+        },
+        severity: 'blocking',
+        message: 'Too little'
+      }
+    });
+    const named = { ...withAttribute(newRow, attributes[0]!), test: 'is_not_empty' as const };
+    const localized = { ...draft, conditions: [named] };
+    expect(ruleOf(localized, all)?.locales).toEqual(['en', 'sv']);
+    expect(ruleOf({ ...localized, locales: [] }, all)).toBeNull();
+  });
+
+  it('needs a channel, a condition and a message', () => {
+    expect(ruleOf({ ...draft, channels: [] }, all)).toBeNull();
+    expect(ruleOf({ ...draft, message: ' ' }, all)).toBeNull();
+    const nothing = { match: 'all' as const, conditions: [] };
+    expect(ruleOf({ ...draft, requirement: nothing }, all)).toBeNull();
+    const open = { match: 'all' as const, conditions: [newRow] };
+    expect(ruleOf({ ...draft, requirement: open }, all)).toBeNull();
+  });
+
+  it('is the same after it is opened again, finished or not', () => {
+    const { name, record_filter, ...input } = ruleOf(draft, all)!;
+    const saved: Rule = {
+      id: '1',
+      code: 'water',
+      entity_type_id: 'product',
+      name,
+      record_filter,
+      ...input,
+      actions: [],
+      check: input.check!,
+      status: 'active',
+      enabled: true,
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
+      problem: null
+    };
+    expect(ruleOf(draftOf(saved, all, starting), all)).toEqual(ruleOf(draft, all));
+
+    const unfinished = unfinishedOf({ ...draft, message: '' }, all)!;
+    expect(unfinished).toMatchObject({ actions: [], check: { message: '' } });
+    const again = draftOf(
+      { ...saved, check: null, status: 'draft', draft: JSON.parse(JSON.stringify(unfinished)) },
+      all,
+      starting
+    );
+    expect(again).toMatchObject({ checks: true, severity: 'blocking', message: '' });
+    expect(ruleOf({ ...again, message: 'Too little' }, all)).toEqual(ruleOf(draft, all));
+  });
+
+  it('is saved as one that writes when that is chosen instead', () => {
+    expect(unfinishedOf({ ...draft, checks: false }, all)).not.toHaveProperty('check');
+  });
+});
+
 describe('unfinishedOf', () => {
   const attributes = [attribute('brand'), attribute('name', { localizable: true })];
   /** The form after the draft was saved and opened again */
@@ -396,6 +489,7 @@ describe('unfinishedOf', () => {
         id: '1',
         code: 'later',
         entity_type_id: draft.entityTypeId,
+        check: null,
         name: draft.name,
         status: 'draft',
         enabled: false,

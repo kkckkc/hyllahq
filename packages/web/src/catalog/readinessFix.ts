@@ -17,6 +17,7 @@ export type FixAction =
   | { kind: 'assets'; entityId: string }
   | { kind: 'categories'; entityId: string }
   | { kind: 'channel' }
+  | { kind: 'rule'; ruleId: string }
   | { kind: 'dismiss'; rejectionId: string };
 
 const VALUE_CODES = new Set(['required', 'fallback', 'invalid', 'rule_warning']);
@@ -24,10 +25,14 @@ const VALUE_CODES = new Set(['required', 'fallback', 'invalid', 'rule_warning'])
 /**
  * Where an issue is fixed. A value or asset is fixed on the record that has the issue when there
  * is one, else on the record shown, from which the variants inherit. A rejection is fixed where
- * its field is, if it maps to an attribute, or in the channel's setup; it can also be dismissed.
+ * its field is, if it maps to an attribute, or in the channel's setup; it can also be dismissed. What
+ * fails a check is fixed in the value it asks for, or in the rule.
  */
 export const fixesOf = (
-  issue: Pick<ReadinessIssue, 'code' | 'attribute_id' | 'locale' | 'entity_ids' | 'rejection'>,
+  issue: Pick<
+    ReadinessIssue,
+    'code' | 'attribute_id' | 'locale' | 'entity_ids' | 'rejection' | 'rule_id'
+  >,
   channel: string,
   shownId: string
 ): FixAction[] => {
@@ -39,6 +44,12 @@ export const fixesOf = (
   });
   if (VALUE_CODES.has(issue.code)) {
     return issue.attribute_id === null ? [] : [content(issue.attribute_id)];
+  }
+  if (issue.code === 'check') {
+    return [
+      ...(issue.attribute_id === null ? [] : [content(issue.attribute_id)]),
+      ...(issue.rule_id === null ? [] : [{ kind: 'rule' as const, ruleId: issue.rule_id }])
+    ];
   }
   if (issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'asset') {
     return [{ kind: 'assets', entityId }];

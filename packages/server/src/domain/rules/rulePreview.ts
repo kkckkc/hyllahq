@@ -157,7 +157,8 @@ export const previewRule = async (
           reason,
           message,
           provenance: by && toApiProvenance(provenanceOf(by), writers)
-        }))
+        })),
+        failures: []
       };
     })
   };

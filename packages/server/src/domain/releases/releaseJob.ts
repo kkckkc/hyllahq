@@ -113,7 +113,7 @@ const capture = async (
     signal.throwIfAborted();
     if (blocked.has(root)) continue;
     const extras = await exportExtras(db, shaping, entity.id, root);
-    if (extras.missing_category) continue;
+    if (extras.missing_category || extras.failed_checks) continue;
     exported.push({
       entity_id: entity.id,
       level: depth,

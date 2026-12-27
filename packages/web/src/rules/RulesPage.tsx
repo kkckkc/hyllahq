@@ -34,7 +34,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { RuleLastRun } from './RuleLastRun';
-import { kindLabel } from './ruleLabels';
+import { deleteWarning, isCheck, kindLabel, severityLabel } from './ruleLabels';
 import { ruleActivityQuery, rulesQuery } from './ruleQueries';
 import { labelOf } from './ruleScopes';
 import { RuleStatusBadge } from './RuleStatusBadge';
@@ -109,6 +109,8 @@ export const RulesPage = () => {
           <TableBody>
             {rules.data?.map(rule => {
               const held = activity.data?.find(({ rule_id }) => rule_id === rule.id);
+              const checks = isCheck(rule);
+              const severity = (rule.draft ? rule.draft.check : rule.check)?.severity;
               const locked = rule.mode === 'overwrite' && !isAdmin;
               return (
                 <TableRow
@@ -143,6 +145,18 @@ export const RulesPage = () => {
                         />
                       </span>
                     )}
+                    {rule.check && (
+                      <span className={styles.conditions}>
+                        {t('rules.mustHoldSummary')}{' '}
+                        <CriteriaSummary
+                          criteria={{
+                            entity_type_id: rule.entity_type_id,
+                            record_filter: rule.check.requirement
+                          }}
+                          withType={false}
+                        />
+                      </span>
+                    )}
                     {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
                     {/* The one that is the reason nothing can be applied has been said */}
                     {rule.actions.map(
@@ -164,13 +178,17 @@ export const RulesPage = () => {
                   <TableCell>{label(types.data, rule.entity_type_id)}</TableCell>
                   <TableCell className={styles.muted}>{scope(rule)}</TableCell>
                   <TableCell>
-                    {[...new Set(rule.actions.map(({ kind }) => kindLabel(kind)))].join(', ')}
+                    {severity
+                      ? t('rules.kindCheck', { severity: severityLabel(severity) })
+                      : [...new Set(rule.actions.map(({ kind }) => kindLabel(kind)))].join(', ')}
                   </TableCell>
                   <TableCell>
-                    {rule.actions
-                      .map(({ attribute_id }) => label(attributes.data, attribute_id))
-                      .filter(name => name !== '')
-                      .join(', ')}
+                    {checks
+                      ? '—'
+                      : rule.actions
+                          .map(({ attribute_id }) => label(attributes.data, attribute_id))
+                          .filter(name => name !== '')
+                          .join(', ')}
                   </TableCell>
                   <TableCell>
                     <RuleStatusBadge status={rule.status} />
@@ -179,7 +197,7 @@ export const RulesPage = () => {
                     )}
                   </TableCell>
                   <TableCell>
-                    {held && rule.status !== 'draft' && format().number(held.values)}
+                    {checks ? '—' : held && rule.status !== 'draft' && format().number(held.values)}
                   </TableCell>
                   <TableCell onClick={event => event.stopPropagation()}>
                     {held?.last_run ? <RuleLastRun rule={rule} run={held.last_run} /> : '—'}
@@ -252,9 +270,7 @@ export const RulesPage = () => {
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.name })}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {deleting?.status === 'draft' ? t('rules.deleteDraft') : t('rules.deleteWarning')}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{deleting && deleteWarning(deleting)}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose

@@ -7,6 +7,7 @@ import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/
 import { channelText, shapeForChannel } from '../channels/channelTransform';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
+import { judge, judgedLocales, loadChecks } from '../rules/ruleChecks';
 import { readValues } from '../values/valueService';
 import {
   isViewable,
@@ -27,6 +28,8 @@ export type ExportedEntity = ExportedCategories & {
   options?: VariantOption[];
   /** Public image links below the app's URL, the main one first, for channels that have them. */
   images?: string[];
+  /** The checks that keep the record from the channel, by the name of the rule. */
+  failed_checks?: { name: string; message: string }[];
 };
 
 /**
@@ -77,7 +80,11 @@ export const loadExportShaping = async (
       target.format === 'google_merchant'
   );
   const taxonomy = exportTaxonomy(db, channel);
-  return { channel, locale, attributes, locales, images, feed, taxonomy };
+  const checks = await loadChecks(db, workspaceId, {
+    channel: channel.code,
+    severity: 'blocking'
+  });
+  return { channel, locale, attributes, locales, images, feed, taxonomy, checks };
 };
 
 export const publicImagesOf = async (
@@ -149,6 +156,26 @@ const variantOptionsOf = async (
     });
 };
 
+/** The blocking checks a record fails by what the channel is sent of it, whoever may read that. */
+const failedChecksOf = async (
+  db: DatabaseAdapter,
+  { channel, locale, checks }: ExportShaping,
+  entityId: string
+) => {
+  if (checks.length === 0) return [];
+  const workspaceId = channel.workspace_id;
+  const entity = await db.entities.getEntity(workspaceId, entityId);
+  const judged = checks.filter(
+    check =>
+      check.entity_type_id === entity?.entity_type_id && judgedLocales(check, [locale]).length > 0
+  );
+  if (entity === null || judged.length === 0) return [];
+  const values = await readValues(db, workspaceId, entityId, { locale, channel: channel.code });
+  return judged
+    .filter(check => judge(check, entity, values).failed.length > 0)
+    .map(({ name, message }) => ({ name, message }));
+};
+
 /** What an exported record carries besides its values, on channels that ask for it. */
 export const exportExtras = async (
   db: DatabaseAdapter,
@@ -156,15 +183,19 @@ export const exportExtras = async (
   entityId: string,
   rootId: string,
   readable?: ValueReach
-): Promise<Pick<ExportedEntity, 'group_id' | 'options' | 'images'> & ExportedCategories> => {
+): Promise<
+  Pick<ExportedEntity, 'group_id' | 'options' | 'images' | 'failed_checks'> & ExportedCategories
+> => {
   const variant = shaping.feed && rootId !== entityId;
   const options = variant ? await variantOptionsOf(db, shaping, entityId, rootId, readable) : [];
   const images = await publicImagesOf(db, shaping, entityId);
+  const failed = await failedChecksOf(db, shaping, entityId);
   return {
     ...(await shaping.taxonomy(entityId)),
     ...(variant ? { group_id: rootId } : {}),
     ...(options.length > 0 ? { options } : {}),
-    ...(images.length > 0 ? { images } : {})
+    ...(images.length > 0 ? { images } : {}),
+    ...(failed.length > 0 ? { failed_checks: failed } : {})
   };
 };
 
@@ -278,7 +309,8 @@ export const channelEntities = async (
 
 /**
  * What the channel exports. A record without the category the channel requires is marked with
- * `missing_category`: a delivery reports it as rejected, and other readers leave it out.
+ * `missing_category`, and one that fails a check that blocks with `failed_checks`: a delivery
+ * reports it as rejected, and other readers leave it out.
  */
 export const flattenToLevel = async (
   db: DatabaseAdapter,

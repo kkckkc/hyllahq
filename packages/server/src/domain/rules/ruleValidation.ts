@@ -21,6 +21,7 @@ import { filterProblems } from '../filters/filterProblems';
 import { parseForAttribute, ValueError } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
 import { type AttributeCondition, isEmptyValue } from '@hyllahq/api-types/recordFilter';
+import { filtersOf } from './ruleChecks';
 import { mutuallyExclusive } from './ruleConditions';
 import { familiesAskedFor } from './ruleFamilies';
 import {
@@ -243,13 +244,40 @@ const conditionScopeProblem = (
   return null;
 };
 
+/** All conditions of a rule: on which records it is about and, for a check, on what must hold. */
+const conditionsOf = (definition: RuleDefinition) =>
+  filtersOf(definition).flatMap(({ conditions }) => conditions);
+
+/** Why a check cannot be judged in the locales and channels it names, or null when it can. */
+const checkScopeProblem = (
+  definition: RuleDefinition,
+  attributes: readonly AttributeDb[],
+  scopes: Scopes
+): string | null => {
+  const read = conditionsOf(definition).flatMap(condition =>
+    condition.field === 'attribute'
+      ? (attributes.find(({ id }) => id === condition.attribute_id) ?? [])
+      : []
+  );
+  const { locales, channels } = definition;
+  const localized = read.find(({ localizable }) => localizable);
+  if (localized) {
+    const problem = scopeProblem(locales, true, scopes.locales, 'locale', localized);
+    if (problem !== null) return problem;
+  } else if (locales.length !== 1 || locales[0] !== unscoped) {
+    return 'Nothing the check reads varies by locale';
+  }
+  const missing = channels.find(code => !scopes.channels.has(code));
+  return missing === undefined ? null : `Channel '${missing}' not found`;
+};
+
 /** Why a condition cannot be tested, whatever is written, or null when all can. */
 const conditionProblem = async (
   db: DatabaseAdapter,
   rule: RuleDb,
   attributes: readonly AttributeDb[]
 ): Promise<string | null> => {
-  for (const condition of rule.definition.record_filter.conditions) {
+  for (const condition of conditionsOf(rule.definition)) {
     if (condition.field === 'family') continue;
     const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
     if (!attribute || attribute.archived) return 'The attribute of a condition is gone or archived';
@@ -279,7 +307,7 @@ const conditionProblem = async (
 
 /** Why the families the rule asks about cannot be, or null when all can. */
 const familyProblem = async (db: DatabaseAdapter, rule: RuleDb): Promise<string | null> => {
-  for (const condition of rule.definition.record_filter.conditions) {
+  for (const condition of conditionsOf(rule.definition)) {
     if (condition.field !== 'family') continue;
     for (const id of condition.values) {
       const family = await db.entities.getFamily(rule.workspace_id, id);
@@ -435,9 +463,13 @@ export const ruleProblems = async (db: DatabaseAdapter, rule: RuleDb): Promise<R
     channels: new Set((await db.locales.listChannels(workspace)).map(channel => channel.code))
   };
   const refused =
-    ruleScopeProblem(definition, attributes, scopes) ??
+    (definition.check
+      ? checkScopeProblem(definition, attributes, scopes)
+      : ruleScopeProblem(definition, attributes, scopes)) ??
     (await conditionProblem(db, rule, attributes));
   if (refused !== null) return whole(refused);
+  // It writes nothing, so it clashes with nothing
+  if (definition.check) return { rule: null, actions: [] };
 
   const clashes = await loadClashes(db, rule, attributes);
   const problemOf = async (action: RuleAction, index: number): Promise<string | null> => {

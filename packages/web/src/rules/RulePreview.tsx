@@ -10,6 +10,7 @@ import { RecordPicker } from '../search/RecordPicker';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './RulePreview.module.css';
 import { type NewRuleInput, writtenBy } from './ruleDraft';
+import { RuleCheckRecords } from './RuleCheckRecords';
 import { RulePreviewRecords } from './RulePreviewRecords';
 import {
   conditionReads,
@@ -55,10 +56,12 @@ const readAt = (
 /**
  * Tries the rule as it stands in the form on some records, without saving anything, and shows
  * what it would change, what it leaves alone and where it cannot work out a value. Then counts the
- * same for all records. A record can be chosen to try instead.
+ * same for all records. A record can be chosen to try instead. Of a check it shows the records that
+ * fail.
  */
 export const RulePreview = ({
   input,
+  checks,
   entityTypeId,
   ruleId,
   code,
@@ -68,6 +71,8 @@ export const RulePreview = ({
   onProblems
 }: {
   input: NewRuleInput | null;
+  /** Whether it is a check, also while it is unfinished */
+  checks: boolean;
   entityTypeId: string;
   ruleId: string | undefined;
   code: string;
@@ -101,13 +106,15 @@ export const RulePreview = ({
   const chosen = preview.data ? preview.variables : null;
   const disabled = input === null || entityTypeId === '' || preview.isPending;
   const result = preview.data;
+  const check = input?.check;
   const read =
-    result?.records.length === 0 && input && !chosen
+    result?.records.length === 0 && input && !check && !chosen
       ? readAt(input, attributes, locales, channels)
       : null;
   // Records there is nothing to say about are only counted
   const affected = (result?.records ?? []).filter(
-    ({ changes, errors, skipped }) => changes.length + errors.length + skipped.length > 0
+    ({ changes, errors, skipped, failures }) =>
+      changes.length + errors.length + skipped.length + failures.length > 0
   );
   const total = (count: (record: (typeof affected)[number]) => number) =>
     affected.reduce((sum, record) => sum + count(record), 0);
@@ -118,7 +125,7 @@ export const RulePreview = ({
     ].join(' · ');
   const left = result?.problem === null ? result.action_problems : [];
   const without =
-    input && !chosen && affected.length > 0
+    input && !check && !chosen && affected.length > 0
       ? placesWithoutResult(
           placesWritten(
             input,
@@ -150,7 +157,7 @@ export const RulePreview = ({
           {preview.isPending ? t('rules.previewRunning') : t('rules.previewRun')}
         </Button>
       </div>
-      <p className={styles.muted}>{t('rules.previewHint')}</p>
+      <p className={styles.muted}>{checks ? t('rules.checkPreviewHint') : t('rules.previewHint')}</p>
       <div>
         <Button
           type="button"
@@ -177,6 +184,7 @@ export const RulePreview = ({
         status={totals.status}
         sum={totals.sum}
         error={totals.error}
+        isCheck={check !== undefined}
         onCancel={totals.cancel}
       />
       {preview.error && (
@@ -214,14 +222,20 @@ export const RulePreview = ({
               />
             ))}
           {result.records.some(({ matches }) => matches) && affected.length === 0 && (
-            <p className={styles.muted}>{t('rules.recordNoChanges')}</p>
+            <p className={styles.muted}>
+              {check ? t('rules.recordPasses') : t('rules.recordNoChanges')}
+            </p>
           )}
         </>
       )}
       {result?.restricted && <p className={styles.muted}>{t('rules.previewRestricted')}</p>}
       {result?.problem === null && !chosen && affected.length === 0 && (
         <p className={styles.muted}>
-          {result.records.length === 0 ? t('rules.previewNoRecords') : t('rules.previewNoChanges')}
+          {check
+            ? t('rules.checkNoFailures')
+            : result.records.length === 0
+              ? t('rules.previewNoRecords')
+              : t('rules.previewNoChanges')}
         </p>
       )}
       {result?.problem === null && read && (
@@ -230,7 +244,16 @@ export const RulePreview = ({
       {result?.truncated && (
         <p className={styles.muted}>{t('rules.previewTruncated', { count: RULE_PREVIEW_SCAN })}</p>
       )}
-      {result && affected.length > 0 && (
+      {check && affected.length > 0 && (
+        <RuleCheckRecords
+          records={affected}
+          requirement={check.requirement}
+          entityTypeId={entityTypeId}
+          locales={locales}
+          channels={channels}
+        />
+      )}
+      {result && !check && affected.length > 0 && (
         <>
           {!chosen && (
             <p className={styles.muted}>

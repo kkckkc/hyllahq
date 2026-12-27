@@ -1,4 +1,4 @@
-import type { RuleKind, RuleStatus } from '@hyllahq/api-types/rulesContract';
+import type { Rule, RuleKind, RuleSeverity, RuleStatus } from '@hyllahq/api-types/rulesContract';
 import { t } from '../i18n/i18n';
 
 export const kindLabel = (kind: RuleKind) =>
@@ -24,3 +24,18 @@ export const statusLabel = (status: RuleStatus) =>
     active: t('rules.statusActive'),
     paused: t('rules.statusPaused')
   })[status];
+
+/** Whether a rule checks values, also while it is a draft. */
+export const isCheck = ({ check, draft }: Pick<Rule, 'check' | 'draft'>) =>
+  Boolean(draft ? draft.check : check);
+
+export const severityLabel = (severity: RuleSeverity) =>
+  ({ warning: t('rules.severityWarning'), blocking: t('rules.severityBlocking') })[severity];
+
+/** What deleting a rule does, for the question before it. */
+export const deleteWarning = (rule: Pick<Rule, 'check' | 'draft' | 'status'>) =>
+  rule.status === 'draft'
+    ? t('rules.deleteDraft')
+    : isCheck(rule)
+      ? t('rules.deleteCheckWarning')
+      : t('rules.deleteWarning');

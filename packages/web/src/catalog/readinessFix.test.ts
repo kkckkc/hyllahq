@@ -6,7 +6,8 @@ const issue = {
   attribute_id: 'gtin',
   locale: null,
   entity_ids: ['variant'],
-  rejection: null
+  rejection: null,
+  rule_id: null
 };
 
 describe('fixesOf', () => {
@@ -62,5 +63,20 @@ describe('fixesOf', () => {
       kind: 'content',
       focus: { attribute: 'gtin' }
     });
+  });
+
+  it('leads from a failed check to the value it asks for and to the rule', () => {
+    const failed = { ...issue, code: 'check' as const, rule_id: 'r1' };
+    const rule = { kind: 'rule', ruleId: 'r1' };
+    expect(fixesOf(failed, 'web', 'model')).toEqual([
+      {
+        kind: 'content',
+        entityId: 'variant',
+        focus: { channel: 'web', attribute: 'gtin' }
+      },
+      rule
+    ]);
+    // One that is only about the family has no value
+    expect(fixesOf({ ...failed, attribute_id: null }, 'web', 'model')).toEqual([rule]);
   });
 });

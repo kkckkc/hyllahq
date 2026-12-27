@@ -15,6 +15,7 @@ import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ChannelRejectionDb } from '../rejections/db/rejectionsDatabase';
+import { attributeToFix, judge, judgedLocales, loadChecks, mayKnow } from '../rules/ruleChecks';
 import { ruleIssues } from '../validation/valueIssues';
 import { entityChain, type ReadValue, readValues, subtree } from '../values/valueService';
 import { isExportedAt } from '../variants/flattenExport';
@@ -160,6 +161,17 @@ export const readinessOf = async (
     values.set(key, loaded);
     return loaded;
   };
+  // A check is judged on everything the channel is sent, also what the user cannot read
+  const sentValues = new Map<string, Promise<ReadValue[]>>();
+  const sentOf = (entityId: string, locale: string, channel: string) => {
+    if (access.isAdmin) return valuesOf(entityId, locale, channel);
+    const key = `${entityId}\u0000${locale}\u0000${channel}`;
+    const loaded =
+      sentValues.get(key) ?? readValues(db, workspaceId, entityId, { locale, channel });
+    sentValues.set(key, loaded);
+    return loaded;
+  };
+  const checks = await loadChecks(db, workspaceId);
   // A value is checked once, however many records inherit it or locales fall back to it
   const checked = new Map<string, Promise<{ errors: string[]; warnings: string[] }>>();
   const checkValue = (value: ReadValue) => {
@@ -353,6 +365,34 @@ export const readinessOf = async (
           for (const message of warnings) {
             issues.push(issueOf({ severity: 'warning', code: 'rule_warning', message, ...at }));
           }
+        }
+      }
+
+      // Rules that check what would be sent
+      const entity = checks.length === 0 ? null : await entityOf(entityId);
+      for (const check of checks) {
+        if (check.entity_type_id !== entity?.entity_type_id) continue;
+        if (!check.channels.includes(channel.code)) continue;
+        for (const locale of judgedLocales(check, locales)) {
+          const sent = await sentOf(entityId, locale, channel.code);
+          const { applies, failed } = judge(check, entity, sent);
+          if (!applies || !mayKnow(check, locale, sent, await readableOf(entityId))) continue;
+          if (failed.length === 0) {
+            passed += 1;
+            continue;
+          }
+          issues.push(
+            issueOf({
+              severity: check.severity,
+              code: 'check',
+              entity_id: entityId,
+              attribute_id: attributeToFix(check, failed),
+              locale: check.localized ? locale || null : null,
+              message: check.message,
+              rule_id: check.id,
+              rule_name: check.name
+            })
+          );
         }
       }
     }
