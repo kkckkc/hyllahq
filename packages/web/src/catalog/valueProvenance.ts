@@ -53,7 +53,11 @@ export const describeProvenance = (
   ruleNames?: ReadonlyMap<string, string>
 ) => ({
   source: sourceLabel(provenance.source, ruleNames),
-  writer: writerLabel(provenance),
+  // Rules write as the system, so a person on a value of one is who approved it
+  writer:
+    isRuleSource(provenance.source) && provenance.actor !== null
+      ? t('catalog.approvedBy', { name: provenance.actor.name })
+      : writerLabel(provenance),
   when: relativeTime(provenance.updated_at, now),
   /** The exact time, for a hover title */
   at: format().dateTime(provenance.updated_at),

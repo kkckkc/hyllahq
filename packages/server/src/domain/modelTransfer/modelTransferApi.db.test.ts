@@ -541,6 +541,23 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
   });
 
+  it('carries whether a rule proposes, which a document from before that leaves alone', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const [rule] = document.rules!;
+    expect(rule!.output).toBe('write');
+    document.rules = [{ ...rule!, output: 'propose' }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ output: 'propose' }]);
+
+    const { output: _, ...older } = rule!;
+    document.rules = [{ ...older, name: 'Renamed' }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([
+      { name: 'Renamed', output: 'propose' }
+    ]);
+  });
+
   it('carries the filters of rules, and reads documents from before them', async () => {
     await buildModel('default');
     const document = await exportOf('default');

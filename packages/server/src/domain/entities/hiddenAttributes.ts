@@ -5,7 +5,7 @@ import { type AuditContext, recordAudit, snapshot } from '../audit/auditService'
 import { enqueueJob } from '../jobs/enqueueJob';
 import { markQualityStale } from '../quality/markStale';
 import { markReadinessStale } from '../readiness/markStale';
-import { applyRulePayloadSchema } from '../rules/rulesJob';
+import { applyRulePayloadSchema } from '../rules/applyRulePayload';
 import { familyMayMatch } from '../rules/ruleConditions';
 import { familiesAskedFor } from '../rules/ruleFamilies';
 import { unitsOfRule } from '../rules/ruleUnits';

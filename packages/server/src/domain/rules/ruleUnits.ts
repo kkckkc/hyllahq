@@ -61,6 +61,8 @@ export type RuleUnit = {
   once?: boolean;
   /** Sets aside the values of other sources that would be shown instead of its own */
   overwrites?: boolean;
+  /** Set for a rule whose values are proposed: it writes only when it is rehearsed or tried */
+  proposes?: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
   compute: (read: (address: Address) => unknown) => unknown | Promise<unknown>;
 };
@@ -173,7 +175,7 @@ export const unitsOfAction = (
   attributes: readonly AttributeDb[],
   families: ReadonlySet<string>
 ): RuleUnit[] => {
-  const { record_filter, locales, channels, mode } = rule.definition;
+  const { record_filter, locales, channels, mode, output } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
   const targetAttribute = usable.find(attribute => attribute.id === action.attribute_id);
   if (!targetAttribute) return [];
@@ -232,6 +234,7 @@ export const unitsOfAction = (
             : placed.flatMap((test, index) => (holds(test, read, entity) ? [] : [index]))
       }),
       exclusive: true,
+      ...(output === 'propose' && { proposes: true }),
       ...writes,
       compute
     };

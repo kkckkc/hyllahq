@@ -1,3 +1,4 @@
+import { markRuleProposalsStale } from '../rules/markProposalsStale';
 import { isDeferred } from '../../utils/deferredRefresh';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -127,6 +128,8 @@ export type WriteContext = {
   staleRecords?: Set<string>;
   /** Set while rules write: their run goes on with the rules that read what changed */
   byRules?: true;
+  /** Set when a value a rule proposed is approved, which runs the rules that read it */
+  approved?: true;
 };
 
 export type ValueAddress = {
@@ -601,15 +604,18 @@ const applyChange = async (
       }
     ]);
 
-    for (const id of await subtree(tx, context.workspaceId, key.entity_id)) {
+    const below = await subtree(tx, context.workspaceId, key.entity_id);
+    for (const id of below) {
       if (context.staleRecords) context.staleRecords.add(id);
       else await rebuildProjection(tx, context.workspaceId, id, options);
     }
     // What a rule writes or sets aside does not run rules from here: the run that did it goes on
     // with those that read it, in order, so they cannot loop
-    if (!context.byRules && !isRuleSource(key.source)) {
+    if (!context.byRules && (context.approved || !isRuleSource(key.source))) {
       await runRules(tx, ruleContext(context, changeSet), key, ruleFunctions);
     }
+    // Rules do not read values of a catalog
+    if (key.catalog === '') await markRuleProposalsStale(tx, context.workspaceId, below);
     return true;
   });
 

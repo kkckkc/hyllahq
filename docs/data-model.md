@@ -266,6 +266,21 @@ The resolved value is computed from the attribute's ownership policy. That gives
 transaction of the write that ran them, their connectors as `import:<plugin>.<code>` in a job, and
 their AI providers as proposed candidates of `ai:<plugin>.<code>`.
 
+A rule of an administrator can propose instead (`output: 'propose'`, `133_rule_proposals.*.sql`):
+
+- A write marks the record and its variants in `rule_proposal_stale`, when the workspace has such a rule.
+  The job server takes the marks (`ruleProposalEvaluator.ts`), so a save of several values gives one
+  proposal. Saving the rule does the same for all of its records in the `rules.apply` job.
+- `rehearseRule.ts` runs the rule on the record, its ancestors first, and rolls it back. What it
+  would change of what the record shows becomes a change request with `rule_code` and no author. A
+  partial unique index allows one pending request for each record and rule.
+- A changed proposal withdraws the request and makes a new one, so nobody approves something else than
+  they were shown.
+- `change_request_item.inputs_hash` is a digest of what the rule had read. A value whose last decision
+  was a rejection is not proposed again while both the value and the digest are the same.
+- Approving writes `rule:<code>` with the approver as `actor`, sets aside the values that would still
+  be shown instead, and runs the rules that read it.
+
 This replaces the earlier plan of one effective value per key with `source` as an open question.
 Rows are one per value, where Arch Register keeps one JSON blob per entity, because provenance
 (#11), ownership (#10), permissions by locale (#19), completeness (#17) and filtering (#25) all

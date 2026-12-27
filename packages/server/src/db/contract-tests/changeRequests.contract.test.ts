@@ -96,6 +96,7 @@ for (const { driver, create, skip } of databases) {
       decided_at: null,
       decision_comment: null,
       job_run_id: null,
+      rule_code: null,
       created_at: now,
       updated_at: now,
       ...overrides
@@ -114,7 +115,32 @@ for (const { driver, create, skip } of databases) {
       base_value: null,
       source: 'ui',
       raw_ref: null,
+      inputs_hash: null,
       ...overrides
+    });
+
+    it('keeps what a rule proposed apart, with one that waits for each record', async () => {
+      const entityId = await entity();
+      const pending = { status: 'pending', submitted_at: now, rule_code: 'title' } as const;
+      const first = request(entityId, null, pending);
+      const items = [item(first.id, { source: 'rule:title', inputs_hash: 'abc' })];
+      await db.changeRequests.insertRequest(first, items);
+      const byHand = request(entityId, null, { status: 'pending' });
+      await db.changeRequests.insertRequest(byHand, [item(byHand.id)]);
+
+      expect(await db.changeRequests.getRequest('default', first.id)).toEqual(first);
+      expect(await db.changeRequests.listItems(first.id)).toEqual(items);
+      const ids = async (filter: { rule_code?: string; without_run?: boolean }) =>
+        (await db.changeRequests.listRequests('default', { viewer: '', ...filter })).map(r => r.id);
+      expect(await ids({ rule_code: 'title' })).toEqual([first.id]);
+      expect(await ids({ without_run: true })).toEqual([byHand.id]);
+
+      const second = request(entityId, null, pending);
+      await expect(db.changeRequests.insertRequest(second, [])).rejects.toMatchObject({
+        code: 'unique'
+      });
+      await db.changeRequests.updateRequest({ ...first, status: 'withdrawn' }, 'pending');
+      await db.changeRequests.insertRequest(second, []);
     });
 
     it('stores a request with its items and reads them back', async () => {

@@ -23,7 +23,7 @@ import {
   MAX_FILTER_CONDITIONS
 } from './recordFilter';
 import { hasWholeActions } from './ruleActionConversion';
-import { MAX_RULE_ACTIONS, ruleCurrencySchema, ruleModes } from './rulesContract';
+import { MAX_RULE_ACTIONS, ruleCurrencySchema, ruleModes, ruleOutputs } from './rulesContract';
 import { templateLimitSchema } from './templateLimit';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
@@ -333,6 +333,10 @@ export const modelSectionSchemas = {
     locales: z.array(z.string()).optional(),
     channels: z.array(z.string()).optional(),
     mode: z.enum(ruleModes).optional(),
+    output: z
+      .enum(ruleOutputs)
+      .optional()
+      .describe('Left out in older documents, which keeps what the rule of the workspace has'),
     actions: z
       .array(ruleActionsOfKinds({ attribute: code }, { attribute: code }))
       .min(1)

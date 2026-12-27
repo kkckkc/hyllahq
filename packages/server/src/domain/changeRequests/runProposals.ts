@@ -48,9 +48,9 @@ export const proposeForRun = async (
 };
 
 /** The values of the source that were rejected when last decided, by address. */
-const lastRejected = async (
+export const lastRejected = async (
   tx: DatabaseAdapter,
-  { workspaceId }: Actor,
+  workspaceId: string,
   entityId: string,
   source: string
 ) => {
@@ -98,7 +98,7 @@ export const proposeFromSource = async (
     else if (outcome.changed) wanted.push(item);
   }
   if (wanted.length > 0 && !again) {
-    const rejected = await lastRejected(tx, actor, entityId, source);
+    const rejected = await lastRejected(tx, workspaceId, entityId, source);
     wanted = wanted.filter(
       item => !isDeepStrictEqual(rejected.get(valueKey(item))?.value, item.value)
     );

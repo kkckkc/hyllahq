@@ -45906,7 +45906,19 @@
               ],
               "type": "string",
               "default": "false",
-              "description": "Leaves out those bulk actions and imports proposed, which `runs` lists"
+              "description": "Leaves out those bulk actions, imports and rules proposed, which `runs` and `ruleProposals` list"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "rule",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Only those the rule with this code proposed"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -46006,7 +46018,8 @@
                               {
                                 "type": "null"
                               }
-                            ]
+                            ],
+                            "description": "Null for what a rule proposed"
                           },
                           "submitted_at": {
                             "anyOf": [
@@ -46082,6 +46095,29 @@
                             ],
                             "description": "The bulk action or import that proposed it, together with others"
                           },
+                          "rule": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The rule that proposed it"
+                          },
                           "created_at": {
                             "type": "string"
                           },
@@ -46138,7 +46174,7 @@
                                   ]
                                 },
                                 "base_value": {
-                                  "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                                  "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                                 },
                                 "current_value": {
                                   "description": "That value now; null when there is none"
@@ -46149,7 +46185,7 @@
                                 },
                                 "source": {
                                   "type": "string",
-                                  "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                                  "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                                 },
                                 "error": {
                                   "anyOf": [
@@ -46704,6 +46740,7 @@
                           "decided_at",
                           "decision_comment",
                           "job_run_id",
+                          "rule",
                           "created_at",
                           "updated_at"
                         ],
@@ -47319,7 +47356,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -47395,6 +47433,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -47451,7 +47512,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -47462,7 +47523,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -48017,6 +48078,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -48175,6 +48237,384 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Required to reject"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged",
+                        "proposed"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
+                    "ai_extraction": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run that extracts values from files; its changed count is records with suggestions"
+                    },
+                    "ai_tagging": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run that suggests tags of assets; its records are assets and its changed count those with suggestions"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id",
+                    "decides_run",
+                    "ai_classification"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/rules": {
+      "get": {
+        "operationId": "changeRequests.ruleProposals",
+        "description": "The rules with proposals the caller may approve, the latest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "submitted_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When it last proposed something that waits"
+                      },
+                      "pending": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Its requests that wait for the caller"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "name",
+                      "submitted_at",
+                      "pending"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/rules/{code}/decision": {
+      "post": {
+        "operationId": "changeRequests.decideRule",
+        "description": "Starts a job that approves or rejects every pending request of a rule that the caller may approve. A request whose values changed since it was proposed, or would be refused now, is reported and stays pending\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]*$"
             }
           }
         ],
@@ -48682,7 +49122,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -48758,6 +49199,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -48814,7 +49278,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -48825,7 +49289,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -49380,6 +49844,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -49979,7 +50444,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -50055,6 +50521,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -50111,7 +50600,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -50122,7 +50611,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -50677,6 +51166,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -50775,7 +51265,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -50851,6 +51342,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -50907,7 +51421,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -50918,7 +51432,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -51473,6 +51987,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -51571,7 +52086,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -51647,6 +52163,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -51703,7 +52242,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -51714,7 +52253,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -52269,6 +52808,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -52367,7 +52907,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -52443,6 +52984,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -52499,7 +53063,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -52510,7 +53074,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -53065,6 +53629,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -53183,7 +53748,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -53259,6 +53825,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -53315,7 +53904,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -53326,7 +53915,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -53881,6 +54470,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -53999,7 +54589,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Null for what a rule proposed"
                     },
                     "submitted_at": {
                       "anyOf": [
@@ -54075,6 +54666,29 @@
                       ],
                       "description": "The bulk action or import that proposed it, together with others"
                     },
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The rule that proposed it"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -54131,7 +54745,7 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion or a rule the value shown; null when there was none"
                           },
                           "current_value": {
                             "description": "That value now; null when there is none"
@@ -54142,7 +54756,7 @@
                           },
                           "source": {
                             "type": "string",
-                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…"
                           },
                           "error": {
                             "anyOf": [
@@ -54697,6 +55311,7 @@
                     "decided_at",
                     "decision_comment",
                     "job_run_id",
+                    "rule",
                     "created_at",
                     "updated_at"
                   ],
@@ -97577,6 +98192,14 @@
                         "type": "string",
                         "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
+                      "output": {
+                        "enum": [
+                          "write",
+                          "propose"
+                        ],
+                        "type": "string",
+                        "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                      },
                       "actions": {
                         "type": "array",
                         "minItems": 1,
@@ -98048,6 +98671,7 @@
                       "locales",
                       "channels",
                       "mode",
+                      "output",
                       "actions",
                       "problem"
                     ]
@@ -98791,6 +99415,14 @@
                         },
                         "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
                       },
+                      "output": {
+                        "enum": [
+                          "write",
+                          "propose"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -99354,6 +99986,14 @@
                       "type": "string",
                       "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                     },
+                    "output": {
+                      "enum": [
+                        "write",
+                        "propose"
+                      ],
+                      "type": "string",
+                      "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
                     "actions": {
                       "type": "array",
                       "minItems": 1,
@@ -99825,6 +100465,7 @@
                     "locales",
                     "channels",
                     "mode",
+                    "output",
                     "actions",
                     "problem"
                   ]
@@ -100563,6 +101204,14 @@
                           ]
                         },
                         "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
+                      "output": {
+                        "enum": [
+                          "write",
+                          "propose"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
                       },
                       "family_ids": {
                         "type": "array",
@@ -101953,6 +102602,14 @@
                         },
                         "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
                       },
+                      "output": {
+                        "enum": [
+                          "write",
+                          "propose"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -103129,6 +103786,14 @@
                         },
                         "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
                       },
+                      "output": {
+                        "enum": [
+                          "write",
+                          "propose"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -103690,6 +104355,14 @@
                       "type": "string",
                       "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                     },
+                    "output": {
+                      "enum": [
+                        "write",
+                        "propose"
+                      ],
+                      "type": "string",
+                      "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
                     "actions": {
                       "type": "array",
                       "minItems": 1,
@@ -104161,6 +104834,7 @@
                     "locales",
                     "channels",
                     "mode",
+                    "output",
                     "actions",
                     "problem"
                   ]
@@ -148364,6 +149038,14 @@
                             ],
                             "type": "string"
                           },
+                          "output": {
+                            "enum": [
+                              "write",
+                              "propose"
+                            ],
+                            "type": "string",
+                            "description": "Left out in older documents, which keeps what the rule of the workspace has"
+                          },
                           "actions": {
                             "type": "array",
                             "minItems": 1,
@@ -151550,6 +152232,14 @@
                                 "keep_in_sync"
                               ],
                               "type": "string"
+                            },
+                            "output": {
+                              "enum": [
+                                "write",
+                                "propose"
+                              ],
+                              "type": "string",
+                              "description": "Left out in older documents, which keeps what the rule of the workspace has"
                             },
                             "actions": {
                               "type": "array",
@@ -155949,6 +156639,14 @@
                                 "keep_in_sync"
                               ],
                               "type": "string"
+                            },
+                            "output": {
+                              "enum": [
+                                "write",
+                                "propose"
+                              ],
+                              "type": "string",
+                              "description": "Left out in older documents, which keeps what the rule of the workspace has"
                             },
                             "actions": {
                               "type": "array",

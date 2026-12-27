@@ -6,6 +6,7 @@ import {
   type RuleFilter,
   type RuleKind,
   type RuleMode,
+  type RuleOutput,
   ruleTestsOf
 } from '@hyllahq/api-types/rulesContract';
 import type { RuleActions } from '@hyllahq/api-types/ruleActionConversion';
@@ -20,6 +21,7 @@ export type NewRuleInput = RuleActions & {
   name: string;
   enabled: boolean;
   record_filter: RuleFilter;
+  output: RuleOutput;
 };
 
 export type ActionDraft = {
@@ -53,6 +55,7 @@ export type RuleDraft = {
   locales: string[];
   channels: string[];
   mode: RuleMode;
+  output: RuleOutput;
   /** In the order they build on each other; never empty */
   actions: ActionDraft[];
 };
@@ -81,6 +84,7 @@ export const emptyDraft: RuleDraft = {
   locales: [],
   channels: [],
   mode: 'fill_empty',
+  output: 'write',
   actions: [emptyAction]
 };
 
@@ -198,6 +202,7 @@ export const draftOf = (
   locales: scopesOf(rule.locales, starting.locales),
   channels: scopesOf(rule.channels, starting.channels),
   mode: rule.mode,
+  output: rule.output,
   actions: rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
 });
 
@@ -281,6 +286,7 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
     locales,
     channels,
     mode: draft.mode,
+    output: draft.output,
     actions
   };
 };

@@ -261,6 +261,7 @@ export const catalog: Translation<typeof en.catalog> = {
   add2: '+ Lägg till',
   addRelation2: 'Lägg till relation: {{toLowerCase}}',
   thisRecordHasNoRelations: 'Posten har inga relationer.',
+  approvedBy: 'Godkänt av {{name}}',
   by2: 'Av',
   readFrom: 'Läses från',
   whyThisValue: 'Varför det här värdet',

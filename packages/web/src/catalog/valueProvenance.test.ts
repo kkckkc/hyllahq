@@ -40,6 +40,12 @@ describe('writerLabel', () => {
 });
 
 describe('describeProvenance', () => {
+  it('says who approved what a rule proposed', () => {
+    const written = { ...provenance(), source: 'rule:title', token: null };
+    expect(describeProvenance({ ...written, actor: anna }, now).writer).toBe('Approved by Anna');
+    expect(describeProvenance({ ...written, actor: null }, now).writer).toBe('System');
+  });
+
   it('describes a hand edit', () => {
     expect(describeProvenance(provenance(), now)).toMatchObject({
       source: 'Hand edit',

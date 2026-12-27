@@ -19,7 +19,7 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
-import { applyRulePayloadSchema } from './rulesJob';
+import { applyRulePayloadSchema } from './applyRulePayload';
 import { previewRule } from './rulePreview';
 import { ruleTotals } from './ruleTotals';
 import { actionProblems, type RuleProblems, ruleProblems, wholeProblem } from './ruleValidation';
@@ -45,14 +45,14 @@ const toApi = (rule: RuleDb, problems: RuleProblems): Rule => ({
   problem: wholeProblem(problems)
 });
 
-const definitionOf = ({
-  record_filter,
-  family_ids = [],
-  conditions,
-  ...rule
-}: RuleInput): RuleDefinition => ({
+const definitionOf = (
+  { record_filter, family_ids = [], conditions, output, ...rule }: RuleInput,
+  current?: RuleDefinition
+): RuleDefinition => ({
   record_filter: record_filter ?? fromOldRule({ family_ids, conditions }),
-  ...ruleActionsOf(rule)
+  ...ruleActionsOf(rule),
+  // A client from before rules could propose does not make one write by leaving it out
+  output: output ?? current?.output ?? 'write'
 });
 
 /**
@@ -190,7 +190,7 @@ const ruleToTry = async (
   if (existing && existing.entity_type_id !== input.entity_type_id) {
     throw new ORPCError('BAD_REQUEST', { message: 'The rule is for another entity type' });
   }
-  const definition = definitionOf(input.rule);
+  const definition = definitionOf(input.rule, existing?.definition);
   requireOverwrite(context, existing?.definition, definition);
   const now = new Date();
   // A code that is taken is refused when the rule is saved; the preview tries it under another
@@ -297,7 +297,7 @@ export const rulesRouter = base.router({
       const { db } = context;
       await requireWorkspace(db, input.workspace);
       const current = found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
-      const definition = definitionOf(input.rule);
+      const definition = definitionOf(input.rule, current.definition);
       requireOverwrite(context, current.definition, definition);
       const rule = await checked(
         db,

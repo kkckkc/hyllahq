@@ -27,7 +27,8 @@ export const rules: Translation<typeof en.rules> = {
   doesNotExist: 'Den här regeln finns inte.',
   backToRules: 'Tillbaka till regler',
   none: 'Inga regler ännu.',
-  updatedInBackground: 'Befintliga poster uppdateras i bakgrunden när du sparar.',
+  updatedInBackground:
+    'Poster som finns uppdateras, eller får förslag, i bakgrunden när du sparar.',
   entityType: 'Entitetstyp',
   previewTruncated: 'Bara de första {{count}} posterna genomsöktes efter träffar.',
   kindDefault: 'Sätt ett standardvärde',
@@ -73,10 +74,11 @@ export const rules: Translation<typeof en.rules> = {
   status: 'Status',
   on: 'På',
   off: 'Av',
-  deleteWarning: 'De värden som regeln skrivit tas bort från alla poster.',
+  deleteWarning:
+    'Värdena som regeln har skrivit tas bort från alla poster, och dess öppna förslag dras tillbaka.',
   sourceRule: 'Regel: {{name}}',
   conditionsJudged:
-    'Varje post bedöms för sig, även varianter, efter värdet den har eller ärver för språket och kanalen som regeln körs för. En post som slutar matcha förlorar regelns värde.',
+    'Varje post bedöms för sig, även varianter, efter värdet den har eller ärver för språket och kanalen som regeln körs för.',
   conditionsNone: 'Inga villkor än: regeln gäller alla poster av typen.',
   conditionsFixed:
     '{{names}}: varierar inte per språk eller kanal, så villkoret ger samma svar för alla.',
@@ -89,6 +91,16 @@ export const rules: Translation<typeof en.rules> = {
   targetWithoutChannels: '{{name}} varierar inte per kanal, så inga kanaler väljs.',
   rowWhen: 'När',
   rowThen: 'Då',
+  rowOutput: 'Resultat',
+  outputWrite: 'Skriv direkt',
+  outputPropose: 'Föreslå för granskning',
+  outputWriteHint: 'Värdena skrivs till posterna direkt.',
+  outputProposeHint:
+    'Värdena väntar under Ändringar, ett förslag för varje post, tills någon godkänner dem. Andra regler läser bara det som är godkänt. Förslagen följer posten: de ersätts när det regeln läser ändras, och ett som avslagits kommer inte tillbaka förrän dess.',
+  unmatchedLoses: 'En post som slutar matcha förlorar regelns värde.',
+  unmatchedProposes:
+    'När en post slutar matcha dras dess öppna förslag tillbaka. Ett värde som redan godkänts står kvar tills även borttagningen godkänts, också när en annan regel för samma attribut tar över.',
+  proposes: 'Föreslår',
   rowOverwrite: 'Skriv över',
   recordsOfType: 'Poster av typen',
   thatMatch: 'matchar',

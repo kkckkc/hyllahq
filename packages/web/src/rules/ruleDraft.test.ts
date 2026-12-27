@@ -87,6 +87,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'summary',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Summary',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
@@ -121,6 +122,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'swedish',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Swedish name',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
@@ -139,6 +141,8 @@ describe('ruleOf', () => {
     };
     const input = inputOf(rule);
     expect(ruleOf(draftOf(rule, attributes, starting), attributes)).toEqual(input);
+    const proposing = draftOf({ ...rule, output: 'propose' }, attributes, starting);
+    expect(ruleOf(proposing, attributes)?.output).toBe('propose');
   });
 
   it('needs a locale for a localized target and a value for a default', () => {
@@ -158,6 +162,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'sales_price',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Sales price',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
@@ -187,6 +192,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'sales_price',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Sales price',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
@@ -216,6 +222,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'summer',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Summer',
       enabled: true,
       record_filter: {
@@ -291,6 +298,7 @@ describe('ruleOf', () => {
       id: '1',
       code: 'gone',
       entity_type_id: 'product',
+      output: 'write',
       name: 'Gone',
       enabled: true,
       record_filter: {

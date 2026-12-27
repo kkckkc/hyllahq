@@ -352,6 +352,7 @@ describe('filters stored before there were conditions', () => {
       locales: ['*'],
       channels: ['*'],
       mode: 'fill_empty',
+      output: 'write',
       actions: [{ ...action, attribute_id: name }]
     });
     // The two of the release are in one table
