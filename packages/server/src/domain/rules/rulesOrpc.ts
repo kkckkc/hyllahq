@@ -4,6 +4,7 @@ import { ruleActionsOf, toOldRuleActions } from '@hyllahq/api-types/ruleActionCo
 import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
   type Rule,
+  type RuleDraft,
   type RuleInput,
   RULES_APPLY_JOB_TYPE,
   rulesContract
@@ -18,9 +19,11 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { parseForAttribute } from '../values/valueService';
-import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
+import type { RuleDb, RuleDefinition, StoredRuleDb } from './db/rulesDatabase';
 import { applyRulePayloadSchema } from './applyRulePayload';
+import { finishedPartOf } from './ruleDrafts';
 import { previewRule } from './rulePreview';
+import { ruleActivity, ruleRunErrors } from './ruleRuns';
 import { ruleTotals } from './ruleTotals';
 import { actionProblems, type RuleProblems, ruleProblems, wholeProblem } from './ruleValidation';
 
@@ -28,12 +31,33 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(rulesContract).$context<Context>().use(enforceAccess);
 
-const toApi = (rule: RuleDb, problems: RuleProblems): Rule => ({
+type Person = { id: string; name: string };
+
+const NO_PROBLEMS: RuleProblems = { rule: null, actions: [] };
+
+/** Who last changed the rules, by id. */
+const editorsOf = async (db: DatabaseAdapter, rules: readonly RuleDb[]) => {
+  const ids = new Set(rules.flatMap(({ updated_by }) => updated_by ?? []));
+  const users = await Promise.all([...ids].map(id => db.auth.getUser(id)));
+  return new Map(
+    users.flatMap(user => (user ? [[user.id, { id: user.id, name: user.display_name }]] : []))
+  );
+};
+
+const toApi = (
+  rule: RuleDb,
+  problems: RuleProblems,
+  editors: ReadonlyMap<string, Person>
+): Rule => ({
   id: rule.id,
   code: rule.code,
   entity_type_id: rule.entity_type_id,
   name: rule.name,
-  enabled: rule.enabled,
+  status: rule.status,
+  enabled: rule.status === 'active',
+  updated_at: rule.updated_at.toISOString(),
+  updated_by: (rule.updated_by !== null && editors.get(rule.updated_by)) || null,
+  draft: rule.draft,
   ...rule.definition,
   // Left out when it cannot say the same
   ...toOldRule(rule.definition.record_filter),
@@ -44,6 +68,15 @@ const toApi = (rule: RuleDb, problems: RuleProblems): Rule => ({
   })),
   problem: wholeProblem(problems)
 });
+
+/** What is missing in a draft is no problem of it, and is said when it is activated. */
+const problemsOf = async (db: DatabaseAdapter, rule: RuleDb) =>
+  rule.status === 'draft' ? NO_PROBLEMS : ruleProblems(db, rule);
+
+const oneToApi = async (db: DatabaseAdapter, rule: RuleDb) =>
+  toApi(rule, await problemsOf(db, rule), await editorsOf(db, [rule]));
+
+const statusOf = ({ status, enabled }: RuleInput) => status ?? (enabled ? 'active' : 'paused');
 
 const definitionOf = (
   { record_filter, family_ids = [], conditions, output, ...rule }: RuleInput,
@@ -88,11 +121,11 @@ const refusal = (rule: RuleDb, problems: RuleProblems) => {
 
 /**
  * Refuses a rule that cannot be applied, and gives it as it is stored. A rule whose definition is
- * left as it was may be renamed or disabled although something it refers to has since been removed.
+ * left as it was may be renamed or paused although something it refers to has since been removed.
  */
 const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => {
   const unchanged = previous && isDeepStrictEqual(previous.definition, rule.definition);
-  if (!rule.enabled && unchanged) return rule;
+  if (rule.status !== 'active' && unchanged) return rule;
   const refused = refusal(rule, await ruleProblems(db, rule));
   if (refused) throw refused;
   return withParsedValues(db, rule);
@@ -130,15 +163,40 @@ const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<Rule
   };
 };
 
-/** Records the change and queues the job that brings the records in line with it. */
+const enqueueApply = (context: Context, tx: DatabaseAdapter, rule: RuleDb, remove: boolean) =>
+  enqueueJob(
+    tx,
+    { type: RULES_APPLY_JOB_TYPE, payloadSchema: applyRulePayloadSchema },
+    { code: rule.code, remove },
+    { workspaceId: rule.workspace_id, createdBy: context.event.context.user.id }
+  );
+
+/** A rule as it is logged: without its runs, and without who changed it, which the log has. */
+const logged = (rule: RuleDb & { last_run?: unknown }) => {
+  const { last_run: _run, updated_by: _by, ...rest } = rule;
+  return snapshot(rest);
+};
+
+/**
+ * Records the change and queues the job that brings the records in line with it. A rule that is
+ * paused keeps its values unless `removeValues`.
+ */
 const save = (
   context: Context,
   workspaceId: string,
   before: RuleDb | undefined,
-  after: RuleDb | undefined
+  after: RuleDb | undefined,
+  removeValues = false
 ) =>
   context.db.core.transaction(async tx => {
     const rule = (after ?? before)!;
+    if (before) {
+      const now = found(await tx.rules.getRule(workspaceId, before.id), 'Rule not found');
+      // What may be done with it depends on it, such as saving it as a draft
+      if (now.status !== before.status) {
+        throw new ORPCError('CONFLICT', { message: 'Someone else changed the status of the rule' });
+      }
+    }
     if (!after) await tx.rules.deleteRule(workspaceId, rule.id);
     else if (before) await tx.rules.updateRule(after);
     else await orConflict(tx.rules.createRule(after), 'A rule with this code');
@@ -148,20 +206,75 @@ const save = (
         targetId: rule.id,
         label: rule.name,
         action: before ? (after ? 'update' : 'delete') : 'create',
-        old: before && snapshot(before),
-        new: after && snapshot(after)
+        old: before && logged(before),
+        new: after && logged(after)
       }
     ]);
-    // A rule that was not and is not enabled has nothing to write or take back
-    if (before?.enabled || after?.enabled) {
-      await enqueueJob(
-        tx,
-        { type: RULES_APPLY_JOB_TYPE, payloadSchema: applyRulePayloadSchema },
-        { code: rule.code },
-        { workspaceId, createdBy: context.event.context.user.id }
-      );
+    if (after?.status === 'active') {
+      const run = await enqueueApply(context, tx, after, false);
+      await tx.rules.startRun(workspaceId, after.code, run.id, run.created_at);
+    } else if (!after) {
+      // A draft has never written anything
+      if (rule.status !== 'draft') await enqueueApply(context, tx, rule, true);
+    } else if (before?.status === 'active') {
+      // Its values stay as they are, but nobody is to approve what it no longer keeps up to date
+      if (removeValues || before.definition.output === 'propose') {
+        await enqueueApply(context, tx, after, removeValues);
+      }
     }
   });
+
+/** The rule with a change, by the user of the request. */
+const changedRule = <Changes extends Partial<RuleDb>>(
+  { event }: Context,
+  current: RuleDb,
+  changes: Changes
+): RuleDb => ({
+  ...current,
+  ...changes,
+  updated_at: new Date(),
+  updated_by: event.context.user.id
+});
+
+const newRule = async (
+  context: Context,
+  input: { workspace: string; code: string; entity_type_id: string },
+  rest: Pick<RuleDb, 'name' | 'status' | 'definition' | 'draft'>
+): Promise<RuleDb> => {
+  const { db, event } = context;
+  await requireWorkspace(db, input.workspace);
+  found(
+    await db.entities.getEntityType(input.workspace, input.entity_type_id),
+    'Entity type not found'
+  );
+  requireOverwrite(context, rest.definition);
+  const now = new Date();
+  return {
+    id: randomUUID(),
+    workspace_id: input.workspace,
+    entity_type_id: input.entity_type_id,
+    code: input.code,
+    ...rest,
+    created_at: now,
+    updated_at: now,
+    updated_by: event.context.user.id
+  };
+};
+
+const draftFields = (draft: RuleDraft) => ({
+  name: draft.name,
+  status: 'draft' as const,
+  definition: finishedPartOf(draft),
+  draft
+});
+
+const currentRule = async (
+  { db }: Context,
+  { workspace, id }: { workspace: string; id: string }
+): Promise<StoredRuleDb> => {
+  await requireWorkspace(db, workspace);
+  return found(await db.rules.getRule(workspace, id), 'Rule not found');
+};
 
 /**
  * The rule of a preview without the actions that cannot be applied, or null when nothing of it can,
@@ -200,17 +313,19 @@ const ruleToTry = async (
   const code =
     existing?.code ??
     (input.code !== undefined && !taken ? input.code : `preview_${randomBytes(6).toString('hex')}`);
-  // A preview tries the rule as if it were on, also when it is saved turned off
+  // A preview tries the rule as if it were active, whatever it is saved as
   const rule: RuleDb = {
     id: existing?.id ?? randomUUID(),
     workspace_id: input.workspace,
     entity_type_id: input.entity_type_id,
     code,
     name: input.rule.name,
-    enabled: true,
+    status: 'active',
     definition,
+    draft: null,
     created_at: existing?.created_at ?? now,
-    updated_at: now
+    updated_at: now,
+    updated_by: context.event.context.user.id
   };
   const problems = await ruleProblems(db, rule);
   const problem = wholeProblem(problems);
@@ -231,35 +346,86 @@ export const rulesRouter = base.router({
     list: base.rules.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const rules = await context.db.rules.listRules(input.workspace);
+      const editors = await editorsOf(context.db, rules);
       return Promise.all(
-        rules.map(async rule => toApi(rule, await ruleProblems(context.db, rule)))
+        rules.map(async rule => toApi(rule, await problemsOf(context.db, rule), editors))
       );
     }),
 
     create: base.rules.create.handler(async ({ input, context }) => {
       const { db } = context;
-      await requireWorkspace(db, input.workspace);
-      found(
-        await db.entities.getEntityType(input.workspace, input.entity_type_id),
-        'Entity type not found'
+      const rule = await checked(
+        db,
+        await newRule(context, input, {
+          name: input.rule.name,
+          status: statusOf(input.rule),
+          definition: definitionOf(input.rule),
+          draft: null
+        })
       );
-      const definition = definitionOf(input.rule);
-      requireOverwrite(context, definition);
-      const now = new Date();
-      const rule = await checked(db, {
-        id: randomUUID(),
-        workspace_id: input.workspace,
-        entity_type_id: input.entity_type_id,
-        code: input.code,
-        name: input.rule.name,
-        enabled: input.rule.enabled,
-        definition,
-        created_at: now,
-        updated_at: now
-      });
       await save(context, input.workspace, undefined, rule);
-      return toApi(rule, { rule: null, actions: [] });
+      return toApi(rule, NO_PROBLEMS, await editorsOf(db, [rule]));
     }),
+
+    createDraft: base.rules.createDraft.handler(async ({ input, context }) => {
+      const rule = await newRule(context, input, draftFields(input.draft));
+      await save(context, input.workspace, undefined, rule);
+      return oneToApi(context.db, rule);
+    }),
+
+    updateDraft: base.rules.updateDraft.handler(async ({ input, context }) => {
+      const current = await currentRule(context, input);
+      if (current.status !== 'draft') {
+        throw new ORPCError('CONFLICT', { message: 'The rule is no longer a draft' });
+      }
+      const rule = changedRule(context, current, draftFields(input.draft));
+      requireOverwrite(context, current.definition, rule.definition);
+      await save(context, input.workspace, current, rule);
+      return oneToApi(context.db, rule);
+    }),
+
+    setStatus: base.rules.setStatus.handler(async ({ input, context }) => {
+      const { db } = context;
+      const current = await currentRule(context, input);
+      if (current.status === 'draft') {
+        throw new ORPCError('CONFLICT', { message: 'A draft is activated by saving all of it' });
+      }
+      requireOverwrite(context, current.definition);
+      if (current.status === input.status) return oneToApi(db, current);
+      const rule = await checked(
+        db,
+        changedRule(context, current, { status: input.status }),
+        current
+      );
+      await save(context, input.workspace, current, rule);
+      return oneToApi(db, rule);
+    }),
+
+    removeValues: base.rules.removeValues.handler(async ({ input, context }) => {
+      const current = await currentRule(context, input);
+      requireOverwrite(context, current.definition);
+      if (current.status !== 'paused') {
+        throw new ORPCError('CONFLICT', {
+          message: 'Pause the rule before its values are removed'
+        });
+      }
+      await enqueueApply(context, context.db, current, true);
+      return { success: true as const };
+    }),
+
+    activity: base.rules.activity.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return ruleActivity(context.db, input.workspace);
+    }),
+
+    runErrors: base.rules.runErrors.handler(async ({ input, context }) =>
+      ruleRunErrors(
+        context.db,
+        context.event.context.access!,
+        await currentRule(context, input),
+        input
+      )
+    ),
 
     preview: base.rules.preview.handler(async ({ input, context }) => {
       const { problem, action_problems, rule, existing } = await ruleToTry(context, input);
@@ -295,31 +461,26 @@ export const rulesRouter = base.router({
 
     update: base.rules.update.handler(async ({ input, context }) => {
       const { db } = context;
-      await requireWorkspace(db, input.workspace);
-      const current = found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
+      const current = await currentRule(context, input);
       const definition = definitionOf(input.rule, current.definition);
       requireOverwrite(context, current.definition, definition);
       const rule = await checked(
         db,
-        {
-          ...current,
+        changedRule(context, current, {
           name: input.rule.name,
-          enabled: input.rule.enabled,
+          status: statusOf(input.rule),
           definition,
-          updated_at: new Date()
-        },
-        current
+          draft: null
+        }),
+        current.status === 'draft' ? undefined : current
       );
-      await save(context, input.workspace, current, rule);
-      return toApi(rule, await ruleProblems(db, rule));
+      // Turned off as before there was a status, which takes back what the rule wrote
+      await save(context, input.workspace, current, rule, input.rule.status === undefined);
+      return oneToApi(db, rule);
     }),
 
     delete: base.rules.delete.handler(async ({ input, context }) => {
-      await requireWorkspace(context.db, input.workspace);
-      const current = found(
-        await context.db.rules.getRule(input.workspace, input.id),
-        'Rule not found'
-      );
+      const current = await currentRule(context, input);
       requireOverwrite(context, current.definition);
       await save(context, input.workspace, current, undefined);
       return { success: true as const };

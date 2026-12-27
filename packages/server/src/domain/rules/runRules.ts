@@ -43,9 +43,9 @@ export type ValueFunctions = {
   isRefusal: (error: unknown) => error is Error;
 };
 
-/** The units of every enabled rule of the workspace, in the order they run. */
+/** The units of every active rule of the workspace, in the order they run. */
 const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
-  const stored = (await tx.rules.listRules(workspaceId)).filter(rule => rule.enabled);
+  const stored = (await tx.rules.listRules(workspaceId)).filter(rule => rule.status === 'active');
   const plugin = listRules();
   const sets = await loadExternalSets(tx, workspaceId);
   if (stored.length === 0 && plugin.length === 0 && sets.length === 0) return [];
@@ -354,7 +354,7 @@ export const runAllRules = async (
 };
 
 /**
- * Brings one record in line with a rule as it is now, also when it was changed, disabled or
+ * Brings one record in line with a rule as it is now, also when it was changed, turned off or
  * deleted: values of it at addresses it no longer writes are removed, it is run, and then what
  * reads its target. Variants are not included, so call it for parents before their variants.
  * Returns whether anything was written, and where the rule could not write a value. With `trace`,

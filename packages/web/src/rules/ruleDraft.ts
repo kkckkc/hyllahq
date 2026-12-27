@@ -3,6 +3,7 @@ import { type AttributeTest, filterTestsOf } from '@hyllahq/api-types/attributeT
 import {
   type Rule,
   type RuleAction,
+  type RuleDraft as UnfinishedRule,
   type RuleFilter,
   type RuleKind,
   type RuleMode,
@@ -12,14 +13,20 @@ import {
 import type { RuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
-import { conditionOf, type ConditionRow, rowOf, testsFor } from '../criteria/conditionRows';
+import {
+  conditionOf,
+  type ConditionRow,
+  rowOf,
+  testsFor,
+  wholeValue
+} from '../criteria/conditionRows';
+import type { Condition } from '@hyllahq/api-types/recordFilter';
 import { type LimitDraft, limitDraft, limitOf, NO_LIMIT } from '../lib/templateLimitDraft';
 import type { RuleScopes } from './ruleScopes';
 
-/** A rule as the editor sends it, without the deprecated forms. */
+/** A rule as the editor sends it, without the deprecated forms and the status it gets. */
 export type NewRuleInput = RuleActions & {
   name: string;
-  enabled: boolean;
   record_filter: RuleFilter;
   output: RuleOutput;
 };
@@ -51,7 +58,6 @@ export type RuleDraft = {
   entityTypeId: string;
   match: RuleFilter['match'];
   conditions: ConditionRow[];
-  enabled: boolean;
   locales: string[];
   channels: string[];
   mode: RuleMode;
@@ -80,7 +86,6 @@ export const emptyDraft: RuleDraft = {
   entityTypeId: '',
   match: 'all',
   conditions: [],
-  enabled: true,
   locales: [],
   channels: [],
   mode: 'fill_empty',
@@ -189,7 +194,47 @@ const actionDraftOf = (
   };
 };
 
-export const draftOf = (
+/** The form of an action that can be unfinished. */
+const unfinishedActionDraftOf = (
+  action: UnfinishedRule['actions'][number],
+  key: number,
+  attributes: readonly Attribute[]
+): ActionDraft => {
+  const attribute = attributes.find(({ id }) => id === action.attribute_id);
+  return {
+    ...emptyAction,
+    key,
+    kind: action.kind,
+    attributeId: action.attribute_id ?? '',
+    value: attribute && action.value !== undefined ? draftFromValue(attribute, action.value) : null,
+    fromAttributeId: action.from?.attribute_id ?? '',
+    fromLocale: chosen(action.from?.locale),
+    fromChannel: chosen(action.from?.channel),
+    template: action.template ?? '',
+    limit: limitDraft(action.limit),
+    formula: action.formula ?? '',
+    currency: action.currency ?? ''
+  };
+};
+
+/** The form of a rule that was saved as a draft, with what was missing still missing. */
+const formOfUnfinished = (
+  entityTypeId: string,
+  { record_filter, actions, ...rest }: UnfinishedRule,
+  attributes: readonly Attribute[]
+): RuleDraft => ({
+  ...rest,
+  entityTypeId,
+  match: record_filter.match,
+  // A row holds what is asked, whether or not that is a whole condition
+  conditions: record_filter.conditions.map((one, key) => rowOf(one as Condition, key)),
+  actions:
+    actions.length === 0
+      ? [emptyAction]
+      : actions.map((action, key) => unfinishedActionDraftOf(action, key, attributes))
+});
+
+const formOfFinished = (
   rule: Rule,
   attributes: readonly Attribute[],
   starting: RuleScopes
@@ -198,13 +243,21 @@ export const draftOf = (
   entityTypeId: rule.entity_type_id,
   match: rule.record_filter.match,
   conditions: rule.record_filter.conditions.map(rowOf),
-  enabled: rule.enabled,
   locales: scopesOf(rule.locales, starting.locales),
   channels: scopesOf(rule.channels, starting.channels),
   mode: rule.mode,
   output: rule.output,
   actions: rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
 });
+
+export const draftOf = (
+  rule: Rule,
+  attributes: readonly Attribute[],
+  starting: RuleScopes
+): RuleDraft =>
+  rule.draft
+    ? formOfUnfinished(rule.entity_type_id, rule.draft, attributes)
+    : formOfFinished(rule, attributes, starting);
 
 /** The scopes to write: those chosen, or none for an attribute that does not vary by them. */
 const scopes = (varies: boolean, codes: string[]) =>
@@ -281,10 +334,79 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
   if (!conditions.every(condition => condition !== null)) return null;
   return {
     name: draft.name.trim(),
-    enabled: draft.enabled,
     record_filter: { match: draft.match, conditions },
     locales,
     channels,
+    mode: draft.mode,
+    output: draft.output,
+    actions
+  };
+};
+
+/** What there is of an action; null when the length typed for it cannot be read. */
+const unfinishedActionOf = (
+  draft: ActionDraft,
+  attributes: readonly Attribute[]
+): UnfinishedRule['actions'][number] | null => {
+  const { kind, attributeId, value, fromAttributeId, fromLocale, fromChannel } = draft;
+  const about = { kind, ...(attributeId === '' ? {} : { attribute_id: attributeId }) };
+  if (kind === 'default') {
+    const attribute = attributes.find(({ id }) => id === attributeId);
+    const change = attribute && value ? changeFromDraft(attribute, value) : undefined;
+    return change?.action === 'set' ? { ...about, value: change.value } : about;
+  }
+  if (kind === 'derive') {
+    const limit = limitOf(draft.limit);
+    return limit === null ? null : { ...about, template: draft.template, ...limit };
+  }
+  if (kind === 'calculate') {
+    return { ...about, formula: draft.formula, currency: draft.currency };
+  }
+  return {
+    ...about,
+    from: {
+      ...(fromAttributeId === '' ? {} : { attribute_id: fromAttributeId }),
+      ...(fromLocale === null ? {} : { locale: fromLocale }),
+      ...(fromChannel === null ? {} : { channel: fromChannel })
+    }
+  };
+};
+
+const limitText = (limit: string | number | undefined) =>
+  limit === undefined || limit === '' ? undefined : String(limit);
+
+const unfinishedConditionOf = (
+  row: ConditionRow,
+  attributes: readonly Attribute[]
+): UnfinishedRule['record_filter']['conditions'][number] => {
+  const { field, attributeId, test, asked } = row;
+  return {
+    // Rows are only about what a rule can ask
+    field: field as 'attribute' | 'family' | null,
+    attribute_id: attributeId,
+    op: test,
+    values: asked.values && [...asked.values],
+    min: limitText(asked.min),
+    max: limitText(asked.max),
+    value: wholeValue(row, attributes)
+  };
+};
+
+/** The form as it is saved as a draft, finished or not; null while it has no name or a bad length. */
+export const unfinishedOf = (
+  draft: RuleDraft,
+  attributes: readonly Attribute[]
+): UnfinishedRule | null => {
+  const actions = draft.actions.map(action => unfinishedActionOf(action, attributes));
+  if (draft.name.trim() === '' || !actions.every(action => action !== null)) return null;
+  return {
+    name: draft.name.trim(),
+    record_filter: {
+      match: draft.match,
+      conditions: draft.conditions.map(row => unfinishedConditionOf(row, attributes))
+    },
+    locales: draft.locales,
+    channels: draft.channels,
     mode: draft.mode,
     output: draft.output,
     actions

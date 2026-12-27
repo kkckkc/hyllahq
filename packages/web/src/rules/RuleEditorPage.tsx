@@ -9,7 +9,6 @@ import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
-import { Switch } from '@hyllahq/components/Switch';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -28,8 +27,10 @@ import {
 } from '../criteria/conditionRows';
 import { fieldLabel } from '../criteria/ConditionControls';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
+import { relativeTime } from '../catalog/relativeTime';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -40,17 +41,22 @@ import {
   type RuleDraft,
   ruleOf,
   testsOf,
+  unfinishedOf,
   withAttribute,
   writtenBy
 } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { type ActionProblem, RulePreview } from './RulePreview';
-import { rulesQuery } from './ruleQueries';
+import { ruleActivityQuery, rulesKey, rulesQuery } from './ruleQueries';
 import { RuleActions } from './RuleActions';
 import { precedenceNotes } from './rulePrecedence';
+import { RuleLastRun } from './RuleLastRun';
 import { RulePrecedenceNotes } from './RulePrecedenceNotes';
 import { conditionReads, scopeItems, startingScopes } from './ruleScopes';
+import statusStyles from './RuleStatus.module.css';
+import { RuleStatusBadge } from './RuleStatusBadge';
 import { Segments } from './Segments';
+import { useRuleStatus } from './useRuleStatus';
 
 const modeLabel = (mode: RuleMode) =>
   ({
@@ -118,6 +124,32 @@ const Choices = ({
   </Fieldset>
 );
 
+/** Where a saved rule is in its life, who changed it, and what it holds and last did. */
+const RuleFacts = ({ rule }: { rule: Rule }) => {
+  const workspace = useWorkspaceId();
+  const activity = useQuery(ruleActivityQuery(workspace));
+  const held = activity.data?.find(({ rule_id }) => rule_id === rule.id);
+  const when = relativeTime(rule.updated_at);
+  return (
+    <div className={statusStyles.facts}>
+      <RuleStatusBadge status={rule.status} />
+      <span>
+        {rule.updated_by
+          ? t('rules.changedBy', { name: rule.updated_by.name, when })
+          : t('rules.changed', { when })}
+      </span>
+      {held && rule.status !== 'draft' && (
+        <span>{t('rules.valuesHeld', { count: held.values })}</span>
+      )}
+      {held?.last_run && (
+        <span title={t('rules.lastRunHint')}>
+          {t('rules.lastRun')}: <RuleLastRun rule={rule} run={held.last_run} />
+        </span>
+      )}
+    </div>
+  );
+};
+
 const Editor = ({
   rule,
   attributes,
@@ -155,6 +187,15 @@ const Editor = ({
   const isAdmin = useCan('members.manage');
   // The server refuses any change to it, also to another mode
   const adminOnly = rule?.mode === 'overwrite' && !isAdmin;
+  const unfinished = unfinishedOf(draft, attributes);
+  // Only a rule that was never activated is a draft
+  const isDraft = rule === null || rule.status === 'draft';
+  const isPaused = rule?.status === 'paused';
+  const { setStatus, removeValues } = useRuleStatus();
+  const [emptying, setEmptying] = useState(false);
+  const activity = useQuery({ ...ruleActivityQuery(workspace), enabled: isPaused });
+  const holdsValues = (activity.data?.find(({ rule_id }) => rule_id === rule?.id)?.values ?? 0) > 0;
+  const placed = !adminOnly && draft.entityTypeId !== '' && code !== '';
   const complete = !adminOnly && input !== null && draft.entityTypeId !== '' && code !== '';
 
   const usable = attributes.filter(attribute => !attribute.archived);
@@ -215,17 +256,20 @@ const Editor = ({
   const leave = () => navigate({ to: '/$workspace/rules', params: { workspace } });
 
   const save = useMutation({
-    mutationFn: () =>
-      rule
-        ? api.rules.update({ workspace, id: rule.id, rule: input! })
-        : api.rules.create({
-            workspace,
-            code,
-            entity_type_id: draft.entityTypeId,
-            rule: input!
-          }),
+    mutationFn: (status: Rule['status']) => {
+      const place = { workspace, code, entity_type_id: draft.entityTypeId };
+      if (status === 'draft') {
+        return rule
+          ? api.rules.updateDraft({ workspace, id: rule.id, draft: unfinished! })
+          : api.rules.createDraft({ ...place, draft: unfinished! });
+      }
+      const whole = { ...input!, status };
+      return rule
+        ? api.rules.update({ workspace, id: rule.id, rule: whole })
+        : api.rules.create({ ...place, rule: whole });
+    },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['rules', workspace] });
+      await queryClient.invalidateQueries({ queryKey: rulesKey(workspace) });
       await leave();
     },
     onError: error =>
@@ -236,7 +280,8 @@ const Editor = ({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (complete) save.mutate();
+    // A draft becomes active; another rule stays what it is
+    if (complete) save.mutate(isPaused ? 'paused' : 'active');
   };
 
   return (
@@ -249,7 +294,10 @@ const Editor = ({
           / {rule ? rule.name : t('rules.new')}
         </div>
         <h1 className={editorStyles.title}>{rule ? rule.name : t('rules.newRule')}</h1>
-        <p className={editorStyles.subtitle}>{t('rules.updatedInBackground')}</p>
+        <p className={editorStyles.subtitle}>
+          {isPaused ? t('rules.pausedHint') : t('rules.updatedInBackground')}
+        </p>
+        {rule && <RuleFacts rule={rule} />}
       </header>
 
       <div className={styles.body}>
@@ -274,13 +322,6 @@ const Editor = ({
               onChange={setCode}
             />
           </div>
-          <Switch
-            size="sm"
-            checked={draft.enabled}
-            onCheckedChange={enabled => change({ enabled })}
-          >
-            {t('rules.enabled')}
-          </Switch>
 
           <section aria-label={t('rules.rowFor')} className={styles.section}>
             <h2 className={styles.heading}>{t('rules.rowFor')}</h2>
@@ -478,14 +519,82 @@ const Editor = ({
               {errorMessage(save.error)}
             </p>
           )}
+          {setStatus.error && (
+            <p className={editorStyles.error} role="alert">
+              {errorMessage(setStatus.error)}
+            </p>
+          )}
+          {isDraft && placed && draft.name.trim() !== '' && !unfinished && (
+            <p className={editorStyles.error}>{t('rules.draftUnreadable')}</p>
+          )}
         </div>
         <Button type="button" variant="ghost" tone="neutral" onClick={() => leave()}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={!complete || save.isPending}>
-          {rule ? t('common.save') : t('rules.createRule')}
+        {isDraft && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="neutral"
+            disabled={!placed || !unfinished || save.isPending}
+            onClick={() => save.mutate('draft')}
+          >
+            {t('rules.saveDraft')}
+          </Button>
+        )}
+        {rule?.status === 'active' && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="neutral"
+            disabled={adminOnly || setStatus.isPending || save.isPending}
+            title={t('rules.pauseHint')}
+            onClick={() => setStatus.mutate({ id: rule.id, status: 'paused' })}
+          >
+            {t('rules.pause')}
+          </Button>
+        )}
+        {isPaused && holdsValues && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="danger"
+            disabled={adminOnly || save.isPending}
+            onClick={() => {
+              removeValues.reset();
+              setEmptying(true);
+            }}
+          >
+            {t('rules.removeValues')}
+          </Button>
+        )}
+        {isPaused && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="neutral"
+            disabled={!complete || save.isPending}
+            onClick={() => save.mutate('active')}
+          >
+            {t('rules.resume')}
+          </Button>
+        )}
+        <Button type="submit" disabled={!complete || save.isPending || setStatus.isPending}>
+          {isDraft ? t('rules.activate') : t('common.save')}
         </Button>
       </footer>
+      <ConfirmDialog
+        open={emptying}
+        title={t('rules.removeValuesOf', { name: rule?.name })}
+        description={t('rules.removeValuesWarning')}
+        error={removeValues.error ? errorMessage(removeValues.error) : undefined}
+        pending={removeValues.isPending}
+        confirmLabel={t('rules.removeValues')}
+        onConfirm={() =>
+          rule && removeValues.mutate(rule.id, { onSuccess: () => setEmptying(false) })
+        }
+        onClose={() => setEmptying(false)}
+      />
     </form>
   );
 };

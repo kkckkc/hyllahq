@@ -12,6 +12,7 @@ import editorStyles from '../attributes/AttributeEditorPage.module.css';
 import { draftFromValue } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
 import { t } from '../i18n/i18n';
+import { kindLabel } from './ruleLabels';
 import { MoveButtons } from '../lib/MoveButtons';
 import { TemplateLimitFields } from '../lib/TemplateLimitFields';
 import { listsHint, placeholderOf, templateProblem } from '../lib/templateProblem';
@@ -56,14 +57,6 @@ const formulaError = (formula: string) => {
     throw error;
   }
 };
-
-const kindLabel = (kind: (typeof ruleKinds)[number]) =>
-  ({
-    default: t('rules.kindDefault'),
-    copy: t('rules.kindCopy'),
-    derive: t('rules.kindDerive'),
-    calculate: t('rules.kindCalculate')
-  })[kind];
 
 /** Stands for the language or channel the rule runs for; no code has a * in it */
 const SAME = '*same';

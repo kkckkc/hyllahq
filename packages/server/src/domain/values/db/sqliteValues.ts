@@ -97,6 +97,17 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     );
   }
 
+  async countBySource(workspaceId: string, sources: readonly string[]) {
+    const rows = this.all(
+      `SELECT source, COUNT(*) AS count FROM value_candidate
+       WHERE workspace_id = ? AND state = 'active' AND source IN (SELECT value FROM json_each(?))
+       GROUP BY source`,
+      [workspaceId, JSON.stringify(sources)],
+      row => [row['source'] as string, row['count'] as number] as const
+    );
+    return new Map(rows);
+  }
+
   async getCandidate(key: CandidateKey) {
     return this.get(
       `SELECT * FROM value_candidate WHERE ${KEY_WHERE}`,

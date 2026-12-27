@@ -63,6 +63,16 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     return rows.map(row => row.entity_id);
   }
 
+  async countBySource(workspaceId: string, sources: readonly string[]) {
+    if (sources.length === 0) return new Map<string, number>();
+    const rows = await this.sql<{ source: string; count: number }[]>`
+      SELECT source, COUNT(*)::int AS count FROM value_candidate
+      WHERE workspace_id = ${workspaceId} AND state = 'active' AND source IN ${this.sql([...sources])}
+      GROUP BY source
+    `.catch(normalizePostgresError);
+    return new Map(rows.map(({ source, count }) => [source, count]));
+  }
+
   async getCandidate(key: CandidateKey) {
     const rows = await this.sql<ValueCandidateDb[]>`
       SELECT * FROM value_candidate

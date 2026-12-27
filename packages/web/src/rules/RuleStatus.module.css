@@ -1,0 +1,66 @@
+.badge {
+  --tone: oklch(0.6 0.02 260);
+
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid color-mix(in oklch, var(--tone) 55%, var(--color-surface));
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--tone) 14%, var(--color-surface));
+  color: color-mix(in oklch, var(--tone) 65%, var(--color-foreground-strong));
+  font-size: var(--font-size-badge);
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.active {
+  --tone: oklch(0.6 0.14 150);
+}
+
+.paused {
+  --tone: oklch(0.68 0.14 75);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.run {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.failed {
+  color: var(--color-danger-text);
+}
+
+.errors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.errors li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.errors a {
+  color: var(--color-foreground-strong);
+}
+
+.why {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}

@@ -485,6 +485,12 @@ same records, unless their conditions exclude each other, and cycles.
   later one writes is refused. Clashes and cycles are found per action. An action that can no longer be applied, or
   fails on a record, leaves the others running: its reason is on the action, and `problem` of the rule is only set
   when nothing of it can be applied. A rule is not saved while an action has a problem.
+- **Status.** Only an `active` rule runs and counts when another is checked for clashes and cycles. A `draft` can be
+  unfinished: `draft` holds all of it, and `definition` only what is finished, so whatever reads rules can read it. It
+  is activated by saving the whole rule, and does not become a draft again. A `paused` rule leaves its values as they
+  are, as candidates of its source that other sources and rules see as any other; resuming checks it again and
+  runs it on every record. There are no unpublished changes to an active rule: saving takes effect. The deprecated
+  `enabled: false` pauses an active rule and removes its values, as turning a rule off did before.
 - **When they run.** In the transaction and change set of a write to an input, on the record and
   the variants that inherit from it; and when a record is created, merged, moved or changes family.
   Writes of rules start no runs of their own: the run that made them goes on.
@@ -534,8 +540,13 @@ same records, unless their conditions exclude each other, and cycles.
 - **Prices.** A calculation writes a price in the one currency named on the rule. Currencies of
   different sources are not merged: the value of the source that wins is shown whole, so a rule
   that ranks above an import hides the import's prices in every currency.
-- **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back
-  values at addresses the rule no longer writes.
+- **Existing records.** Saving an active rule queues `rules.apply`, which also takes back
+  values at addresses the rule no longer writes. The job goes by the status of the rule when it runs. For one that is
+  not active it withdraws the open proposals, and takes the values back only when its payload says `remove`, as
+  after deleting the rule or removing the values of a paused one. A job queued before a rule was paused thus
+  leaves its values alone.
+- **Last run.** The rule keeps when `rules.apply` last ran it and with how many failed records, as runs are purged. The
+  errors themselves are those of the run (`job_record_error`) and go with it. Following a change to one record is not a run.
 - **Dry run.** A preview writes the rule, runs it and rolls back (`ruleTrial.ts`), so it says what a real
   run would do. Totals (`rules/preview/totals`) are not a job: each request tries records for about two seconds,
   a few variant trees per transaction, and returns where to go on, so the caller adds up the answers and stops

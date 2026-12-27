@@ -14,7 +14,7 @@ export type RuleProposalEvaluatorOptions = {
 };
 
 const isSame = (rule: RuleDb, other: RuleDb | undefined) =>
-  other?.enabled === true && other.updated_at.getTime() === rule.updated_at.getTime();
+  other?.status === 'active' && other.updated_at.getTime() === rule.updated_at.getTime();
 
 /**
  * Works out what rules propose for the records marked as stale. It runs apart from the writes that
@@ -31,7 +31,7 @@ export const createRuleProposalEvaluator = ({
     pollIntervalMs,
     now,
     queueOf: adapter => adapter.rules,
-    // The rules are read for each record, as one may be turned off meanwhile
+    // The rules are read for each record, as one may be paused meanwhile
     loadContext: async () => null,
     evaluate: async stale => {
       const { workspace_id: workspaceId, entity_id: entityId } = stale;
@@ -39,8 +39,10 @@ export const createRuleProposalEvaluator = ({
       // Deleted since it was marked, which removed the mark too
       if (!entity) return;
       const rules = (await db.rules.listRules(workspaceId)).filter(
-        ({ enabled, definition, entity_type_id }) =>
-          enabled && definition.output === 'propose' && entity_type_id === entity.entity_type_id
+        ({ status, definition, entity_type_id }) =>
+          status === 'active' &&
+          definition.output === 'propose' &&
+          entity_type_id === entity.entity_type_id
       );
       // Before the mark is held, so that no one who writes to the record waits for it
       const rehearsed: { rule: RuleDb; values: RehearsedValue[] }[] = [];

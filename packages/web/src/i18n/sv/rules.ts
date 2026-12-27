@@ -6,7 +6,6 @@ export const rules: Translation<typeof en.rules> = {
   subtitle: 'Sätt standardvärden, och kopiera och härled värden när poster ändras.',
   newRule: 'Ny regel',
   new: 'Ny',
-  createRule: 'Skapa regel',
   kind: 'Åtgärd',
   action: 'Åtgärd {{number}}',
   actionNamed: 'Åtgärd {{number}}: {{name}}',
@@ -68,12 +67,9 @@ export const rules: Translation<typeof en.rules> = {
   errorDivisionByZero: 'Division med noll',
   errorInvalidResult: 'Inget giltigt resultat',
   errorRefused: 'Godtas inte',
-  enabled: 'Aktiverad',
   permissionNote:
     'Regler kopierar värden oavsett vad redaktören får se. Kopiera inte ett begränsat attribut till ett som fler kan läsa.',
   status: 'Status',
-  on: 'På',
-  off: 'Av',
   deleteWarning:
     'Värdena som regeln har skrivit tas bort från alla poster, och dess öppna förslag dras tillbaka.',
   sourceRule: 'Regel: {{name}}',
@@ -163,5 +159,40 @@ export const rules: Translation<typeof en.rules> = {
   recordUnknown: 'Om {{name}} matchar beror på värden som du inte får läsa.',
   recordUnmet: 'Villkor som inte uppfylls',
   recordUnmetIn: '{{condition}} (i {{places}})',
-  recordNoChanges: 'Regeln ändrar inget på den här posten.'
+  recordNoChanges: 'Regeln ändrar inget på den här posten.',
+  statusDraft: 'Utkast',
+  statusActive: 'Aktiv',
+  statusPaused: 'Pausad',
+  values: 'Värden',
+  lastRun: 'Senaste körning',
+  lastRunHint:
+    'När regeln senast kördes på alla poster, som när den sparas. Den följer också varje ändring av en post, vilket inte räknas här.',
+  runQueued: 'Väntar på att köras',
+  runRunning: 'Körs…',
+  runFailed: 'Misslyckades {{when}}',
+  runCancelled: 'Stoppades {{when}}',
+  runErrors_one: '{{count, num}} post med fel',
+  runErrors_other: '{{count, num}} poster med fel',
+  runErrorsTitle: 'Poster med fel',
+  runErrorsHint: 'Det som {{name}} inte kunde skriva i den senaste körningen på alla poster.',
+  runErrorsGone: 'Uppgifterna om den här körningen finns inte kvar.',
+  runErrorsMore: 'Visa fler',
+  changedBy: 'Senast ändrad av {{name}}, {{when}}',
+  changed: 'Senast ändrad {{when}}',
+  valuesHeld_one: '{{count, num}} värde',
+  valuesHeld_other: '{{count, num}} värden',
+  saveDraft: 'Spara utkast',
+  activate: 'Aktivera',
+  pause: 'Pausa',
+  resume: 'Återuppta',
+  pauseHint:
+    'Regeln stannar, och värdena den har skrivit finns kvar. Dess öppna förslag dras tillbaka.',
+  pausedHint: 'Regeln är pausad: värdena den har skrivit förblir som de är tills den återupptas.',
+  removeValues: 'Ta bort värden',
+  removeValuesOf: 'Ta bort värdena från {{name}}?',
+  removeValuesWarning:
+    'Värdena som regeln har skrivit tas bort från alla poster i bakgrunden. Regeln förblir pausad.',
+  deleteDraft: 'Utkastet har inte skrivit något, så inga poster ändras.',
+  draftUnreadable:
+    'En längd i regeln är inte ett heltal. Rätta eller töm den för att spara utkastet.'
 };

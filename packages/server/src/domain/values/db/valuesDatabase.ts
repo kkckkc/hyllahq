@@ -88,6 +88,8 @@ export type ValuesDatabase = {
   listAttributeEntityIds(workspaceId: string, attributeId: string): Promise<string[]>;
   /** The entities holding a candidate of the source */
   listEntityIdsBySource(workspaceId: string, source: string): Promise<string[]>;
+  /** How many active candidates each of the sources has; one without any is left out. */
+  countBySource(workspaceId: string, sources: readonly string[]): Promise<Map<string, number>>;
   /**
    * The entities holding an active candidate with exactly this value at the attribute and scope,
    * whatever the source. Used to keep values unique.
