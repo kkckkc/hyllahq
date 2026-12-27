@@ -57,6 +57,10 @@ export type RuleUnit = {
   exclusive?: true;
   /** Writes only where no other source has a value */
   fillEmpty: boolean;
+  /** With `fillEmpty`: leaves what it wrote as it is, whatever changes on the record */
+  once?: boolean;
+  /** Sets aside the values of other sources that would be shown instead of its own */
+  overwrites?: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
   compute: (read: (address: Address) => unknown) => unknown | Promise<unknown>;
 };
@@ -195,7 +199,7 @@ export const unitsOfAction = (
   const unit = (
     address: Address,
     inputs: Address[],
-    fillEmpty: boolean,
+    writes: Pick<RuleUnit, 'fillEmpty' | 'once' | 'overwrites'>,
     compute: RuleUnit['compute']
   ): RuleUnit => {
     const placed = tests.map(test =>
@@ -228,7 +232,7 @@ export const unitsOfAction = (
             : placed.flatMap((test, index) => (holds(test, read, entity) ? [] : [index]))
       }),
       exclusive: true,
-      fillEmpty,
+      ...writes,
       compute
     };
   };
@@ -242,9 +246,13 @@ export const unitsOfAction = (
         channel: stored(channel)
       };
       if (action.kind === 'default') {
-        return [unit(address, [], true, () => action.value)];
+        return [unit(address, [], { fillEmpty: true }, () => action.value)];
       }
-      const fillEmpty = mode === 'fill_empty';
+      const writes = {
+        fillEmpty: mode === 'fill_empty' || mode === 'fill_once',
+        once: mode === 'fill_once',
+        overwrites: mode === 'overwrite'
+      };
       if (action.kind === 'copy') {
         const { attribute_id, locale: fromLocale, channel: fromChannel } = action.from;
         const source = usable.find(attribute => attribute.id === attribute_id);
@@ -254,7 +262,7 @@ export const unitsOfAction = (
           ...(fromLocale !== undefined && { locale: stored(fromLocale) }),
           ...(fromChannel !== undefined && { channel: stored(fromChannel) })
         };
-        return [unit(address, [from], fillEmpty, read => read(from))];
+        return [unit(address, [from], writes, read => read(from))];
       }
 
       const inputAddress = (attribute: AttributeDb) => inputAt(address, attribute);
@@ -276,7 +284,7 @@ export const unitsOfAction = (
           [...inputs.values()].map(input => [addressKey(input.address), input.address])
         );
         return [
-          unit(address, [...addresses.values()], fillEmpty, read => {
+          unit(address, [...addresses.values()], writes, read => {
             const numberOf = ({ code, qualifier }: FormulaInput) => {
               const input = inputs.get(code)!;
               return formulaNumber(read(input.address), input.attribute, qualifier, targetUnit);
@@ -307,7 +315,7 @@ export const unitsOfAction = (
         unit(
           address,
           [...inputs.values()].map(input => input.address),
-          fillEmpty,
+          writes,
           read => {
             const values = plainTemplateValues(code => {
               const { attribute, address } = inputs.get(code)!;

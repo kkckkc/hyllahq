@@ -93,9 +93,24 @@ export const rules: Translation<typeof en.rules> = {
   recordsOfType: 'Poster av typen',
   thatMatch: 'matchar',
   inAttribute: 'i',
-  modeFillEmpty: 'Bara tomma värden',
+  modeFillOnce: 'Bara tomma värden',
+  modeFillEmpty: 'Sina egna värden',
+  modeOverwrite: 'Allt',
   modeKeepInSync: 'Håll i takt',
-  modeFillEmptyHint: 'Skriver bara där ingen redaktör, import eller annan källa har ett värde.',
+  modeFillOnceHint:
+    'Fyller i ett värde där det saknas och lämnar det sedan, även när det regeln läser ändras eller posten slutar matcha. Regeln ger vika när en redaktör, import eller annan källa sätter ett värde.',
+  modeFillEmptyHint:
+    'Skriver bara där ingen redaktör, import eller annan källa har ett värde, och håller det den skrivit uppdaterat.',
+  modeOverwriteHint:
+    'Ersätter alla värden, även de som satts för hand, när du sparar regeln och varje gång det den läser ändras. Ersatta värden kan återställas från postens historik. Ett värde som sätts eller återställs senare står kvar tills regeln körs igen.',
+  adminOnly:
+    'Regeln skriver över allt, så bara administratörer kan prova, ändra eller ta bort den.',
+  precedenceNotAllowed: 'Källornas företräde för {{name}} låter inte regeln skriva attributet.',
+  precedenceOutranked:
+    '{{name}}: de här källorna har företräde framför regler, så deras värden visas i stället: {{sources}}.',
+  precedenceUntilNextRun:
+    '{{name}}: de här källorna har företräde framför regler, så det de ändrar senare visas tills regeln körs igen: {{sources}}.',
+  precedenceShow: 'Visa attributet',
   modeKeepInSyncHint:
     'Skriver varje gång det den läser ändras. Vilken källa som vinner, till exempel en redaktör, avgörs av attributets företräde.',
   modeDefaultHint: 'Ett standardvärde sätts bara där inget annat värde finns.',
@@ -106,6 +121,7 @@ export const rules: Translation<typeof en.rules> = {
   previewEmpty: '(tomt)',
   previewRestricted: 'Något är utelämnat, eftersom det beror på värden som du inte får läsa.',
   skipHasValue: 'Har redan ett värde',
+  skipAlreadyFilled: 'Har redan fyllts i och lämnas som det är',
   skipOutranked: 'En annan källa har företräde',
   skipInherited: 'Varianten visar värdet från sin överordnade post',
   skipNotInFamily: 'Attributet ingår inte i postens familj',
