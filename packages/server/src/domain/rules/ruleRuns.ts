@@ -9,17 +9,24 @@ import { familiesAskedFor } from './ruleFamilies';
 import { isReadable } from './ruleTrial';
 import { addressKey, ruleSource, unitsOfRule } from './ruleUnits';
 
-const lastRunOf = async (
+export const isUnfinished = (status: string | undefined) =>
+  status === 'queued' || status === 'running';
+
+/** How the last run of the rule went, or how far it has come. */
+export const lastRunOf = async (
   db: DatabaseAdapter,
   { last_run }: StoredRuleDb
 ): Promise<RuleActivity['last_run']> => {
   if (last_run === null) return null;
   const { run_id, failed } = last_run;
   const at = last_run.at.toISOString();
-  if (failed !== null) return { status: 'succeeded', at, failed };
+  if (failed !== null) return { status: 'succeeded', at, failed, progress: null };
   // One that is gone without having ended did not succeed
-  const status = (await db.jobs.getRun(run_id))?.status ?? 'failed';
-  return { status, at, failed: null };
+  const run = await db.jobs.getRun(run_id);
+  const status = run?.status ?? 'failed';
+  const progress =
+    run && isUnfinished(status) ? { total: run.progress_total, done: run.progress_done } : null;
+  return { status, at, failed: null, progress };
 };
 
 /** How many values each rule holds, and how its last run went. */

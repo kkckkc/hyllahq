@@ -289,7 +289,8 @@
       calculate a number, measurement or price. A rule
       applies to one entity type, optionally to some of its families. What it may replace is chosen on the rule
       (see hh.model.rules.overwrite). Rules build on each other, and records that already
-      exist are updated in the background when a rule is activated, changed, resumed or deleted. Values a rule writes
+      exist are updated in the background when a rule is activated, changed, resumed or deleted, unless it runs at
+      other times (see hh.model.rules.runs). Values a rule writes
       are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
       languages and channels chosen before its conditions and runs once for each combination: its conditions, what
       it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
@@ -307,10 +308,18 @@
       - @id:hh.model.rules.status
         A rule is a draft, active or paused. A draft can be saved unfinished and never writes. Pausing a rule stops it
         and keeps the values it wrote, while its open proposals are withdrawn; resuming it brings records in line
-        again. Removing the values of a paused rule is a choice of its own. The editor says who last changed the rule
+        again, at its next run if it is nightly or manual. Removing the values of a paused rule is a choice of its own. The editor says who last changed the rule
         and when. The list shows the status, the kinds of actions, how many values the rule holds, when it last ran over
         all records and how many records it had errors on, with a link to each of them. Changes to an active rule take
         effect when they are saved. Drafts are not copied between workspaces.
+      - @id:hh.model.rules.runs
+        A rule that writes runs when what it reads changes, every night, or only when someone starts it. Run now, in
+        the editor and the list, runs any active rule that writes on all its records, and the last run shows how far it
+        has come and the records with errors. Nightly rules run one after the other, each after those it reads.
+        Saving a nightly or manual rule changes no records. Between runs its values can be out of date, which the
+        editor says: they stay as they are, also on records that stop matching, but one that fills what is empty gives
+        way at once when another source sets a value. Rules that run on change read what it last wrote, and follow
+        when it runs. Checks are always up to date.
       - @id:hh.model.rules.actions
         One rule can write several attributes under the same conditions, languages and channels, such as bullet points
         and search terms. Each action has its own kind, attribute and value, template or formula; they can be
@@ -320,7 +329,8 @@
         A rule can fill empty values once and then leave them, keep its own values up to date where no other source
         has one, or overwrite everything, also what was set by hand. Overwriting everything is for administrators who
         manage members. What it replaces is kept in the record's history and can be restored; a value set or restored
-        later stays until the rule runs again, which is when it is saved or something it reads changes. The editor says
+        later stays until the rule runs again, which is when it is saved or something it reads changes, or at its next
+        run if it is nightly or manual. The editor says
         when the source precedence of an attribute does not let the rule write it, or which sources rank above it.
         Older rules can still keep in step with their source and leave to precedence which value shows. A default
         only ever fills what is empty.
@@ -331,7 +341,8 @@
         source and says who approved it. Other rules read only what is approved. When what the rule reads changes, its
         open proposal is replaced, or withdrawn when the record no longer matches, and a rejected value is not proposed
         again before that. Removing an approved value is proposed too, while deleting the rule, or removing the values
-        of a paused one, removes them directly. Archived records get no proposals.
+        of a paused one, removes them directly. Archived records get no proposals. A nightly or manual rule makes, replaces and
+        withdraws its proposals only when it runs.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
@@ -361,7 +372,7 @@
         not empty. They are edited as those of smart categories are, and read in each language and channel the
         rule is for, without fallbacks; the editor says when a condition cannot be read because the attribute written
         does not vary by language or channel. A record that stops matching loses the value the rule wrote, or gets a
-        proposal to remove it (see hh.model.rules.output). Rules whose conditions exclude each
+        proposal to remove it (see hh.model.rules.output), at the next run if the rule is nightly or manual. Rules whose conditions exclude each
         other, such as one per season, can write the same attribute. A rule about a family or attribute that is gone
         does not apply, and the list says why.
       - @id:hh.model.rules.preview

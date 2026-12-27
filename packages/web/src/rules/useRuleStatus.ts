@@ -3,7 +3,7 @@ import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { rulesKey } from './ruleQueries';
 
-/** Pauses and resumes a rule as it is saved, and removes what a paused one wrote. */
+/** Pauses, resumes and runs a rule as it is saved, and removes what a paused one wrote. */
 export const useRuleStatus = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -17,5 +17,10 @@ export const useRuleStatus = () => {
     mutationFn: (id: string) => api.rules.removeValues({ workspace, id }),
     onSuccess
   });
-  return { setStatus, removeValues };
+  const run = useMutation({
+    mutationFn: (id: string) => api.rules.run({ workspace, id }),
+    // Also when it is refused, as it is when someone else has started it
+    onSettled: onSuccess
+  });
+  return { setStatus, removeValues, run };
 };

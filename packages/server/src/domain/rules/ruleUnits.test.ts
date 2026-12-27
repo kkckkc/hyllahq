@@ -25,6 +25,7 @@ const unitOf = (record_filter: RuleFilter) =>
         channels: ['*'],
         mode: 'fill_empty',
         output: 'write',
+        runs: 'on_change',
         actions: [{ kind: 'default', attribute_id: 'note', value: 'x' }]
       }
     },

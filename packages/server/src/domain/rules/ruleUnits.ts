@@ -64,6 +64,8 @@ export type RuleUnit = {
   overwrites?: boolean;
   /** Set for a rule whose values are proposed: it writes only when it is rehearsed or tried */
   proposes?: boolean;
+  /** Set for a nightly or manual rule: it runs only when it is told to, or tried */
+  scheduled?: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
   compute: (read: (address: Address) => unknown) => unknown | Promise<unknown>;
   /** What the rule looks up and has no pair for. It can still write what it found for the rest. */
@@ -196,7 +198,7 @@ export const unitsOfAction = (
   attributes: readonly AttributeDb[],
   families: ReadonlySet<string>
 ): RuleUnit[] => {
-  const { record_filter, locales, channels, mode, output } = rule.definition;
+  const { record_filter, locales, channels, mode, output, runs } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
   const targetAttribute = usable.find(attribute => attribute.id === action.attribute_id);
   if (!targetAttribute) return [];
@@ -272,6 +274,7 @@ export const unitsOfAction = (
       }),
       exclusive: true,
       ...(output === 'propose' && { proposes: true }),
+      ...(runs !== 'on_change' && { scheduled: true }),
       ...writes,
       compute
     };

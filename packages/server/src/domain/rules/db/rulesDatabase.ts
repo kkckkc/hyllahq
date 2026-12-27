@@ -10,6 +10,7 @@ import type {
   RuleDraft,
   RuleFilter,
   RuleOutput,
+  RuleRunTime,
   RuleStatus
 } from '@hyllahq/api-types/rulesContract';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
@@ -20,12 +21,17 @@ export type RuleDefinition = RuleActions & {
   record_filter: RuleFilter;
   /** Whether its values are written or proposed for review */
   output: RuleOutput;
+  /** Always on change for a check */
+  runs: RuleRunTime;
   /** Set for a rule that checks values, which has no actions */
   check?: RuleCheck;
 };
 
-/** As it was stored before rules could propose. */
-type WritingRuleDefinition = Omit<RuleDefinition, 'output'> & { output?: undefined };
+/** As it was stored before rules could propose, or before they could run at other times. */
+type EarlierRuleDefinition = Omit<RuleDefinition, 'output' | 'runs'> & {
+  output?: RuleOutput;
+  runs?: undefined;
+};
 
 /**
  * As it was stored before rules could have several actions, and before they had a filter; those
@@ -36,13 +42,16 @@ export type OldRuleDefinition = OldRuleActions &
 
 /** Reads a stored definition in any form. */
 export const readRuleDefinition = (
-  stored: RuleDefinition | WritingRuleDefinition | OldRuleDefinition
+  stored: RuleDefinition | EarlierRuleDefinition | OldRuleDefinition
 ): RuleDefinition => {
-  if ('actions' in stored) return { ...stored, output: stored.output ?? 'write' };
+  if ('actions' in stored) {
+    return { ...stored, output: stored.output ?? 'write', runs: stored.runs ?? 'on_change' };
+  }
   return {
     record_filter: 'record_filter' in stored ? stored.record_filter : fromOldRule(stored),
     ...fromOldRuleActions(stored),
-    output: 'write'
+    output: 'write',
+    runs: 'on_change'
   };
 };
 

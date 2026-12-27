@@ -733,6 +733,73 @@ test('saves an unfinished draft, activates it, and shows the records it had erro
   }
 });
 
+test('runs a manual rule when asked to, and not when it is saved', async ({ page }) => {
+  const code = `e2e_manual_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Brand by hand');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const condition = form.getByRole('group', { name: /^Condition 1/ });
+    await choose(condition, 'Field', 'VAT rate (%)');
+    await choose(condition, 'Test', 'Equals');
+    await condition.getByLabel('Value to match').fill('94');
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await page.getByRole('option', { name: 'Build text from other values' }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await form.getByLabel('Template').fill('House {vat_rate}');
+
+    const runs = form.getByRole('radiogroup', { name: 'Runs' });
+    await expect(runs.getByRole('radio', { name: 'When inputs change' })).toBeChecked();
+    await runs.getByRole('radio', { name: 'Nightly' }).check();
+    await expect(form.getByText(/every night at .*can be out of date/)).toBeVisible();
+    await runs.getByRole('radio', { name: 'Manually' }).check();
+    await expect(form.getByText(/chooses Run now.*can be out of date/)).toBeVisible();
+    await form.getByRole('button', { name: 'Activate' }).click();
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Manually');
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(`E2E Manual ${Date.now()}`);
+    await page.getByRole('button', { name: 'Create record' }).click();
+    await expect(page.getByRole('navigation', { name: 'Record sections' })).toBeVisible();
+    await page.getByLabel('VAT rate (%)', { exact: true }).fill('94');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await runJobs();
+    await page.reload();
+    const brand = page.getByLabel('Brand', { exact: true });
+    await expect(page.getByLabel('VAT rate (%)', { exact: true })).toHaveValue('94');
+    await expect(brand).toHaveValue('');
+    const record = page.url();
+
+    await page.goto(`/default/rules/${code}/edit`);
+    const runNow = form.getByRole('button', { name: 'Run now' });
+    await expect(runNow).toBeEnabled();
+    // It runs as it is saved
+    await form.getByLabel('Name', { exact: true }).fill('Changed');
+    await expect(runNow).toBeDisabled();
+    await form.getByLabel('Name', { exact: true }).fill('Brand by hand');
+    await runNow.click();
+    await expect(form.getByText('Waiting to run')).toBeVisible();
+    await expect(runNow).toBeDisabled();
+    await runJobs();
+    await expect(runNow).toBeEnabled();
+    await page.goto(record);
+    await expect(brand).toHaveValue('House 94');
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
 test('checks values for a channel, and is content once the value is there', async ({ page }) => {
   const stamp = Date.now();
   const code = `e2e_check_${stamp}`;

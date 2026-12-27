@@ -97,6 +97,8 @@ const rerunRules = async (
   const rules = await tx.rules.listRules(workspaceId);
   const families = await familiesAskedFor(tx, workspaceId, rules);
   for (const rule of rules) {
+    // A nightly or manual rule follows when it runs next
+    if (rule.definition.runs !== 'on_change') continue;
     if (rule.status !== 'active' || rule.entity_type_id !== entityType.id) continue;
     if (family && !familyMayMatch(rule.definition.record_filter, family.id)) continue;
     const concerned = unitsOfRule(rule, attributes, families).some(({ target, inputs }) =>

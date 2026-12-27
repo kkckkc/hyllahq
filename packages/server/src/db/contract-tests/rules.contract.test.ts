@@ -54,6 +54,7 @@ for (const { driver, create, skip } of databases) {
         channels: ['*'],
         mode: 'keep_in_sync',
         output: 'write',
+        runs: 'on_change',
         actions: [
           { kind: 'default', attribute_id: 'a', value: { amount: 1, unit: 'kg' } },
           { kind: 'derive', attribute_id: 'c', template: '{a}' }
@@ -136,6 +137,7 @@ for (const { driver, create, skip } of databases) {
         definition: {
           ...first.definition,
           output: 'propose',
+          runs: 'nightly',
           record_filter: { match: 'all', conditions: [] }
         },
         updated_at: new Date('2026-01-02T00:00:00.000Z')
@@ -163,6 +165,7 @@ for (const { driver, create, skip } of databases) {
           channels: [],
           mode: 'fill_once',
           output: 'write',
+          runs: 'on_change',
           actions: [{ kind: 'copy', from: { locale: '' } }]
         }
       };
@@ -214,6 +217,7 @@ for (const { driver, create, skip } of databases) {
           channels: ['*'],
           mode: 'keep_in_sync',
           output: 'write',
+          runs: 'on_change',
           actions: [{ kind: 'derive', attribute_id: 'a', template: '{b}' }]
         });
       }

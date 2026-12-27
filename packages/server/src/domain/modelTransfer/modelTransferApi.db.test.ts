@@ -649,6 +649,21 @@ describe('copying the model between workspaces', () => {
     ]);
   });
 
+  it('carries when a rule runs, which a document from before that leaves alone', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const [rule] = document.rules!;
+    expect(rule!.runs).toBe('on_change');
+    document.rules = [{ ...rule!, runs: 'nightly' }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ runs: 'nightly' }]);
+
+    const { runs: _, ...older } = rule!;
+    document.rules = [{ ...older, name: 'Renamed' }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ name: 'Renamed', runs: 'nightly' }]);
+  });
+
   it('carries whether a rule is paused, leaves drafts out, and reads documents from before', async () => {
     await buildModel('default');
     const document = await exportOf('default');

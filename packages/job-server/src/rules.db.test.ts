@@ -7,7 +7,14 @@ import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTest
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { ruleTotals } from '@hyllahq/server/domain/rules/ruleTotals';
+import {
+  createNightlyRulesJob,
+  nightlyRulesSchedule
+} from '@hyllahq/server/domain/rules/nightlyRulesJob';
+import { APPLY_RULE } from '@hyllahq/server/domain/rules/queueRuleRun';
+import { enqueueJob } from '@hyllahq/server/domain/jobs/enqueueJob';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
+import { ensureSystemSchedules, triggerSchedule } from '@hyllahq/server/domain/jobs/scheduling';
 import { createRuleProposalEvaluator } from '@hyllahq/server/domain/rules/ruleProposalEvaluator';
 import { createDecideRunJob } from '@hyllahq/server/domain/changeRequests/decideRunJob';
 import { setValue } from '@hyllahq/server/domain/values/valueService';
@@ -55,7 +62,12 @@ const json = async <T = Created>(method: string, path: string, body?: unknown) =
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [createApplyRuleJob(db), createDecideRunJob(db), ...createTransferJobs(db)],
+    definitions: [
+      createApplyRuleJob(db),
+      createNightlyRulesJob(db),
+      createDecideRunJob(db),
+      ...createTransferJobs(db)
+    ],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,
@@ -626,6 +638,7 @@ describe('what a rule may overwrite', () => {
     expect(await status('PUT', `/${careful.id}`, { rule: wide })).toBe(403);
     expect(await status('PUT', `/${everything.id}`, { rule: derived('fill_empty') })).toBe(403);
     expect(await status('DELETE', `/${everything.id}`)).toBe(403);
+    expect(await status('POST', `/${everything.id}/run`)).toBe(403);
     // Others are theirs to change
     expect(await status('DELETE', `/${careful.id}`)).toBe(200);
   });
@@ -2877,5 +2890,210 @@ describe('drafts, pausing and the last run', () => {
       .map(c => c.split(';')[0])
       .join('; ');
     expect(await errors()).toMatchObject({ items: [{ attribute_id: plain }], restricted: true });
+  });
+});
+
+describe('nightly and manual rules', () => {
+  const copy = (target: string, from: string, extra: Body = {}, mode = 'fill_empty') =>
+    rule(target, { kind: 'copy', from: { attribute_id: from }, mode }, extra);
+  const runNow = (id: string) => call('POST', `${base}/rules/${id}/run`);
+  /** Runs what is queued, and what that queues */
+  const runAll = async () => {
+    const queued = () => db.jobs.listRuns({ status: 'queued', limit: 1, offset: 0 });
+    for (let left = 20; left > 0 && (await queued()).total > 0; left--) await runJobs();
+    expect((await queued()).total).toBe(0);
+  };
+  const night = async () => {
+    await ensureSystemSchedules(db, [nightlyRulesSchedule]);
+    const { id } = (await db.jobs.getScheduleByName(nightlyRulesSchedule.name))!;
+    await triggerSchedule(db, id);
+    await runAll();
+  };
+  type Activity = {
+    rule_id: string;
+    last_run: { status: string; failed: number | null; progress: unknown } | null;
+  };
+  const lastRunOf = async (id: string) =>
+    (await json<Activity[]>('GET', '/rules/activity')).find(({ rule_id }) => rule_id === id)!
+      .last_run;
+  const appliedInOrder = async () =>
+    (await db.jobs.listRuns({ jobType: 'rules.apply', limit: 50, offset: 0 })).items
+      .toSorted((a, b) => (a.started_at?.getTime() ?? 0) - (b.started_at?.getTime() ?? 0))
+      .map(({ payload }) => payload['code']);
+
+  it('run on change unless told otherwise, and stay as they are when that is left out', async () => {
+    const { id } = await createRule('noted', copy(note, brand));
+    expect(await json('GET', '/rules')).toMatchObject([{ runs: 'on_change' }]);
+    await json('PUT', `/rules/${id}`, { rule: copy(note, brand, { runs: 'nightly' }) });
+    await json('PUT', `/rules/${id}`, { rule: copy(note, brand, { name: 'Renamed' }) });
+    expect(await json('GET', '/rules')).toMatchObject([{ name: 'Renamed', runs: 'nightly' }]);
+  });
+
+  it.each(['nightly', 'manual'])('do nothing when saved or when records change: %s', async runs => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copy(note, brand, { runs }));
+    await runAll();
+    expect(await lastRunOf(ruleId)).toBeNull();
+    await set(id, brand, 'Other');
+    const later = await product({ [brand]: 'Later' });
+    await json('POST', `/rules/${ruleId}/status`, { status: 'paused' });
+    await json('POST', `/rules/${ruleId}/status`, { status: 'active' });
+    await runAll();
+    expect(await shown(id, note)).toBeNull();
+    expect(await shown(later, note)).toBeNull();
+  });
+
+  it('are run by hand, one run at a time, with progress', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copy(note, brand, { runs: 'manual' }));
+    expect((await runNow(ruleId)).status).toBe(200);
+    expect(await lastRunOf(ruleId)).toMatchObject({
+      status: 'queued',
+      progress: { total: null, done: 0 }
+    });
+    expect((await runNow(ruleId)).status).toBe(409);
+    await runAll();
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+    expect(await lastRunOf(ruleId)).toMatchObject({
+      status: 'succeeded',
+      failed: 0,
+      progress: null
+    });
+
+    // Its values wait for the next run
+    await set(id, brand, 'Other');
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+    expect((await runNow(ruleId)).status).toBe(200);
+    await runAll();
+    expect(await shown(id, note)).toEqual({ value: 'Other', source: 'rule:noted' });
+  });
+
+  it('can only be run by hand when active, applicable and not a check', async () => {
+    await product({ [brand]: 'Acme' });
+    const onChange = await createRule('noted', copy(note, brand));
+    await runAll();
+    expect((await runNow(onChange.id)).status).toBe(200);
+    await runAll();
+    await json('POST', `/rules/${onChange.id}/status`, { status: 'paused' });
+    expect((await runNow(onChange.id)).status).toBe(409);
+    expect((await runNow('gone')).status).toBe(404);
+
+    const check = await json('POST', '/rules', {
+      code: 'checked',
+      entity_type_id: typeId,
+      rule: {
+        name: 'Checked',
+        status: 'active',
+        record_filter: { match: 'all', conditions: [] },
+        locales: ['*'],
+        channels: ['web'],
+        check: {
+          requirement: {
+            match: 'all',
+            conditions: [{ field: 'attribute', attribute_id: brand, op: 'is_not_empty' }]
+          },
+          severity: 'warning',
+          message: 'Say which brand'
+        }
+      }
+    });
+    expect(check['runs']).toBe('on_change');
+    expect((await runNow(check.id)).status).toBe(400);
+  });
+
+  it('keep the value of a record that stops matching until the next run', async () => {
+    const id = await product({ [brand]: 'Acme', [season]: 'summer' });
+    const { id: ruleId } = await createRule(
+      'noted',
+      copy(note, brand, {
+        runs: 'manual',
+        conditions: [{ operator: 'equals', attribute_id: season, value: 'summer' }]
+      })
+    );
+    await runNow(ruleId);
+    await runAll();
+    await set(id, season, 'winter');
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+    await runNow(ruleId);
+    await runAll();
+    expect(await shown(id, note)).toBeNull();
+  });
+
+  it('give way at once to another source where they fill what is empty', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copy(note, brand, { runs: 'manual' }));
+    // Follows the rule, and what takes its place
+    await createRule('titled', copy(title, note, {}, 'keep_in_sync'));
+    await runNow(ruleId);
+    await runAll();
+    expect(await shown(id, title)).toEqual({ value: 'Acme', source: 'rule:titled' });
+
+    const address = { entityId: id, attributeId: note, source: 'import:erp' };
+    await setValue(db, { workspaceId: 'default' }, address, 'From ERP');
+    expect(await shown(id, note)).toEqual({ value: 'From ERP', source: 'import:erp' });
+    expect(await sources(id, note)).toEqual(['import:erp@/']);
+    expect(await shown(id, title)).toEqual({ value: 'From ERP', source: 'rule:titled' });
+  });
+
+  it('run at night, each after those it reads, and are followed by rules on change', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    // By code they would run the other way
+    await createRule('a_last', copy(title, note, { runs: 'nightly' }, 'keep_in_sync'));
+    await createRule('b_first', copy(note, brand, { runs: 'nightly' }, 'keep_in_sync'));
+    await createRule('c_manual', copy(model, brand, { runs: 'manual' }));
+    await createRule('d_follows', copy(size, title, {}, 'keep_in_sync'));
+    await runAll();
+    expect(await shown(id, note)).toBeNull();
+
+    await night();
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:b_first' });
+    expect(await shown(id, title)).toEqual({ value: 'Acme', source: 'rule:a_last' });
+    expect(await shown(id, size)).toEqual({ value: 'Acme', source: 'rule:d_follows' });
+    expect(await shown(id, model)).toBeNull();
+    expect(await appliedInOrder()).toEqual(['d_follows', 'b_first', 'a_last']);
+  });
+
+  it('go on with the next rule when one of the night has failed', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    await createRule('a_fails', copy(note, brand, { runs: 'nightly' }));
+    await createRule(
+      'b_paused',
+      copy(size, brand, { runs: 'nightly', status: 'paused', enabled: false })
+    );
+    await createRule('c_runs', copy(title, brand, { runs: 'nightly' }));
+    const nightly = { id: 'night', next: ['b_paused', 'c_runs'] };
+    const run = await enqueueJob(
+      db,
+      APPLY_RULE,
+      { code: 'a_fails', remove: false, nightly },
+      { workspaceId: 'default' }
+    );
+    await db.jobs.cancelQueuedRun(run.id, new Date());
+    await createApplyRuleJob(db).onFailed!(run);
+    await runAll();
+    expect(await shown(id, title)).toEqual({ value: 'Acme', source: 'rule:c_runs' });
+    // Told of twice, as after a retry, the next still runs once
+    await createApplyRuleJob(db).onFailed!(run);
+    expect((await appliedInOrder()).filter(code => code === 'c_runs')).toHaveLength(1);
+  });
+
+  it('propose only when they run', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const proposed = () => db.changeRequests.listOpen('default', [id]);
+    const evaluate = async () => {
+      const evaluator = createRuleProposalEvaluator({ db, pollIntervalMs: 5 });
+      while ((await evaluator.tick()) > 0);
+    };
+    const { id: ruleId } = await createRule(
+      'noted',
+      copy(note, brand, { runs: 'manual', output: 'propose' })
+    );
+    await set(id, brand, 'Other');
+    await runAll();
+    await evaluate();
+    expect(await proposed()).toHaveLength(0);
+    await runNow(ruleId);
+    await runAll();
+    expect(await proposed()).toHaveLength(1);
   });
 });

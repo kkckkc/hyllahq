@@ -43,6 +43,14 @@ describe('the input of a rule', () => {
     expect(accepts({ ...writes, actions: values })).toBe(true);
   });
 
+  it('says when it runs, but not for a check, which is always up to date', () => {
+    expect(accepts({ ...writes, runs: 'nightly' })).toBe(true);
+    expect(accepts({ ...writes, runs: 'manual' })).toBe(true);
+    expect(accepts({ ...writes, runs: 'weekly' })).toBe(false);
+    expect(accepts({ ...judged, runs: 'on_change' })).toBe(true);
+    expect(accepts({ ...judged, runs: 'nightly' })).toBe(false);
+  });
+
   it('says where a check is judged, and for which channels', () => {
     const { locales, channels, ...rest } = judged;
     expect(accepts({ ...rest, channels })).toBe(false);

@@ -97993,7 +97993,7 @@
                           "paused"
                         ],
                         "type": "string",
-                        "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                        "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -98145,6 +98145,15 @@
                                 ],
                                 "type": "string",
                                 "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                              },
+                              "runs": {
+                                "enum": [
+                                  "on_change",
+                                  "nightly",
+                                  "manual"
+                                ],
+                                "type": "string",
+                                "description": "As on a rule; on_change when it is left out"
                               },
                               "actions": {
                                 "type": "array",
@@ -98598,7 +98607,7 @@
                           "match",
                           "conditions"
                         ],
-                        "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                        "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                       },
                       "locales": {
                         "type": "array",
@@ -98637,6 +98646,15 @@
                         ],
                         "type": "string",
                         "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                      },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                       },
                       "actions": {
                         "type": "array",
@@ -99530,6 +99548,7 @@
                       "channels",
                       "mode",
                       "output",
+                      "runs",
                       "actions",
                       "check",
                       "problem"
@@ -99543,7 +99562,7 @@
       },
       "post": {
         "operationId": "rules.create",
-        "description": "Records that exist are updated by a background job. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Records that exist are updated by a background job, unless the rule is nightly or manual. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -99583,7 +99602,7 @@
                           "paused"
                         ],
                         "type": "string",
-                        "description": "active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                        "description": "active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -100910,6 +100929,15 @@
                         "type": "string",
                         "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
                       },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule runs on change and one that exists stays as it is"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -101290,7 +101318,7 @@
                         "paused"
                       ],
                       "type": "string",
-                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -101442,6 +101470,15 @@
                               ],
                               "type": "string",
                               "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As on a rule; on_change when it is left out"
                             },
                             "actions": {
                               "type": "array",
@@ -101895,7 +101932,7 @@
                         "match",
                         "conditions"
                       ],
-                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                     },
                     "locales": {
                       "type": "array",
@@ -101934,6 +101971,15 @@
                       ],
                       "type": "string",
                       "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
+                    "runs": {
+                      "enum": [
+                        "on_change",
+                        "nightly",
+                        "manual"
+                      ],
+                      "type": "string",
+                      "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                     },
                     "actions": {
                       "type": "array",
@@ -102827,6 +102873,7 @@
                     "channels",
                     "mode",
                     "output",
+                    "runs",
                     "actions",
                     "check",
                     "problem"
@@ -102876,7 +102923,7 @@
                           "paused"
                         ],
                         "type": "string",
-                        "description": "active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                        "description": "active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -104202,6 +104249,15 @@
                         ],
                         "type": "string",
                         "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
+                      },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule runs on change and one that exists stays as it is"
                       },
                       "family_ids": {
                         "type": "array",
@@ -105017,7 +105073,7 @@
                           "paused"
                         ],
                         "type": "string",
-                        "description": "active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                        "description": "active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -106343,6 +106399,15 @@
                         ],
                         "type": "string",
                         "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
+                      },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule runs on change and one that exists stays as it is"
                       },
                       "family_ids": {
                         "type": "array",
@@ -106910,7 +106975,7 @@
     "/workspaces/{workspace}/rules/{id}": {
       "put": {
         "operationId": "rules.update",
-        "description": "Records that exist are updated by a background job. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Records that exist are updated by a background job, unless the rule is nightly or manual. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -106950,7 +107015,7 @@
                           "paused"
                         ],
                         "type": "string",
-                        "description": "active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                        "description": "active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -108277,6 +108342,15 @@
                         "type": "string",
                         "description": "As on a rule. Left out, a new rule writes and one that exists stays as it is"
                       },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule. Left out, a new rule runs on change and one that exists stays as it is"
+                      },
                       "family_ids": {
                         "type": "array",
                         "maxItems": 100,
@@ -108655,7 +108729,7 @@
                         "paused"
                       ],
                       "type": "string",
-                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -108807,6 +108881,15 @@
                               ],
                               "type": "string",
                               "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As on a rule; on_change when it is left out"
                             },
                             "actions": {
                               "type": "array",
@@ -109260,7 +109343,7 @@
                         "match",
                         "conditions"
                       ],
-                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                     },
                     "locales": {
                       "type": "array",
@@ -109299,6 +109382,15 @@
                       ],
                       "type": "string",
                       "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
+                    "runs": {
+                      "enum": [
+                        "on_change",
+                        "nightly",
+                        "manual"
+                      ],
+                      "type": "string",
+                      "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                     },
                     "actions": {
                       "type": "array",
@@ -110192,6 +110284,7 @@
                     "channels",
                     "mode",
                     "output",
+                    "runs",
                     "actions",
                     "check",
                     "problem"
@@ -110391,6 +110484,15 @@
                         ],
                         "type": "string",
                         "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                      },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule; on_change when it is left out"
                       },
                       "actions": {
                         "type": "array",
@@ -110653,7 +110755,7 @@
                         "paused"
                       ],
                       "type": "string",
-                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -110805,6 +110907,15 @@
                               ],
                               "type": "string",
                               "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As on a rule; on_change when it is left out"
                             },
                             "actions": {
                               "type": "array",
@@ -111258,7 +111369,7 @@
                         "match",
                         "conditions"
                       ],
-                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                     },
                     "locales": {
                       "type": "array",
@@ -111297,6 +111408,15 @@
                       ],
                       "type": "string",
                       "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
+                    "runs": {
+                      "enum": [
+                        "on_change",
+                        "nightly",
+                        "manual"
+                      ],
+                      "type": "string",
+                      "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                     },
                     "actions": {
                       "type": "array",
@@ -112190,6 +112310,7 @@
                     "channels",
                     "mode",
                     "output",
+                    "runs",
                     "actions",
                     "check",
                     "problem"
@@ -112347,6 +112468,15 @@
                         ],
                         "type": "string",
                         "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                      },
+                      "runs": {
+                        "enum": [
+                          "on_change",
+                          "nightly",
+                          "manual"
+                        ],
+                        "type": "string",
+                        "description": "As on a rule; on_change when it is left out"
                       },
                       "actions": {
                         "type": "array",
@@ -112607,7 +112737,7 @@
                         "paused"
                       ],
                       "type": "string",
-                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -112759,6 +112889,15 @@
                               ],
                               "type": "string",
                               "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As on a rule; on_change when it is left out"
                             },
                             "actions": {
                               "type": "array",
@@ -113212,7 +113351,7 @@
                         "match",
                         "conditions"
                       ],
-                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                     },
                     "locales": {
                       "type": "array",
@@ -113251,6 +113390,15 @@
                       ],
                       "type": "string",
                       "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
+                    "runs": {
+                      "enum": [
+                        "on_change",
+                        "nightly",
+                        "manual"
+                      ],
+                      "type": "string",
+                      "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                     },
                     "actions": {
                       "type": "array",
@@ -114144,6 +114292,7 @@
                     "channels",
                     "mode",
                     "output",
+                    "runs",
                     "actions",
                     "check",
                     "problem"
@@ -114158,7 +114307,7 @@
     "/workspaces/{workspace}/rules/{id}/status": {
       "post": {
         "operationId": "rules.setStatus",
-        "description": "Pauses a rule, which keeps its values and withdraws its open proposals, or resumes it, which brings records in line in the background. Refused with 409 for a draft, which is activated with an update. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Pauses a rule, which keeps its values and withdraws its open proposals, or resumes it, which brings records in line in the background unless it is nightly or manual. Refused with 409 for a draft, which is activated with an update. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -114190,7 +114339,7 @@
                       "paused"
                     ],
                     "type": "string",
-                    "description": "active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                    "description": "active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                   }
                 },
                 "required": [
@@ -114231,7 +114380,7 @@
                         "paused"
                       ],
                       "type": "string",
-                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, as records change; paused: it does nothing, and keeps the values it wrote"
+                      "description": "draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -114383,6 +114532,15 @@
                               ],
                               "type": "string",
                               "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As on a rule; on_change when it is left out"
                             },
                             "actions": {
                               "type": "array",
@@ -114836,7 +114994,7 @@
                         "match",
                         "conditions"
                       ],
-                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule"
+                      "description": "Conditions on the attributes and family of a record that must hold for the rule to write; none applies to every record of the entity type. They are read at the locale and channel written, without fallbacks, so they name neither. A record that stops matching loses the value of the rule, at the next run if the rule is nightly or manual"
                     },
                     "locales": {
                       "type": "array",
@@ -114875,6 +115033,15 @@
                       ],
                       "type": "string",
                       "description": "What becomes of the values of the rule. write: they are written at once; propose: a background job proposes them, and what takes them back, in one change request for each record, and they are written as those of the rule once approved. Other rules read only what has been approved"
+                    },
+                    "runs": {
+                      "enum": [
+                        "on_change",
+                        "nightly",
+                        "manual"
+                      ],
+                      "type": "string",
+                      "description": "When the rule runs. on_change: when something it reads changes, and on all records when it is saved; nightly: on all records every night; manual: on all records when someone runs it. Between its runs, a nightly or manual rule leaves its values as they are, also on records that no longer match, but one that fills what is empty gives way to another source at once. Saving it does not run it. A check is always on_change"
                     },
                     "actions": {
                       "type": "array",
@@ -115768,6 +115935,7 @@
                     "channels",
                     "mode",
                     "output",
+                    "runs",
                     "actions",
                     "check",
                     "problem"
@@ -115783,6 +115951,50 @@
       "post": {
         "operationId": "rules.removeValues",
         "description": "Removes the values a paused rule wrote, by a background job. Refused with 409 for a rule that is not paused. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/rules/{id}/run": {
+      "post": {
+        "operationId": "rules.run",
+        "description": "Runs an active rule on all its records, by a background job that `activity` follows. Refused with 409 for one that is not active or that is running already, and with 400 for a check, or when nothing of the rule can be applied. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -115887,19 +116099,55 @@
                                   }
                                 ],
                                 "description": "The records the rule had a problem with; null until the run has succeeded"
+                              },
+                              "progress": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "total": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "Null until the run has counted its records"
+                                      },
+                                      "done": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "total",
+                                      "done"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "How many records an unfinished run has done; null once it has ended"
                               }
                             },
                             "required": [
                               "status",
                               "at",
-                              "failed"
+                              "failed",
+                              "progress"
                             ]
                           },
                           {
                             "type": "null"
                           }
                         ],
-                        "description": "The last background run over all records, as when the rule is saved. That the rule follows a change to one record is not a run"
+                        "description": "The last run over all records, as when the rule is saved, at night or when someone runs it. That the rule follows a change to one record is not a run"
                       }
                     },
                     "required": [
@@ -160262,6 +160510,15 @@
                             "type": "string",
                             "description": "Left out in older documents, which keeps what the rule of the workspace has"
                           },
+                          "runs": {
+                            "enum": [
+                              "on_change",
+                              "nightly",
+                              "manual"
+                            ],
+                            "type": "string",
+                            "description": "As `output`; always on_change for a check"
+                          },
                           "actions": {
                             "type": "array",
                             "maxItems": 20,
@@ -163863,6 +164120,15 @@
                               ],
                               "type": "string",
                               "description": "Left out in older documents, which keeps what the rule of the workspace has"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As `output`; always on_change for a check"
                             },
                             "actions": {
                               "type": "array",
@@ -168673,6 +168939,15 @@
                               ],
                               "type": "string",
                               "description": "Left out in older documents, which keeps what the rule of the workspace has"
+                            },
+                            "runs": {
+                              "enum": [
+                                "on_change",
+                                "nightly",
+                                "manual"
+                              ],
+                              "type": "string",
+                              "description": "As `output`; always on_change for a check"
                             },
                             "actions": {
                               "type": "array",

@@ -270,7 +270,8 @@ A rule of an administrator can propose instead (`output: 'propose'`, `133_rule_p
 
 - A write marks the record and its variants in `rule_proposal_stale`, when the workspace has such a rule.
   The job server takes the marks (`ruleProposalEvaluator.ts`), so a save of several values gives one
-  proposal. Saving the rule does the same for all of its records in the `rules.apply` job.
+  proposal. Saving the rule does the same for all of its records in the `rules.apply` job. For a nightly or
+  manual rule only that job proposes, when the rule runs; no records are marked for it.
 - `rehearseRule.ts` runs the rule on the record, its ancestors first, and rolls it back. What it
   would change of what the record shows becomes a change request with `rule_code` and no author. A
   partial unique index allows one pending request for each record and rule.
@@ -494,6 +495,19 @@ same records, unless their conditions exclude each other, and cycles.
 - **When they run.** In the transaction and change set of a write to an input, on the record and
   the variants that inherit from it; and when a record is created, merged, moved or changes family.
   Writes of rules start no runs of their own: the run that made them goes on.
+- **Nightly and manual rules** (`runs` in the definition; `on_change` when it is not stored) are left out of the
+  above, and saving or resuming them queues nothing. They run on all records in the `rules.apply` job, which
+  `POST /rules/{id}/run` queues for any active rule that writes. `rules.run-nightly` starts the nightly ones at
+  01:00 UTC: it puts them in the order they read each other, and each run queues the next when it ends or
+  fails for good, so a rule sees what those before it wrote that night. Cancelling one of these runs leaves out
+  the rest of the workspace until the next night, as does a job server that is lost on the last attempt. A
+  rule of which nothing can be applied is passed over, as running it would only take back its values.
+- **Between those runs** values stay as they are, also on records that no longer match. Rules on change read
+  them as any other value, and run when a run changes them. Where two rules share an address because their
+  conditions exclude each other, the value that is out of date can be shown over that of the other, as they rank the
+  same and the name decides. The exception is `fill_empty` and `fill_once`: once another source has a value at
+  the address, that of the rule is removed in the same write, as it would otherwise hide an import that ranks
+  lower. Proposed rules do not give way until they run.
 - **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
   precedence. It is written only while no other source has a value at exactly that address, on the
   record or an ancestor, and is removed when one does.

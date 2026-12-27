@@ -11,7 +11,8 @@ export const rulesQuery = (workspace: string) =>
     queryFn: () => api.rules.list({ workspace })
   });
 
-const isUnderWay = ({ last_run }: RuleActivity) =>
+/** Whether the rule is running over all records, or about to. */
+export const isUnderWay = ({ last_run }: RuleActivity) =>
   last_run?.status === 'queued' || last_run?.status === 'running';
 
 /** How many values each rule holds and how it last ran, kept up to date while one runs. */

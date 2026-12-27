@@ -2,7 +2,14 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
-import { type Rule, RULE_CODE_MAX, type RuleMode } from '@hyllahq/api-types/rulesContract';
+import {
+  NIGHTLY_RULES_TIME,
+  type Rule,
+  RULE_CODE_MAX,
+  type RuleMode,
+  type RuleRunTime,
+  ruleRunTimes
+} from '@hyllahq/api-types/rulesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
@@ -16,7 +23,7 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { relativeTime } from '../catalog/relativeTime';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
@@ -35,10 +42,10 @@ import {
 } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { type ActionProblem, RulePreview } from './RulePreview';
-import { ruleActivityQuery, rulesKey, rulesQuery } from './ruleQueries';
+import { isUnderWay, ruleActivityQuery, rulesKey, rulesQuery } from './ruleQueries';
 import { RuleActions } from './RuleActions';
 import { RuleConditions } from './RuleConditions';
-import { isCheck } from './ruleLabels';
+import { isCheck, runsLabel } from './ruleLabels';
 import { RuleOutcome } from './RuleOutcome';
 import { precedenceNotes } from './rulePrecedence';
 import { RuleLastRun } from './RuleLastRun';
@@ -57,13 +64,31 @@ const modeLabel = (mode: RuleMode) =>
     keep_in_sync: t('rules.modeKeepInSync')
   })[mode];
 
-const modeHint = (mode: RuleMode) =>
+const modeHint = (mode: RuleMode, runs: RuleRunTime) =>
   ({
     fill_once: t('rules.modeFillOnceHint'),
     fill_empty: t('rules.modeFillEmptyHint'),
-    overwrite: t('rules.modeOverwriteHint'),
+    overwrite: t(runs === 'on_change' ? 'rules.modeOverwriteHint' : 'rules.modeOverwriteLaterHint'),
     keep_in_sync: t('rules.modeKeepInSyncHint')
   })[mode];
+
+/** When the rules run tonight, to be shown in the time zone of the user */
+const nightlyAt = () => `${new Date().toISOString().slice(0, 10)}T${NIGHTLY_RULES_TIME}:00Z`;
+
+const runsHint = (runs: RuleRunTime) =>
+  ({
+    on_change: t('rules.runsOnChangeHint'),
+    nightly: t('rules.runsNightlyHint', { time: format().time(nightlyAt()) }),
+    manual: t('rules.runsManualHint')
+  })[runs];
+
+/** What saving a rule that writes does to the records there are. */
+const savedHint = (runs: RuleRunTime) =>
+  ({
+    on_change: t('rules.updatedInBackground'),
+    nightly: t('rules.savedNightly'),
+    manual: t('rules.savedManual')
+  })[runs];
 
 /** What a rule can overwrite; keeping in sync is only for rules that already do. */
 const modesFor = (saved: RuleMode | undefined, isAdmin: boolean): RuleMode[] => [
@@ -158,10 +183,12 @@ const Editor = ({
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<RuleDraft>(() => {
+  // The form as it was opened
+  const [opened] = useState<RuleDraft>(() => {
     const starting = startingScopes(locales, channels);
     return rule ? draftOf(rule, attributes, starting) : newDraft(starting);
   });
+  const [draft, setDraft] = useState(opened);
   const { code: wholeCode, setCode, locked } = useCodeDraft(draft.name, rule?.code);
   // One suggested from a long name can be longer than a rule allows
   const code = wholeCode.slice(0, RULE_CODE_MAX);
@@ -182,10 +209,12 @@ const Editor = ({
   // Only a rule that was never activated is a draft
   const isDraft = rule === null || rule.status === 'draft';
   const isPaused = rule?.status === 'paused';
-  const { setStatus, removeValues } = useRuleStatus();
+  const { setStatus, removeValues, run } = useRuleStatus();
   const [emptying, setEmptying] = useState(false);
-  const activity = useQuery({ ...ruleActivityQuery(workspace), enabled: isPaused });
-  const holdsValues = (activity.data?.find(({ rule_id }) => rule_id === rule?.id)?.values ?? 0) > 0;
+  const activity = useQuery({ ...ruleActivityQuery(workspace), enabled: rule !== null });
+  const held = activity.data?.find(({ rule_id }) => rule_id === rule?.id);
+  const holdsValues = (held?.values ?? 0) > 0;
+  const underWay = held !== undefined && isUnderWay(held);
   const placed = !adminOnly && draft.entityTypeId !== '' && code !== '';
   const complete = !adminOnly && input !== null && draft.entityTypeId !== '' && code !== '';
 
@@ -218,6 +247,7 @@ const Editor = ({
   );
 
   const inputKey = JSON.stringify(input);
+  const isChanged = inputKey !== JSON.stringify(ruleOf(opened, attributes));
   // What the server said of the actions, for as long as the rule is as it was then
   const [refused, setRefused] = useState<{ input: string; problems: ActionProblem[] } | null>(null);
   const refuse = (problems: ActionProblem[]) => setRefused({ input: inputKey, problems });
@@ -274,7 +304,7 @@ const Editor = ({
               : t('rules.checkedInBackground')
             : isPaused
               ? t('rules.pausedHint')
-              : t('rules.updatedInBackground')}
+              : savedHint(draft.runs)}
         </p>
         {rule && <RuleFacts rule={rule} />}
       </header>
@@ -415,9 +445,17 @@ const Editor = ({
               {!checks && (
                 <p className={styles.note}>
                   {t('rules.conditionsJudged')}{' '}
-                  {t(
-                    draft.output === 'propose' ? 'rules.unmatchedProposes' : 'rules.unmatchedLoses'
-                  )}
+                  {draft.runs === 'on_change'
+                    ? t(
+                        draft.output === 'propose'
+                          ? 'rules.unmatchedProposes'
+                          : 'rules.unmatchedLoses'
+                      )
+                    : t(
+                        draft.output === 'propose'
+                          ? 'rules.unmatchedProposesLater'
+                          : 'rules.unmatchedLosesLater'
+                      )}
                 </p>
               )}
             </div>
@@ -487,7 +525,7 @@ const Editor = ({
                         value={draft.mode}
                         onChange={mode => change({ mode })}
                       />
-                      <p className={styles.note}>{modeHint(draft.mode)}</p>
+                      <p className={styles.note}>{modeHint(draft.mode, draft.runs)}</p>
                     </>
                   )}
                   {hasDefault && <p className={styles.note}>{t('rules.modeDefaultHint')}</p>}
@@ -508,11 +546,36 @@ const Editor = ({
                     onChange={output => change({ output })}
                   />
                   <p className={styles.note}>
-                    {t(
-                      draft.output === 'propose'
-                        ? 'rules.outputProposeHint'
-                        : 'rules.outputWriteHint'
-                    )}
+                    {draft.runs === 'on_change'
+                      ? t(
+                          draft.output === 'propose'
+                            ? 'rules.outputProposeHint'
+                            : 'rules.outputWriteHint'
+                        )
+                      : t(
+                          draft.output === 'propose'
+                            ? 'rules.outputProposeLaterHint'
+                            : 'rules.outputWriteLaterHint'
+                        )}
+                  </p>
+                </div>
+              </section>
+
+              <section aria-label={t('rules.rowRuns')} className={styles.section}>
+                <h2 className={styles.heading}>{t('rules.rowRuns')}</h2>
+                <div className={styles.content}>
+                  <Segments
+                    label={t('rules.rowRuns')}
+                    options={ruleRunTimes.map(runs => ({ value: runs, label: runsLabel(runs) }))}
+                    value={draft.runs}
+                    onChange={runs => change({ runs })}
+                  />
+                  <p className={styles.note}>
+                    {runsHint(draft.runs)}
+                    {draft.runs !== 'on_change' &&
+                      draft.output === 'write' &&
+                      (hasDefault || draft.mode === 'fill_once' || draft.mode === 'fill_empty') &&
+                      ` ${t('rules.runsGivesWay')}`}
                   </p>
                 </div>
               </section>
@@ -551,6 +614,11 @@ const Editor = ({
               {errorMessage(setStatus.error)}
             </p>
           )}
+          {run.error && (
+            <p className={editorStyles.error} role="alert">
+              {errorMessage(run.error)}
+            </p>
+          )}
           {isDraft && placed && draft.name.trim() !== '' && !unfinished && (
             <p className={editorStyles.error}>{t('rules.draftUnreadable')}</p>
           )}
@@ -567,6 +635,26 @@ const Editor = ({
             onClick={() => save.mutate('draft')}
           >
             {t('rules.saveDraft')}
+          </Button>
+        )}
+        {rule?.status === 'active' && !checks && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="neutral"
+            disabled={
+              adminOnly || isChanged || !held || underWay || run.isPending || save.isPending
+            }
+            title={
+              isChanged
+                ? t('rules.runNowUnsaved')
+                : underWay
+                  ? t('rules.runNowBusy')
+                  : t('rules.runNowHint')
+            }
+            onClick={() => run.mutate(rule.id)}
+          >
+            {t('rules.runNow')}
           </Button>
         )}
         {rule?.status === 'active' && (

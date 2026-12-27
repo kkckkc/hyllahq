@@ -10,6 +10,7 @@ import {
   type RuleKind,
   type RuleMode,
   type RuleOutput,
+  type RuleRunTime,
   type RuleSeverity,
   ruleTestsOf
 } from '@hyllahq/api-types/rulesContract';
@@ -40,6 +41,7 @@ export type NewRuleInput = RuleActions & {
   name: string;
   record_filter: RuleFilter;
   output: RuleOutput;
+  runs: RuleRunTime;
   check?: RuleCheck;
 };
 
@@ -85,6 +87,7 @@ export type RuleDraft = FilterDraft & {
   channels: string[];
   mode: RuleMode;
   output: RuleOutput;
+  runs: RuleRunTime;
   /** In the order they build on each other; never empty */
   actions: ActionDraft[];
   requirement: FilterDraft;
@@ -121,6 +124,7 @@ export const emptyDraft: RuleDraft = {
   channels: [],
   mode: 'fill_empty',
   output: 'write',
+  runs: 'on_change',
   actions: [emptyAction],
   requirement: { match: 'all', conditions: [] },
   severity: 'warning',
@@ -317,10 +321,11 @@ const checkDraftOf = (check: RuleCheck | UnfinishedRule['check']): CheckDraft =>
 /** The form of a rule that was saved as a draft, with what was missing still missing. */
 const formOfUnfinished = (
   entityTypeId: string,
-  { record_filter, actions, check, ...rest }: UnfinishedRule,
+  { record_filter, actions, check, runs = 'on_change', ...rest }: UnfinishedRule,
   attributes: readonly Attribute[]
 ): RuleDraft => ({
   ...rest,
+  runs,
   entityTypeId,
   ...filterDraftOf(record_filter),
   ...checkDraftOf(check),
@@ -343,6 +348,7 @@ const formOfFinished = (
   channels: scopesOf(rule.channels, starting.channels),
   mode: rule.mode,
   output: rule.output,
+  runs: rule.runs,
   actions: rule.check
     ? [emptyAction]
     : rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
@@ -490,6 +496,7 @@ const checkRuleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRul
     name: draft.name.trim(),
     record_filter,
     output: 'write',
+    runs: 'on_change',
     ...noActions({ locales, channels }),
     check: { requirement, severity: draft.severity, message }
   };
@@ -519,6 +526,7 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
     channels,
     mode: draft.mode,
     output: draft.output,
+    runs: draft.runs,
     actions
   };
 };
@@ -606,6 +614,7 @@ export const unfinishedOf = (
     channels: draft.channels,
     mode: draft.mode,
     output: draft.output,
+    runs: draft.runs,
     actions,
     ...(checks && {
       check: { requirement: unfinishedFilterOf(requirement, attributes), severity, message }
