@@ -97,7 +97,7 @@ const rerunRules = async (
   const rules = await tx.rules.listRules(workspaceId);
   const families = await familiesAskedFor(tx, workspaceId, rules);
   for (const rule of rules) {
-    if (!rule.enabled || rule.entity_type_id !== entityType.id) continue;
+    if (rule.status !== 'active' || rule.entity_type_id !== entityType.id) continue;
     if (family && !familyMayMatch(rule.definition.record_filter, family.id)) continue;
     const concerned = unitsOfRule(rule, attributes, families).some(({ target, inputs }) =>
       [target, ...inputs].some(({ attributeId }) => attributeIds.has(attributeId))
@@ -106,7 +106,7 @@ const rerunRules = async (
     await enqueueJob(
       tx,
       { type: RULES_APPLY_JOB_TYPE, payloadSchema: applyRulePayloadSchema },
-      { code: rule.code },
+      { code: rule.code, remove: false },
       { workspaceId, ...(actor && { createdBy: actor }) }
     );
   }

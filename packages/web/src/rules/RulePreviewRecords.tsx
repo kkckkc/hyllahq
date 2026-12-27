@@ -4,18 +4,11 @@ import { useRuleNames } from '../catalog/ValueProvenancePopover';
 import { sourceLabel, writerLabel } from '../catalog/valueProvenance';
 import { t } from '../i18n/i18n';
 import styles from './RulePreview.module.css';
+import { errorLabel } from './ruleLabels';
 import { skipLabel } from './skipLabels';
 
 type Tried = RulePreview['records'][number];
 type At = { attribute_id: string; locale: string; channel: string };
-
-const errorLabel = (code: string) =>
-  ({
-    missing_input: t('rules.errorMissingInput'),
-    division_by_zero: t('rules.errorDivisionByZero'),
-    invalid_result: t('rules.errorInvalidResult'),
-    refused: t('rules.errorRefused')
-  })[code] ?? code;
 
 const Shown = ({ value }: { value: unknown }) =>
   value === null ? (

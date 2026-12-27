@@ -308,7 +308,13 @@ export const modelSectionSchemas = {
     code,
     entity_type: code,
     name: z.string(),
-    enabled: z.boolean(),
+    enabled: z
+      .boolean()
+      .describe('Read when there is no `status`: false also removes the values of the rule'),
+    status: z
+      .enum(['active', 'paused'])
+      .optional()
+      .describe('Left out in older documents, which have only `enabled`. Drafts are not included'),
     record_filter: modelRuleFilterSchema
       .optional()
       .describe(

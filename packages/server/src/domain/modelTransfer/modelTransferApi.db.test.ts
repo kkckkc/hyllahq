@@ -558,6 +558,40 @@ describe('copying the model between workspaces', () => {
     ]);
   });
 
+  it('carries whether a rule is paused, leaves drafts out, and reads documents from before', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const [rule] = document.rules!;
+    expect(rule).toMatchObject({ status: 'active', enabled: true });
+    expect((await apply('target', document)).applied).toBe(true);
+    const [stored] = await db.rules.listRules('target');
+    const removals = async () =>
+      (await db.jobs.listRuns({ workspaceId: 'target', limit: 50, offset: 0 })).items.filter(
+        ({ payload }) => payload['remove'] === true
+      ).length;
+
+    // Paused in the document, it keeps its values in the other workspace too
+    document.rules = [{ ...rule!, status: 'paused', enabled: false }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ status: 'paused', enabled: false }]);
+    expect(await removals()).toBe(0);
+
+    // One from before says no more than that it is off, which it is
+    const { status: _, ...older } = rule!;
+    document.rules = [{ ...older, enabled: false }];
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    document.rules = [older];
+    expect((await apply('target', document)).applied).toBe(true);
+    document.rules = [{ ...older, enabled: false }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ status: 'paused' }]);
+    expect(await removals()).toBe(1);
+
+    await db.rules.updateRule({ ...stored!, status: 'draft' });
+    expect((await exportOf('target')).rules).toEqual([]);
+  });
+
   it('carries the filters of rules, and reads documents from before them', async () => {
     await buildModel('default');
     const document = await exportOf('default');

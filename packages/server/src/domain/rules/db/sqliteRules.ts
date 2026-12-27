@@ -1,14 +1,11 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
-import { parseDefinition, type RuleDb, type RulesDatabase } from './rulesDatabase';
+import { readRuleRow, type RuleDb, type RulesDatabase } from './rulesDatabase';
 
-const toRule = (row: Record<string, unknown>): RuleDb => ({
-  ...(row as Pick<RuleDb, 'id' | 'workspace_id' | 'entity_type_id' | 'code' | 'name'>),
-  enabled: row['enabled'] === 1,
-  definition: parseDefinition(row['definition'] as string),
-  created_at: new Date(row['created_at'] as string),
-  updated_at: new Date(row['updated_at'] as string)
-});
+const toRule = (row: Record<string, unknown>) =>
+  readRuleRow(row as Parameters<typeof readRuleRow>[0]);
+
+const draftText = ({ draft }: RuleDb) => (draft === null ? null : JSON.stringify(draft));
 
 const HELD = 'workspace_id = ? AND entity_id = ? AND token = ? AND claim = ?';
 const heldParams = (stale: StaleEntity) => [
@@ -38,31 +35,37 @@ export class SqliteRulesDatabase extends SqliteDatabaseBase implements RulesData
   async createRule(rule: RuleDb) {
     this.run(
       `INSERT INTO derivation_rule
-         (id, workspace_id, entity_type_id, code, name, enabled, definition, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, workspace_id, entity_type_id, code, name, status, definition, draft, created_at,
+          updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         rule.id,
         rule.workspace_id,
         rule.entity_type_id,
         rule.code,
         rule.name,
-        rule.enabled ? 1 : 0,
+        rule.status,
         JSON.stringify(rule.definition),
+        draftText(rule),
         rule.created_at.toISOString(),
-        rule.updated_at.toISOString()
+        rule.updated_at.toISOString(),
+        rule.updated_by
       ]
     );
   }
 
   async updateRule(rule: RuleDb) {
     this.run(
-      `UPDATE derivation_rule SET name = ?, enabled = ?, definition = ?, updated_at = ?
+      `UPDATE derivation_rule SET name = ?, status = ?, definition = ?, draft = ?, updated_at = ?,
+         updated_by = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         rule.name,
-        rule.enabled ? 1 : 0,
+        rule.status,
         JSON.stringify(rule.definition),
+        draftText(rule),
         rule.updated_at.toISOString(),
+        rule.updated_by,
         rule.workspace_id,
         rule.id
       ]
@@ -71,6 +74,22 @@ export class SqliteRulesDatabase extends SqliteDatabaseBase implements RulesData
 
   async deleteRule(workspaceId: string, id: string) {
     this.run('DELETE FROM derivation_rule WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
+  }
+
+  async startRun(workspaceId: string, code: string, runId: string, at: Date) {
+    this.run(
+      `UPDATE derivation_rule SET last_run_id = ?, last_run_at = ?, last_run_failed = NULL
+       WHERE workspace_id = ? AND code = ?`,
+      [runId, at.toISOString(), workspaceId, code]
+    );
+  }
+
+  async finishRun(workspaceId: string, code: string, runId: string, failed: number, at: Date) {
+    this.run(
+      `UPDATE derivation_rule SET last_run_at = ?, last_run_failed = ?
+       WHERE workspace_id = ? AND code = ? AND last_run_id = ?`,
+      [at.toISOString(), failed, workspaceId, code, runId]
+    );
   }
 
   async markStale(workspaceId: string, entityIds: readonly string[], token: string, now: Date) {

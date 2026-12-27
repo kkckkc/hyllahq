@@ -10,6 +10,7 @@ import {
   type RuleDraft,
   ruleOf,
   testsOf,
+  unfinishedOf,
   withAttribute,
   withChangedAction,
   withEmptyAction,
@@ -36,7 +37,19 @@ const attributes = [
 ];
 
 /** What is sent back for a rule that was read. */
-const inputOf = ({ id, code, entity_type_id, problem, actions, ...rest }: Rule) => ({
+const inputOf = ({
+  id,
+  code,
+  entity_type_id,
+  problem,
+  actions,
+  status,
+  enabled,
+  updated_at,
+  updated_by,
+  draft,
+  ...rest
+}: Rule) => ({
   ...rest,
   actions: actions.map(({ problem: _, ...action }) => action)
 });
@@ -90,6 +103,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Summary',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: { match: 'all', conditions: [] },
       locales: ['en', 'sv'],
       channels: ['*'],
@@ -125,6 +142,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Swedish name',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: { match: 'all', conditions: [] },
       locales: ['sv'],
       channels: ['*'],
@@ -165,6 +186,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Sales price',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: { match: 'all', conditions: [] },
       locales: ['*'],
       channels: ['*'],
@@ -195,6 +220,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Sales price',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: { match: 'all', conditions: [] },
       locales: ['*'],
       channels: ['*'],
@@ -225,6 +254,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Summer',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: {
         match: 'any',
         conditions: [
@@ -301,6 +334,10 @@ describe('ruleOf', () => {
       output: 'write',
       name: 'Gone',
       enabled: true,
+      status: 'active',
+      updated_at: '2026-01-01T12:00:00.000Z',
+      updated_by: null,
+      draft: null,
       record_filter: {
         match: 'all',
         conditions: [{ field: 'attribute', attribute_id: 'deleted', op: 'equals', value: 'x' }]
@@ -347,5 +384,100 @@ describe('the actions of a draft', () => {
   it('drop what was wrong with one when it is changed', () => {
     const actions = emptyDraft.actions.map(action => ({ ...action, problem: 'Gone' }));
     expect(withChangedAction(actions, 0, { template: 'x' })[0]?.problem).toBeNull();
+  });
+});
+
+describe('unfinishedOf', () => {
+  const attributes = [attribute('brand'), attribute('name', { localizable: true })];
+  /** The form after the draft was saved and opened again */
+  const reopened = (draft: RuleDraft) =>
+    draftOf(
+      {
+        id: '1',
+        code: 'later',
+        entity_type_id: draft.entityTypeId,
+        name: draft.name,
+        status: 'draft',
+        enabled: false,
+        updated_at: '2026-01-01T12:00:00.000Z',
+        updated_by: null,
+        draft: JSON.parse(JSON.stringify(unfinishedOf(draft, attributes))),
+        record_filter: { match: 'all', conditions: [] },
+        locales: [],
+        channels: [],
+        mode: draft.mode,
+        output: draft.output,
+        actions: [],
+        problem: null
+      },
+      attributes,
+      starting
+    );
+
+  it('keeps what is filled in, and what is still to be chosen', () => {
+    const draft: RuleDraft = {
+      ...emptyDraft,
+      name: 'Later',
+      entityTypeId: 'product',
+      match: 'any',
+      locales: ['sv'],
+      mode: 'fill_once',
+      output: 'propose',
+      conditions: [
+        newRow,
+        { ...withAttribute(newRow, attributes[0]!), key: 1, test: 'is_empty' },
+        { key: 2, field: 'family', test: 'none_of', asked: { values: ['shoes'] } }
+      ],
+      actions: [
+        { ...emptyDraft.actions[0]!, attributeId: 'brand', value: { kind: 'text', text: 'Acme' } },
+        { ...emptyDraft.actions[0]!, key: 1, kind: 'copy', attributeId: 'brand', fromLocale: '' },
+        {
+          ...emptyDraft.actions[0]!,
+          key: 2,
+          kind: 'derive',
+          template: '{brand',
+          limit: { max: '20', unit: 'bytes' }
+        },
+        { ...emptyDraft.actions[0]!, key: 3, kind: 'calculate', formula: '1 +', currency: 'E' }
+      ]
+    };
+    expect(ruleOf(draft, attributes)).toBeNull();
+    const again = reopened(draft);
+    expect(again).toMatchObject({
+      name: 'Later',
+      entityTypeId: 'product',
+      match: 'any',
+      locales: ['sv'],
+      channels: [],
+      mode: 'fill_once',
+      output: 'propose',
+      conditions: [
+        { field: null },
+        { field: 'attribute', attributeId: 'brand', test: 'is_empty' },
+        { field: 'family', test: 'none_of', asked: { values: ['shoes'] } }
+      ]
+    });
+    expect(again.actions).toEqual(draft.actions);
+  });
+
+  it('keeps the value of a condition, and starts with an action to fill in', () => {
+    const typed = { ...withAttribute(newRow, attributes[0]!), test: 'equals' as const };
+    const draft: RuleDraft = {
+      ...emptyDraft,
+      name: 'Later',
+      conditions: [{ ...typed, value: { kind: 'text', text: 'Acme' } }],
+      actions: []
+    };
+    const again = reopened(draft);
+    expect(again.conditions).toMatchObject([{ kept: 'Acme' }]);
+    expect(again.actions).toHaveLength(1);
+  });
+
+  it('is nothing without a name, or with a length that cannot be read', () => {
+    expect(unfinishedOf(emptyDraft, attributes)).toBeNull();
+    const named = { ...emptyDraft, name: 'Later' };
+    expect(unfinishedOf(named, attributes)).not.toBeNull();
+    const limited = withAction(named, { kind: 'derive', limit: { max: 'x', unit: 'bytes' } });
+    expect(unfinishedOf(limited, attributes)).toBeNull();
   });
 });

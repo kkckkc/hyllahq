@@ -322,18 +322,21 @@ const ruleScopeProblem = (
 
 const keysOf = (units: readonly RuleUnit[]) => new Set(units.map(unit => addressKey(unit.target)));
 
-/** What the actions of a rule can clash with: each other, the other enabled rules and plugins. */
+/** What the actions of a rule can clash with: each other, the other active rules and plugins. */
 const loadClashes = async (
   db: DatabaseAdapter,
   rule: RuleDb,
   attributes: readonly AttributeDb[]
 ) => {
   const { actions, record_filter } = rule.definition;
-  // Rules that are turned off write nothing, and neither does this one while it is
-  const others = rule.enabled
+  // Rules that are not active write nothing, and neither does this one while it is not
+  const active = rule.status === 'active';
+  const others = active
     ? (await db.rules.listRules(rule.workspace_id)).filter(
         other =>
-          other.enabled && other.id !== rule.id && other.entity_type_id === rule.entity_type_id
+          other.status === 'active' &&
+          other.id !== rule.id &&
+          other.entity_type_id === rule.entity_type_id
       )
     : [];
   const known = await familiesAskedFor(db, rule.workspace_id, [rule, ...others]);
@@ -352,15 +355,13 @@ const loadClashes = async (
         )
       )
   );
-  const plugin = rule.enabled
-    ? listRules().flatMap(item => unitsOfPluginRule(item, attributes))
-    : [];
+  const plugin = active ? listRules().flatMap(item => unitsOfPluginRule(item, attributes)) : [];
   const theirs = others.map(other => ({
     code: other.code,
     exclusive: mutuallyExclusive(record_filter, other.definition.record_filter, attributes),
     units: unitsOfRule(other, attributes, known)
   }));
-  const inCycles = rule.enabled
+  const inCycles = active
     ? unitsInCycles([...plugin, ...theirs.flatMap(({ units }) => units), ...own.flat()])
     : new Set<RuleUnit>();
 
@@ -391,7 +392,7 @@ const loadClashes = async (
     const taken = plugin.find(writes);
     if (taken) return `Rule '${taken.code}' of a plugin already writes the same attribute`;
     if (
-      rule.enabled &&
+      active &&
       own[index]!.some(unit => unit.inputs.some(i => addressKey(i) === addressKey(unit.target)))
     ) {
       return 'The rule reads what it writes';

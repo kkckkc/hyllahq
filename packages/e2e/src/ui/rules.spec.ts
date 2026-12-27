@@ -42,7 +42,7 @@ test('defines a default in the app, which new records get and name as its source
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
     await form.getByLabel('Default value').fill('Nordkap');
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByRole('row', { name: new RegExp(`House brand.*${code}`) })).toBeVisible();
 
     await page
@@ -85,22 +85,22 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
 
     await form.getByRole('button', { name: 'Add condition' }).click();
     // A condition that is not filled in keeps the rule from being saved
-    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
     // Being empty needs no value; what a condition is about can be changed, which keeps its test
     const condition = form.getByRole('group', { name: /^Condition 1/ });
     await choose(condition, 'Field', 'Brand');
     await expect(condition).toHaveAccessibleName('Condition 1: Brand');
     await choose(condition, 'Test', 'Is empty');
     await expect(condition.getByLabel('Value to match')).toHaveCount(0);
-    await expect(form.getByRole('button', { name: 'Create rule' })).toBeEnabled();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeEnabled();
     await choose(condition, 'Field', 'VAT rate (%)');
     await expect(condition.getByRole('combobox', { name: 'Test' })).toHaveText('Is empty');
     await choose(condition, 'Test', 'Equals');
-    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
     await condition.getByLabel('Value to match').fill('99');
     await form.getByRole('button', { name: 'Try on records' }).click();
     await expect(form.getByText('There are no records the rule applies to.')).toBeVisible();
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByRole('row', { name: /No brand yet.*equals 99/ })).toBeVisible();
 
     const row = page.getByRole('row', { name: new RegExp(code) });
@@ -110,10 +110,11 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await expect(form.getByLabel('Value to match')).toHaveValue('99');
     await form.getByRole('button', { name: 'Remove condition 1: VAT rate (%)' }).click();
     await expect(form.getByLabel('Value to match')).toHaveCount(0);
-    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+    await form.getByRole('button', { name: 'Pause' }).click();
+    await expect(form.getByText('Paused', { exact: true })).toBeVisible();
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(/\/rules$/);
-    await expect(row).toContainText('Off');
+    await expect(row).toContainText('Paused');
     await expect(row).not.toContainText('equals 99');
 
     await row.getByRole('button', { name: 'Actions for No brand yet' }).click();
@@ -137,7 +138,6 @@ test('limits a rule to records that meet any of its conditions', async ({ page }
     await expect(form.getByRole('button', { name: 'Add condition' })).toBeDisabled();
     await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
     await form.getByLabel('Default value').fill('Nordkap');
@@ -154,7 +154,7 @@ test('limits a rule to records that meet any of its conditions', async ({ page }
     await expect(second.getByRole('combobox', { name: 'Test' })).toHaveText('Is any of');
     await second.getByRole('checkbox').first().check();
     await form.getByRole('button', { name: 'Try on records' }).click();
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Save draft' }).click();
 
     const row = page.getByRole('row', { name: new RegExp(code) });
     await expect(row).toContainText(/any of: in family Apparel or Colour is/);
@@ -376,8 +376,7 @@ test('writes several attributes with one rule, each building on those above it',
     await form.getByLabel('Code', { exact: true }).fill(code);
     await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    // Turned off, so that the records of other tests are left alone
-    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+    // Saved as a draft, so that the records of other tests are left alone
 
     const first = form.getByRole('group', { name: /^Action 1/ });
     const second = form.getByRole('group', { name: /^Action 2/ });
@@ -390,7 +389,7 @@ test('writes several attributes with one rule, each building on those above it',
     await form.getByRole('button', { name: 'Add action' }).click();
     // The new action is where the user goes on, and it keeps the rule from being saved
     await expect(second.getByRole('combobox', { name: 'Action', exact: true })).toBeFocused();
-    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
     await pick(second, 'Action', 'Build text from other values');
     await second.getByRole('combobox', { name: 'Attribute to write' }).click();
     await expect(page.getByRole('option', { name: 'Brand', exact: true })).toHaveCount(0);
@@ -408,11 +407,11 @@ test('writes several attributes with one rule, each building on those above it',
     await expect(
       form.getByRole('button', { name: 'Move down Action 1: Short description' })
     ).toBeFocused();
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Activate' }).click();
     await expect(first.getByText(/which action 2 writes; move it below/)).toBeVisible();
     await form.getByRole('button', { name: 'Move down Action 1: Short description' }).click();
     await expect(form.getByText(/which action 2 writes/)).toHaveCount(0);
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Save draft' }).click();
 
     const row = page.getByRole('row', { name: new RegExp(code) });
     await expect(row).toContainText('Brand, Short description');
@@ -422,14 +421,14 @@ test('writes several attributes with one rule, each building on those above it',
     await expect(form.getByRole('button', { name: 'Add action' })).toBeFocused();
     await expect(first).toHaveAccessibleName('Action 1: Short description');
     await expect(second).toHaveCount(0);
-    await form.getByRole('button', { name: 'Save' }).click();
+    await form.getByRole('button', { name: 'Save draft' }).click();
     await expect(row).not.toContainText('Brand, Short description');
   } finally {
     await deleteRules(page, code);
   }
 });
 
-// Turned off and removed afterwards, so that the records of other tests are left alone
+// Saved as a draft and removed afterwards, so that the records of other tests are left alone
 test('joins a list within a length, and says where a template cannot be read', async ({ page }) => {
   const code = `e2e_terms_${Date.now()}`;
   try {
@@ -439,7 +438,6 @@ test('joins a list within a length, and says where a template cannot be read', a
     await form.getByLabel('Code', { exact: true }).fill(code);
     await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
     await form.getByRole('combobox', { name: 'Action', exact: true }).click();
     await page.getByRole('option', { name: 'Build text from other values' }).click();
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
@@ -457,7 +455,7 @@ test('joins a list within a length, and says where a template cannot be read', a
     const limit = form.getByLabel('Maximum length');
     await limit.fill('0');
     await expect(form.getByRole('alert')).toContainText('whole number');
-    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
     await limit.fill('10');
     await form.getByRole('combobox', { name: 'Counted in' }).click();
     await page.getByRole('option', { name: 'Bytes', exact: true }).click();
@@ -466,7 +464,7 @@ test('joins a list within a length, and says where a template cannot be read', a
       form.getByRole('row', { name: /Short description.*Made of$/ }).first()
     ).toBeVisible();
 
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Save draft' }).click();
     await page
       .getByRole('row', { name: new RegExp(code) })
       .getByRole('link', { name: 'Search terms' })
@@ -507,7 +505,7 @@ test('overwrites a value set by hand, which can be restored from the history', a
     await expect(
       form.getByText(/^Brand: these sources take precedence.*Set by hand/)
     ).toBeVisible();
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByRole('row', { name: new RegExp(code) })).toBeVisible();
 
     await page
@@ -605,7 +603,7 @@ test('proposes a value, which keeps the rule as its source once approved', async
     const output = form.getByRole('radiogroup', { name: 'Output' });
     await expect(output.getByRole('radio', { name: 'Write directly' })).toBeChecked();
     await output.getByRole('radio', { name: 'Propose for review' }).check();
-    await form.getByRole('button', { name: 'Create rule' }).click();
+    await form.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByRole('row', { name: new RegExp(code) })).toContainText('Proposes');
 
     await page
@@ -650,6 +648,84 @@ test('proposes a value, which keeps the rule as its source once approved', async
     expect(await value.json()).toMatchObject({
       provenance: { source: `rule:${code}`, actor: { name: expect.any(String) } }
     });
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
+test('saves an unfinished draft, activates it, and shows the records it had errors on', async ({
+  page
+}) => {
+  const code = `e2e_draft_${Date.now()}`;
+  const title = `E2E Draft ${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    const saveDraft = form.getByRole('button', { name: 'Save draft' });
+    const activate = form.getByRole('button', { name: 'Activate' });
+    await expect(saveDraft).toBeDisabled();
+    await form.getByLabel('Name', { exact: true }).fill('Half done');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const condition = form.getByRole('group', { name: /^Condition 1/ });
+    await choose(condition, 'Field', 'VAT rate (%)');
+    await choose(condition, 'Test', 'Equals');
+    await expect(activate).toBeDisabled();
+    await saveDraft.click();
+
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Draft');
+    await row.getByRole('link', { name: 'Half done' }).click();
+    await expect(form.getByText(/^Last changed by /)).toBeVisible();
+    await expect(condition).toHaveAccessibleName('Condition 1: VAT rate (%)');
+    await condition.getByLabel('Value to match').fill('96');
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await page.getByRole('option', { name: 'Calculate a number or price' }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'List price', exact: true }).click();
+    await form.getByLabel('Formula').fill('{vat_rate} / 0');
+
+    const idOf = async (path: string, wanted: string) =>
+      (
+        (await (await page.request.get(`${base}/${path}`)).json()) as { id: string; code: string }[]
+      ).find(item => item.code === wanted)!.id;
+    const product = await idOf('entity-types', 'product');
+    const value = async (attribute: string, of: unknown, locale = '*') => ({
+      attribute_id: await idOf('attributes', attribute),
+      locale,
+      channel: '*',
+      value: of
+    });
+    const created = await page.request.post(`${base}/entities`, {
+      data: {
+        entity_type_id: product,
+        values: [await value('name', title, 'en'), await value('vat_rate', 96)]
+      }
+    });
+    expect(created.ok()).toBe(true);
+
+    await activate.click();
+    await expect(row).toContainText('Active');
+    await expect(row).toContainText('Waiting to run');
+    await runJobs();
+    const errors = row.getByRole('button', { name: '1 record with errors' });
+    await errors.click();
+    const dialog = page.getByRole('dialog', { name: 'Records with errors' });
+    await expect(dialog).toContainText('Division by zero');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    await row.getByRole('button', { name: 'Actions for Half done' }).click();
+    await page.getByRole('menuitem', { name: 'Pause' }).click();
+    await expect(row).toContainText('Paused');
+    await row.getByRole('button', { name: 'Actions for Half done' }).click();
+    await page.getByRole('menuitem', { name: 'Resume' }).click();
+    await expect(row).toContainText('Active');
+    await runJobs();
+    await errors.click();
+    await dialog.getByRole('link', { name: title }).click();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(title);
   } finally {
     await deleteRules(page, code);
   }

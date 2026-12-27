@@ -82,7 +82,7 @@ export const RulePreview = ({
   const request = () => ({
     workspace,
     entity_type_id: entityTypeId,
-    rule: input!,
+    rule: { ...input!, status: 'active' as const },
     ...(ruleId === undefined ? {} : { id: ruleId }),
     ...(/^[a-z][a-z0-9_]*$/.test(code) ? { code } : {})
   });

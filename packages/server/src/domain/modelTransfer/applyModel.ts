@@ -834,7 +834,8 @@ const planSteps = ({
     });
     const rule = {
       name: item.name,
-      enabled: item.enabled,
+      // `enabled` alone also removes the values of a rule it turns off, as it did before
+      ...(item.status === undefined ? { enabled: item.enabled } : { status: item.status }),
       record_filter: await filterFromCodes(item.record_filter ?? filterOfOldItem(item, undefined), {
         attribute: lookup.attributeId,
         family: family => lookup.familyId(item.entity_type, family)

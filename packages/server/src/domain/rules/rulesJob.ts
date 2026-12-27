@@ -31,13 +31,25 @@ const compare = (a: Position, b: Position) => a.depth - b.depth || (a.id < b.id 
 const pendingOfRule = (db: DatabaseAdapter, workspaceId: string, code: string) =>
   db.changeRequests.listRequests(workspaceId, { viewer: '', status: 'pending', rule_code: code });
 
+/** The rule, if it is active. */
+const activeRule = async (db: DatabaseAdapter, workspaceId: string, code: string) =>
+  (await db.rules.listRules(workspaceId)).find(
+    rule => rule.code === code && rule.status === 'active'
+  );
+
 /**
  * The records the rule may write or has written or proposed values for, each after its parents, so that a variant sees
- * what it now inherits.
+ * what it now inherits. For a rule that is not active and keeps its values, only those it has proposals for.
  */
-const recordsOfRule = async (db: DatabaseAdapter, workspaceId: string, code: string) => {
-  const rule = (await db.rules.listRules(workspaceId)).find(candidate => candidate.code === code);
-  const holders = new Set(await db.values.listEntityIdsBySource(workspaceId, ruleSource(code)));
+const recordsOfRule = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  { code, remove }: Payload
+) => {
+  const rule = await activeRule(db, workspaceId, code);
+  const holders = new Set(
+    rule || remove ? await db.values.listEntityIdsBySource(workspaceId, ruleSource(code)) : []
+  );
   for (const { entity_id } of await pendingOfRule(db, workspaceId, code)) holders.add(entity_id);
   const entities = await db.entities.listEntities(workspaceId, {});
   const parents = new Map(entities.map(entity => [entity.id, entity.parent_id]));
@@ -52,12 +64,6 @@ const recordsOfRule = async (db: DatabaseAdapter, workspaceId: string, code: str
     .map(entity => ({ id: entity.id, depth: depthOf(entity.id) }))
     .toSorted(compare);
 };
-
-/** The rule, if it is on and proposes its values. */
-const proposingRule = async (db: DatabaseAdapter, workspaceId: string, code: string) =>
-  (await db.rules.listRules(workspaceId)).find(
-    rule => rule.code === code && rule.enabled && rule.definition.output === 'propose'
-  );
 
 /** What to call records in the errors of a run: titles the user who started it may read. */
 const namesFor = async (
@@ -76,9 +82,9 @@ const fieldOf = ({ target }: RuleUnitProblem) =>
   `${target.attributeId}:${target.locale}:${target.channel}`;
 
 /**
- * Brings every record in line with a rule after it was created, changed, disabled or deleted. What a
- * rule that proposes would change is proposed; once it is disabled or deleted its values are
- * removed as those of any other rule.
+ * Brings every record in line with a rule after it was created, changed, paused or deleted. What a
+ * rule that proposes would change is proposed. One that is not active any more loses its open
+ * proposals and, with `remove`, its values.
  * Where the rule cannot work out a value for a record, such as for a missing input, the run lists
  * the record with the reason.
  */
@@ -87,17 +93,18 @@ export const createApplyRuleJob = (db: DatabaseAdapter): JobDefinition<Payload> 
   payloadSchema: applyRulePayloadSchema,
   handler: async context => {
     const { workspaceId, createdBy, runId, signal } = context;
-    const { code } = context.payload;
+    const { code, remove } = context.payload;
     if (workspaceId === null) throw new PermanentJobError('The run has no workspace');
-    const records = await recordsOfRule(db, workspaceId, code);
+    const records = await recordsOfRule(db, workspaceId, context.payload);
     const after = context.checkpoint as Position | null;
     const left = after ? records.filter(record => compare(record, after) > 0) : records;
 
-    await context.commitChunk(async () => ({
-      done: 0,
-      total: records.length,
-      checkpoint: after
-    }));
+    await context.commitChunk(async tx => {
+      if (await activeRule(tx, workspaceId, code)) {
+        await tx.rules.startRun(workspaceId, code, runId, new Date());
+      }
+      return { done: 0, total: records.length, checkpoint: after };
+    });
     for (let index = 0; index < left.length; index += CHUNK) {
       signal.throwIfAborted();
       const chunk = left.slice(index, index + CHUNK);
@@ -114,18 +121,22 @@ export const createApplyRuleJob = (db: DatabaseAdapter): JobDefinition<Payload> 
         };
         let changed = 0;
         let proposed = 0;
-        const rule = await proposingRule(tx, workspaceId, code);
+        // It may have been paused, or resumed, since the job was queued
+        const rule = await activeRule(tx, workspaceId, code);
         const problems: { entityId: string; problem: RuleUnitProblem }[] = [];
         for (const { id } of chunk) {
           const write = { workspaceId, job: runId, lazyChangeSet };
           let outcome: { written: boolean; problems: RuleUnitProblem[] };
-          if (rule) {
+          if (rule?.definition.output === 'propose') {
             const { values, problems } = await rehearseRule(tx, rule, id);
             const request = await syncRuleProposals(tx, rule, id, values);
             if (request) proposed++;
             outcome = { written: false, problems };
           } else {
-            outcome = await applyRule(tx, write, id, code);
+            outcome =
+              rule || remove
+                ? await applyRule(tx, write, id, code)
+                : { written: false, problems: [] };
             if (await withdrawRuleProposals(tx, workspaceId, code, id)) outcome.written = true;
           }
           // A record the rule has a problem with counts as failed, whatever else it wrote
@@ -156,8 +167,12 @@ export const createApplyRuleJob = (db: DatabaseAdapter): JobDefinition<Payload> 
         };
       });
     }
-    const rule = await proposingRule(db, workspaceId, code);
-    if (rule) {
+    const failed = (await db.jobs.getRun(runId))?.progress_failed ?? 0;
+    await db.core.transaction(tx =>
+      tx.rules.finishRun(workspaceId, code, runId, failed, new Date())
+    );
+    const rule = await activeRule(db, workspaceId, code);
+    if (rule?.definition.output === 'propose') {
       await notifyRuleProposed(db, rule, await pendingOfRule(db, workspaceId, code));
     }
     return null;

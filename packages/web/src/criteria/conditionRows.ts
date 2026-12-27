@@ -174,7 +174,7 @@ export const rowOf = (condition: Condition, key: number): ConditionRow => {
 };
 
 /** The whole value a row asks for; undefined while there is none. */
-const wholeValue = (
+export const wholeValue = (
   { attributeId, value, kept }: ConditionRow,
   attributes: readonly Attribute[]
 ) => {

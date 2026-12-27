@@ -288,11 +288,18 @@
       channels, build a text from other values with a template, or calculate a number, measurement or price. A rule
       applies to one entity type, optionally to some of its families. What it may replace is chosen on the rule
       (see hh.model.rules.overwrite). Rules build on each other, and records that already
-      exist are updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes
+      exist are updated in the background when a rule is activated, changed, resumed or deleted. Values a rule writes
       are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
       languages and channels chosen before its conditions and runs once for each combination: its conditions, what
       it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
       reads the same language and channel as it writes, or one fixed one, such as English into Swedish.
+      - @id:hh.model.rules.status
+        A rule is a draft, active or paused. A draft can be saved unfinished and never writes. Pausing a rule stops it
+        and keeps the values it wrote, while its open proposals are withdrawn; resuming it brings records in line
+        again. Removing the values of a paused rule is a choice of its own. The editor says who last changed the rule
+        and when. The list shows the status, the kinds of actions, how many values the rule holds, when it last ran over
+        all records and how many records it had errors on, with a link to each of them. Changes to an active rule take
+        effect when they are saved. Drafts are not copied between workspaces.
       - @id:hh.model.rules.actions
         One rule can write several attributes under the same conditions, languages and channels, such as bullet points
         and search terms. Each action has its own kind, attribute and value, template or formula; they can be
@@ -312,8 +319,8 @@
         reject together; approvers are told at most once a day for each rule. An approved value keeps the rule as its
         source and says who approved it. Other rules read only what is approved. When what the rule reads changes, its
         open proposal is replaced, or withdrawn when the record no longer matches, and a rejected value is not proposed
-        again before that. Removing an approved value is proposed too, while turning off or deleting the rule removes
-        its values directly. Archived records get no proposals.
+        again before that. Removing an approved value is proposed too, while deleting the rule, or removing the values
+        of a paused one, removes them directly. Archived records get no proposals.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit

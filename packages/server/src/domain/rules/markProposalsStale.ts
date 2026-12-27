@@ -10,7 +10,10 @@ export const markRuleProposalsStale = async (
 ) => {
   if (entityIds.length === 0) return;
   const rules = await db.rules.listRules(workspaceId);
-  if (!rules.some(({ enabled, definition }) => enabled && definition.output === 'propose')) return;
+  if (
+    !rules.some(({ status, definition }) => status === 'active' && definition.output === 'propose')
+  )
+    return;
   await db.rules.markStale(workspaceId, entityIds, randomUUID(), new Date());
 };
 

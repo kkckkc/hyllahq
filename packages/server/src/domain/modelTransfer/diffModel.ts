@@ -565,6 +565,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     // Older documents have no filter or list of actions, which is not a difference in itself
     result.rules = result.rules.map(({ families, conditions, target, action, ...rule }) => ({
       ...rule,
+      ...ruleStatusOfItem(rule, mineByCode.get(rule.code)),
       ...ruleActionsOfItem({ ...rule, target, action }),
       output: rule.output ?? mineByCode.get(rule.code)?.output ?? 'write',
       record_filter:
@@ -574,6 +575,20 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
   }
 
   return { document: canonicalize(result), problems, notes };
+};
+
+/**
+ * The status of a rule in a document. An older one has only `enabled`, which is left as it is when
+ * it says something else than the workspace: turning a rule off with it also removes its values.
+ */
+const ruleStatusOfItem = (
+  { status, enabled }: Pick<ModelItem<'rules'>, 'status' | 'enabled'>,
+  mine: ModelItem<'rules'> | undefined
+): Pick<ModelItem<'rules'>, 'status' | 'enabled'> => {
+  if (status !== undefined) return { status, enabled: status === 'active' };
+  return mine?.status !== undefined && mine.enabled === enabled
+    ? { status: mine.status, enabled }
+    : { enabled };
 };
 
 const labelOf = (key: string, item: AnyItem) =>

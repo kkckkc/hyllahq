@@ -4,7 +4,13 @@ import {
   type RuleActions
 } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
-import type { OldRuleCondition, RuleFilter, RuleOutput } from '@hyllahq/api-types/rulesContract';
+import type {
+  OldRuleCondition,
+  RuleDraft,
+  RuleFilter,
+  RuleOutput,
+  RuleStatus
+} from '@hyllahq/api-types/rulesContract';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
 
 /** What a rule does and to which records of its entity type. Locales and channels use '*' for none. */
@@ -46,20 +52,81 @@ export type RuleDb = {
   entity_type_id: string;
   code: string;
   name: string;
-  enabled: boolean;
+  /** Only an active rule runs */
+  status: RuleStatus;
+  /** Of a draft, only what is finished in it, which may be no actions at all */
   definition: RuleDefinition;
+  /** All there is of a draft; null for a rule that has been activated */
+  draft: RuleDraft | null;
   created_at: Date;
   updated_at: Date;
+  updated_by: string | null;
 };
+
+/** The last run of a rule over all records. */
+export type RuleRunDb = {
+  run_id: string;
+  /** When it ended, or started while it has not */
+  at: Date;
+  /** The records with a problem; null until the run has ended */
+  failed: number | null;
+};
+
+/** A rule as it is read, with the run, which saving the rule leaves as it is. */
+export type StoredRuleDb = RuleDb & { last_run: RuleRunDb | null };
+
+type RunColumns = {
+  last_run_id: string | null;
+  last_run_at: Date | string | null;
+  last_run_failed: number | null;
+};
+
+/** A row as either database returns it, but for the columns the two return differently. */
+export const readRuleRow = ({
+  last_run_id,
+  last_run_at,
+  last_run_failed,
+  definition,
+  draft,
+  created_at,
+  updated_at,
+  ...row
+}: Omit<RuleDb, 'definition' | 'draft' | 'created_at' | 'updated_at'> &
+  RunColumns & {
+    definition: string;
+    draft: string | null;
+    created_at: Date | string;
+    updated_at: Date | string;
+  }): StoredRuleDb => ({
+  ...row,
+  definition: parseDefinition(definition),
+  draft: draft === null ? null : (JSON.parse(draft) as RuleDraft),
+  created_at: new Date(created_at),
+  updated_at: new Date(updated_at),
+  last_run:
+    last_run_id === null || last_run_at === null
+      ? null
+      : { run_id: last_run_id, at: new Date(last_run_at), failed: last_run_failed }
+});
 
 export interface RulesDatabase {
   /** In code order */
-  listRules(workspaceId: string): Promise<RuleDb[]>;
-  getRule(workspaceId: string, id: string): Promise<RuleDb | null>;
+  listRules(workspaceId: string): Promise<StoredRuleDb[]>;
+  getRule(workspaceId: string, id: string): Promise<StoredRuleDb | null>;
   createRule(rule: RuleDb): Promise<void>;
   /** The code and entity type of a rule stay as they were created */
   updateRule(rule: RuleDb): Promise<void>;
   deleteRule(workspaceId: string, id: string): Promise<void>;
+  /** Makes the run the last one of the rule. */
+  startRun(workspaceId: string, code: string, runId: string, at: Date): Promise<void>;
+  /** Notes how the run ended, unless another has started since. */
+  finishRun(
+    workspaceId: string,
+    code: string,
+    runId: string,
+    failed: number,
+    at: Date
+  ): Promise<void>;
 
   /** Queues records for what rules propose for them to be worked out again. */
   markStale(

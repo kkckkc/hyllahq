@@ -13,6 +13,7 @@ import {
   MAX_OLD_RULE_FAMILIES,
   ruleFormsAgree
 } from './ruleFilterConversion';
+import { MAX_FILTER_VALUES } from './recordBasics';
 import { hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
 import { templateLimitSchema } from './templateLimit';
 import { provenanceSchema, scopeSchema } from './valuesContract';
@@ -27,6 +28,9 @@ export type RuleMode = (typeof ruleModes)[number];
 
 export const ruleOutputs = ['write', 'propose'] as const;
 export type RuleOutput = (typeof ruleOutputs)[number];
+
+export const ruleStatuses = ['draft', 'active', 'paused'] as const;
+export type RuleStatus = (typeof ruleStatuses)[number];
 
 export const RULE_CODE_MAX = 48;
 
@@ -198,7 +202,7 @@ export const ruleFilterSchema = z
 
 export type RuleFilter = z.infer<typeof ruleFilterSchema>;
 
-const ruleFilterInputSchema = recordFilterInputSchema
+export const ruleFilterInputSchema = recordFilterInputSchema
   .superRefine(({ conditions }, context) => {
     for (const [index, condition] of conditions.entries()) {
       const refuse = (message: string) =>
@@ -226,10 +230,23 @@ const ruleConditionSchema = z.discriminatedUnion('operator', [
   z.object({ operator: z.literal('is_not_empty'), attribute_id: z.string() })
 ]);
 
-const ruleSettings = {
-  name: z.string().trim().min(1).max(100),
-  enabled: z.boolean()
-};
+const ruleName = z.string().trim().min(1).max(100);
+
+const runningStatusSchema = z
+  .enum(['active', 'paused'])
+  .describe(
+    'active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the ' +
+      'values it wrote'
+  );
+
+/** For `refine`: that a rule given both a status and `enabled` says the same with them. */
+export const ruleStatusAgrees = ({
+  status,
+  enabled
+}: {
+  status?: RuleStatus | undefined;
+  enabled?: boolean | undefined;
+}) => status === undefined || enabled === undefined || (status === 'active') === enabled;
 
 const oldForm = {
   family_ids: z
@@ -256,7 +273,16 @@ const oldForm = {
 
 export const ruleInputSchema = z
   .object({
-    ...ruleSettings,
+    name: ruleName,
+    status: runningStatusSchema.optional(),
+    enabled: z
+      .boolean()
+      .optional()
+      .describe(
+        'In place of `status`: true is active; false pauses the rule and, if it was active, also ' +
+          'removes its values'
+      )
+      .meta({ deprecated: true }),
     record_filter: ruleFilterInputSchema.optional(),
     locales: scopesSchema.locales.optional(),
     channels: scopesSchema.channels.optional(),
@@ -267,6 +293,10 @@ export const ruleInputSchema = z
       .describe('As on a rule. Left out, a new rule writes and one that exists stays as it is'),
     ...oldForm
   })
+  .refine(rule => rule.status !== undefined || rule.enabled !== undefined, {
+    message: 'Give status'
+  })
+  .refine(ruleStatusAgrees, { message: 'status and the deprecated enabled say different things' })
   .refine(rule => rule.record_filter !== undefined || rule.family_ids !== undefined, {
     message: 'Give record_filter'
   })
@@ -278,16 +308,87 @@ export const ruleInputSchema = z
     message: 'actions and the deprecated target and action do different things'
   });
 
+const draftText = z.string().max(2000).optional();
+
+const ruleDraftActionSchema = z.object({
+  kind: z.enum(ruleKinds),
+  attribute_id: z.string().optional(),
+  value: z.unknown().optional().describe('For a default'),
+  from: z
+    .object({
+      attribute_id: z.string().optional(),
+      locale: z.string().max(64).optional().describe("'' for one that is still to be chosen"),
+      channel: z.string().max(64).optional().describe("'' for one that is still to be chosen")
+    })
+    .optional()
+    .describe('For a copy'),
+  template: draftText.describe('For a derived value'),
+  limit: templateLimitSchema.optional(),
+  formula: draftText.describe('For a calculation'),
+  currency: z.string().max(10).optional()
+});
+
+const ruleDraftConditionSchema = z.object({
+  field: z.enum(['attribute', 'family']).nullable().describe('Null until it is chosen'),
+  attribute_id: z.string().optional(),
+  op: z
+    .enum(['any_of', 'none_of', 'equals', 'not_equals', 'range', 'is_empty', 'is_not_empty'])
+    .optional(),
+  values: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+  value: z.unknown().optional(),
+  min: z.string().optional(),
+  max: z.string().optional()
+});
+
+const draftScopes = z.array(scopeSchema).max(100);
+
+/** A rule that is still being written: as a rule, but anything in it can be missing. */
+export const ruleDraftSchema = z.object({
+  name: ruleName,
+  record_filter: z.object({
+    match: z.enum(['all', 'any']),
+    conditions: z.array(ruleDraftConditionSchema).max(MAX_FILTER_CONDITIONS)
+  }),
+  locales: draftScopes,
+  channels: draftScopes,
+  mode: modeSchema,
+  output: outputSchema,
+  actions: z.array(ruleDraftActionSchema).max(MAX_RULE_ACTIONS)
+});
+
+export type RuleDraft = z.infer<typeof ruleDraftSchema>;
+
+const rulePersonSchema = z.object({ id: z.string(), name: z.string() });
+
 export const ruleSchema = z.object({
   id: z.string(),
   code: ruleCodeSchema,
   entity_type_id: z.string(),
-  ...ruleSettings,
+  name: ruleName,
+  status: z
+    .enum(ruleStatuses)
+    .describe(
+      'draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or ' +
+        'proposes, as records change; paused: it does nothing, and keeps the values it wrote'
+    ),
+  enabled: z.boolean().describe('Whether the status is active').meta({ deprecated: true }),
+  updated_at: z.string(),
+  updated_by: rulePersonSchema
+    .nullable()
+    .describe('Who last changed the rule; null when that is not known'),
+  draft: ruleDraftSchema
+    .nullable()
+    .describe(
+      'All there is of a draft; the other fields have only what is finished in it. Null otherwise'
+    ),
   record_filter: ruleFilterSchema,
-  ...scopesSchema,
+  locales: z.array(scopeSchema).describe('As in the input; a draft can have none'),
+  channels: z.array(scopeSchema).describe('As in the input; a draft can have none'),
   mode: modeSchema,
   output: outputSchema,
-  actions: actionsSchema(ruleActionOutputSchema),
+  actions: z
+    .array(ruleActionOutputSchema)
+    .describe('As in the input, with what is wrong with each; a draft can have none'),
   ...oldForm,
   problem: z
     .string()
@@ -427,6 +528,43 @@ export const ruleTotalsSchema = z.object({
   )
 });
 
+/** How the last run of a rule over all records went. */
+const ruleRunSchema = z.object({
+  status: z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']),
+  at: z.string().describe('When it ended, or started while it has not'),
+  failed: z
+    .number()
+    .int()
+    .nullable()
+    .describe('The records the rule had a problem with; null until the run has succeeded')
+});
+
+export const ruleActivitySchema = z.object({
+  rule_id: z.string(),
+  values: z.number().int().describe('How many values of the rule records hold'),
+  last_run: ruleRunSchema
+    .nullable()
+    .describe(
+      'The last background run over all records, as when the rule is saved. That the rule follows ' +
+        'a change to one record is not a run'
+    )
+});
+
+export type RuleActivity = z.infer<typeof ruleActivitySchema>;
+
+export const ruleRunErrorSchema = z.object({
+  seq: z.number().int(),
+  entity_id: z.string(),
+  name: z.string().describe('A title the user can read, or else the id'),
+  attribute_id: z.string().nullable(),
+  locale: z.string().nullable(),
+  channel: z.string().nullable(),
+  code: z.string().describe('missing_input, division_by_zero, invalid_result or refused'),
+  message: z.string()
+});
+
+export type RuleRunError = z.infer<typeof ruleRunErrorSchema>;
+
 export type RuleTotals = z.infer<typeof ruleTotalsSchema>;
 
 export type RulePreview = z.infer<typeof rulePreviewSchema>;
@@ -518,6 +656,84 @@ export const rulesContract = {
       })
       .input(ruleParam.extend({ rule: ruleInputSchema }))
       .output(ruleSchema),
+    createDraft: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/drafts',
+        description: `Saves a rule that can be unfinished. It writes nothing until it is activated with an update. ${OVERWRITE_ACCESS}`
+      })
+      .input(
+        workspaceParam.extend({
+          code: ruleCodeSchema,
+          entity_type_id: z.string(),
+          draft: ruleDraftSchema
+        })
+      )
+      .output(ruleSchema),
+    updateDraft: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/rules/{id}/draft',
+        description: `Refused with 409 for a rule that is not a draft. ${OVERWRITE_ACCESS}`
+      })
+      .input(ruleParam.extend({ draft: ruleDraftSchema }))
+      .output(ruleSchema),
+    setStatus: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/{id}/status',
+        description:
+          'Pauses a rule, which keeps its values and withdraws its open proposals, or resumes it, ' +
+          'which brings records in line in the background. Refused with 409 for a draft, which is ' +
+          `activated with an update. ${OVERWRITE_ACCESS}`
+      })
+      .input(ruleParam.extend({ status: runningStatusSchema }))
+      .output(ruleSchema),
+    removeValues: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/{id}/remove-values',
+        description:
+          'Removes the values a paused rule wrote, by a background job. Refused with 409 for a rule ' +
+          `that is not paused. ${OVERWRITE_ACCESS}`
+      })
+      .input(ruleParam)
+      .output(z.object({ success: z.literal(true) })),
+    activity: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/rules/activity' })
+      .input(workspaceParam)
+      .output(z.array(ruleActivitySchema)),
+    runErrors: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/rules/{id}/run-errors',
+        description:
+          'What the last run could not work out, by record. The details of a run are removed after a while'
+      })
+      .input(
+        ruleParam.extend({
+          after: z.coerce
+            .number()
+            .int()
+            .min(0)
+            .default(0)
+            .describe('The `next` of the page before'),
+          limit: z.coerce.number().int().min(1).max(500).default(100)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(ruleRunErrorSchema),
+          next: z.number().int().nullable().describe('Pass as `after` for more'),
+          restricted: restrictedSchema
+        })
+      ),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

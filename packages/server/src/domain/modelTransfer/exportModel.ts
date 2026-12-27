@@ -378,38 +378,45 @@ export const exportModel = async (
       locale,
       word
     })),
-    rules: (await db.rules.listRules(workspace)).map(
+    // Drafts stay where they are written, as they can be unfinished
+    rules: (await db.rules.listRules(workspace)).flatMap(
       ({
         code,
         name,
-        enabled,
+        status,
         entity_type_id,
         definition: { record_filter, actions, ...scopes }
-      }) => ({
-        code,
-        entity_type: typeCode(entity_type_id),
-        name,
-        enabled,
-        record_filter: filterToCodes(record_filter, {
-          attribute: attributeCode,
-          family: id => familyRef(id).code
-        }),
-        ...scopes,
-        actions: actions.map(({ attribute_id, ...action }) => ({
-          ...(action.kind === 'copy'
-            ? {
-                ...action,
-                // Absent scopes stay absent: the copy then follows the one written
-                from: {
-                  attribute: attributeCode(action.from.attribute_id),
-                  locale: action.from.locale,
-                  channel: action.from.channel
-                }
+      }) =>
+        status === 'draft'
+          ? []
+          : [
+              {
+                code,
+                entity_type: typeCode(entity_type_id),
+                name,
+                enabled: status === 'active',
+                status,
+                record_filter: filterToCodes(record_filter, {
+                  attribute: attributeCode,
+                  family: id => familyRef(id).code
+                }),
+                ...scopes,
+                actions: actions.map(({ attribute_id, ...action }) => ({
+                  ...(action.kind === 'copy'
+                    ? {
+                        ...action,
+                        // Absent scopes stay absent: the copy then follows the one written
+                        from: {
+                          attribute: attributeCode(action.from.attribute_id),
+                          locale: action.from.locale,
+                          channel: action.from.channel
+                        }
+                      }
+                    : action),
+                  attribute: attributeCode(attribute_id)
+                }))
               }
-            : action),
-          attribute: attributeCode(attribute_id)
-        }))
-      })
+            ]
     ),
     import_sources: importSources,
     ...(roles

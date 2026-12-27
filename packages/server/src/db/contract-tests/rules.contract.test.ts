@@ -35,7 +35,9 @@ for (const { driver, create, skip } of databases) {
       entity_type_id: typeId,
       code,
       name: code,
-      enabled: true,
+      status: 'active',
+      draft: null,
+      updated_by: null,
       definition: {
         record_filter: {
           match: 'any',
@@ -121,12 +123,16 @@ for (const { driver, create, skip } of databases) {
       const first = rule('first');
       await db.rules.createRule(second);
       await db.rules.createRule(first);
-      expect(await db.rules.listRules('default')).toEqual([first, second]);
+      expect(await db.rules.listRules('default')).toEqual([
+        { ...first, last_run: null },
+        { ...second, last_run: null }
+      ]);
 
       const changed: RuleDb = {
         ...first,
         name: 'Renamed',
-        enabled: false,
+        status: 'paused',
+        updated_by: 'someone',
         definition: {
           ...first.definition,
           output: 'propose',
@@ -135,10 +141,52 @@ for (const { driver, create, skip } of databases) {
         updated_at: new Date('2026-01-02T00:00:00.000Z')
       };
       await db.rules.updateRule(changed);
-      expect(await db.rules.getRule('default', first.id)).toEqual(changed);
+      expect(await db.rules.getRule('default', first.id)).toEqual({
+        ...changed,
+        last_run: null
+      });
 
       await db.rules.deleteRule('default', first.id);
       expect(await db.rules.getRule('default', first.id)).toBeNull();
+    });
+
+    it('keeps a draft beside what is finished in it', async () => {
+      const whole = rule('unfinished');
+      const draft: RuleDb = {
+        ...whole,
+        status: 'draft',
+        definition: { ...whole.definition, actions: [] },
+        draft: {
+          name: 'unfinished',
+          record_filter: { match: 'all', conditions: [{ field: null }] },
+          locales: [],
+          channels: [],
+          mode: 'fill_once',
+          output: 'write',
+          actions: [{ kind: 'copy', from: { locale: '' } }]
+        }
+      };
+      await db.rules.createRule(draft);
+      expect(await db.rules.getRule('default', draft.id)).toEqual({ ...draft, last_run: null });
+      await db.rules.updateRule(whole);
+      expect(await db.rules.getRule('default', draft.id)).toEqual({ ...whole, last_run: null });
+    });
+
+    it('keeps the last run when the rule is saved, and only of the run that started last', async () => {
+      const one = rule('one');
+      await db.rules.createRule(one);
+      const lastRun = async () => (await db.rules.getRule('default', one.id))?.last_run;
+      const later = new Date(now.getTime() + 60_000);
+
+      await db.rules.startRun('default', 'one', 'first', now);
+      expect(await lastRun()).toEqual({ run_id: 'first', at: now, failed: null });
+      await db.rules.finishRun('default', 'one', 'first', 2, later);
+      await db.rules.updateRule({ ...one, name: 'Renamed' });
+      expect(await lastRun()).toEqual({ run_id: 'first', at: later, failed: 2 });
+
+      await db.rules.startRun('default', 'one', 'second', later);
+      await db.rules.finishRun('default', 'one', 'first', 5, later);
+      expect(await lastRun()).toEqual({ run_id: 'second', at: later, failed: null });
     });
 
     it('reads rules stored before they had several actions, a filter and conditions', async () => {

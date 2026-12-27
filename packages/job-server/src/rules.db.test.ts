@@ -1657,7 +1657,10 @@ describe('filters', () => {
       conditions: [{ operator: 'is_empty', attribute_id: brand }]
     });
     const { id, code: _, entity_type_id: __, problem: ___, ...sent } = created;
-    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual(created);
+    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual({
+      ...created,
+      updated_at: expect.any(String)
+    });
   });
 
   it('read the locale written, without its fallback', async () => {
@@ -1923,7 +1926,10 @@ describe('several actions', () => {
       action: { kind: 'derive', template: '{brand}', mode: 'keep_in_sync' }
     });
     const { id, code: _, entity_type_id: __, problem: ___, ...sent } = created;
-    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual(created);
+    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual({
+      ...created,
+      updated_at: expect.any(String)
+    });
     const other = { ...sent, action: { kind: 'default', value: 'x' } };
     expect((await call('PUT', `${base}/rules/${id}`, { rule: other })).status).toBe(400);
   });
@@ -2324,5 +2330,328 @@ describe('rules that propose', () => {
     expect(preview.records[0]!.changes).toMatchObject([{ attribute_id: title, after: 'Acme One' }]);
     await settle();
     expect(await requests()).toEqual([]);
+  });
+});
+
+describe('drafts, pausing and the last run', () => {
+  const unfinished = (extra: Body = {}) => ({
+    name: 'Unfinished',
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    mode: 'fill_empty',
+    output: 'write',
+    actions: [],
+    ...extra
+  });
+  const saveDraft = (code: string, draft: Body) =>
+    json('POST', '/rules/drafts', { code, entity_type_id: typeId, draft });
+  const setStatus = (id: string, status: string) => json('POST', `/rules/${id}/status`, { status });
+  type Activity = {
+    rule_id: string;
+    values: number;
+    last_run: { status: string; at: string; failed: number | null } | null;
+  };
+  const activityOf = async (id: string) =>
+    (await json<Activity[]>('GET', '/rules/activity')).find(({ rule_id }) => rule_id === id)!;
+  const copyBrand = (extra: Body = {}) =>
+    rule(note, { kind: 'copy', from: { attribute_id: brand }, mode: 'fill_empty' }, extra);
+  const proposed = () => db.changeRequests.listOpen('default', ids);
+  let ids: string[] = [];
+
+  it('saves a draft that is unfinished, which never writes until it is activated', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const draft = unfinished({
+      record_filter: {
+        match: 'all',
+        conditions: [
+          { field: null },
+          { field: 'attribute', attribute_id: brand, op: 'equals' },
+          { field: 'attribute', attribute_id: brand, op: 'is_not_empty' }
+        ]
+      },
+      actions: [
+        { kind: 'default', attribute_id: season, value: 'all' },
+        { kind: 'default', attribute_id: size },
+        { kind: 'derive', template: '' }
+      ]
+    });
+    const saved = await saveDraft('later', draft);
+    expect(saved).toMatchObject({
+      status: 'draft',
+      enabled: false,
+      draft,
+      updated_by: { name: expect.any(String) },
+      record_filter: { conditions: [{ op: 'is_not_empty' }] },
+      actions: [{ attribute_id: season }],
+      problem: null
+    });
+    expect(await json('GET', '/rules')).toMatchObject([{ status: 'draft', draft }]);
+
+    await set(id, brand, 'Other');
+    await runJobs();
+    expect(await sources(id, season)).toEqual([]);
+    expect(await activityOf(saved.id)).toMatchObject({ values: 0, last_run: null });
+
+    expect(
+      (await call('POST', `${base}/rules/${saved.id}/status`, { status: 'active' })).status
+    ).toBe(409);
+    expect(
+      (
+        await call('PUT', `${base}/rules/${saved.id}`, {
+          rule: { ...unfinished(), status: 'active' }
+        })
+      ).status
+    ).toBe(400);
+
+    await json('PUT', `/rules/${saved.id}/draft`, { draft: unfinished() });
+    const { enabled: _, ...whole } = rule(season, { kind: 'default', value: 'all' });
+    const active = await json('PUT', `/rules/${saved.id}`, {
+      rule: { ...whole, status: 'active' }
+    });
+    expect(active).toMatchObject({ status: 'active', enabled: true, draft: null });
+    await runJobs();
+    expect(await sources(id, season)).toEqual(['rule:later@/']);
+    expect(
+      (await call('PUT', `${base}/rules/${saved.id}/draft`, { draft: unfinished() })).status
+    ).toBe(409);
+  });
+
+  it('keeps the values of a paused rule until it is resumed or they are removed', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copyBrand());
+    await runJobs();
+    expect(await activityOf(ruleId)).toMatchObject({
+      values: 1,
+      last_run: { status: 'succeeded', failed: 0 }
+    });
+    expect((await call('POST', `${base}/rules/${ruleId}/remove-values`)).status).toBe(409);
+
+    expect(await setStatus(ruleId, 'paused')).toMatchObject({ status: 'paused', enabled: false });
+    await runJobs();
+    await set(id, brand, 'Other');
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+
+    await setStatus(ruleId, 'active');
+    expect((await activityOf(ruleId)).last_run?.status).toBe('queued');
+    await runJobs();
+    expect(await shown(id, note)).toEqual({ value: 'Other', source: 'rule:noted' });
+
+    await setStatus(ruleId, 'paused');
+    await json('POST', `/rules/${ruleId}/remove-values`);
+    await runJobs();
+    expect(await shown(id, note)).toBeNull();
+    expect((await activityOf(ruleId)).values).toBe(0);
+    expect(await json('GET', '/rules')).toMatchObject([{ status: 'paused' }]);
+  });
+
+  it('goes by the status when the job runs, not when it was queued', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copyBrand());
+    await runJobs();
+
+    await json('PUT', `/rules/${ruleId}`, { rule: copyBrand({ name: 'Renamed' }) });
+    await setStatus(ruleId, 'paused');
+    await runJobs();
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+
+    await json('POST', `/rules/${ruleId}/remove-values`);
+    await setStatus(ruleId, 'active');
+    await runJobs();
+    expect(await shown(id, note)).toEqual({ value: 'Acme', source: 'rule:noted' });
+  });
+
+  it('removes the values of one that is turned off the old way, also by an old job', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copyBrand());
+    await runJobs();
+    expect(
+      await json('PUT', `/rules/${ruleId}`, { rule: copyBrand({ enabled: false }) })
+    ).toMatchObject({ status: 'paused' });
+    await runJobs();
+    expect(await shown(id, note)).toBeNull();
+
+    await setStatus(ruleId, 'active');
+    await runJobs();
+    await setStatus(ruleId, 'paused');
+    await db.core.transaction(tx =>
+      tx.jobs.createRun({
+        id: 'old',
+        schedule_id: null,
+        job_type: 'rules.apply',
+        payload: { code: 'noted' },
+        priority: 5,
+        planned_at: new Date(),
+        created_at: new Date(),
+        max_attempts: 1,
+        dedupe_key: null,
+        workspace_id: 'default'
+      })
+    );
+    await runJobs();
+    expect(await shown(id, note)).toBeNull();
+  });
+
+  it('removes what a paused rule kept when it is deleted', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copyBrand());
+    await runJobs();
+    await setStatus(ruleId, 'paused');
+    await json('DELETE', `/rules/${ruleId}`);
+    await runJobs();
+    expect(await shown(id, note)).toBeNull();
+  });
+
+  it('withdraws open proposals when it is paused, and keeps what was approved', async () => {
+    const approved = await product({ [brand]: 'Acme' });
+    const { id: ruleId } = await createRule('noted', copyBrand({ output: 'propose' }));
+    await runJobs();
+    ids = [approved];
+    const [first] = await proposed();
+    await json('POST', `/change-requests/${first!.id}/approve`, {});
+    expect((await shown(approved, note))?.value).toBe('Acme');
+    const open = await product({ [brand]: 'Bolt' });
+    await json('PUT', `/rules/${ruleId}`, { rule: copyBrand({ output: 'propose' }) });
+    await runJobs();
+    ids = [open];
+    expect(await proposed()).toHaveLength(1);
+
+    await setStatus(ruleId, 'paused');
+    await runJobs();
+    expect(await proposed()).toEqual([]);
+    expect((await shown(approved, note))?.value).toBe('Acme');
+
+    await setStatus(ruleId, 'active');
+    await runJobs();
+    expect(await proposed()).toHaveLength(1);
+  });
+
+  it('is refused when it is resumed and another writes the same meanwhile', async () => {
+    const { id: ruleId } = await createRule('noted', copyBrand());
+    await setStatus(ruleId, 'paused');
+    await createRule('other', rule(note, { kind: 'default', value: 'x' }));
+    const response = await call('POST', `${base}/rules/${ruleId}/status`, { status: 'active' });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { message: string }).message).toContain("Rule 'other'");
+  });
+
+  it('refuses a status and enabled that disagree', async () => {
+    await refused('odd', copyBrand({ status: 'active', enabled: false }));
+  });
+
+  it('lists the records the last run had errors on', async () => {
+    const id = await product({ [size]: 'x' });
+    const width = (
+      await json('POST', '/attributes', {
+        code: 'width',
+        label: 'Width',
+        type: 'number',
+        config: {},
+        group_ids: [group]
+      })
+    ).id;
+    const { id: ruleId } = await createRule(
+      'half',
+      rule(width, { kind: 'calculate', formula: '1 / 0', mode: 'fill_empty' })
+    );
+    await runJobs();
+    expect((await activityOf(ruleId)).last_run).toMatchObject({ status: 'succeeded', failed: 1 });
+    expect(await json('GET', `/rules/${ruleId}/run-errors`)).toMatchObject({
+      items: [{ entity_id: id, attribute_id: width, code: 'division_by_zero' }],
+      next: null,
+      restricted: false
+    });
+    // One that is gone has no page to open
+    await db.jobs.deleteFinishedRunsBefore(new Date(Date.now() + 60_000));
+    expect((await activityOf(ruleId)).last_run).toMatchObject({ status: 'succeeded', failed: 1 });
+    expect(await json('GET', `/rules/${ruleId}/run-errors`)).toMatchObject({ items: [] });
+  });
+
+  it('leaves out errors that depend on what the user cannot read', async () => {
+    const hidden = (await json('POST', '/attribute-groups', { code: 'hidden', label: 'Hidden' }))
+      .id;
+    const number = async (code: string, group_id: string) =>
+      (
+        await json('POST', '/attributes', {
+          code,
+          label: code,
+          type: 'number',
+          config: {},
+          group_ids: [group_id]
+        })
+      ).id;
+    const cost = await number('cost', hidden);
+    const ratio = await number('ratio', group);
+    const plain = await number('plain', group);
+    typeId = (
+      await json('POST', '/entity-types', {
+        code: 'other',
+        label: 'Other',
+        base_group_ids: [group, hidden],
+        identifier_types: []
+      })
+    ).id;
+    await product({ [cost]: 5 });
+    const { id: ruleId } = await createRule('ratios', {
+      name: 'Ratios',
+      status: 'active',
+      record_filter: { match: 'all', conditions: [] },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [
+        { kind: 'calculate', attribute_id: ratio, formula: '{cost} / 0' },
+        { kind: 'calculate', attribute_id: plain, formula: '1 / 0' }
+      ]
+    });
+    await runJobs();
+    const errors = () =>
+      json<{ items: { attribute_id: string }[]; restricted: boolean }>(
+        'GET',
+        `/rules/${ruleId}/run-errors`
+      );
+    expect((await errors()).items).toHaveLength(2);
+
+    const role = (
+      await json('POST', '/roles', {
+        label: 'Modeller',
+        description: '',
+        capabilities: ['workspace.view', 'schema.edit']
+      })
+    ).id;
+    const user = await db.auth.createUser({
+      id: 'limited',
+      username: 'limited',
+      email: null,
+      display_name: 'Limited',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    const grant = (role_id: string, attribute_groups: string[] = []) => ({
+      role_id,
+      catalogs: [],
+      locales: [],
+      attribute_groups
+    });
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [grant(role), grant('viewer', [group])],
+      now
+    );
+    const login = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'limited', password })
+    });
+    cookie = login.headers
+      .getSetCookie()
+      .map(c => c.split(';')[0])
+      .join('; ');
+    expect(await errors()).toMatchObject({ items: [{ attribute_id: plain }], restricted: true });
   });
 });
