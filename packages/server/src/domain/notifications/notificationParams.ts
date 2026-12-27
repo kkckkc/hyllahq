@@ -17,6 +17,7 @@ export type NotificationParams =
       label: BulkLabel | string;
       count: number;
     }
+  | { type: 'rule.submitted'; rule: string }
   | {
       type: 'run.decided';
       decision: 'approve' | 'reject';
@@ -155,6 +156,11 @@ export const notificationText = (
           count: params.count
         }),
         body: labelText(params.label, translator)
+      };
+    case 'rule.submitted':
+      return {
+        title: t('notification.ruleProposed', { rule: params.rule }),
+        body: t('notification.ruleProposedBody')
       };
     case 'run.decided':
       return {

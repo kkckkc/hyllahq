@@ -86,6 +86,8 @@ export const en = {
     proposed: '{{user}} proposed changes to {{record}}',
     approved: '{{user}} approved your changes to {{record}}',
     rejected: '{{user}} rejected your changes to {{record}}',
+    ruleProposed: 'The rule “{{rule}}” proposed changes',
+    ruleProposedBody: 'Its proposals wait in Changes. More of them today are not announced.',
     runProposed_one: '{{user}} proposed changes to {{count, num}} record',
     runProposed_other: '{{user}} proposed changes to {{count, num}} records',
     runApproved_one: '{{user}} approved your changes to {{count, num}} record',

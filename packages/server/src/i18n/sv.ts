@@ -90,6 +90,8 @@ export const sv: Translation<typeof en> = {
     proposed: '{{user}} har föreslagit ändringar av {{record}}',
     approved: '{{user}} godkände dina ändringar av {{record}}',
     rejected: '{{user}} avslog dina ändringar av {{record}}',
+    ruleProposed: 'Regeln ”{{rule}}” har föreslagit ändringar',
+    ruleProposedBody: 'Förslagen väntar under Ändringar. Fler under dagen meddelas inte.',
     runProposed_one: '{{user}} har föreslagit ändringar av {{count, num}} post',
     runProposed_other: '{{user}} har föreslagit ändringar av {{count, num}} poster',
     runApproved_one: '{{user}} godkände dina ändringar av {{count, num}} post',

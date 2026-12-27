@@ -25,7 +25,8 @@ export const rules = {
   doesNotExist: 'This rule does not exist.',
   backToRules: 'Back to rules',
   none: 'No rules yet.',
-  updatedInBackground: 'Records that exist are updated in the background when you save.',
+  updatedInBackground:
+    'Records that exist are updated, or get proposals, in the background when you save.',
   entityType: 'Entity type',
   previewTruncated: 'Only the first {{count}} records were searched for matches.',
   kindDefault: 'Set a default value',
@@ -72,10 +73,11 @@ export const rules = {
   status: 'Status',
   on: 'On',
   off: 'Off',
-  deleteWarning: 'The values the rule wrote are removed from all records.',
+  deleteWarning:
+    'The values the rule wrote are removed from all records, and its open proposals are withdrawn.',
   sourceRule: 'Rule: {{name}}',
   conditionsJudged:
-    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel the rule runs for. A record that stops matching loses the value of the rule.',
+    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel the rule runs for.',
   conditionsNone: 'No conditions yet: the rule applies to every record of the type.',
   conditionsFixed:
     '{{names}}: does not vary by language or channel, so the condition gives the same answer for all of them.',
@@ -88,6 +90,16 @@ export const rules = {
   targetWithoutChannels: '{{name}} does not vary by channel, so no channels are chosen.',
   rowWhen: 'When',
   rowThen: 'Then',
+  rowOutput: 'Output',
+  outputWrite: 'Write directly',
+  outputPropose: 'Propose for review',
+  outputWriteHint: 'Values are written to the records at once.',
+  outputProposeHint:
+    'Values wait under Changes, one request for each record, until someone approves them. Other rules read only what is approved. Proposals follow the record: they are replaced when what the rule reads changes, and one that was rejected does not return until then.',
+  unmatchedLoses: 'A record that stops matching loses the value of the rule.',
+  unmatchedProposes:
+    'When a record stops matching, its open proposal is withdrawn. A value already approved stays until its removal is approved too, also when another rule for the same attribute takes over.',
+  proposes: 'Proposes',
   rowOverwrite: 'Overwrite',
   recordsOfType: 'Records of type',
   thatMatch: 'match',

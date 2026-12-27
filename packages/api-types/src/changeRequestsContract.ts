@@ -7,6 +7,7 @@ import {
   structuralPreviewSchema
 } from './structuralChangesContract';
 import { transferRunSchema } from './transfersContract';
+import { ruleCodeSchema } from './rulesContract';
 import { scopeSchema, unscoped } from './valuesContract';
 
 export const CHANGE_REQUEST_STATUSES = [
@@ -40,14 +41,16 @@ export const changeRequestItemSchema = changeRequestItemInputSchema.extend({
   base_value: z
     .unknown()
     .describe(
-      'The value of the source when the change was proposed, or for an AI suggestion the value ' +
-        'shown; null when there was none'
+      'The value of the source when the change was proposed, or for an AI suggestion or a ' +
+        'rule the value shown; null when there was none'
     ),
   current_value: z.unknown().describe('That value now; null when there is none'),
   stale: z.boolean().describe('That value changed after the change was proposed'),
   source: z
     .string()
-    .describe('Whose value it becomes when approved: ui, an import such as import:erp, or ai:…'),
+    .describe(
+      'Whose value it becomes when approved: ui, an import such as import:erp, ai:… or rule:…'
+    ),
   error: z.string().nullable().describe('Why the change would be refused now, if it would')
 });
 
@@ -68,7 +71,7 @@ export const changeRequestSchema = z
       'draft: only its author sees it and may edit it; pending: waiting for an approver; ' +
         'approved: applied to the record; rejected: not applied; withdrawn: taken back by its author'
     ),
-    author: personSchema.nullable(),
+    author: personSchema.nullable().describe('Null for what a rule proposed'),
     submitted_at: z.string().nullable(),
     decided_by: personSchema.nullable(),
     decision_token: z.string().nullable().describe('The API token ID used to approve the request'),
@@ -78,6 +81,10 @@ export const changeRequestSchema = z
       .string()
       .nullable()
       .describe('The bulk action or import that proposed it, together with others'),
+    rule: z
+      .object({ code: z.string(), name: z.string() })
+      .nullable()
+      .describe('The rule that proposed it'),
     created_at: z.string(),
     updated_at: z.string(),
     items: z.array(changeRequestItemSchema).optional().describe('Left out of lists'),
@@ -96,6 +103,14 @@ export const proposingRunSchema = z.object({
   pending: z.number().int().describe('Its requests that wait for the caller')
 });
 export type ProposingRun = z.infer<typeof proposingRunSchema>;
+
+export const proposingRuleSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  submitted_at: z.string().nullable().describe('When it last proposed something that waits'),
+  pending: z.number().int().describe('Its requests that wait for the caller')
+});
+export type ProposingRule = z.infer<typeof proposingRuleSchema>;
 
 export const CHANGE_DECISION_FAILURES = [
   'values_changed',
@@ -187,7 +202,11 @@ export const changeRequestsContract = {
             .enum(['true', 'false'])
             .default('false')
             .transform(value => value === 'true')
-            .describe('Leaves out those bulk actions and imports proposed, which `runs` lists'),
+            .describe(
+              'Leaves out those bulk actions, imports and rules proposed, which `runs` and ' +
+                '`ruleProposals` list'
+            ),
+          rule: ruleCodeSchema.optional().describe('Only those the rule with this code proposed'),
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0)
         })
@@ -227,6 +246,33 @@ export const changeRequestsContract = {
       .input(
         workspaceParam.extend({
           job_run_id: z.string(),
+          decision: z.enum(['approve', 'reject']),
+          comment: commentSchema.optional().describe('Required to reject')
+        })
+      )
+      .output(transferRunSchema),
+    ruleProposals: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/change-requests/rules',
+        description: 'The rules with proposals the caller may approve, the latest first'
+      })
+      .input(workspaceParam)
+      .output(z.array(proposingRuleSchema)),
+    decideRule: oc
+      .meta(access({ capability: 'data.approve' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/change-requests/rules/{code}/decision',
+        description:
+          'Starts a job that approves or rejects every pending request of a rule that the caller ' +
+          'may approve. A request whose values changed since it was proposed, or would be refused ' +
+          'now, is reported and stays pending'
+      })
+      .input(
+        workspaceParam.extend({
+          code: ruleCodeSchema,
           decision: z.enum(['approve', 'reject']),
           comment: commentSchema.optional().describe('Required to reject')
         })

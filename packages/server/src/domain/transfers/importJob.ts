@@ -633,7 +633,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                 value,
                 base_value: null,
                 source: payload.source,
-                raw_ref: write.rawRef ?? null
+                raw_ref: write.rawRef ?? null,
+                inputs_hash: null
               }
             });
           } catch (error) {

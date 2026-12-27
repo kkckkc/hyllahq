@@ -11,7 +11,7 @@ export type ChangeRequestDb = {
   entity_id: string;
   title: string;
   status: ChangeRequestStatus;
-  /** Null once the author's account is deleted. */
+  /** Null for what a rule proposed, and once the author's account is deleted. */
   author: string | null;
   submitted_at: Date | null;
   decided_by: string | null;
@@ -20,6 +20,8 @@ export type ChangeRequestDb = {
   decision_comment: string | null;
   /** The bulk action or import that proposed it; its requests are reviewed together. */
   job_run_id: string | null;
+  /** The rule that proposed it; its requests are reviewed together. */
+  rule_code: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -37,10 +39,12 @@ export type ChangeRequestItemDb = {
   value: unknown;
   /** The value it would replace when it was proposed; null when there was none. */
   base_value: unknown;
-  /** Whose value it becomes when approved: `ui`, an import or an AI provider. */
+  /** Whose value it becomes when approved: `ui`, an import, an AI provider or a rule. */
   source: string;
   /** Where the source has it from: a place in a file, or an AI model. */
   raw_ref: string | null;
+  /** For a rule, a digest of what it had read; else null. */
+  inputs_hash: string | null;
 };
 
 export type ChangeRequestFilter = {
@@ -48,7 +52,8 @@ export type ChangeRequestFilter = {
   entity_id?: string;
   author?: string;
   job_run_id?: string;
-  /** Only requests that no run proposed. */
+  rule_code?: string;
+  /** Only requests that no run or rule proposed. */
   without_run?: boolean;
   /** Drafts of anyone else are left out. */
   viewer: string;

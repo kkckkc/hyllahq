@@ -24,9 +24,10 @@ import {
   CHANGE_VIEWS,
   type ChangesSearch,
   changeRequestsQuery,
+  proposingRulesQuery,
   proposingRunsQuery
 } from './changeRequestQueries';
-import { ProposingRuns } from './ProposingRuns';
+import { type Proposer, ProposingRuns } from './ProposingRuns';
 import { RecordLink } from './RecordLink';
 import { RequestReview } from './RequestReview';
 import styles from './ChangesPage.module.css';
@@ -67,6 +68,7 @@ const RequestCard = ({
         <span className={styles.status}>
           {statusLabels[request.status]}
           {request.author && ` · ${request.author.name}`}
+          {request.rule && ` · ${t('rules.sourceRule', { name: request.rule.name })}`}
           {' · '}
           {format().dateTime(request.updated_at)}
         </span>
@@ -110,15 +112,27 @@ export const ChangesPage = ({
   const isAiView = view === 'suggestions' || view === 'classifications' || view === 'tags';
   const changes = useQuery(changeRequestsQuery(workspace, search));
   const runs = useQuery({ ...proposingRunsQuery(workspace), enabled: canApprove && !isAiView });
-  // On a run's own page only that run, else all of them where the user looks for what waits
+  const rules = useQuery({ ...proposingRulesQuery(workspace), enabled: canApprove && !isAiView });
+  const narrowed = search.run !== undefined || search.rule !== undefined;
+  const proposers: Proposer[] = [
+    ...(rules.data ?? []).map(({ code, name, ...rule }) => ({
+      ...rule,
+      from: { rule: code },
+      title: name,
+      author: null
+    })),
+    ...(runs.data ?? []).map(({ job_run_id, ...run }) => ({ ...run, from: { run: job_run_id } }))
+  ];
+  // On the page of a run or rule only that one, else all of them where the user looks for what waits
   const shownRuns = isAiView
     ? []
-    : (runs.data ?? []).filter(run =>
-        search.run ? run.job_run_id === search.run : view === 'awaiting'
-      );
+    : proposers.filter(({ from }) => {
+        if (!narrowed) return view === 'awaiting';
+        return 'run' in from ? from.run === search.run : from.rule === search.rule;
+      });
   // Only this view is limited to what the user may decide
   const selectable = canApprove && view === 'awaiting';
-  const scope = `${workspace}:${view}:${search.run ?? ''}`;
+  const scope = `${workspace}:${view}:${search.run ?? ''}:${search.rule ?? ''}`;
   const [picked, setPicked] = useState<{ scope: string; selection: Selection }>({
     scope,
     selection: new Map()
@@ -147,7 +161,8 @@ export const ChangesPage = ({
           onValueChange={value =>
             onSearchChange({
               view: value === 'awaiting' ? undefined : (value as ChangesSearch['view']),
-              run: search.run
+              run: search.run,
+              rule: search.rule
             })
           }
         >
@@ -160,23 +175,23 @@ export const ChangesPage = ({
             ))}
           </SelectContent>
         </Select>
-        {search.run && !isAiView && (
+        {narrowed && !isAiView && (
           <Button
             size="sm"
             variant="ghost"
             tone="neutral"
-            onClick={() => onSearchChange({ ...search, run: undefined, page: undefined })}
+            onClick={() =>
+              onSearchChange({ ...search, run: undefined, rule: undefined, page: undefined })
+            }
           >
             {t('changes.showEveryRequest')}
           </Button>
         )}
       </div>
       {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
+      {rules.error && <p role="alert">{errorMessage(rules.error)}</p>}
       {shownRuns.length > 0 && (
-        <ProposingRuns
-          runs={shownRuns}
-          {...(search.run ? {} : { onReview: (run: string) => onSearchChange({ run }) })}
-        />
+        <ProposingRuns runs={shownRuns} {...(narrowed ? {} : { onReview: onSearchChange })} />
       )}
       {selectable && (
         <BulkDecision

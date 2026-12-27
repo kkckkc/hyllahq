@@ -1,14 +1,19 @@
 import { isDeepStrictEqual } from 'node:util';
-import { isAiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { isAiSource, isRuleSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { shownValue, writeSuggestedValue } from '../aiSuggestions/suggestedValue';
+import { policyOf } from '../attributes/attributePolicy';
 import { writeValues } from '../records/bulkWrite';
+import { outrankingOf } from '../values/outranking';
 import {
   isValueRefusal,
   keyOf,
   removeValue,
+  requireWritable,
   setValue,
+  setValueState,
+  type ValueAddress,
   ValueError,
   type WriteContext
 } from '../values/valueService';
@@ -17,7 +22,7 @@ import type { ChangeRequestItemDb } from './db/changeRequestsDatabase';
 
 /*
  * How a proposed value is read and written, whoever proposed it. One proposed by hand becomes the
- * value set by hand; one an import or an AI provider proposed becomes that source's, so that its
+ * value set by hand; one an import, an AI provider or a rule proposed becomes that source's, so that its
  * precedence and provenance are as if it had been written at once.
  */
 
@@ -40,7 +45,7 @@ const addressOf = (entityId: string, item: Address & { source: string }) => ({
 
 /**
  * The value a proposed one would replace: what its source holds at the address, or for an AI
- * suggestion what the record shows. Null when there is none.
+ * suggestion or a rule what the record shows. Null when there is none.
  */
 export const replacedValue = async (
   db: DatabaseAdapter,
@@ -49,7 +54,8 @@ export const replacedValue = async (
   item: Address & { source: string }
 ): Promise<unknown> => {
   const address = addressOf(entityId, item);
-  if (isAiSource(item.source)) return shownValue(db, workspaceId, address);
+  if (isAiSource(item.source) || isRuleSource(item.source))
+    return shownValue(db, workspaceId, address);
   const candidate = await db.values.getCandidate(keyOf(workspaceId, address));
   return candidate === null || candidate.state === 'rejected' ? null : (candidate.value ?? null);
 };
@@ -64,6 +70,29 @@ export const toValues = (items: readonly ChangeRequestItemDb[]) =>
     value: item.value ?? null
   }));
 
+/**
+ * Writes what a rule proposed as its value, and sets aside what would still be shown instead, as
+ * the reviewer asked for this value. The rules that read it run.
+ */
+const writeRuleValue = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  address: ValueAddress,
+  value: unknown
+): Promise<boolean> => {
+  const writer: WriteContext = { ...context, approved: true };
+  if (value === null) return removeValue(tx, writer, address);
+  const wrote = await setValue(tx, writer, address, value, { skipUnchanged: true });
+  const attribute = await requireWritable(tx, context.workspaceId, address);
+  const { sources } = await policyOf(tx, context.workspaceId, attribute);
+  const candidates = await tx.values.listCandidates(context.workspaceId, [address.entityId]);
+  const inTheWay = outrankingOf(candidates, sources, address, value);
+  for (const { source } of inTheWay) {
+    await setValueState(tx, writer, { ...address, source }, 'rejected');
+  }
+  return wrote || inTheWay.length > 0;
+};
+
 const writeSourced = async (
   tx: DatabaseAdapter,
   context: WriteContext,
@@ -72,6 +101,7 @@ const writeSourced = async (
 ): Promise<boolean> => {
   const address = addressOf(entityId, item);
   const writer = { ...context, rawRef: item.raw_ref };
+  if (isRuleSource(item.source)) return writeRuleValue(tx, writer, address, item.value);
   if (item.value === null) return removeValue(tx, writer, address);
   if (isAiSource(item.source)) {
     await writeSuggestedValue(tx, writer, address, item.value, message => new ValueError(message));

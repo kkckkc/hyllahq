@@ -1,4 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { createJobServer } from '../../../job-server/src/worker';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { createDecideRunJob } from '../../../server/src/domain/changeRequests/decideRunJob';
+import { createRuleProposalEvaluator } from '../../../server/src/domain/rules/ruleProposalEvaluator';
+import { createApplyRuleJob } from '../../../server/src/domain/rules/rulesJob';
+import { e2eEnv } from '../support/env';
 
 const base = '/api/workspaces/default';
 
@@ -535,6 +541,115 @@ test('overwrites a value set by hand, which can be restored from the history', a
     await expect(rows).toHaveCount(3);
     await sections.getByRole('link', { name: 'Content' }).click();
     await expect(brand).toHaveValue('By hand');
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
+/** Runs the jobs that wait, and works out the proposals of rules */
+const runJobs = async () => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const definitions = [createApplyRuleJob(db), createDecideRunJob(db)];
+  const jobTypes = definitions.map(({ type }) => type);
+  const server = createJobServer({
+    db,
+    definitions,
+    id: 'rules-e2e',
+    name: 'Rules test worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  try {
+    // The tests before this one leave the jobs of the rules they deleted
+    const waits = async () =>
+      (await db.jobs.listRuns({ status: 'queued', limit: 100, offset: 0 })).items.some(
+        ({ job_type }) => jobTypes.includes(job_type)
+      );
+    while (await waits()) {
+      await server.poll();
+      await server.idle();
+    }
+    const evaluator = createRuleProposalEvaluator({ db, pollIntervalMs: 5 });
+    while ((await evaluator.tick()) > 0);
+  } finally {
+    await db.core.close();
+  }
+};
+
+// Only for records with a VAT rate no other test uses, and removed afterwards
+test('proposes a value, which keeps the rule as its source once approved', async ({ page }) => {
+  const code = `e2e_propose_${Date.now()}`;
+  const ruleName = `Proposed brand ${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill(ruleName);
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const condition = form.getByRole('group', { name: /^Condition 1/ });
+    await choose(condition, 'Field', 'VAT rate (%)');
+    await choose(condition, 'Test', 'Equals');
+    await condition.getByLabel('Value to match').fill('97');
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await page.getByRole('option', { name: 'Build text from other values' }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await form.getByLabel('Template').fill('House {vat_rate}');
+    const output = form.getByRole('radiogroup', { name: 'Output' });
+    await expect(output.getByRole('radio', { name: 'Write directly' })).toBeChecked();
+    await output.getByRole('radio', { name: 'Propose for review' }).check();
+    await form.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(code) })).toContainText('Proposes');
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(`E2E Propose ${Date.now()}`);
+    await page.getByRole('button', { name: 'Create record' }).click();
+    await expect(page.getByRole('navigation', { name: 'Record sections' })).toBeVisible();
+    await page.getByLabel('VAT rate (%)', { exact: true }).fill('97');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    const record = page.url();
+    const brand = page.getByLabel('Brand', { exact: true });
+    await expect(brand).toHaveValue('');
+    await runJobs();
+
+    await page.goto('/default/changes');
+    const entry = page
+      .getByRole('list', { name: 'Proposed by rules, bulk actions and imports' })
+      .getByRole('listitem')
+      .filter({ hasText: ruleName });
+    await expect(entry).toContainText('1 request waits for you');
+    await entry.getByRole('button', { name: 'Review' }).click();
+    await expect(page).toHaveURL(new RegExp(`rule=${code}`));
+    await expect(page.getByText(`Rule: ${ruleName}`).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Approve all' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Approve 1 request' }).click();
+    await expect(page).toHaveURL(/\/jobs/);
+    await runJobs();
+
+    await page.goto(record);
+    await expect(brand).toHaveValue('House 97');
+    const id = new URL(record).pathname.split('/').at(-1);
+    const attributes = (await (await page.request.get(`${base}/attributes`)).json()) as {
+      id: string;
+      code: string;
+    }[];
+    const brandId = attributes.find(attribute => attribute.code === 'brand')!.id;
+    const value = await page.request.get(`${base}/entities/${id}/values/${brandId}/*/*/*`);
+    expect(await value.json()).toMatchObject({
+      provenance: { source: `rule:${code}`, actor: { name: expect.any(String) } }
+    });
   } finally {
     await deleteRules(page, code);
   }

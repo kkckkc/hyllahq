@@ -155,8 +155,8 @@ export const bulkUndoPayloadSchema = z.object({
 });
 
 export const bulkDecidePayloadSchema = z.object({
-  /** The run whose proposals are decided */
-  of: z.string(),
+  /** The run whose proposals are decided; null for those of a rule */
+  of: z.string().nullable(),
   /** Its requests that waited for the approver when they decided */
   ids: z.array(z.string()),
   decision: z.enum(['approve', 'reject']),

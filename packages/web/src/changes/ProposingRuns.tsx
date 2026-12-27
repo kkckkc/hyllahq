@@ -1,4 +1,3 @@
-import type { ProposingRun } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -9,12 +8,22 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { useDecideRun } from './changeRequestQueries';
 import styles from './ChangesPage.module.css';
 
-/** What a bulk action or import proposed, to review one by one or decide together. */
+/** What proposed changes to many records: a bulk action, an import or a rule. */
+export type Proposer = {
+  from: { run: string } | { rule: string };
+  title: string;
+  /** Who started it; null for a rule */
+  author: { name: string } | null;
+  submitted_at: string | null;
+  pending: number;
+};
+
+/** What one of them proposed, to review one by one or decide together. */
 const RunCard = ({
   run,
   onReview
 }: {
-  run: ProposingRun;
+  run: Proposer;
   /** Lists its requests; left out where they are listed already */
   onReview?: (() => void) | undefined;
 }) => {
@@ -30,7 +39,7 @@ const RunCard = ({
   const start = (decision: 'approve' | 'reject') =>
     decide.mutate(
       {
-        job_run_id: run.job_run_id,
+        from: run.from,
         decision,
         ...(decision === 'reject' ? { comment: comment.trim() } : {})
       },
@@ -49,6 +58,7 @@ const RunCard = ({
         </span>
         <span className={styles.status}>
           {waiting}
+          {'rule' in run.from && ` · ${t('changes.fromRule')}`}
           {run.author && ` · ${run.author.name}`}
           {run.submitted_at && ` · ${format().dateTime(run.submitted_at)}`}
         </span>
@@ -125,15 +135,15 @@ export const ProposingRuns = ({
   runs,
   onReview
 }: {
-  runs: readonly ProposingRun[];
-  onReview?: (run: string) => void;
+  runs: readonly Proposer[];
+  onReview?: (from: Proposer['from']) => void;
 }) => (
   <ul className={styles.list} aria-label={t('changes.fromJobs')}>
     {runs.map(run => (
       <RunCard
-        key={run.job_run_id}
+        key={JSON.stringify(run.from)}
         run={run}
-        onReview={onReview && (() => onReview(run.job_run_id))}
+        onReview={onReview && (() => onReview(run.from))}
       />
     ))}
   </ul>

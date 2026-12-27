@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { sameScope, type ValueScope } from '../values/valueScope';
 import type { SkipReason } from '@hyllahq/api-types/rulesContract';
 import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
@@ -7,6 +8,7 @@ import { listRules } from '../../plugins/extensions';
 import { createLogger } from '../../utils/logger';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
+import { markRuleProposalsStale } from './markProposalsStale';
 import { loadExternalSets, unitsOfExternalSets } from './externalRules';
 import { familiesAskedFor } from './ruleFamilies';
 import { resolveValue } from '../values/resolveValue';
@@ -115,6 +117,8 @@ export type UnitTrace = {
   /** The conditions that keep the rule from the record, by place from 0 */
   unmet: number[];
   skip: RuleUnitSkip | null;
+  /** A digest of what the rule read, conditions included */
+  inputsHash?: string;
 };
 
 /** What evaluating the rules on a record did. */
@@ -169,6 +173,8 @@ const evaluate = async (
   }
 
   for (const unit of units) {
+    // Its values are proposed by a job, and other rules read them once they are approved
+    if (unit.proposes && unit.code !== forced) continue;
     const triggered =
       changed === 'all' ||
       unit.code === forced ||
@@ -206,7 +212,12 @@ const evaluate = async (
             target: unit.target,
             matches: unit.applies(entity) && (unit.matches?.(read, entity) ?? true),
             unmet: unit.unmet?.(read, entity) ?? [],
-            skip: null
+            skip: null,
+            inputsHash: createHash('sha256')
+              .update(
+                JSON.stringify([entity.family_id, unit.inputs.map(input => read(input) ?? null)])
+              )
+              .digest('hex')
           }
         : undefined;
     const skip = (reason: SkipReason, message: string | null = null, by?: ValueCandidateDb) => {
@@ -335,7 +346,9 @@ export const runAllRules = async (
 ) => {
   const units = await loadUnits(tx, context.workspaceId);
   if (units.length === 0) return;
-  for (const id of await functions.subtree(tx, context.workspaceId, entityId)) {
+  const ids = await functions.subtree(tx, context.workspaceId, entityId);
+  await markRuleProposalsStale(tx, context.workspaceId, ids);
+  for (const id of ids) {
     await evaluate(tx, context, id, { units, changed: 'all' }, functions);
   }
 };

@@ -51,6 +51,7 @@ for (const { driver, create, skip } of databases) {
         locales: ['*'],
         channels: ['*'],
         mode: 'keep_in_sync',
+        output: 'write',
         actions: [
           { kind: 'default', attribute_id: 'a', value: { amount: 1, unit: 'kg' } },
           { kind: 'derive', attribute_id: 'c', template: '{a}' }
@@ -58,6 +59,61 @@ for (const { driver, create, skip } of databases) {
       },
       created_at: now,
       updated_at: now
+    });
+
+    it('queues records, and tells a claim that was overtaken', async () => {
+      const entityId = randomUUID();
+      const familyId = randomUUID();
+      await db.entities.createFamily({
+        id: familyId,
+        workspace_id: 'default',
+        entity_type_id: typeId,
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createEntity({
+        id: entityId,
+        workspace_id: 'default',
+        entity_type_id: typeId,
+        family_id: familyId,
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft',
+        created_at: now,
+        updated_at: now
+      });
+      const later = new Date(now.getTime() + 60_000);
+      const claim = (at: Date, name: string) => db.rules.claimStale(at, later, 10, name);
+
+      // One that is gone is left out
+      await db.rules.markStale('default', [entityId, 'gone'], 'one', now);
+      const [taken, ...others] = await claim(now, 'first');
+      expect(others).toEqual([]);
+      expect(taken).toEqual({
+        workspace_id: 'default',
+        entity_id: entityId,
+        token: 'one',
+        claim: 'first',
+        attempts: 0
+      });
+      expect(await claim(now, 'second')).toEqual([]);
+      expect(await db.rules.holdsStale(taken!)).toBe(true);
+
+      await db.rules.markStale('default', [entityId], 'two', now);
+      expect(await db.rules.holdsStale(taken!)).toBe(false);
+      await db.rules.clearStale(taken!);
+      const [again] = await claim(now, 'second');
+      expect(again?.token).toBe('two');
+      await db.rules.retryStale({ ...again!, attempts: 1 }, now);
+      const [retried] = await claim(now, 'third');
+      expect(retried?.attempts).toBe(1);
+      await db.rules.clearStale(retried!);
+      expect(await claim(later, 'fourth')).toEqual([]);
     });
 
     it('stores, updates and deletes rules in code order', async () => {
@@ -71,7 +127,11 @@ for (const { driver, create, skip } of databases) {
         ...first,
         name: 'Renamed',
         enabled: false,
-        definition: { ...first.definition, record_filter: { match: 'all', conditions: [] } },
+        definition: {
+          ...first.definition,
+          output: 'propose',
+          record_filter: { match: 'all', conditions: [] }
+        },
         updated_at: new Date('2026-01-02T00:00:00.000Z')
       };
       await db.rules.updateRule(changed);
@@ -105,6 +165,7 @@ for (const { driver, create, skip } of databases) {
           locales: ['en'],
           channels: ['*'],
           mode: 'keep_in_sync',
+          output: 'write',
           actions: [{ kind: 'derive', attribute_id: 'a', template: '{b}' }]
         });
       }

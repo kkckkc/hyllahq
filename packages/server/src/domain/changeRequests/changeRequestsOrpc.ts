@@ -57,6 +57,9 @@ const actorOf = (context: Context, workspace: string): Actor => ({
   access: context.event.context.access!
 });
 
+const ruleNames = async (db: DatabaseAdapter, workspace: string) =>
+  new Map((await db.rules.listRules(workspace)).map(({ code, name }) => [code, name]));
+
 /** Requests as the API returns them, with names and, when asked, items and their state now. */
 const toApiRequests = async (
   db: DatabaseAdapter,
@@ -77,6 +80,9 @@ const toApiRequests = async (
     entities.flatMap(entity => (entity ? [[entity.id, entity.entity_type_id] as const] : []))
   );
   const attributeById = new Map(attributes.map(attribute => [attribute.id, attribute]));
+  const rules = rows.some(({ request }) => request.rule_code !== null)
+    ? await ruleNames(db, workspace)
+    : new Map<string, string>();
   const names = new Map<string, string>();
   const person = async (id: string | null) => {
     if (id === null) return null;
@@ -184,6 +190,14 @@ const toApiRequests = async (
       decided_at: request.decided_at?.toISOString() ?? null,
       decision_comment: request.decision_comment,
       job_run_id: request.job_run_id,
+      rule:
+        request.rule_code === null
+          ? null
+          : {
+              code: request.rule_code,
+              // A deleted rule leaves its decided requests, which were named after it
+              name: rules.get(request.rule_code) ?? request.title
+            },
       created_at: request.created_at.toISOString(),
       updated_at: request.updated_at.toISOString(),
       ...(apiItems === undefined
@@ -207,6 +221,7 @@ export const visibleRequests = async (
     entity_id?: string | undefined;
     mine?: boolean;
     job_run_id?: string | undefined;
+    rule_code?: string | undefined;
     without_run?: boolean;
   },
   awaitingMe: boolean
@@ -217,6 +232,7 @@ export const visibleRequests = async (
     ...(filter.entity_id === undefined ? {} : { entity_id: filter.entity_id }),
     ...(filter.mine === true ? { author: actor.userId } : {}),
     ...(filter.job_run_id === undefined ? {} : { job_run_id: filter.job_run_id }),
+    ...(filter.rule_code === undefined ? {} : { rule_code: filter.rule_code }),
     ...(filter.without_run === true ? { without_run: true } : {})
   });
   const groups = awaitingMe ? await groupsByAttribute(db, actor.workspaceId) : new Map();
@@ -252,6 +268,59 @@ export const visibleRequests = async (
   return visible;
 };
 
+/** Starts the job that decides all of these requests, which a run or a rule proposed. */
+const startDecision = async (
+  context: Context,
+  actor: Actor,
+  requests: readonly ChangeRequestDb[],
+  {
+    of,
+    decision,
+    comment
+  }: { of: string | null; decision: 'approve' | 'reject'; comment: string | null }
+) => {
+  const [first] = requests;
+  if (first === undefined) {
+    throw new ORPCError('NOT_FOUND', {
+      message: `Nothing of the ${of === null ? 'rule' : 'run'} waits for your approval`
+    });
+  }
+  const labelParts = {
+    action: {
+      type: decision === 'approve' ? ('approve_run' as const) : ('reject_run' as const),
+      run: first.title
+    },
+    records: requests.length
+  };
+  const queued = await enqueueJob(
+    context.db,
+    createDecideRunJob(context.db),
+    {
+      of,
+      ids: requests.map(request => request.id),
+      decision,
+      comment,
+      author: first.author,
+      run_title: first.title,
+      source: auditSourceOf(context.event),
+      label: bulkLabelText(labelParts, english),
+      labelParts,
+      reach: reachAtStart(actor.access, 'decide'),
+      token_grant: null,
+      token_id: tokenIdOf(context.event)
+    },
+    { workspaceId: actor.workspaceId, createdBy: actor.userId }
+  );
+  return describeRun(context, queued);
+};
+
+const commentOf = ({ decision, comment }: { decision: string; comment?: string | undefined }) => {
+  if (decision === 'reject' && !comment) {
+    throw new ORPCError('BAD_REQUEST', { message: 'Say why the changes are rejected' });
+  }
+  return comment || null;
+};
+
 const router = base.router({
   changeRequests: {
     preview: base.changeRequests.preview.handler(async ({ input, context }) => {
@@ -283,7 +352,7 @@ const router = base.router({
       const visible = await visibleRequests(
         context.db,
         actor,
-        { ...input, without_run: input.without_runs },
+        { ...input, rule_code: input.rule, without_run: input.without_runs },
         input.awaiting_me
       );
       const page = visible.slice(input.offset, input.offset + input.limit);
@@ -338,10 +407,7 @@ const router = base.router({
     decideRun: base.changeRequests.decideRun.handler(async ({ input, context }) => {
       const { workspace, job_run_id: of, decision } = input;
       await requireWorkspace(context.db, workspace);
-      const comment = input.comment || null;
-      if (decision === 'reject' && comment === null) {
-        throw new ORPCError('BAD_REQUEST', { message: 'Say why the changes are rejected' });
-      }
+      const comment = commentOf(input);
       const run = await context.db.jobs.getRun(of);
       if (run?.workspace_id === workspace && ['queued', 'running'].includes(run.status)) {
         throw new ORPCError('CONFLICT', { message: 'The run is still proposing changes' });
@@ -353,37 +419,40 @@ const router = base.router({
         { status: 'pending', job_run_id: of },
         true
       );
-      const [first] = requests;
-      if (first === undefined) {
-        throw new ORPCError('NOT_FOUND', { message: 'Nothing of the run waits for your approval' });
+      return startDecision(context, actor, requests, { of, decision, comment });
+    }),
+
+    ruleProposals: base.changeRequests.ruleProposals.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const actor = actorOf(context, input.workspace);
+      const names = await ruleNames(context.db, input.workspace);
+      const rules = new Map<string, ChangeRequestDb[]>();
+      for (const request of await visibleRequests(context.db, actor, { status: 'pending' }, true)) {
+        if (request.rule_code === null) continue;
+        const held = rules.get(request.rule_code) ?? [];
+        held.push(request);
+        rules.set(request.rule_code, held);
       }
-      const labelParts = {
-        action: {
-          type: decision === 'approve' ? ('approve_run' as const) : ('reject_run' as const),
-          run: first.title
-        },
-        records: requests.length
-      };
-      const queued = await enqueueJob(
+      return [...rules].map(([code, requests]) => ({
+        code,
+        name: names.get(code) ?? requests[0]!.title,
+        submitted_at: requests[0]!.submitted_at?.toISOString() ?? null,
+        pending: requests.length
+      }));
+    }),
+
+    decideRule: base.changeRequests.decideRule.handler(async ({ input, context }) => {
+      const { workspace, code, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      const comment = commentOf(input);
+      const actor = actorOf(context, workspace);
+      const requests = await visibleRequests(
         context.db,
-        createDecideRunJob(context.db),
-        {
-          of,
-          ids: requests.map(request => request.id),
-          decision,
-          comment,
-          author: first.author,
-          run_title: first.title,
-          source: auditSourceOf(context.event),
-          label: bulkLabelText(labelParts, english),
-          labelParts,
-          reach: reachAtStart(actor.access, 'decide'),
-          token_grant: null,
-          token_id: tokenIdOf(context.event)
-        },
-        { workspaceId: workspace, createdBy: actor.userId }
+        actor,
+        { status: 'pending', rule_code: code },
+        true
       );
-      return describeRun(context, queued);
+      return startDecision(context, actor, requests, { of: null, decision, comment });
     }),
 
     decide: base.changeRequests.decide.handler(async ({ input, context }) => {

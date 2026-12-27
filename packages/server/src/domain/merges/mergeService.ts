@@ -576,6 +576,14 @@ export const mergeEntities = (
     await applyRelations(tx, context, changes.relations.changes);
     await applyAssets(tx, context, snapshot, changes);
     for (const [from, to] of snapshot.tree.pairs) {
+      // What rules propose is worked out again for the record that stays
+      for (const request of await tx.changeRequests.listOpen(workspaceId, [from])) {
+        if (request.rule_code === null) continue;
+        await tx.changeRequests.updateRequest(
+          { ...request, status: 'withdrawn', updated_at: new Date() },
+          request.status
+        );
+      }
       await tx.changeRequests.moveToEntity(workspaceId, from, to);
       await tx.importSources.moveFingerprints(workspaceId, from, to);
       await tx.workspacePublications.moveReceived(workspaceId, from, to);

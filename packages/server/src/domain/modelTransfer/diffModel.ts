@@ -566,6 +566,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     result.rules = result.rules.map(({ families, conditions, target, action, ...rule }) => ({
       ...rule,
       ...ruleActionsOfItem({ ...rule, target, action }),
+      output: rule.output ?? mineByCode.get(rule.code)?.output ?? 'write',
       record_filter:
         rule.record_filter ??
         filterOfOldItem({ families, conditions }, mineByCode.get(rule.code)?.record_filter)

@@ -32,8 +32,8 @@ export class SqliteChangeRequestsDatabase
     for (const item of items) {
       this.run(
         `INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
-           value, base_value, source, raw_ref)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           value, base_value, source, raw_ref, inputs_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           requestId,
           item.attribute_id,
@@ -43,7 +43,8 @@ export class SqliteChangeRequestsDatabase
           JSON.stringify(item.value ?? null),
           JSON.stringify(item.base_value ?? null),
           item.source,
-          item.raw_ref
+          item.raw_ref,
+          item.inputs_hash
         ]
       );
     }
@@ -52,9 +53,9 @@ export class SqliteChangeRequestsDatabase
   async insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]) {
     this.run(
       `INSERT INTO change_request (id, workspace_id, entity_id, title, status, author,
-         submitted_at, decided_by, decision_token, decided_at, decision_comment, job_run_id, created_at,
-         updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         submitted_at, decided_by, decision_token, decided_at, decision_comment, job_run_id, rule_code,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         request.id,
         request.workspace_id,
@@ -68,6 +69,7 @@ export class SqliteChangeRequestsDatabase
         request.decided_at?.toISOString() ?? null,
         request.decision_comment,
         request.job_run_id,
+        request.rule_code,
         request.created_at.toISOString(),
         request.updated_at.toISOString()
       ]
@@ -171,7 +173,11 @@ export class SqliteChangeRequestsDatabase
       where.push('job_run_id = ?');
       params.push(filter.job_run_id);
     }
-    if (filter.without_run) where.push('job_run_id IS NULL');
+    if (filter.rule_code !== undefined) {
+      where.push('rule_code = ?');
+      params.push(filter.rule_code);
+    }
+    if (filter.without_run) where.push('job_run_id IS NULL AND rule_code IS NULL');
     return this.all(
       `SELECT * FROM change_request WHERE ${where.join(' AND ')}
        ORDER BY updated_at DESC, id`,

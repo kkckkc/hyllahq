@@ -30,6 +30,8 @@ export type ChangesSearch = {
   view?: ChangeView;
   /** Only what this bulk action or import proposed */
   run?: string;
+  /** Only what the rule with this code proposed */
+  rule?: string;
   page?: number;
 };
 
@@ -47,8 +49,9 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
         mine: view === 'mine' ? 'true' : 'false',
         awaiting_me: view === 'awaiting' ? 'true' : 'false',
         ...(search.run ? { job_run_id: search.run } : {}),
-        // Those of a run are listed as one
-        without_runs: view === 'awaiting' && !search.run ? 'true' : 'false',
+        ...(search.rule ? { rule: search.rule } : {}),
+        // Those of a run or a rule are listed as one
+        without_runs: view === 'awaiting' && !search.run && !search.rule ? 'true' : 'false',
         limit: CHANGE_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * CHANGE_PAGE_SIZE
       });
@@ -65,13 +68,29 @@ export const proposingRunsQuery = (workspace: string) =>
     queryFn: () => api.changeRequests.runs({ workspace })
   });
 
-/** Starts the job that approves or rejects all of a run's proposals. */
+/** The rules with proposals that wait for the user. */
+export const proposingRulesQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'rules'],
+    queryFn: () => api.changeRequests.ruleProposals({ workspace })
+  });
+
+/** Starts the job that approves or rejects all that a run or a rule proposed. */
 export const useDecideRun = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { job_run_id: string; decision: 'approve' | 'reject'; comment?: string }) =>
-      api.changeRequests.decideRun({ workspace, ...input }),
+    mutationFn: ({
+      from,
+      ...input
+    }: {
+      from: { run: string } | { rule: string };
+      decision: 'approve' | 'reject';
+      comment?: string;
+    }) =>
+      'run' in from
+        ? api.changeRequests.decideRun({ workspace, job_run_id: from.run, ...input })
+        : api.changeRequests.decideRule({ workspace, code: from.rule, ...input }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),

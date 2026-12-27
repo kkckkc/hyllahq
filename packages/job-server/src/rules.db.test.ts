@@ -8,6 +8,8 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { ruleTotals } from '@hyllahq/server/domain/rules/ruleTotals';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
+import { createRuleProposalEvaluator } from '@hyllahq/server/domain/rules/ruleProposalEvaluator';
+import { createDecideRunJob } from '@hyllahq/server/domain/changeRequests/decideRunJob';
 import { setValue } from '@hyllahq/server/domain/values/valueService';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +55,7 @@ const json = async <T = Created>(method: string, path: string, body?: unknown) =
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [createApplyRuleJob(db), ...createTransferJobs(db)],
+    definitions: [createApplyRuleJob(db), createDecideRunJob(db), ...createTransferJobs(db)],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,
@@ -1924,5 +1926,403 @@ describe('several actions', () => {
     expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual(created);
     const other = { ...sent, action: { kind: 'default', value: 'x' } };
     expect((await call('PUT', `${base}/rules/${id}`, { rule: other })).status).toBe(400);
+  });
+});
+
+describe('rules that propose', () => {
+  type Item = { attribute_id: string; value: unknown; current_value: unknown; source: string };
+  type Request = Created & {
+    status: string;
+    title: string;
+    author: unknown;
+    rule: { code: string; name: string } | null;
+    entity: { id: string };
+    items: Item[];
+  };
+
+  /** Runs the jobs, and then what works out proposals for the records that were marked */
+  const settle = async () => {
+    await runJobs();
+    const evaluator = createRuleProposalEvaluator({ db, pollIntervalMs: 5 });
+    while ((await evaluator.tick()) > 0);
+  };
+  const requests = async (query = 'status=pending') =>
+    (await json<{ items: Request[] }>('GET', `/change-requests?${query}`)).items;
+  const pendingOf = async (entity: string) => {
+    const found = await requests(`status=pending&entity_id=${entity}`);
+    expect(found.length).toBeLessThan(2);
+    return found[0] ? json<Request>('GET', `/change-requests/${found[0].id}`) : null;
+  };
+  const proposedFor = async (entity: string) =>
+    Object.fromEntries(
+      ((await pendingOf(entity))?.items ?? []).map(item => [item.attribute_id, item.value])
+    );
+  const approve = async (entity: string) =>
+    json('POST', `/change-requests/${(await pendingOf(entity))!.id}/approve`, {});
+  const reject = async (entity: string) =>
+    json('POST', `/change-requests/${(await pendingOf(entity))!.id}/reject`, { comment: 'No' });
+
+  const definition = (actions: Body[], extra: Body = {}) => ({
+    name: 'Proposing',
+    enabled: true,
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    mode: 'fill_empty',
+    output: 'propose',
+    actions,
+    ...extra
+  });
+  const where = (attribute_id: string, value: unknown) => ({
+    record_filter: {
+      match: 'all',
+      conditions: [{ field: 'attribute', attribute_id, op: 'equals', value }]
+    }
+  });
+  const titleOf = () => ({ kind: 'derive', attribute_id: title, template: '{brand} {model}' });
+
+  it('writes unless it is told to propose, and stays as it is when that is left out', async () => {
+    const { output: _, ...without } = definition([titleOf()]);
+    expect((await createRule('writes', without))['output']).toBe('write');
+    const proposing = await createRule(
+      'proposes',
+      definition([{ kind: 'default', attribute_id: note, value: 'x' }])
+    );
+    expect(proposing['output']).toBe('propose');
+    const { output: __, ...renamed } = definition([
+      { kind: 'default', attribute_id: note, value: 'y' }
+    ]);
+    const updated = await json('PUT', `/rules/${proposing.id}`, { rule: renamed });
+    expect(updated['output']).toBe('propose');
+  });
+
+  it('proposes all of its actions in one request for each record, and follows the record', async () => {
+    await createRule(
+      'title',
+      definition([titleOf(), { kind: 'derive', attribute_id: note, template: 'About {title}' }])
+    );
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    const other = await product({ [brand]: 'Zed', [model]: 'Two' });
+    await settle();
+    expect(await shown(id, title)).toBeNull();
+    const first = (await pendingOf(id))!;
+    expect(first).toMatchObject({
+      title: 'Proposing',
+      author: null,
+      rule: { code: 'title', name: 'Proposing' }
+    });
+    expect(first.items.every(({ source }) => source === 'rule:title')).toBe(true);
+    // The second action builds on what the first proposes
+    expect(await proposedFor(id)).toEqual({ [title]: 'Acme One', [note]: 'About Acme One' });
+    expect(await requests()).toHaveLength(2);
+    expect(await requests('rule=title')).toHaveLength(2);
+    expect(await requests('without_runs=true')).toHaveLength(0);
+    expect(await json('GET', '/change-requests/rules')).toMatchObject([
+      { code: 'title', name: 'Proposing', pending: 2 }
+    ]);
+
+    // Something else changes, so the same request stays
+    await set(id, season, 'all');
+    await settle();
+    expect((await pendingOf(id))!.id).toBe(first.id);
+
+    await set(id, brand, 'Best');
+    await set(id, model, 'Three');
+    await settle();
+    expect((await pendingOf(id))!.id).not.toBe(first.id);
+    expect((await proposedFor(id))[title]).toBe('Best Three');
+    // Both saves gave one new request, which replaced the first
+    expect(await requests(`entity_id=${id}`)).toHaveLength(2);
+    expect((await json<Request>('GET', `/change-requests/${first.id}`)).status).toBe('withdrawn');
+
+    await unset(id, model);
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    expect(await pendingOf(other)).not.toBeNull();
+  });
+
+  it('keeps the rule as the source of what is approved, with who did, and runs other rules', async () => {
+    await createRule('title', definition([titleOf()]));
+    await createRule(
+      'note',
+      rule(note, { kind: 'derive', template: 'About {title}', mode: 'fill_empty' })
+    );
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    await settle();
+    // Other rules do not read what is only proposed
+    expect(await shown(id, note)).toBeNull();
+
+    await approve(id);
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+    expect((await shown(id, note))?.value).toBe('About Acme One');
+    const [candidate] = (await db.values.listCandidates('default', [id])).filter(
+      ({ attribute_id }) => attribute_id === title
+    );
+    const user = await db.auth.getUser(candidate!.actor!);
+    expect(user?.username).toBe('admin');
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+  });
+
+  it('proposes to take back an approved value, and leaves it behind a hand edit', async () => {
+    await createRule(
+      'note',
+      definition([{ kind: 'default', attribute_id: note, value: 'x' }], where(brand, 'Acme'))
+    );
+    const id = await product({ [brand]: 'Acme' });
+    await settle();
+    await approve(id);
+
+    await set(id, brand, 'Zed');
+    await settle();
+    expect((await shown(id, note))?.value).toBe('x');
+    expect((await pendingOf(id))!.items).toMatchObject([{ value: null, current_value: 'x' }]);
+
+    // Nothing would look different with the value of the rule gone
+    await set(id, note, 'mine');
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    await unset(id, note);
+    await settle();
+    await approve(id);
+    expect(await sources(id, note)).toEqual([]);
+  });
+
+  it('does not propose again what was rejected, until something it reads changes', async () => {
+    await createRule(
+      'note',
+      definition([{ kind: 'default', attribute_id: note, value: 'x' }], where(brand, 'Acme'))
+    );
+    await createRule('title', definition([titleOf()]));
+    const id = await product({ [brand]: 'Acme' });
+    await settle();
+    await reject(id);
+    await set(id, season, 'all');
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    // Another record is not concerned
+    const other = await product({ [brand]: 'Acme' });
+    await settle();
+    expect(await proposedFor(other)).toEqual({ [note]: 'x' });
+
+    await set(id, model, 'One');
+    await settle();
+    expect(await proposedFor(id)).toEqual({ [title]: 'Acme One' });
+    await reject(id);
+    await set(id, model, 'Two');
+    await settle();
+    expect(await proposedFor(id)).toEqual({ [title]: 'Acme Two' });
+  });
+
+  it('is brought in line when it changes its output, is turned off or deleted', async () => {
+    const preset = { kind: 'default', attribute_id: note, value: 'x' };
+    const id = await product();
+    const approved = await product();
+    const created = await createRule('note', definition([preset]));
+    await settle();
+    await approve(approved);
+    expect(await proposedFor(id)).toEqual({ [note]: 'x' });
+    const run = (await db.jobs.listRuns({ jobType: 'rules.apply', limit: 1, offset: 0 })).items[0];
+    expect(run).toMatchObject({ progress_proposed: 2, progress_changed: 0 });
+
+    const update = (extra: Body) =>
+      json('PUT', `/rules/${created.id}`, { rule: definition([preset], extra) });
+    await update({ output: 'write' });
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    expect((await shown(id, note))?.value).toBe('x');
+
+    // What it wrote stays, and only differences are proposed
+    await json('PUT', `/rules/${created.id}`, {
+      rule: definition([{ ...preset, value: 'y' }])
+    });
+    await settle();
+    expect((await shown(id, note))?.value).toBe('x');
+    expect(await proposedFor(id)).toEqual({ [note]: 'y' });
+
+    await update({ enabled: false });
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    expect(await sources(approved, note)).toEqual([]);
+
+    await update({ enabled: true });
+    await settle();
+    expect(await pendingOf(id)).not.toBeNull();
+    await json('DELETE', `/rules/${created.id}`);
+    await settle();
+    expect(await requests()).toEqual([]);
+  });
+
+  it('shows an approved value over one set by hand when it overwrites', async () => {
+    await createRule('title', definition([titleOf()], { mode: 'overwrite' }));
+    const id = await product({ [brand]: 'Acme', [model]: 'One', [title]: 'By hand' });
+    await settle();
+    expect((await pendingOf(id))!.items).toMatchObject([
+      { value: 'Acme One', current_value: 'By hand', stale: false }
+    ]);
+    expect((await shown(id, title))?.value).toBe('By hand');
+    await approve(id);
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+  });
+
+  it('proposes nothing for an archived record, and again once it is back', async () => {
+    await createRule('note', definition([{ kind: 'default', attribute_id: note, value: 'x' }]));
+    const id = await product();
+    await settle();
+    const status = (to: string) => json('PATCH', `/entities/${id}`, { status: to });
+    await status('archived');
+    await settle();
+    expect(await pendingOf(id)).toBeNull();
+    await status('active');
+    await settle();
+    expect(await proposedFor(id)).toEqual({ [note]: 'x' });
+  });
+
+  it('is worked out again for the record that survives a merge', async () => {
+    await createRule('note', definition([{ kind: 'default', attribute_id: note, value: 'x' }]));
+    const survivor = await product();
+    const merged = await product();
+    await settle();
+    const { revision } = await json<{ revision: string }>(
+      'POST',
+      `/entities/${merged}/merge-preview`,
+      { into: survivor }
+    );
+    await json('POST', `/entities/${merged}/merge`, { into: survivor, revision, choices: {} });
+    await settle();
+    expect(await proposedFor(survivor)).toEqual({ [note]: 'x' });
+    expect(await requests()).toHaveLength(1);
+  });
+
+  it('proposes a value for a parent and not for the variants that inherit it', async () => {
+    const definitionOf = await json('POST', `/families/${familyId}/variant-definitions`, {
+      code: 'by_size',
+      label: 'By size',
+      levels: [{ axes: [size], attributes: [] }]
+    });
+    await createRule('note', definition([{ kind: 'default', attribute_id: note, value: 'x' }]));
+    const parent = await product({}, { variant_definition_id: definitionOf.id });
+    const child = await product({}, { parent_id: parent, axis_values: { [size]: 'S' } });
+    await settle();
+    expect(await proposedFor(parent)).toEqual({ [note]: 'x' });
+    expect(await pendingOf(child)).toBeNull();
+    await approve(parent);
+    await settle();
+    expect((await shown(child, note))?.value).toBe('x');
+    expect(await pendingOf(child)).toBeNull();
+  });
+
+  it('is decided as a whole, and told about once', async () => {
+    const hash = await argon2PasswordHasher.hash(password);
+    await db.auth.createUser({
+      id: 'other-admin',
+      username: 'other',
+      email: null,
+      display_name: 'Other',
+      auth_provider: 'local',
+      password_hash: hash,
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    const role = await json('POST', '/roles', {
+      label: 'Reviewer',
+      description: '',
+      capabilities: ['workspace.view', 'data.view', 'data.approve']
+    });
+    await json('PUT', '/members/other-admin', { roles: [role.id] });
+
+    await createRule('note', definition([{ kind: 'default', attribute_id: note, value: 'x' }]));
+    const ids = [await product(), await product(), await product()];
+    await settle();
+    const told = await db.notifications.listNotifications('default', 'other-admin', {
+      unreadOnly: false,
+      limit: 10,
+      offset: 0
+    });
+    expect(told).toMatchObject({ items: [{ kind: 'change.submitted' }] });
+
+    expect(
+      (
+        await call('POST', `${base}/change-requests/rules/gone/decision`, {
+          decision: 'approve'
+        })
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await call('POST', `${base}/change-requests/rules/note/decision`, {
+          decision: 'reject'
+        })
+      ).status
+    ).toBe(400);
+    await json('POST', '/change-requests/rules/note/decision', { decision: 'approve' });
+    await runJobs();
+    for (const id of ids) expect((await shown(id, note))?.value).toBe('x');
+    expect(await json('GET', '/change-requests/rules')).toEqual([]);
+  });
+
+  it('leaves what an approver may not decide', async () => {
+    const other = (await json('POST', '/attribute-groups', { code: 'other', label: 'Other' })).id;
+    await createRule('note', definition([{ kind: 'default', attribute_id: note, value: 'x' }]));
+    const id = await product();
+    await settle();
+    const role = await json('POST', '/roles', {
+      label: 'Reviewer',
+      description: '',
+      capabilities: ['workspace.view', 'data.view', 'data.approve']
+    });
+    await db.auth.createUser({
+      id: 'limited',
+      username: 'limited',
+      email: null,
+      display_name: 'Limited',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    const as = async (attribute_groups: string[]) => {
+      const grant = { role_id: role.id, catalogs: [], locales: [], attribute_groups };
+      await db.workspaces.setMemberGrants('default', 'limited', [grant], now);
+      const response = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'limited', password })
+      });
+      cookie = response.headers
+        .getSetCookie()
+        .map(c => c.split(';')[0])
+        .join('; ');
+    };
+    const decide = () =>
+      call('POST', `${base}/change-requests/rules/note/decision`, { decision: 'approve' });
+
+    await as([other]);
+    expect(await json('GET', '/change-requests/rules')).toEqual([]);
+    expect((await decide()).status).toBe(404);
+
+    await as([group]);
+    expect(await json('GET', '/change-requests/rules')).toMatchObject([
+      { code: 'note', pending: 1 }
+    ]);
+    expect((await decide()).status).toBe(200);
+    await runJobs();
+    expect(await shown(id, note)).toEqual({ value: 'x', source: 'rule:note' });
+  });
+
+  it('is tried as if it wrote', async () => {
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    const preview = await json<{ records: { changes: Body[] }[] }>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      rule: definition([titleOf()]),
+      entity_ids: [id]
+    });
+    expect(preview.records[0]!.changes).toMatchObject([{ attribute_id: title, after: 'Acme One' }]);
+    await settle();
+    expect(await requests()).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { markChangesStale } from '../readiness/markStale';
+import { markStatusChangesStale } from '../rules/markProposalsStale';
 import type { ChangeTargetDb, EntityChangeDb, HistoryKind } from './db/historyDatabase';
 
 /**
@@ -84,6 +85,7 @@ export const recordHistory = async (
   if (changes.length === 0) return;
   await db.history.insertChanges(changes);
   await markChangesStale(db, changeSet.workspaceId, changes);
+  await markStatusChangesStale(db, changeSet.workspaceId, changes);
 };
 
 /** The key of a value change: where the candidate lives. */

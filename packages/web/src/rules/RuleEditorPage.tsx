@@ -387,7 +387,10 @@ const Editor = ({
                   {t('rules.conditionsFixed', { names: labels(fixed) })}
                 </p>
               )}
-              <p className={styles.note}>{t('rules.conditionsJudged')}</p>
+              <p className={styles.note}>
+                {t('rules.conditionsJudged')}{' '}
+                {t(draft.output === 'propose' ? 'rules.unmatchedProposes' : 'rules.unmatchedLoses')}
+              </p>
             </div>
           </section>
 
@@ -429,6 +432,26 @@ const Editor = ({
               )}
               {hasDefault && <p className={styles.note}>{t('rules.modeDefaultHint')}</p>}
               <RulePrecedenceNotes notes={precedence} />
+            </div>
+          </section>
+
+          <section aria-label={t('rules.rowOutput')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowOutput')}</h2>
+            <div className={styles.content}>
+              <Segments
+                label={t('rules.rowOutput')}
+                options={[
+                  { value: 'write', label: t('rules.outputWrite') },
+                  { value: 'propose', label: t('rules.outputPropose') }
+                ]}
+                value={draft.output}
+                onChange={output => change({ output })}
+              />
+              <p className={styles.note}>
+                {t(
+                  draft.output === 'propose' ? 'rules.outputProposeHint' : 'rules.outputWriteHint'
+                )}
+              </p>
             </div>
           </section>
         </div>

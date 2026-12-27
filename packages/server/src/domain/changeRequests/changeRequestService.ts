@@ -201,7 +201,8 @@ export const stage = async (
       value: input.value ?? null,
       base_value: null as unknown,
       source: input.source ?? UI_SOURCE,
-      raw_ref: input.raw_ref ?? null
+      raw_ref: input.raw_ref ?? null,
+      inputs_hash: null
     };
     const key = valueKey(item);
     if (seen.has(key)) {
@@ -439,6 +440,7 @@ export const createRequest = async (
       decided_at: null,
       decision_comment: null,
       job_run_id: jobRunId,
+      rule_code: null,
       created_at: now,
       updated_at: now
     };

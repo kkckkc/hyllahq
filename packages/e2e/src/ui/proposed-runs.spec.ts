@@ -104,7 +104,7 @@ test('a bulk action under a change policy is proposed, and approved together', a
 
     // The seeded admin approves alone, so their own proposals wait for them
     await page.goto('/default/changes');
-    const runs = page.getByRole('list', { name: 'Proposed by bulk actions and imports' });
+    const runs = page.getByRole('list', { name: 'Proposed by rules, bulk actions and imports' });
     await expect(runs.getByText('1 request waits for you')).toBeVisible();
     await runs.getByRole('button', { name: 'Review' }).click();
     await expect(page).toHaveURL(new RegExp(`run=${run.id}`));

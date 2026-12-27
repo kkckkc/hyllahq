@@ -306,6 +306,14 @@
         when the source precedence of an attribute does not let the rule write it, or which sources rank above it.
         Older rules can still keep in step with their source and leave to precedence which value shows. A default
         only ever fills what is empty.
+      - @id:hh.model.rules.output
+        A rule writes its values directly, or proposes them for review. Its proposals are made in the background and
+        listed on the Changes page under the rule, one request for each record, to review one by one or approve or
+        reject together; approvers are told at most once a day for each rule. An approved value keeps the rule as its
+        source and says who approved it. Other rules read only what is approved. When what the rule reads changes, its
+        open proposal is replaced, or withdrawn when the record no longer matches, and a rejected value is not proposed
+        again before that. Removing an approved value is proposed too, while turning off or deleting the rule removes
+        its values directly. Archived records get no proposals.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
@@ -325,7 +333,8 @@
         the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or
         not empty. They are edited as those of smart categories are, and read in each language and channel the
         rule is for, without fallbacks; the editor says when a condition cannot be read because the attribute written
-        does not vary by language or channel. A record that stops matching loses the value the rule wrote. Rules whose conditions exclude each
+        does not vary by language or channel. A record that stops matching loses the value the rule wrote, or gets a
+        proposal to remove it (see hh.model.rules.output). Rules whose conditions exclude each
         other, such as one per season, can write the same attribute. A rule about a family or attribute that is gone
         does not apply, and the list says why.
       - @id:hh.model.rules.preview
@@ -822,8 +831,8 @@
         together. Each is checked by itself, and the result lists which were decided and which failed, with the
         reason. Requests whose values changed since they were proposed stay waiting, to be reviewed one by one.
       - @id:hh.catalog.change-approval.runs
-        What a bulk action or import proposed is listed as one entry on the Changes page and announced once to each
-        approver. They review its requests one by one, or approve or reject all of them as a background job. Requests
+        What a bulk action, an import or a rule (see hh.model.rules.output) proposed is listed as one entry on the
+        Changes page. A bulk action or import is announced once to each approver. They review its requests one by one, or approve or reject all of them as a background job. Requests
         whose values changed since stay waiting and are reported.
         Users can also propose category assignments, relations, asset links (including roles, order, visibility,
         channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be

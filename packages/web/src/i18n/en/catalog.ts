@@ -259,6 +259,7 @@ export const catalog = {
   add2: '+ Add',
   addRelation2: 'Add {{toLowerCase}} relation',
   thisRecordHasNoRelations: 'This record has no relations.',
+  approvedBy: 'Approved by {{name}}',
   by2: 'By',
   readFrom: 'Read from',
   whyThisValue: 'Why this value',

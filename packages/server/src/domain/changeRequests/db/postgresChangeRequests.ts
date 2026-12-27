@@ -21,11 +21,11 @@ export class PostgresChangeRequestsDatabase
     for (const item of items) {
       await this.sql`
         INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
-          value, base_value, source, raw_ref)
+          value, base_value, source, raw_ref, inputs_hash)
         VALUES (${requestId}, ${item.attribute_id}, ${item.locale}, ${item.catalog},
           ${item.channel},
           ${this.json(item.value)}, ${this.json(item.base_value)},
-          ${item.source}, ${item.raw_ref})
+          ${item.source}, ${item.raw_ref}, ${item.inputs_hash})
       `.catch(normalizePostgresError);
     }
   }
@@ -110,7 +110,8 @@ export class PostgresChangeRequestsDatabase
           ${optional('entity_id', filter.entity_id)}
           ${optional('author', filter.author)}
           ${optional('job_run_id', filter.job_run_id)}
-          ${filter.without_run ? this.sql`AND job_run_id IS NULL` : this.sql``}
+          ${optional('rule_code', filter.rule_code)}
+          ${filter.without_run ? this.sql`AND job_run_id IS NULL AND rule_code IS NULL` : this.sql``}
         ORDER BY updated_at DESC, id
       `.catch(normalizePostgresError))
     ];

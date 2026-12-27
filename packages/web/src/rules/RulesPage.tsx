@@ -155,7 +155,12 @@ export const RulesPage = () => {
                     .filter(name => name !== '')
                     .join(', ')}
                 </TableCell>
-                <TableCell>{rule.enabled ? t('rules.on') : t('rules.off')}</TableCell>
+                <TableCell>
+                  {rule.enabled ? t('rules.on') : t('rules.off')}
+                  {rule.output === 'propose' && (
+                    <span className={styles.muted}> · {t('rules.proposes')}</span>
+                  )}
+                </TableCell>
                 {canEdit && (
                   <TableCell onClick={event => event.stopPropagation()}>
                     <span className={styles.actions}>

@@ -25,6 +25,9 @@ export type RuleKind = (typeof ruleKinds)[number];
 export const ruleModes = ['fill_once', 'fill_empty', 'overwrite', 'keep_in_sync'] as const;
 export type RuleMode = (typeof ruleModes)[number];
 
+export const ruleOutputs = ['write', 'propose'] as const;
+export type RuleOutput = (typeof ruleOutputs)[number];
+
 export const RULE_CODE_MAX = 48;
 
 /** Rules write as `rule:<code>`; the codes of plugin rules have a dot, so the two never clash. */
@@ -78,6 +81,15 @@ const modeSchema = z
       'reads changes and sets aside the values of sources that rank higher, such as those set by ' +
       'hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under ' +
       'the precedence of the attribute. A default always fills only what is empty'
+  );
+
+const outputSchema = z
+  .enum(ruleOutputs)
+  .describe(
+    'What becomes of the values of the rule. write: they are written at once; propose: a ' +
+      'background job proposes them, and what takes them back, in one change request for each ' +
+      'record, and they are written as those of the rule once approved. Other rules read only ' +
+      'what has been approved'
   );
 
 /** The kinds of actions, each with these fields beside its own. */
@@ -250,6 +262,9 @@ export const ruleInputSchema = z
     channels: scopesSchema.channels.optional(),
     mode: modeSchema.optional(),
     actions: actionsSchema(ruleActionSchema).optional(),
+    output: outputSchema
+      .optional()
+      .describe('As on a rule. Left out, a new rule writes and one that exists stays as it is'),
     ...oldForm
   })
   .refine(rule => rule.record_filter !== undefined || rule.family_ids !== undefined, {
@@ -271,6 +286,7 @@ export const ruleSchema = z.object({
   record_filter: ruleFilterSchema,
   ...scopesSchema,
   mode: modeSchema,
+  output: outputSchema,
   actions: actionsSchema(ruleActionOutputSchema),
   ...oldForm,
   problem: z

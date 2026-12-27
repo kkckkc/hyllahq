@@ -21,7 +21,7 @@ const DECIDE_CHUNK_REQUESTS = 20;
 type Checkpoint = { index: number };
 
 /**
- * Approves or rejects what a bulk action or import proposed, with the rights of the approver who
+ * Approves or rejects what a bulk action, import or rule proposed, with the rights of the approver who
  * asked for it. Each request is decided on its own: one whose values have changed since, or would
  * be refused now, is reported and keeps waiting.
  */
@@ -142,7 +142,7 @@ export const createDecideRunJob = (db: DatabaseAdapter): JobDefinition<BulkDecid
           payload.author,
           payload.decision === 'approve' ? 'change.approved' : 'change.rejected',
           // The run is cleaned up in time, while its requests are kept
-          (await tx.jobs.getRun(payload.of))?.id ?? null,
+          payload.of === null ? null : ((await tx.jobs.getRun(payload.of))?.id ?? null),
           {
             type: 'run.decided',
             decision: payload.decision,

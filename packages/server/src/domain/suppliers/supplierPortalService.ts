@@ -109,7 +109,8 @@ export const toStoredItems = (
     value: item.value ?? null,
     base_value: null,
     source: UI_SOURCE,
-    raw_ref: null
+    raw_ref: null,
+    inputs_hash: null
   }));
 
 /** The messages by `attribute:locale` for the values that would be refused. */
