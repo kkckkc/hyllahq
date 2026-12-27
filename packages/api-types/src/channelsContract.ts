@@ -4,6 +4,7 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { passportAccessLevelSchema } from './passportAccess';
 import { structuredDataSchema } from './structuredData';
+import { templateLimitSchema } from './templateLimit';
 
 /** What a category tree is used for by a channel. More roles can be added later. */
 export const CHANNEL_TREE_ROLES = ['navigation', 'classification'] as const;
@@ -74,12 +75,17 @@ export const channelTemplateSchema = z.object({
     .min(1)
     .max(2000)
     .describe(
-      '`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters'
+      '`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, ", ")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters'
     ),
   locale_templates: z
     .record(localeCodeSchema, z.string().min(1).max(2000))
     .default({})
-    .describe('Templates for a locale and the locales that fall back to it')
+    .describe('Templates for a locale and the locales that fall back to it'),
+  limit: templateLimitSchema
+    .optional()
+    .describe(
+      'The most the field can hold, in every locale; a longer text is cut after a whole word'
+    )
 });
 
 const currencyCodeSchema = z

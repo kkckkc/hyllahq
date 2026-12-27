@@ -754,6 +754,20 @@ are renamed to their `target_field`. `templates` then fill further fields from t
 nothing to hold is left out. `locale_value_maps` and `locale_templates` override the defaults in a
 locale and in the locales that fall back to it.
 
+Templates can also read lists, here and in rules:
+
+| Placeholder                         | Inserts                                                 |
+| ----------------------------------- | ------------------------------------------------------- |
+| `{materials[0]}`                    | One option of a multi-select, counted from 0            |
+| `{features[0].name}`                | One cell of a table: the column `name` of the first row |
+| `{join(materials, use_cases, " ")}` | All values, with the separator between them             |
+| `{join(features[*].name, ", ")}`    | A whole column of a table                               |
+
+A join leaves out empty values and repeats, ignoring case, and is only missing when nothing is left. An
+option or row that is not there counts as a missing value. `\"` and `\\` escape in a separator. An optional
+`limit`, such as `{ "max": 250, "unit": "bytes" }`, cuts the finished text after a whole word; `characters`
+are counted as `max_length` of an attribute counts them, and `bytes` as UTF-8.
+
 A delivery target can have an `output_template`, a list of columns for a CSV or JSON file without a
 dedicated connector. Each has a `name` and a `source`: a `field` of the shaped export, `entity_id`,
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their

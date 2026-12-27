@@ -1,5 +1,6 @@
 import { NO_MAPPING_SETTINGS } from '@hyllahq/api-types/channelMappings';
 import { describe, expect, it } from 'vitest';
+import { NO_LIMIT } from '../lib/templateLimitDraft';
 import {
   cleanMappings,
   cleanTemplates,
@@ -104,7 +105,8 @@ const mapping = (change: Partial<MappingDraft>): MappingDraft => ({ ...emptyMapp
 const entry = (from: string, to: string) => ({ id: `${from}-${to}`, from, to });
 const template = (target_field: string, text: string, sv?: string) => ({
   target_field,
-  texts: { '': text, ...(sv === undefined ? {} : { sv }) }
+  texts: { '': text, ...(sv === undefined ? {} : { sv }) },
+  limit: NO_LIMIT
 });
 const problemOf = (rows: MappingDraft[], templates = [template('', '')]) =>
   mappingProblem(rows, templates, attributes);
@@ -201,5 +203,24 @@ describe('templates', () => {
     expect(problemOf([], [template('title', '{brand')])).toMatch(/not closed/);
     expect(problemOf([], [template('title', 'a', '{nope}')])).toMatch(/nope/);
     expect(problemOf([], [template('title', '{photo}')])).toMatch(/photo/);
+    expect(problemOf([], [template('title', 'a {brand')])).toMatch(/^title: .*character 3/);
+    expect(problemOf([], [template('title', '{brand[0]}')])).toMatch(/several values/);
+  });
+
+  it('keeps the limit, and explains one that is not a length', () => {
+    const limited = (max: string) => ({
+      ...template('title', '{brand}'),
+      limit: { max, unit: 'bytes' as const }
+    });
+    expect(cleanTemplates([limited('250')], locales)).toEqual([
+      {
+        target_field: 'title',
+        template: '{brand}',
+        locale_templates: {},
+        limit: { max: 250, unit: 'bytes' }
+      }
+    ]);
+    expect(problemOf([], [limited('250')])).toBeNull();
+    expect(problemOf([], [limited('0')])).toMatch(/whole number/);
   });
 });

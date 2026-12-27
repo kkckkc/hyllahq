@@ -1,6 +1,7 @@
-import { NON_TEMPLATE_TYPES, VALUE_MAPPED_TYPES } from '@hyllahq/api-types/channelMappings';
-import { parseTemplate, placeholdersOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
+import { VALUE_MAPPED_TYPES } from '@hyllahq/api-types/channelMappings';
+import { parseTemplate, referencesOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
 import { isUnitInFamily, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
+import { referenceMessage, referenceProblem } from '@hyllahq/api-types/templateInputs';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
@@ -64,9 +65,9 @@ export const requireMappings = async (
   }
 };
 
-const placeholdersIn = (field: string, template: string) => {
+const referencesIn = (field: string, template: string) => {
   try {
-    return placeholdersOf(parseTemplate(template));
+    return referencesOf(parseTemplate(template));
   } catch (error) {
     if (error instanceof TemplateError) {
       return invalid(`The template of ${field} is not valid: ${error.message}`);
@@ -82,17 +83,16 @@ export const requireTemplates = async (
   templates: ChannelTemplate[]
 ) => {
   if (templates.length === 0) return;
-  const types = new Map(
-    (await db.attributes.listAttributes(workspace, true)).map(a => [a.code, a.type])
+  const attributes = new Map(
+    (await db.attributes.listAttributes(workspace, true)).map(a => [a.code, a])
   );
   for (const { target_field, template, locale_templates } of templates) {
     for (const text of [template, ...Object.values(locale_templates)]) {
-      for (const code of placeholdersIn(target_field, text)) {
-        const type = types.get(code);
-        if (type === undefined) invalid(`Attribute ${code} was not found`);
-        if (NON_TEMPLATE_TYPES.includes(type!)) {
-          invalid(`Attribute ${code} has no text to put in a template`);
-        }
+      for (const { ref, joined } of referencesIn(target_field, text)) {
+        const attribute = attributes.get(ref.code);
+        if (attribute === undefined) invalid(`Attribute ${ref.code} was not found`);
+        const problem = referenceProblem(ref, attribute!, joined);
+        if (problem !== null) invalid(referenceMessage(problem, ref));
       }
     }
     await requireLocales(db, workspace, Object.keys(locale_templates));

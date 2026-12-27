@@ -50,6 +50,25 @@ const withAction = (draft: RuleDraft, next: Partial<ActionDraft>): RuleDraft => 
 const starting = { locales: ['en', 'sv'], channels: ['web'] };
 
 describe('ruleOf', () => {
+  it('limits the text of a template, unless the length is blank', () => {
+    const draft = withAction(
+      { ...newDraft(starting), name: 'A' },
+      { kind: 'derive', attributeId: 'season', template: '{name}' }
+    );
+    const limited = (max: string) =>
+      ruleOf(withAction(draft, { limit: { max, unit: 'bytes' } }), attributes);
+    expect(limited('250')?.actions).toEqual([
+      {
+        kind: 'derive',
+        attribute_id: 'season',
+        template: '{name}',
+        limit: { max: 250, unit: 'bytes' }
+      }
+    ]);
+    expect(limited('')?.actions[0]).not.toHaveProperty('limit');
+    expect(limited('0')).toBeNull();
+  });
+
   it('starts a new rule with every language and channel, and writes those the target has', () => {
     const value = { kind: 'text', text: 'x' } as const;
     const draft = withAction({ ...newDraft(starting), name: 'A' }, { value });

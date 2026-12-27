@@ -24,6 +24,7 @@ import {
 } from './recordFilter';
 import { hasWholeActions } from './ruleActionConversion';
 import { MAX_RULE_ACTIONS, ruleCurrencySchema, ruleModes } from './rulesContract';
+import { templateLimitSchema } from './templateLimit';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
 export const MODEL_FORMAT = 'hyllahq.model';
@@ -78,7 +79,12 @@ const ruleActionsOfKinds = <Default extends z.ZodRawShape, Other extends z.ZodRa
         .describe('As on a rule: without a locale or channel, the one written is copied from'),
       ...onOther
     }),
-    z.object({ kind: z.literal('derive'), template: z.string(), ...onOther }),
+    z.object({
+      kind: z.literal('derive'),
+      template: z.string(),
+      limit: templateLimitSchema.optional(),
+      ...onOther
+    }),
     z.object({
       kind: z.literal('calculate'),
       formula: z.string(),

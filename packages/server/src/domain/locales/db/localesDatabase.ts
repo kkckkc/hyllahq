@@ -1,3 +1,4 @@
+import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
 import type { ContentGeneration } from '@hyllahq/api-types/channelsContract';
 import type { MappingSettings } from '@hyllahq/api-types/channelMappings';
 
@@ -36,6 +37,8 @@ export type ChannelTemplate = {
   target_field: string;
   template: string;
   locale_templates: Record<string, string>;
+  /** Left out when the field can be of any length */
+  limit?: TemplateLimit | undefined;
 };
 
 export type ChannelDb = {

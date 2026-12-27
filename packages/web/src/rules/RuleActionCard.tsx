@@ -1,6 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import { type RuleKind, ruleKinds } from '@hyllahq/api-types/rulesContract';
@@ -14,6 +13,8 @@ import { draftFromValue } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
 import { t } from '../i18n/i18n';
 import { MoveButtons } from '../lib/MoveButtons';
+import { TemplateLimitFields } from '../lib/TemplateLimitFields';
+import { listsHint, placeholderOf, templateProblem } from '../lib/templateProblem';
 import type { Direction } from '../lib/useRowMoves';
 import { Choice, identified } from './Choice';
 import type { ActionDraft } from './ruleDraft';
@@ -140,9 +141,11 @@ export const RuleActionCard = ({
   ];
   const sources = usable.filter(attribute => attribute.type === target?.type);
   const from = attributes.find(attribute => attribute.id === action.fromAttributeId);
-  const placeholders = usable
-    .filter(attribute => !NON_TEMPLATE_TYPES.includes(attribute.type))
-    .map(attribute => `{${attribute.code}}`);
+  const placeholders = usable.flatMap(attribute => placeholderOf(attribute) ?? []);
+  const unreadableTemplate =
+    action.kind === 'derive' && action.template.trim() !== ''
+      ? templateProblem(action.template, usable)
+      : null;
   const formulaInputs = usable.flatMap(attribute => formulaInputOf(attribute) ?? []);
   const formulaProblem = action.kind === 'calculate' ? formulaError(action.formula) : null;
   const name = target
@@ -251,17 +254,26 @@ export const RuleActionCard = ({
         </>
       )}
       {action.kind === 'derive' && (
-        <Field>
-          <FieldLabel>{t('rules.template')}</FieldLabel>
-          <Input
-            className={styles.expression}
-            value={action.template}
-            onChange={event => onChange({ template: event.target.value })}
-          />
-          <FieldDescription>
-            {t('rules.templateHint', { codes: placeholders.join(' ') })}
-          </FieldDescription>
-        </Field>
+        <>
+          <Field>
+            <FieldLabel>{t('rules.template')}</FieldLabel>
+            <Input
+              className={styles.expression}
+              value={action.template}
+              aria-invalid={unreadableTemplate !== null}
+              onChange={event => onChange({ template: event.target.value })}
+            />
+            <FieldDescription>
+              {t('rules.templateHint', { codes: placeholders.join(' ') })} {listsHint()}
+            </FieldDescription>
+            {unreadableTemplate && (
+              <p className={editorStyles.error} role="alert">
+                {unreadableTemplate}
+              </p>
+            )}
+          </Field>
+          <TemplateLimitFields limit={action.limit} onChange={limit => onChange({ limit })} />
+        </>
       )}
       {action.kind === 'calculate' && (
         <Field>

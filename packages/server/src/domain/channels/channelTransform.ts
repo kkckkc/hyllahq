@@ -1,7 +1,13 @@
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { NON_TEMPLATE_TYPES, VALUE_MAPPED_TYPES } from '@hyllahq/api-types/channelMappings';
-import { parseTemplate, renderTemplate } from '@hyllahq/api-types/channelTemplate';
+import {
+  parseTemplate,
+  renderTemplate,
+  type TemplateReference,
+  type TemplateValues
+} from '@hyllahq/api-types/channelTemplate';
 import { convertMeasurement, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
+import { limitText } from '@hyllahq/api-types/templateLimit';
 import type { ChannelAttributeMapping, ChannelDb } from '../locales/db/localesDatabase';
 
 export type ShapedAttribute = { code: string; type: string; config: unknown };
@@ -73,6 +79,20 @@ const transformValue = (
   return Array.isArray(shaped) ? shaped.map(replace) : replace(shaped);
 };
 
+/** The text of each option of a multi-select, with the channel's own names for them. */
+const optionTexts = (
+  value: unknown,
+  attribute: ShapedAttribute,
+  mapping: ChannelAttributeMapping | undefined,
+  locales: readonly string[]
+) =>
+  (value as string[]).map(
+    item =>
+      mappedValue(item, mapping, locales) ??
+      findAttributeType(attribute.type)?.display([item], attribute.config) ??
+      item
+  );
+
 /** A value as it reads in a templated field. `shaped` is what the channel is sent. */
 const textOf = (
   value: unknown,
@@ -100,12 +120,7 @@ const textOf = (
       return (shaped as Price[]).map(({ amount, currency }) => `${amount} ${currency}`).join(', ');
     case 'multi_select':
       // Each option on its own, so that mapped and unmapped ones can be mixed
-      return (value as string[])
-        .map(
-          item =>
-            mappedValue(item, mapping, locales) ?? type.display([item], attribute.config) ?? item
-        )
-        .join(', ');
+      return optionTexts(value, attribute, mapping, locales).join(', ');
     default:
       return textOfItem(value);
   }
@@ -124,9 +139,70 @@ export const channelText = (
   return textOf(value, shaped, attribute, mapping, locales);
 };
 
-/** A value as it reads in a template that no channel shapes, such as that of a derivation rule. */
-export const plainText = (value: unknown, attribute: ShapedAttribute) =>
-  textOf(value, value, attribute, undefined, []);
+type TableConfig = { columns: { code: string; kind: string; options?: unknown }[] };
+
+/** The attribute types whose texts the cells of a table have; the others read as they are. */
+const CELL_TYPES: Record<string, string> = { select: 'select', boolean: 'boolean', date: 'date' };
+
+/** The text of one cell of a table; empty when the row has none. */
+const cellText = (row: unknown, column: string | undefined, config: unknown) => {
+  const { columns = [] } = (config ?? {}) as Partial<TableConfig>;
+  const found = columns.find(({ code }) => code === column);
+  const cell = found && (row as Record<string, unknown> | undefined)?.[found.code];
+  if (found === undefined || cell === undefined || cell === null) return '';
+  const type = findAttributeType(CELL_TYPES[found.kind] ?? '');
+  return type?.display(cell, { options: found.options ?? [] }) ?? String(cell);
+};
+
+type TemplateInput = {
+  value: unknown;
+  /** The value as the channel is sent it, or as it is without a channel */
+  shaped: unknown;
+  attribute: ShapedAttribute;
+  mapping?: ChannelAttributeMapping | undefined;
+};
+
+/** What a template reads, from the value of each attribute code; undefined for one without. */
+const templateValues = (
+  inputOf: (code: string) => TemplateInput | undefined,
+  locales: readonly string[]
+): TemplateValues => {
+  /** The texts of a list; null for a value that is not one */
+  const listOf = (
+    { value, attribute, mapping }: TemplateInput,
+    column: string | undefined
+  ): string[] | null => {
+    if (!Array.isArray(value)) return null;
+    if (attribute.type === 'table') {
+      return value.map(row => cellText(row, column, attribute.config));
+    }
+    return attribute.type === 'multi_select'
+      ? optionTexts(value, attribute, mapping, locales)
+      : null;
+  };
+  const text = ({ code, index, column }: TemplateReference) => {
+    const input = inputOf(code);
+    if (input === undefined) return undefined;
+    if (typeof index === 'number') return listOf(input, column)?.[index];
+    return textOf(input.value, input.shaped, input.attribute, input.mapping, locales);
+  };
+  return {
+    text,
+    items: ref => {
+      const input = typeof ref.index === 'number' ? undefined : inputOf(ref.code);
+      return (input && listOf(input, ref.column)) ?? [text(ref) ?? ''];
+    }
+  };
+};
+
+/** What a template that no channel shapes reads, such as that of a derivation rule. */
+export const plainTemplateValues = (
+  inputOf: (code: string) => { value: unknown; attribute: ShapedAttribute } | undefined
+): TemplateValues =>
+  templateValues(code => {
+    const input = inputOf(code);
+    return input && { ...input, shaped: input.value };
+  }, []);
 
 /**
  * What a channel is sent of a record. Values are shaped, converted and replaced as the channel
@@ -141,22 +217,23 @@ export const shapeForChannel = (
 ): Record<string, unknown> => {
   const mappings = new Map(channel.attribute_mappings.map(m => [m.attribute_id, m]));
   const fields: [string, unknown][] = [];
-  const texts = new Map<string, () => string>();
+  const inputs = new Map<string, TemplateInput>();
   for (const [attributeId, value] of Object.entries(values)) {
     const attribute = attributes.get(attributeId);
     const mapping = mappings.get(attributeId);
     const shaped = transformValue(value, channel, attribute, mapping, locales);
     fields.push([mapping?.target_field ?? attributeId, shaped]);
     if (attribute !== undefined) {
-      texts.set(attribute.code, () => textOf(value, shaped, attribute, mapping, locales));
+      inputs.set(attribute.code, { value, shaped, attribute, mapping });
     }
   }
 
   const result = Object.fromEntries(fields);
-  for (const { target_field, template, locale_templates } of channel.templates) {
-    const text = renderTemplate(
-      parseTemplate(overrideFor(locale_templates, locales) ?? template),
-      code => texts.get(code)?.()
+  const read = templateValues(code => inputs.get(code), locales);
+  for (const { target_field, template, locale_templates, limit } of channel.templates) {
+    const text = limitText(
+      renderTemplate(parseTemplate(overrideFor(locale_templates, locales) ?? template), read),
+      limit
     );
     // A template owns its field, also when it has nothing to put there
     if (text === '') delete result[target_field];

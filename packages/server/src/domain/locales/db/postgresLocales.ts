@@ -137,7 +137,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       WHERE workspace_id = ${workspaceId} ORDER BY target_field
     `.catch(normalizePostgresError);
     const templates = await this.sql<TemplateRow[]>`
-      SELECT channel_code, target_field, template, locale_templates FROM channel_template
+      SELECT channel_code, target_field, template, locale_templates, result_limit FROM channel_template
       WHERE workspace_id = ${workspaceId} ORDER BY target_field
     `.catch(normalizePostgresError);
     return rows.map(row => toChannel(row, { links, trees, currencies, mappings, templates }));
@@ -166,7 +166,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY target_field
     `.catch(normalizePostgresError);
     const templates = await this.sql<TemplateRow[]>`
-      SELECT channel_code, target_field, template, locale_templates FROM channel_template
+      SELECT channel_code, target_field, template, locale_templates, result_limit FROM channel_template
       WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY target_field
     `.catch(normalizePostgresError);
     return toChannel(row, { links, trees, currencies, mappings, templates });
@@ -296,12 +296,12 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     await this.sql`
       DELETE FROM channel_template WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
     `.catch(normalizePostgresError);
-    for (const { target_field, template, locale_templates } of changes.templates) {
+    for (const { target_field, template, locale_templates, limit } of changes.templates) {
       await this.sql`
         INSERT INTO channel_template
-          (workspace_id, channel_code, target_field, template, locale_templates)
+          (workspace_id, channel_code, target_field, template, locale_templates, result_limit)
         VALUES (${workspaceId}, ${code}, ${target_field}, ${template},
-          ${JSON.stringify(locale_templates)})
+          ${JSON.stringify(locale_templates)}, ${limit ? JSON.stringify(limit) : null})
       `.catch(normalizePostgresError);
     }
   }

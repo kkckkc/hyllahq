@@ -1,5 +1,10 @@
 import { currencyDigits } from '@hyllahq/api-types/attributeTypes/price';
-import { parseTemplate, renderTemplate } from '@hyllahq/api-types/channelTemplate';
+import {
+  missesRequired,
+  parseTemplate,
+  placeholdersOf,
+  renderTemplate
+} from '@hyllahq/api-types/channelTemplate';
 import {
   convertMeasurement,
   isUnitInFamily,
@@ -15,11 +20,12 @@ import {
 } from '@hyllahq/api-types/ruleFormula';
 import type { AttributeCondition, FamilyCondition } from '@hyllahq/api-types/recordFilter';
 import type { RuleAction } from '@hyllahq/api-types/rulesContract';
+import { limitText } from '@hyllahq/api-types/templateLimit';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { Installed } from '../../plugins/extensions';
 import type { PluginRule } from '../../plugins/rules';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { plainText } from '../channels/channelTransform';
+import { plainTemplateValues } from '../channels/channelTransform';
 import type { RuleDb } from './db/rulesDatabase';
 import { conditionHolds, familyHolds, filterHolds } from './ruleConditions';
 
@@ -101,6 +107,14 @@ export const formulaNumber = (
     return price === undefined ? undefined : Number(price.amount);
   }
   return undefined;
+};
+
+const parsedTemplate = (text: string) => {
+  try {
+    return parseTemplate(text);
+  } catch {
+    return null;
+  }
 };
 
 const parsedFormula = (text: string) => {
@@ -270,28 +284,27 @@ export const unitsOfAction = (
         ];
       }
 
-      const nodes = parseTemplate(action.template);
+      const nodes = parsedTemplate(action.template);
+      if (!nodes) return [];
       const inputs = new Map<string, { attribute: AttributeDb; address: Address }>();
-      for (const node of nodes.flatMap(n => (n.kind === 'optional' ? n.parts : [n]))) {
-        if (node.kind !== 'value') continue;
-        const attribute = usable.find(candidate => candidate.code === node.code);
+      for (const code of placeholdersOf(nodes)) {
+        const attribute = usable.find(candidate => candidate.code === code);
         if (!attribute) return [];
-        inputs.set(node.code, { attribute, address: inputAddress(attribute) });
+        inputs.set(code, { attribute, address: inputAddress(attribute) });
       }
-      const required = nodes.flatMap(node => (node.kind === 'value' ? [node.code] : []));
       return [
         unit(
           address,
           [...inputs.values()].map(input => input.address),
           fillEmpty,
           read => {
-            const textOf = (code: string) => {
-              const input = inputs.get(code)!;
-              const value = read(input.address);
-              return value === undefined ? '' : plainText(value, input.attribute);
-            };
-            if (required.some(code => textOf(code) === '')) return undefined;
-            const text = renderTemplate(nodes, textOf);
+            const values = plainTemplateValues(code => {
+              const { attribute, address } = inputs.get(code)!;
+              const value = read(address);
+              return value === undefined ? undefined : { value, attribute };
+            });
+            if (missesRequired(nodes, values)) return undefined;
+            const text = limitText(renderTemplate(nodes, values), action.limit);
             if (text === '') return undefined;
             return targetAttribute.type === 'rich_text' ? `<p>${escapeHtml(text)}</p>` : text;
           }

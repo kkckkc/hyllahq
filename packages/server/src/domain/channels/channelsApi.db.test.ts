@@ -241,6 +241,9 @@ describe('channels', () => {
     await refused({ templates: [{ ...template, template: '{brand' }] });
     await refused({ templates: [{ ...template, template: '{nope}' }] });
     await refused({ templates: [{ ...template, template: '{tabulated}' }] });
+    await refused({ templates: [{ ...template, template: '{tabulated[0].b}' }] });
+    await refused({ templates: [{ ...template, template: '{brand[0]}' }] });
+    await refused({ templates: [{ ...template, limit: { max: 0, unit: 'bytes' } }] });
     await refused({ templates: [{ ...template, locale_templates: { de: 'x' } }] });
     await refused({ templates: [template, template] });
 
@@ -249,9 +252,18 @@ describe('channels', () => {
         { ...mapping, value_map: { red: 'Crimson' }, locale_value_maps: { sv: { red: 'Röd' } } },
         { attribute_id: length, target_field: 'size', unit: 'cm', decimals: 0 }
       ],
-      templates: [{ ...template, template: '{brand}[ {color}], {length}' }]
+      templates: [
+        {
+          ...template,
+          template: '{brand}[ {color}], {length}[ {tabulated[0].a}]',
+          limit: { max: 150, unit: 'bytes' }
+        }
+      ]
     });
     expect(saved.status).toBe(200);
+    expect(await saved.clone().json()).toMatchObject({
+      templates: [{ limit: { max: 150, unit: 'bytes' } }]
+    });
     // A field name taken by a mapping is taken for a template sent on its own too
     await refused({ templates: [{ ...template, target_field: 'colour' }] });
 
