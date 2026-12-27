@@ -29,6 +29,20 @@ describe('the input of a rule', () => {
     expect(accepts(base)).toBe(false);
   });
 
+  it('has a table with at least one pair, or a default for each language', () => {
+    const table = (pairs: object[]) => ({
+      ...writes,
+      actions: [{ kind: 'map', attribute_id: 'a', from: { attribute_id: 'b' }, pairs }]
+    });
+    expect(accepts(table([{ from: 'x', to: 'y' }]))).toBe(true);
+    expect(accepts(table([]))).toBe(false);
+    expect(accepts(table(Array.from({ length: 501 }, (_, from) => ({ from, to: 'y' }))))).toBe(
+      false
+    );
+    const values = [{ kind: 'default', attribute_id: 'a', values: { en: 'x' } }];
+    expect(accepts({ ...writes, actions: values })).toBe(true);
+  });
+
   it('says where a check is judged, and for which channels', () => {
     const { locales, channels, ...rest } = judged;
     expect(accepts({ ...rest, channels })).toBe(false);

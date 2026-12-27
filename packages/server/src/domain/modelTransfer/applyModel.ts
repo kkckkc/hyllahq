@@ -856,7 +856,9 @@ const planSteps = ({
       output: item.output,
       actions: await Promise.all(
         actions.map(async ({ attribute, ...action }) => ({
-          ...(action.kind === 'copy' ? { ...action, from: await copied(action.from) } : action),
+          ...(action.kind === 'copy' || action.kind === 'map'
+            ? { ...action, from: await copied(action.from) }
+            : action),
           attribute_id: await lookup.attributeId(attribute)
         }))
       )

@@ -385,9 +385,57 @@ describe('copying the model between workspaces', () => {
         actions: [{ ...derive, attribute_id: terms.id }]
       }
     });
+    const table = {
+      kind: 'map',
+      pairs: [
+        { from: 'Red', to: 'Warm' },
+        { from: 'Blue', to: 'Cold' }
+      ],
+      otherwise: 'Neutral'
+    };
+    const mood = await post('default', '/attributes', {
+      code: 'mood',
+      label: 'Mood',
+      type: 'text',
+      config: {},
+      group_ids: [group.id]
+    });
+    const slogan = await post('default', '/attributes', {
+      code: 'slogan',
+      label: 'Slogan',
+      type: 'text',
+      config: {},
+      localizable: true,
+      group_ids: [group.id]
+    });
+    const { locales: known } = await exportOf('default');
+    const locale = known![0]!.code;
+    const slogans = { kind: 'default', values: { [locale]: 'Always' } };
+    await post('default', '/rules', {
+      code: 'mood',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Mood',
+        status: 'active',
+        record_filter: { match: 'all', conditions: [] },
+        locales: [locale],
+        channels: ['*'],
+        mode: 'overwrite',
+        actions: [
+          { ...table, from: { attribute_id: terms.id }, attribute_id: mood.id },
+          { ...slogans, attribute_id: slogan.id }
+        ]
+      }
+    });
     const document = await exportOf('default');
     expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
     const { rules, channels } = await exportOf('target');
+    expect(rules!.find(rule => rule.code === 'mood')).toMatchObject({
+      actions: [
+        { ...table, from: { attribute: 'terms' }, attribute: 'mood' },
+        { ...slogans, attribute: 'slogan' }
+      ]
+    });
     expect(rules!.find(rule => rule.code === 'terms')).toMatchObject({
       mode: 'overwrite',
       actions: [{ ...derive, attribute: 'terms' }]

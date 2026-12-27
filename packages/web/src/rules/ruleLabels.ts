@@ -6,7 +6,8 @@ export const kindLabel = (kind: RuleKind) =>
     default: t('rules.kindDefault'),
     copy: t('rules.kindCopy'),
     derive: t('rules.kindDerive'),
-    calculate: t('rules.kindCalculate')
+    calculate: t('rules.kindCalculate'),
+    map: t('rules.kindMap')
   })[kind];
 
 /** Why a rule could not write a value. */
@@ -15,6 +16,7 @@ export const errorLabel = (code: string) =>
     missing_input: t('rules.errorMissingInput'),
     division_by_zero: t('rules.errorDivisionByZero'),
     invalid_result: t('rules.errorInvalidResult'),
+    no_pair: t('rules.errorNoPair'),
     refused: t('rules.errorRefused')
   })[code] ?? code;
 

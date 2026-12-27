@@ -101,7 +101,14 @@ export const winnerOf = (resolved: ReturnType<typeof shownAt>) =>
   resolved?.explanation.find(({ outcome }) => outcome === 'won')?.candidate;
 
 /** Where a rule could not write a value for a record, and why. */
-export type RuleUnitProblem = { rule: string; target: Address; code: string; message: string };
+export type RuleUnitProblem = {
+  rule: string;
+  target: Address;
+  code: string;
+  message: string;
+  /** With the code `no_pair`: the values that are not in the table */
+  values?: unknown[];
+};
 
 /** Why a rule left a value as it is, with the value that stood in its way. */
 export type RuleUnitSkip = {
@@ -251,7 +258,16 @@ const evaluate = async (
     ) {
       try {
         value = await unit.compute(read);
-        if (value === undefined) skip('no_result');
+        const unpaired = unit.unpaired?.(read) ?? [];
+        if (unpaired.length > 0) {
+          problems.push({
+            rule: unit.code,
+            target: unit.target,
+            code: 'no_pair',
+            message: `The table has no pair for ${unpaired.map(item => `'${item}'`).join(', ')}`,
+            values: unpaired
+          });
+        } else if (value === undefined) skip('no_result');
       } catch (error) {
         if (error instanceof RuleSkip) {
           // The record keeps what the rule wrote before

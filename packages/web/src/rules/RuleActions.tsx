@@ -25,6 +25,7 @@ export const RuleActions = ({
   attributes,
   locales,
   channels,
+  ruleLocales,
   asked,
   problemOf,
   onChange
@@ -33,6 +34,8 @@ export const RuleActions = ({
   attributes: readonly Attribute[];
   locales: readonly Locale[];
   channels: readonly Channel[];
+  /** The languages the rule is for */
+  ruleLocales: readonly string[];
   /** The attributes the conditions of the rule are about */
   asked: readonly (string | undefined)[];
   /** What the server said is wrong with the action at a place, as the rule stands now */
@@ -81,6 +84,7 @@ export const RuleActions = ({
             taken={actions.flatMap(other => (other.key === action.key ? [] : other.attributeId))}
             locales={locales}
             channels={channels}
+            ruleLocales={ruleLocales}
             asked={asked}
             varies={varies}
             problem={problemOf(index) ?? action.problem}

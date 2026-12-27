@@ -404,7 +404,7 @@ export const exportModel = async (
                 }),
                 ...scopes,
                 actions: actions.map(({ attribute_id, ...action }) => ({
-                  ...(action.kind === 'copy'
+                  ...(action.kind === 'copy' || action.kind === 'map'
                     ? {
                         ...action,
                         // Absent scopes stay absent: the copy then follows the one written

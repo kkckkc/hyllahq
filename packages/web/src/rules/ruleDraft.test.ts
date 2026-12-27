@@ -14,7 +14,9 @@ import {
   withAttribute,
   withChangedAction,
   withEmptyAction,
-  withMovedAction
+  withMovedAction,
+  withoutText,
+  withValuesToPair
 } from './ruleDraft';
 
 const newRow: ConditionRow = { key: 0, field: null, asked: {} };
@@ -63,6 +65,74 @@ const withAction = (draft: RuleDraft, next: Partial<ActionDraft>): RuleDraft => 
 });
 
 const starting = { locales: ['en', 'sv'], channels: ['web'] };
+
+describe('tables and defaults for each language', () => {
+  const text = (value: string) => ({ kind: 'text' as const, text: value });
+  const table = withAction(
+    { ...newDraft(starting), name: 'A' },
+    {
+      kind: 'map',
+      attributeId: 'season',
+      fromAttributeId: 'brand',
+      pairs: [
+        { key: 0, from: text('Acme'), to: text('Summer') },
+        { key: 1, from: null, to: text('') }
+      ]
+    }
+  );
+  const known = [...attributes, attribute('brand')];
+  const pairsOf = (draft: RuleDraft) => ruleOf(draft, known)?.actions;
+  const withPair = (from: string, to: string) =>
+    withAction(table, {
+      pairs: [...table.actions[0]!.pairs, { key: 2, from: text(from), to: text(to) }]
+    });
+
+  it('leaves out blank rows, and waits for those that are half filled in or repeated', () => {
+    const action = {
+      kind: 'map',
+      attribute_id: 'season',
+      from: { attribute_id: 'brand', locale: '*', channel: '*' },
+      pairs: [{ from: 'Acme', to: 'Summer' }]
+    };
+    expect(pairsOf(table)).toEqual([action]);
+    expect(pairsOf(withPair('Zed', ''))).toBeUndefined();
+    expect(pairsOf(withPair(' ACME', 'Winter'))).toBeUndefined();
+    expect(pairsOf(withAction(table, { otherwise: text('') }))).toBeUndefined();
+    expect(pairsOf(withAction(table, { otherwise: text('x') }))).toEqual([
+      { ...action, otherwise: 'x' }
+    ]);
+  });
+
+  it('keeps half a pair in a draft', () => {
+    const unfinished = unfinishedOf(withPair('Zed', ''), known);
+    expect(unfinished?.actions[0]?.pairs).toEqual([
+      { from: 'Acme', to: 'Summer' },
+      { from: 'Zed' }
+    ]);
+  });
+
+  it('adds the values without a pair first, once each', () => {
+    const [action] = withValuesToPair(table.actions, 'season', ['Zed', 'acme'], known);
+    expect(action!.pairs.map(({ from }) => from)).toEqual([text('Zed'), text('Acme'), null]);
+  });
+
+  it('sends the texts of the languages the rule is for', () => {
+    const draft = withAction(
+      { ...newDraft(starting), name: 'A' },
+      {
+        attributeId: 'name',
+        byLanguage: true,
+        texts: { en: text('New'), sv: text(''), de: text('Neu') }
+      }
+    );
+    const [action] = draft.actions;
+    expect(ruleOf(draft, attributes)?.actions).toEqual([
+      { kind: 'default', attribute_id: 'name', values: { en: 'New' } }
+    ]);
+    expect(withoutText(attributes[0]!, action!, draft.locales)).toEqual(['sv']);
+    expect(unfinishedOf(draft, attributes)?.actions[0]?.values).toEqual({ en: 'New', de: 'Neu' });
+  });
+});
 
 describe('ruleOf', () => {
   it('limits the text of a template, unless the length is blank', () => {

@@ -1,5 +1,6 @@
 import type { Access } from '@hyllahq/api-types/permissions';
-import type { RuleTotals } from '@hyllahq/api-types/rulesContract';
+import { pairKey } from '@hyllahq/api-types/ruleMap';
+import { MAX_UNPAIRED, type RuleTotals } from '@hyllahq/api-types/rulesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { RuleDb } from './db/rulesDatabase';
@@ -28,6 +29,7 @@ export const ruleTotals = async (
 
   const totals = { restricted: false, matched: 0, set: 0, removed: 0, errors: 0 };
   const skipped = new Map<string, RuleTotals['skipped'][number]>();
+  const unpaired = new Map<string, RuleTotals['unpaired'][number]>();
   const count = async (records: EntityDb[]) => {
     const reported = new Set(records.flatMap(({ id }) => (counted.has(id) ? [id] : [])));
     for (const record of await tryRule(trial, parentsFirst(records, records), reported)) {
@@ -36,6 +38,13 @@ export const ruleTotals = async (
       totals.removed += record.changes.filter(change => change.after === null).length;
       totals.set += record.changes.filter(change => change.after !== null).length;
       totals.errors += record.errors.length;
+      for (const { target, values = [] } of record.errors) {
+        for (const value of values) {
+          const key = `${target.attributeId}|${pairKey(value)}`;
+          const entry = unpaired.get(key) ?? { attribute_id: target.attributeId, value, count: 0 };
+          unpaired.set(key, { ...entry, count: entry.count + 1 });
+        }
+      }
       for (const { reason, by } of record.skipped) {
         const source = namesSource(reason) ? (by?.source ?? null) : null;
         const key = `${reason}|${source}`;
@@ -52,6 +61,8 @@ export const ruleTotals = async (
     total: counted.size,
     done,
     next,
+    unpaired: [...unpaired.values()].toSorted((a, b) => b.count - a.count).slice(0, MAX_UNPAIRED),
+    unpaired_truncated: unpaired.size > MAX_UNPAIRED,
     failing: 0,
     failing_live: 0,
     skipped: [...skipped.values()].toSorted((a, b) => b.count - a.count)

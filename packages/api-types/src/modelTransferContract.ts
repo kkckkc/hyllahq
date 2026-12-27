@@ -26,7 +26,9 @@ import { checksOrActs, hasWholeActions } from './ruleActionConversion';
 import {
   MAX_CHECK_MESSAGE,
   MAX_RULE_ACTIONS,
+  defaultValueFields,
   ruleCurrencySchema,
+  rulePairFields,
   ruleModes,
   ruleOutputs,
   ruleSeverities
@@ -68,22 +70,24 @@ const modelRuleFilterSchema = z.object({
 /** The filter of a rule, with the codes of attributes and families in place of their ids. */
 export type ModelRuleFilter = z.infer<typeof modelRuleFilterSchema>;
 
+const copiedFromSchema = z.object({
+  attribute: code,
+  locale: z.string().optional(),
+  channel: z.string().optional()
+});
+
 /** The kinds of actions of a rule, each with these fields beside its own. */
 const ruleActionsOfKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>(
   onDefault: Default,
   onOther: Other
 ) =>
   z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('default'), value: z.unknown(), ...onDefault }),
+    z.object({ kind: z.literal('default'), ...defaultValueFields, ...onDefault }),
     z.object({
       kind: z.literal('copy'),
-      from: z
-        .object({
-          attribute: code,
-          locale: z.string().optional(),
-          channel: z.string().optional()
-        })
-        .describe('As on a rule: without a locale or channel, the one written is copied from'),
+      from: copiedFromSchema.describe(
+        'As on a rule: without a locale or channel, the one written is copied from'
+      ),
       ...onOther
     }),
     z.object({
@@ -96,6 +100,12 @@ const ruleActionsOfKinds = <Default extends z.ZodRawShape, Other extends z.ZodRa
       kind: z.literal('calculate'),
       formula: z.string(),
       currency: ruleCurrencySchema.optional(),
+      ...onOther
+    }),
+    z.object({
+      kind: z.literal('map'),
+      from: copiedFromSchema,
+      ...rulePairFields,
       ...onOther
     })
   ]);

@@ -239,6 +239,8 @@ export const checkTotals = async (
     set: 0,
     removed: 0,
     errors: 0,
-    skipped: []
+    skipped: [],
+    unpaired: [],
+    unpaired_truncated: false
   };
 };

@@ -532,6 +532,14 @@ same records, unless their conditions exclude each other, and cycles.
   its input, so a change to any row runs it. Outside `[ ]`, a missing item means that the rule writes nothing. The
   `limit` is on the action, and in `channel_template.result_limit` for a channel; for rich text it counts the
   text without markup.
+- **Tables.** A `map` action looks the value of another attribute up in its `pairs` (`ruleMap.ts` in `api-types`, which
+  the editor uses too). It reads that attribute as a copy does. Texts are compared without regard to case and outer
+  spaces, unlike `equals` in a condition; two pairs that are then the same are refused. A multi-select is looked up
+  option by option, and can only write a multi-select. A value without a pair is reported as `no_pair`, unless there
+  is an `otherwise`; the rest of a multi-select is still written. An empty value is not looked up, so `otherwise` is
+  not written for it. References are left out, as record ids mean nothing in another workspace.
+- **Defaults per locale.** A `default` has a `value`, or `values` by locale for a localizable attribute. A locale of the
+  rule without one has no unit: nothing is written there, what was is taken back, and another rule may write it.
 - **Locales and channels.** A rule names the locales and channels it runs for, one unit for each combination
   that the attribute of an action varies by; an attribute that varies by neither is written once. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
   or `channel` of its own. A plain list is stored, so ones added later are not included.

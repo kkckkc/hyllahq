@@ -30,6 +30,7 @@ import {
   type RuleDraft,
   ruleOf,
   unfinishedOf,
+  withValuesToPair,
   writtenBy
 } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
@@ -460,6 +461,7 @@ const Editor = ({
                     attributes={attributes}
                     locales={locales}
                     channels={channels}
+                    ruleLocales={draft.locales}
                     asked={asked}
                     problemOf={index =>
                       refused?.input === inputKey
@@ -530,6 +532,9 @@ const Editor = ({
             locales={locales}
             channels={channels}
             onProblems={refuse}
+            onAddPairs={(attributeId, values) =>
+              change({ actions: withValuesToPair(draft.actions, attributeId, values, attributes) })
+            }
           />
         </div>
       </div>

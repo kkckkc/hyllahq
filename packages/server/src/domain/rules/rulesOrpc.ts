@@ -8,6 +8,7 @@ import {
 import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
   type Rule,
+  type RuleAction,
   type RuleDraft,
   type RuleFilter,
   type RuleInput,
@@ -156,6 +157,28 @@ const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => 
   return withParsedValues(db, rule);
 };
 
+/** The action with each value it can write as `parsed` gives it. */
+const withParsedTargets = async (
+  action: RuleAction,
+  parsed: (value: unknown) => Promise<unknown>
+): Promise<RuleAction> => {
+  if (action.kind === 'default') {
+    if (action.values === undefined) return { ...action, value: await parsed(action.value) };
+    const texts = Object.entries(action.values).map(
+      async ([locale, value]) => [locale, await parsed(value)] as const
+    );
+    return { ...action, values: Object.fromEntries(await Promise.all(texts)) };
+  }
+  if (action.kind !== 'map') return action;
+  return {
+    ...action,
+    pairs: await Promise.all(
+      action.pairs.map(async ({ from, to }) => ({ from, to: await parsed(to) }))
+    ),
+    ...(action.otherwise !== undefined && { otherwise: await parsed(action.otherwise) })
+  };
+};
+
 /** The rule with the values in it as their attributes store them. Give it a rule without problems. */
 const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
   const { actions, record_filter, check } = rule.definition;
@@ -180,10 +203,8 @@ const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<Rule
       record_filter: await parsedFilter(record_filter),
       ...(check && { check: { ...check, requirement: await parsedFilter(check.requirement) } }),
       actions: await Promise.all(
-        actions.map(async action =>
-          action.kind === 'default'
-            ? { ...action, value: await parsed(action.attribute_id, action.value) }
-            : action
+        actions.map(action =>
+          withParsedTargets(action, value => parsed(action.attribute_id, value))
         )
       )
     }
@@ -491,6 +512,8 @@ export const rulesRouter = base.router({
           set: 0,
           removed: 0,
           errors: 0,
+          unpaired: [],
+          unpaired_truncated: false,
           failing: 0,
           failing_live: 0,
           skipped: []
