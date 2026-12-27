@@ -322,9 +322,13 @@
         does not apply, and the list says why.
       - @id:hh.model.rules.preview
         Beside the rule, the editor can try it as it stands, saved or not, on the first records it applies to. It
-        counts the values that would change and lists per record, for all actions, each value now and after the rule, and what the rule
-        could not work out, naming the language and channel of each and those where nothing changes. When no
-        record matches, it says in which languages and channels the conditions were read.
+        lists per record, for all actions, each value now and after the rule, what the rule could not work out and
+        what it leaves alone and why, such as that an editor set the value and who, naming the language and channel
+        of each and those where nothing changes. It then counts for all records but archived ones how many match, how
+        many values would be set or removed, and how many are skipped by reason and source, with progress; the count
+        can be stopped. One record can be chosen to try, and when it does not match, the conditions that fail are
+        listed. When no record matches, it says in which languages and channels the conditions were read. Users only
+        see records, values and counts they can read, and are told when something is left out.
         Nothing is saved.
 
     - @id:hh.model.value-provenance

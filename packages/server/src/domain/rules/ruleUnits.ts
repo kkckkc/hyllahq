@@ -48,6 +48,8 @@ export type RuleUnit = {
   inputs: Address[];
   /** Whether the record meets the filter of the rule; left out for a rule without conditions */
   matches?: (read: (address: Address) => unknown, entity: { family_id: string }) => boolean;
+  /** The conditions that keep the record from meeting the filter, by place from 0; none if it does */
+  unmet?: (read: (address: Address) => unknown, entity: { family_id: string }) => number[];
   /**
    * Set for rules an administrator defines. Two may write one address when their conditions cannot
    * both hold, so what one wrote never stands in the way of the other.
@@ -203,18 +205,27 @@ export const unitsOfAction = (
       ...inputs,
       ...placed.flatMap(test => (test.field === 'family' ? [] : test.address))
     ];
+    const holds = (
+      test: (typeof placed)[number],
+      read: (address: Address) => unknown,
+      entity: { family_id: string }
+    ) =>
+      test.field === 'family'
+        ? familyHolds(test, entity.family_id)
+        : conditionHolds(test.condition, test.attribute, read(test.address));
+    const matches: RuleUnit['matches'] = (read, entity) =>
+      filterHolds(match, placed, test => holds(test, read, entity));
     return {
       code: rule.code,
       applies,
       target: address,
       inputs: [...new Map(all.map(input => [addressKey(input), input])).values()],
       ...(placed.length > 0 && {
-        matches: (read, entity) =>
-          filterHolds(match, placed, test =>
-            test.field === 'family'
-              ? familyHolds(test, entity.family_id)
-              : conditionHolds(test.condition, test.attribute, read(test.address))
-          )
+        matches,
+        unmet: (read, entity) =>
+          matches(read, entity)
+            ? []
+            : placed.flatMap((test, index) => (holds(test, read, entity) ? [] : [index]))
       }),
       exclusive: true,
       fillEmpty,

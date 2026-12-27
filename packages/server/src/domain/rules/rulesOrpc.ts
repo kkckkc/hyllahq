@@ -20,6 +20,7 @@ import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
 import { applyRulePayloadSchema } from './rulesJob';
 import { previewRule } from './rulePreview';
+import { ruleTotals } from './ruleTotals';
 import { actionProblems, type RuleProblems, ruleProblems, wholeProblem } from './ruleValidation';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -145,6 +146,66 @@ const save = (
     }
   });
 
+/**
+ * The rule of a preview without the actions that cannot be applied, or null when nothing of it can,
+ * and the saved one when that is being edited.
+ */
+const ruleToTry = async (
+  db: DatabaseAdapter,
+  input: {
+    workspace: string;
+    entity_type_id: string;
+    rule: RuleInput;
+    id?: string | undefined;
+    code?: string | undefined;
+  }
+) => {
+  await requireWorkspace(db, input.workspace);
+  found(
+    await db.entities.getEntityType(input.workspace, input.entity_type_id),
+    'Entity type not found'
+  );
+  const existing =
+    input.id === undefined
+      ? null
+      : found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
+  if (existing && existing.entity_type_id !== input.entity_type_id) {
+    throw new ORPCError('BAD_REQUEST', { message: 'The rule is for another entity type' });
+  }
+  const now = new Date();
+  // A code that is taken is refused when the rule is saved; the preview tries it under another
+  const taken = (await db.rules.listRules(input.workspace)).some(
+    other => other.code === input.code
+  );
+  const code =
+    existing?.code ??
+    (input.code !== undefined && !taken ? input.code : `preview_${randomBytes(6).toString('hex')}`);
+  // A preview tries the rule as if it were on, also when it is saved turned off
+  const rule: RuleDb = {
+    id: existing?.id ?? randomUUID(),
+    workspace_id: input.workspace,
+    entity_type_id: input.entity_type_id,
+    code,
+    name: input.rule.name,
+    enabled: true,
+    definition: definitionOf(input.rule),
+    created_at: existing?.created_at ?? now,
+    updated_at: now
+  };
+  const problems = await ruleProblems(db, rule);
+  const problem = wholeProblem(problems);
+  const action_problems = actionProblems(problems);
+  if (problem !== null) return { problem, action_problems, rule: null, existing };
+  const applicable: RuleDb = {
+    ...rule,
+    definition: {
+      ...rule.definition,
+      actions: rule.definition.actions.filter((_, index) => problems.actions[index] === null)
+    }
+  };
+  return { problem, action_problems, rule: await withParsedValues(db, applicable), existing };
+};
+
 export const rulesRouter = base.router({
   rules: {
     list: base.rules.list.handler(async ({ input, context }) => {
@@ -179,60 +240,35 @@ export const rulesRouter = base.router({
     }),
 
     preview: base.rules.preview.handler(async ({ input, context }) => {
-      const { db } = context;
-      await requireWorkspace(db, input.workspace);
-      found(
-        await db.entities.getEntityType(input.workspace, input.entity_type_id),
-        'Entity type not found'
-      );
-      const existing =
-        input.id === undefined
-          ? null
-          : found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
-      if (existing && existing.entity_type_id !== input.entity_type_id) {
-        throw new ORPCError('BAD_REQUEST', { message: 'The rule is for another entity type' });
+      const { problem, action_problems, rule, existing } = await ruleToTry(context.db, input);
+      if (rule === null) {
+        return { problem, action_problems, truncated: false, restricted: false, records: [] };
       }
-      const now = new Date();
-      // A code that is taken is refused when the rule is saved; the preview tries it under another
-      const taken = (await db.rules.listRules(input.workspace)).some(
-        other => other.code === input.code
-      );
-      const code =
-        existing?.code ??
-        (input.code !== undefined && !taken
-          ? input.code
-          : `preview_${randomBytes(6).toString('hex')}`);
-      // A preview tries the rule as if it were on, also when it is saved turned off
-      const rule: RuleDb = {
-        id: existing?.id ?? randomUUID(),
-        workspace_id: input.workspace,
-        entity_type_id: input.entity_type_id,
-        code,
-        name: input.rule.name,
-        enabled: true,
-        definition: definitionOf(input.rule),
-        created_at: existing?.created_at ?? now,
-        updated_at: now
-      };
-      const problems = await ruleProblems(db, rule);
-      const problem = wholeProblem(problems);
-      const action_problems = actionProblems(problems);
-      if (problem !== null) return { problem, action_problems, truncated: false, records: [] };
-      const applicable: RuleDb = {
-        ...rule,
-        definition: {
-          ...rule.definition,
-          actions: rule.definition.actions.filter((_, index) => problems.actions[index] === null)
-        }
-      };
-      const tried = await previewRule(
-        db,
-        context.event.context.access!,
-        await withParsedValues(db, applicable),
-        existing,
-        input.entity_ids
-      );
-      return { problem: null, action_problems, ...tried };
+      const access = context.event.context.access!;
+      const tried = await previewRule(context.db, access, rule, existing, input.entity_ids);
+      return { problem, action_problems, ...tried };
+    }),
+
+    previewTotals: base.rules.previewTotals.handler(async ({ input, context }) => {
+      const { problem, action_problems, rule, existing } = await ruleToTry(context.db, input);
+      if (rule === null) {
+        return {
+          problem,
+          action_problems,
+          restricted: false,
+          total: 0,
+          done: 0,
+          next: null,
+          matched: 0,
+          set: 0,
+          removed: 0,
+          errors: 0,
+          skipped: []
+        };
+      }
+      const access = context.event.context.access!;
+      const totals = await ruleTotals(context.db, access, rule, existing, input.after);
+      return { problem, action_problems, ...totals };
     }),
 
     update: base.rules.update.handler(async ({ input, context }) => {

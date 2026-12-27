@@ -52,7 +52,7 @@ describe('ruleScopes', () => {
   it('finds where a preview has no result', () => {
     const change = { attribute_id: 'text', locale: 'sv', channel: 'web', before: null, after: 'x' };
     const error = { attribute_id: 'text', locale: 'en', channel: 'web', code: 'a', message: 'b' };
-    const record = { entity_id: '1', name: 'One', changes: [change], errors: [error] };
+    const record = { changes: [change], errors: [error] };
     const places = placesWritten({ locales: ['en', 'sv', 'fi'], channels: ['web'] }, [text]);
     expect(placesWithoutResult(places, [record])).toEqual([{ locale: 'fi', channel: 'web' }]);
   });

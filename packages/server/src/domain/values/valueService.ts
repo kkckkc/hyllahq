@@ -39,7 +39,13 @@ import {
   type ValueScope
 } from './valueScope';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
-import { reconcileRule, runAllRules, runRules, type ValueFunctions } from '../rules/runRules';
+import {
+  reconcileRule,
+  runAllRules,
+  runRules,
+  type UnitTrace,
+  type ValueFunctions
+} from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
@@ -1034,8 +1040,9 @@ export const applyRule = (
   tx: DatabaseAdapter,
   context: WriteContext,
   entityId: string,
-  code: string
-) => reconcileRule(tx, ruleContext(context), entityId, code, ruleFunctions);
+  code: string,
+  trace?: UnitTrace[]
+) => reconcileRule(tx, ruleContext(context), entityId, code, ruleFunctions, trace);
 
 /** Accepts or rejects a candidate, or takes an active one back to proposed. */
 export const setValueState = async (
