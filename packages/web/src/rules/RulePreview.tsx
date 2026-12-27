@@ -2,33 +2,29 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { RULE_PREVIEW_SCAN, type RulePreview as Preview } from '@hyllahq/api-types/rulesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { displayValue } from '../catalog/levelAttributes';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { RecordPicker } from '../search/RecordPicker';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './RulePreview.module.css';
 import { type NewRuleInput, writtenBy } from './ruleDraft';
+import { RulePreviewRecords } from './RulePreviewRecords';
 import {
   conditionReads,
   labelOf,
+  type Named,
   placeLabels,
   placesWithoutResult,
   placesWritten
 } from './ruleScopes';
+import { RuleTotalsSummary } from './RuleTotalsSummary';
+import { RuleUnmet } from './RuleUnmet';
+import { useRuleTotals } from './useRuleTotals';
 
 /** Why one of the actions of a rule, by its place from 0, cannot be applied. */
 export type ActionProblem = Preview['action_problems'][number];
-
-const errorLabel = (code: string) =>
-  ({
-    missing_input: t('rules.errorMissingInput'),
-    division_by_zero: t('rules.errorDivisionByZero'),
-    invalid_result: t('rules.errorInvalidResult'),
-    refused: t('rules.errorRefused')
-  })[code] ?? code;
-
-type Named = readonly { code: string; label: string }[];
 
 /**
  * The attributes of the conditions that vary by language or channel, and where they are read: only
@@ -37,8 +33,8 @@ type Named = readonly { code: string; label: string }[];
 const readAt = (
   rule: NewRuleInput,
   attributes: readonly Attribute[],
-  locales: Named,
-  channels: Named
+  locales: readonly Named[],
+  channels: readonly Named[]
 ): { names: string; places: string } | null => {
   const { byLocale, byChannel } = conditionReads(
     rule.record_filter.conditions.map(one =>
@@ -56,16 +52,10 @@ const readAt = (
   return { names: varying.map(({ label }) => label).join(', '), places: places.join(', ') };
 };
 
-const Shown = ({ value }: { value: unknown }) =>
-  value === null ? (
-    <span className={styles.empty}>{t('rules.previewEmpty')}</span>
-  ) : (
-    displayValue(value)
-  );
-
 /**
  * Tries the rule as it stands in the form on some records, without saving anything, and shows
- * what it would change and where it cannot work out a value.
+ * what it would change, what it leaves alone and where it cannot work out a value. Then counts the
+ * same for all records. A record can be chosen to try instead.
  */
 export const RulePreview = ({
   input,
@@ -82,29 +72,42 @@ export const RulePreview = ({
   ruleId: string | undefined;
   code: string;
   attributes: readonly Attribute[];
-  locales: Named;
-  channels: Named;
+  locales: readonly Named[];
+  channels: readonly Named[];
   /** Told which actions could not be tried */
   onProblems: (problems: ActionProblem[]) => void;
 }) => {
   const workspace = useWorkspaceId();
-  const preview = useMutation({
-    mutationFn: () =>
-      api.rules.preview({
-        workspace,
-        entity_type_id: entityTypeId,
-        rule: input!,
-        ...(ruleId === undefined ? {} : { id: ruleId }),
-        ...(/^[a-z][a-z0-9_]*$/.test(code) ? { code } : {})
-      }),
-    onSuccess: ({ action_problems }) => onProblems(action_problems)
+  const [picking, setPicking] = useState(false);
+  const request = () => ({
+    workspace,
+    entity_type_id: entityTypeId,
+    rule: input!,
+    ...(ruleId === undefined ? {} : { id: ruleId }),
+    ...(/^[a-z][a-z0-9_]*$/.test(code) ? { code } : {})
   });
+  const totals = useRuleTotals((after, signal) =>
+    api.rules.previewTotals({ ...request(), ...(after === undefined ? {} : { after }) }, { signal })
+  );
+  const preview = useMutation({
+    /** With a record, only that one is tried */
+    mutationFn: (record: { id: string; title: string } | null) =>
+      api.rules.preview({ ...request(), ...(record ? { entity_ids: [record.id] } : {}) }),
+    onSuccess: ({ problem, action_problems }, record) => {
+      onProblems(action_problems);
+      if (record === null && problem === null) void totals.start();
+    }
+  });
+  const chosen = preview.data ? preview.variables : null;
+  const disabled = input === null || entityTypeId === '' || preview.isPending;
   const result = preview.data;
   const read =
-    result?.records.length === 0 && input ? readAt(input, attributes, locales, channels) : null;
-  // Records the rule leaves alone are only counted
+    result?.records.length === 0 && input && !chosen
+      ? readAt(input, attributes, locales, channels)
+      : null;
+  // Records there is nothing to say about are only counted
   const affected = (result?.records ?? []).filter(
-    ({ changes, errors }) => changes.length + errors.length > 0
+    ({ changes, errors, skipped }) => changes.length + errors.length + skipped.length > 0
   );
   const total = (count: (record: (typeof affected)[number]) => number) =>
     affected.reduce((sum, record) => sum + count(record), 0);
@@ -115,7 +118,7 @@ export const RulePreview = ({
     ].join(' · ');
   const left = result?.problem === null ? result.action_problems : [];
   const without =
-    input && affected.length > 0
+    input && !chosen && affected.length > 0
       ? placesWithoutResult(
           placesWritten(
             input,
@@ -141,13 +144,41 @@ export const RulePreview = ({
           type="button"
           variant="outline"
           size="sm"
-          disabled={input === null || entityTypeId === '' || preview.isPending}
-          onClick={() => preview.mutate()}
+          disabled={disabled}
+          onClick={() => preview.mutate(null)}
         >
           {preview.isPending ? t('rules.previewRunning') : t('rules.previewRun')}
         </Button>
       </div>
       <p className={styles.muted}>{t('rules.previewHint')}</p>
+      <div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={picking}
+          disabled={disabled}
+          onClick={() => setPicking(!picking)}
+        >
+          {t('rules.recordChoose')}
+        </Button>
+      </div>
+      {picking && !disabled && (
+        <RecordPicker
+          label={t('rules.recordToTry')}
+          offers={record => record.entity_type_id === entityTypeId}
+          onPick={({ id, title }) => {
+            setPicking(false);
+            preview.mutate({ id, title });
+          }}
+        />
+      )}
+      <RuleTotalsSummary
+        status={totals.status}
+        sum={totals.sum}
+        error={totals.error}
+        onCancel={totals.cancel}
+      />
       {preview.error && (
         <p className={styles.error} role="alert">
           {errorMessage(preview.error)}
@@ -165,7 +196,30 @@ export const RulePreview = ({
           })}
         </p>
       )}
-      {result && result.problem === null && affected.length === 0 && (
+      {result?.problem === null && chosen && (
+        <>
+          <h3 className={styles.subheading}>{t('rules.recordTried', { name: chosen.title })}</h3>
+          {result.records.length === 0 && (
+            <p className={styles.muted}>{t('rules.recordNotFound')}</p>
+          )}
+          {input &&
+            result.records.map(record => (
+              <RuleUnmet
+                key={record.entity_id}
+                record={record}
+                filter={input.record_filter}
+                entityTypeId={entityTypeId}
+                locales={locales}
+                channels={channels}
+              />
+            ))}
+          {result.records.some(({ matches }) => matches) && affected.length === 0 && (
+            <p className={styles.muted}>{t('rules.recordNoChanges')}</p>
+          )}
+        </>
+      )}
+      {result?.restricted && <p className={styles.muted}>{t('rules.previewRestricted')}</p>}
+      {result?.problem === null && !chosen && affected.length === 0 && (
         <p className={styles.muted}>
           {result.records.length === 0 ? t('rules.previewNoRecords') : t('rules.previewNoChanges')}
         </p>
@@ -178,57 +232,22 @@ export const RulePreview = ({
       )}
       {result && affected.length > 0 && (
         <>
-          <p className={styles.muted}>
-            {t('rules.previewSummary', {
-              records: result.records.length,
-              changes: total(({ changes }) => changes.length),
-              errors: total(({ errors }) => errors.length)
-            })}
-          </p>
+          {!chosen && (
+            <p className={styles.muted}>
+              {t('rules.previewSummary', {
+                records: result.records.length,
+                changes: total(({ changes }) => changes.length),
+                errors: total(({ errors }) => errors.length),
+                skipped: total(({ skipped }) => skipped.length)
+              })}
+            </p>
+          )}
           {without.length > 0 && (
             <p className={styles.muted}>
               {t('rules.previewNothingFor', { places: without.join(', ') })}
             </p>
           )}
-          <div className={styles.frame}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">{t('common.attribute')}</th>
-                  <th scope="col">{t('rules.previewNow')}</th>
-                  <th scope="col">{t('rules.previewAfter')}</th>
-                </tr>
-              </thead>
-              {affected.map(record => (
-                <tbody key={record.entity_id}>
-                  <tr>
-                    <th scope="rowgroup" colSpan={3} className={styles.record}>
-                      {record.name}
-                    </th>
-                  </tr>
-                  {record.changes.map(change => (
-                    <tr key={`${change.attribute_id}:${change.locale}:${change.channel}`}>
-                      <td>{placeOf(change)}</td>
-                      <td className={styles.before}>
-                        <Shown value={change.before} />
-                      </td>
-                      <td className={styles.after}>
-                        <Shown value={change.after} />
-                      </td>
-                    </tr>
-                  ))}
-                  {record.errors.map(error => (
-                    <tr key={`${error.attribute_id}:${error.locale}:${error.channel}`}>
-                      <td>{placeOf(error)}</td>
-                      <td colSpan={2} className={styles.error}>
-                        {errorLabel(error.code)}: {error.message}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
+          <RulePreviewRecords records={affected} placeOf={placeOf} />
         </>
       )}
     </section>

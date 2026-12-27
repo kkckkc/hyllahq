@@ -186,6 +186,109 @@ test('says where conditions are read when a preview finds no records', async ({ 
   await expect(form.getByText(/Conditions on Name only look at the value in/)).toBeVisible();
 });
 
+// Not saved either
+test('counts what a rule would do and says why a chosen record does not match', async ({
+  page
+}) => {
+  await page.goto('/default/rules/new');
+  const form = page.getByRole('main');
+  await form.getByLabel('Name', { exact: true }).fill('Dry run');
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Brand', exact: true }).click();
+  await form.getByLabel('Default value').fill('Nordkap');
+  await form.getByRole('button', { name: 'Try on records' }).click();
+  const totals = form.getByRole('region', { name: 'All records' });
+  await expect(totals.getByText(/records of the type are counted/)).toBeVisible({
+    timeout: 30_000
+  });
+  await expect(totals.getByText('Records that match')).toBeVisible();
+  await expect(
+    totals
+      .getByRole('list', { name: 'Why values are skipped' })
+      .getByText(/Already has a value/)
+      .first()
+  ).toBeVisible();
+
+  // Changing the rule takes the counts away, as they are of another rule
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  const condition = form.getByRole('group', { name: /^Condition 1/ });
+  await choose(condition, 'Field', 'GTIN');
+  await choose(condition, 'Test', 'Equals');
+  await condition.getByLabel('Value to match').fill('No such code');
+  await expect(totals).toHaveCount(0);
+
+  const entities = (await (await page.request.get(`${base}/entity-types`)).json()) as {
+    id: string;
+    code: string;
+  }[];
+  const product = entities.find(({ code }) => code === 'product')!;
+  const found = (await (
+    await page.request.get(`${base}/entities?entity_type_id=${product.id}`)
+  ).json()) as { id: string }[] | { items: { id: string }[] };
+  const [record] = Array.isArray(found) ? found : found.items;
+  await form.getByRole('button', { name: 'Test on one record' }).click();
+  await form.getByLabel('Record to try').fill(record!.id);
+  await form.getByRole('list', { name: 'Matching records' }).getByRole('button').first().click();
+  await expect(form.getByText(/does not match\. These conditions fail/)).toBeVisible();
+  await expect(
+    form.getByRole('list', { name: 'Conditions that fail' }).getByText(/GTIN.*No such code/)
+  ).toBeVisible();
+});
+
+test('stops counting when asked to, and when the rule is changed', async ({ page }) => {
+  let asked = 0;
+  // Answers that never finish, so that there is time to stop
+  await page.route('**/rules/preview/totals', async route => {
+    asked++;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const json = {
+      problem: null,
+      action_problems: [],
+      restricted: false,
+      total: 1_000_000,
+      done: 25,
+      next: `after-${asked}`,
+      matched: 20,
+      set: 10,
+      removed: 0,
+      errors: 0,
+      skipped: [{ reason: 'has_value', source: 'ui', count: 10 }]
+    };
+    // The page may have given up on it
+    await route.fulfill({ json }).catch(() => undefined);
+  });
+  await page.goto('/default/rules/new');
+  const form = page.getByRole('main');
+  await form.getByLabel('Name', { exact: true }).fill('Stopped');
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Brand', exact: true }).click();
+  await form.getByLabel('Default value').fill('Nordkap');
+  const start = form.getByRole('button', { name: 'Try on records' });
+  const stop = form.getByRole('button', { name: 'Stop counting' });
+  const settled = async () => {
+    const before = asked;
+    await page.waitForTimeout(800);
+    expect(asked).toBe(before);
+  };
+
+  await start.click();
+  await expect.poll(() => asked).toBeGreaterThan(2);
+  await stop.click();
+  await expect(form.getByText(/^Stopped after \d+ of 1,000,000 records/)).toBeVisible();
+  await expect(stop).toHaveCount(0);
+  await settled();
+
+  await start.click();
+  await expect(stop).toBeVisible();
+  await form.getByLabel('Default value').fill('Sydkap');
+  await expect(form.getByRole('region', { name: 'All records' })).toHaveCount(0);
+  await settled();
+});
+
 // Not saved, so that the texts of other tests are left alone
 test('copies each language from itself with one rule', async ({ page }) => {
   await page.goto('/default/rules/new');

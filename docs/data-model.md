@@ -512,6 +512,12 @@ same records, unless their conditions exclude each other, and cycles.
   that ranks above an import hides the import's prices in every currency.
 - **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back
   values at addresses the rule no longer writes.
+- **Dry run.** A preview writes the rule, runs it and rolls back (`ruleTrial.ts`), so it says what a real
+  run would do. Totals (`rules/preview/totals`) are not a job: each request tries records for about two seconds,
+  a few variant trees per transaction, and returns where to go on, so the caller adds up the answers and stops
+  by not asking again. Values that depend on something the user cannot read are left out and reported as
+  `restricted`. Archived records are not counted, though saving updates them, and two records in different
+  transactions that would get the same value of a unique attribute both count as set.
 - **Permissions.** Rules write as the system, whatever the editor who triggered them may see.
 
 ## Variants (#4)

@@ -5,7 +5,7 @@ import { unscoped } from '@hyllahq/api-types/valuesContract';
 /** The languages and channels a rule is for. */
 export type RuleScopes = { locales: string[]; channels: string[] };
 
-type Named = { code: string; label: string };
+export type Named = { code: string; label: string };
 
 /** What a new rule is for: every language in use and every channel there is now. */
 export const startingScopes = (
@@ -71,7 +71,7 @@ export const placesWritten = (
 /** Those of the places in which a preview changed and reported nothing. */
 export const placesWithoutResult = (
   places: readonly Place[],
-  records: RulePreview['records']
+  records: readonly Pick<RulePreview['records'][number], 'changes' | 'errors'>[]
 ): Place[] => {
   const found = new Set(
     records.flatMap(({ changes, errors }) => [...changes, ...errors].map(placeKey))

@@ -1,4 +1,5 @@
 import { sameScope, type ValueScope } from '../values/valueScope';
+import type { SkipReason } from '@hyllahq/api-types/rulesContract';
 import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import type { DatabaseAdapter } from '../../db/database';
@@ -60,6 +61,8 @@ type Evaluation = {
   changed: Set<string> | 'all';
   /** The code of a rule to run whatever changed */
   forced?: string;
+  /** Collects what became of the forced rule. Costs reads, so it is for previews only. */
+  trace?: UnitTrace[] | undefined;
 };
 
 type Policies = Awaited<ReturnType<typeof policiesByAttribute>>;
@@ -89,8 +92,28 @@ export const shownAt = (
     sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
   });
 
+/** The candidate a value that is shown was taken from. */
+export const winnerOf = (resolved: ReturnType<typeof shownAt>) =>
+  resolved?.explanation.find(({ outcome }) => outcome === 'won')?.candidate;
+
 /** Where a rule could not write a value for a record, and why. */
 export type RuleUnitProblem = { rule: string; target: Address; code: string; message: string };
+
+/** Why a rule left a value as it is, with the value that stood in its way. */
+export type RuleUnitSkip = {
+  reason: SkipReason;
+  message: string | null;
+  by: ValueCandidateDb | null;
+};
+
+/** What became of one address of the rule that is tried; see `reconcileRule`. */
+export type UnitTrace = {
+  target: Address;
+  matches: boolean;
+  /** The conditions that keep the rule from the record, by place from 0 */
+  unmet: number[];
+  skip: RuleUnitSkip | null;
+};
 
 /** What evaluating the rules on a record did. */
 export type RuleOutcome = { written: boolean; problems: RuleUnitProblem[] };
@@ -99,7 +122,7 @@ const evaluate = async (
   tx: DatabaseAdapter,
   context: values.WriteContext,
   entityId: string,
-  { units, changed, forced }: Evaluation,
+  { units, changed, forced, trace }: Evaluation,
   { set, remove, chain, familyIds, isRefusal }: ValueFunctions
 ): Promise<RuleOutcome> => {
   const { workspaceId } = context;
@@ -160,6 +183,29 @@ const evaluate = async (
     const read = (input: Address) =>
       allowed.has(input.attributeId) ? shown(all, input)?.value : undefined;
 
+    const traced: UnitTrace | undefined =
+      trace && unit.code === forced
+        ? {
+            target: unit.target,
+            matches: unit.applies(entity) && (unit.matches?.(read, entity) ?? true),
+            unmet: unit.unmet?.(read, entity) ?? [],
+            skip: null
+          }
+        : undefined;
+    const skip = (reason: SkipReason, message: string | null = null, by?: ValueCandidateDb) => {
+      if (traced?.matches) traced.skip ??= { reason, message, by: by ?? null };
+    };
+    if (traced) {
+      trace!.push(traced);
+      const blocking = unit.fillEmpty
+        ? winnerOf(shown(all.filter(isOther), unit.target))
+        : undefined;
+      if (!allowed.has(unit.target.attributeId)) skip('not_in_family');
+      else if (blocking) {
+        skip(blocking.entity_id === entityId ? 'has_value' : 'inherited', null, blocking);
+      } else if (inherits()) skip('inherited');
+    }
+
     let value: unknown;
     if (
       unit.applies(entity) &&
@@ -170,6 +216,7 @@ const evaluate = async (
     ) {
       try {
         value = await unit.compute(read);
+        if (value === undefined) skip('no_result');
       } catch (error) {
         if (error instanceof RuleSkip) {
           // The record keeps what the rule wrote before
@@ -183,6 +230,7 @@ const evaluate = async (
         }
         if (!(error instanceof RuleProblem)) {
           logger.error(`Rule '${unit.code}' failed on entity ${entityId}`, error);
+          skip('no_result');
           continue;
         }
         // No value, as for a missing input of a template, but the reason is told
@@ -219,6 +267,8 @@ const evaluate = async (
           code: 'refused',
           message: error.message
         });
+      } else {
+        skip('not_accepted', error.message);
       }
       logger.debug(`Rule '${unit.code}' left entity ${entityId} alone: ${error.message}`);
     }
@@ -267,14 +317,16 @@ export const runAllRules = async (
  * Brings one record in line with a rule as it is now, also when it was changed, disabled or
  * deleted: values of it at addresses it no longer writes are removed, it is run, and then what
  * reads its target. Variants are not included, so call it for parents before their variants.
- * Returns whether anything was written, and where the rule could not write a value.
+ * Returns whether anything was written, and where the rule could not write a value. With `trace`,
+ * what became of each address of the rule is added to it.
  */
 export const reconcileRule = async (
   tx: DatabaseAdapter,
   context: values.WriteContext,
   entityId: string,
   code: string,
-  functions: ValueFunctions
+  functions: ValueFunctions,
+  trace?: UnitTrace[]
 ): Promise<RuleOutcome> => {
   const units = await loadUnits(tx, context.workspaceId);
   const targets = new Set(
@@ -298,7 +350,7 @@ export const reconcileRule = async (
     tx,
     context,
     entityId,
-    { units, changed, forced: code },
+    { units, changed, forced: code, trace },
     functions
   );
   return {

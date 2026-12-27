@@ -6,6 +6,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { ruleTotals } from '@hyllahq/server/domain/rules/ruleTotals';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -886,6 +887,328 @@ describe('previewing a rule', () => {
     expect((await shown(four, half))?.value).toBe(2);
 
     expect((await preview(calculation('{nope}'))).problem).toContain("'nope' not found");
+  });
+});
+
+describe('dry run', () => {
+  type RuleTotals = Awaited<ReturnType<typeof ruleTotals>>;
+  type Skip = {
+    attribute_id: string;
+    reason: string;
+    message: string | null;
+    provenance: { source: string; actor: { name: string } | null } | null;
+  };
+  type Tried = {
+    entity_id: string;
+    name: string;
+    matches: boolean | null;
+    unmet: { condition: number; places: { locale: string; channel: string }[] }[];
+    changes: { attribute_id: string; before: unknown; after: unknown }[];
+    errors: { code: string }[];
+    skipped: Skip[];
+  };
+  type Preview = { restricted: boolean; records: Tried[] };
+  const several = (actions: Body[], extra: Body = {}) => ({
+    name: 'Rule',
+    enabled: true,
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    mode: 'fill_empty',
+    actions,
+    ...extra
+  });
+  const fill = (attribute_id: string, value: unknown = 'x') => ({
+    kind: 'default',
+    attribute_id,
+    value
+  });
+  const on = (attribute_id: string, op: string, rest: Body = {}) => ({
+    field: 'attribute',
+    attribute_id,
+    op,
+    ...rest
+  });
+  const preview = (definition: Body, extra: Body = {}) =>
+    json<Preview>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      rule: definition,
+      ...extra
+    });
+  const tryOne = async (id: string, definition: Body, extra: Body = {}) => {
+    const { records } = await preview(definition, { entity_ids: [id], ...extra });
+    expect(records.map(record => record.entity_id)).toEqual([id]);
+    return records[0]!;
+  };
+  const totals = (definition: Body, extra: Body = {}) =>
+    json<RuleTotals>('POST', '/rules/preview/totals', {
+      entity_type_id: typeId,
+      rule: definition,
+      ...extra
+    });
+
+  it('says that another source has the value, and who set it', async () => {
+    const id = await product({ [note]: 'mine' });
+    const { skipped, changes, matches } = await tryOne(id, several([fill(note)]));
+    expect({ changes, matches }).toEqual({ changes: [], matches: true });
+    expect(skipped).toMatchObject([
+      {
+        attribute_id: note,
+        reason: 'has_value',
+        provenance: { source: 'ui', actor: { name: 'admin' } }
+      }
+    ]);
+  });
+
+  it('says when a value would be written but not shown', async () => {
+    const id = await product({ [brand]: 'Acme', [title]: 'By hand' });
+    const derive = { kind: 'derive', attribute_id: title, template: '{brand}' };
+    const definition = several([derive], { mode: 'keep_in_sync' });
+    const { skipped, changes } = await tryOne(id, definition);
+    expect(changes).toEqual([]);
+    expect(skipped).toMatchObject([{ reason: 'outranked', provenance: { source: 'ui' } }]);
+    expect(await sources(id, title)).toEqual(['ui@/']);
+  });
+
+  it('says when there is nothing to write or the value is not accepted', async () => {
+    const code = (
+      await json('POST', '/attributes', {
+        code: 'unique_code',
+        label: 'code',
+        type: 'text',
+        config: { unique: true },
+        group_ids: [group]
+      })
+    ).id;
+    await product({ [code]: 'x' });
+    const id = await product();
+    const result = await tryOne(
+      id,
+      several([fill(code), { kind: 'derive', attribute_id: title, template: '{brand}' }])
+    );
+    expect(result.skipped).toMatchObject([
+      { attribute_id: code, reason: 'not_accepted', message: expect.stringContaining('already') },
+      { attribute_id: title, reason: 'no_result', provenance: null }
+    ]);
+  });
+
+  it('says when the family has no such attribute', async () => {
+    const other = (await json('POST', '/attribute-groups', { code: 'other', label: 'Other' })).id;
+    const extra = (
+      await json('POST', '/attributes', {
+        code: 'extra',
+        label: 'extra',
+        type: 'text',
+        config: {},
+        group_ids: [other]
+      })
+    ).id;
+    const { skipped } = await tryOne(await product(), several([fill(extra)]));
+    expect(skipped).toMatchObject([{ attribute_id: extra, reason: 'not_in_family' }]);
+  });
+
+  it('tries a variant after its parent', async () => {
+    const definition = await json('POST', `/families/${familyId}/variant-definitions`, {
+      code: 'sizes',
+      label: 'Sizes',
+      levels: [{ axes: [size], attributes: [] }]
+    });
+    const parent = await product({}, { variant_definition_id: definition.id });
+    const variant = await product({}, { parent_id: parent, axis_values: { [size]: 'S' } });
+    const rule = several([fill(note)]);
+    const tried = await tryOne(variant, rule);
+    // The parent gets the value, which the variant shows
+    expect(tried.changes).toMatchObject([{ before: null, after: 'x' }]);
+    expect(tried.skipped).toMatchObject([{ reason: 'inherited' }]);
+    expect(await totals(rule)).toMatchObject({
+      total: 2,
+      done: 2,
+      matched: 2,
+      set: 2,
+      skipped: [{ reason: 'inherited', source: null, count: 1 }]
+    });
+  });
+
+  it('says which condition fails, and where', async () => {
+    const id = await product({ [brand]: 'Acme' });
+    await set(id, name, 'Chair', 'en');
+    const conditions = [on(brand, 'equals', { value: 'Zed' }), on(model, 'is_empty')];
+    const where = (match: string, list: Body[]) =>
+      several([fill(note)], { record_filter: { match, conditions: list } });
+    const nowhere = [{ locale: '*', channel: '*' }];
+    expect(await tryOne(id, where('all', conditions))).toMatchObject({
+      matches: false,
+      unmet: [{ condition: 0, places: nowhere }],
+      changes: [],
+      skipped: []
+    });
+    expect(await tryOne(id, where('any', conditions))).toMatchObject({ matches: true, unmet: [] });
+    const neither = [conditions[0]!, on(model, 'is_not_empty')];
+    expect((await tryOne(id, where('any', neither))).unmet.map(one => one.condition)).toEqual([
+      0, 1
+    ]);
+
+    const blurb = (
+      await json('POST', '/attributes', {
+        code: 'blurb',
+        label: 'blurb',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group]
+      })
+    ).id;
+    const perLocale = several([fill(blurb)], {
+      locales: ['en', 'sv'],
+      record_filter: { match: 'all', conditions: [on(name, 'is_not_empty')] }
+    });
+    expect(await tryOne(id, perLocale)).toMatchObject({
+      matches: true,
+      unmet: [{ condition: 0, places: [{ locale: 'sv', channel: '*' }] }],
+      changes: [{ locale: 'en', after: 'x' }]
+    });
+  });
+
+  it('counts what saving the rule then does, in several answers', async () => {
+    for (let n = 0; n < 60; n++) {
+      await product({
+        ...(n % 3 === 0 ? { [brand]: 'Acme' } : {}),
+        ...(n % 6 === 0 ? { [note]: 'mine' } : {})
+      });
+    }
+    const definition = several([fill(note), fill(season)], {
+      record_filter: { match: 'all', conditions: [on(brand, 'equals', { value: 'Acme' })] }
+    });
+    const whole = await totals(definition);
+    expect(whole).toMatchObject({
+      total: 60,
+      done: 60,
+      next: null,
+      matched: 20,
+      set: 30,
+      removed: 0,
+      errors: 0,
+      skipped: [{ reason: 'has_value', source: 'ui', count: 10 }]
+    });
+    expect((await db.jobs.listRuns({ limit: 10, offset: 0 })).total).toBe(0);
+    expect(await json<unknown[]>('GET', '/rules')).toEqual([]);
+
+    const saved = await createRule('fill', definition);
+    await runJobs();
+    const written = async (attribute: string) =>
+      (await db.values.listEntityIdsBySource('default', 'rule:fill')).length > 0
+        ? (await db.values.listAttributeEntityIds('default', attribute)).length
+        : 0;
+    // Those by hand are among the notes
+    expect([await written(note), await written(season)]).toEqual([20, 20]);
+
+    // Without time for more, an answer is about one batch
+    const existing = (await db.rules.getRule('default', saved.id))!;
+    const fewer = {
+      ...existing,
+      definition: {
+        ...existing.definition,
+        actions: existing.definition.actions.slice(0, 1)
+      }
+    };
+    const pages: RuleTotals[] = [];
+    let after: string | undefined;
+    do {
+      const page = await ruleTotals(db, { isAdmin: true, grants: [] }, fewer, existing, after, 0);
+      pages.push(page);
+      after = page.next ?? undefined;
+    } while (after !== undefined);
+    expect(pages.length).toBeGreaterThan(1);
+    const sum = (of: 'done' | 'matched' | 'set' | 'removed') =>
+      pages.reduce((all, page) => all + page[of], 0);
+    // The action taken away takes back its values
+    expect([sum('done'), sum('matched'), sum('set'), sum('removed')]).toEqual([60, 20, 0, 20]);
+  });
+
+  it('keeps to what the user can read', async () => {
+    const secret = (await json('POST', '/attribute-groups', { code: 'secret', label: 'Secret' }))
+      .id;
+    const cost = (
+      await json('POST', '/attributes', {
+        code: 'secret_cost',
+        label: 'cost',
+        type: 'text',
+        config: {},
+        group_ids: [secret]
+      })
+    ).id;
+    typeId = (
+      await json('POST', '/entity-types', {
+        code: 'other',
+        label: 'Other',
+        base_group_ids: [group, secret],
+        identifier_types: []
+      })
+    ).id;
+    const id = await product({ [cost]: '10', [note]: 'mine' });
+    const role = (
+      await json('POST', '/roles', {
+        label: 'Modeller',
+        description: '',
+        capabilities: ['workspace.view', 'schema.edit']
+      })
+    ).id;
+    const user = await db.auth.createUser({
+      id: 'limited',
+      username: 'limited',
+      email: null,
+      display_name: 'Limited',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    const grant = (role_id: string, attribute_groups: string[] = []) => ({
+      role_id,
+      catalogs: [],
+      locales: [],
+      attribute_groups
+    });
+    const as = async (grants: ReturnType<typeof grant>[]) => {
+      await db.workspaces.setMemberGrants('default', user.id, grants, now);
+      const response = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'limited', password })
+      });
+      cookie = response.headers
+        .getSetCookie()
+        .map(c => c.split(';')[0])
+        .join('; ');
+    };
+    const onSecret = several([fill(season)], {
+      record_filter: { match: 'all', conditions: [on(cost, 'equals', { value: '10' })] }
+    });
+
+    await as([grant(role), grant('viewer', [group])]);
+    // Not even that it matches, which would tell the value
+    expect(await preview(onSecret)).toMatchObject({ restricted: true, records: [] });
+    expect(await tryOne(id, onSecret)).toMatchObject({
+      matches: null,
+      unmet: [],
+      changes: [],
+      skipped: []
+    });
+    expect(await totals(onSecret)).toMatchObject({
+      restricted: true,
+      total: 1,
+      matched: 0,
+      set: 0
+    });
+    // The other action is still shown
+    const both = await tryOne(id, several([fill(note), fill(cost)]));
+    expect(both.skipped.map(skip => skip.attribute_id)).toEqual([note]);
+
+    await as([grant(role)]);
+    expect((await preview(several([fill(note)]), { entity_ids: [id] })).records).toEqual([]);
+    expect(await totals(several([fill(note)]))).toMatchObject({ total: 0, done: 0, matched: 0 });
   });
 });
 

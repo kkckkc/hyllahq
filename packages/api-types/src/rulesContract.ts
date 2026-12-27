@@ -15,7 +15,7 @@ import {
 } from './ruleFilterConversion';
 import { hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
 import { templateLimitSchema } from './templateLimit';
-import { scopeSchema } from './valuesContract';
+import { provenanceSchema, scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
 
@@ -287,6 +287,44 @@ const rulePreviewChangeSchema = z.object({
   after: z.unknown().describe('The value shown after, or null')
 });
 
+/** Why a rule that is for a record leaves a value of it as it is. */
+export const skipReasons = [
+  'has_value',
+  'outranked',
+  'inherited',
+  'not_in_family',
+  'no_result',
+  'not_accepted'
+] as const;
+export type SkipReason = (typeof skipReasons)[number];
+
+const skipReasonSchema = z
+  .enum(skipReasons)
+  .describe(
+    'has_value: the rule fills only what is empty, and another source has a value; outranked: the ' +
+      'value of another source takes precedence; inherited: the variant shows the value of its ' +
+      'parent; not_in_family: the record has no such attribute; no_result: there was nothing to ' +
+      'write, as for a missing input of a template; not_accepted: the value may not be written ' +
+      'there, such as one that has to be unique'
+  );
+
+const placeSchema = z.object({ locale: scopeSchema, channel: scopeSchema });
+
+const restrictedSchema = z
+  .boolean()
+  .describe('Whether something was left out because it depends on values the user cannot read');
+
+const rulePreviewSkipSchema = z.object({
+  attribute_id: z.string(),
+  locale: scopeSchema,
+  channel: scopeSchema,
+  reason: skipReasonSchema,
+  message: z.string().nullable().describe('More about the reason, if there is more to say'),
+  provenance: provenanceSchema
+    .nullable()
+    .describe('Where the value that stood in the way came from, if one did')
+});
+
 export const rulePreviewSchema = z.object({
   problem: z
     .string()
@@ -303,6 +341,7 @@ export const rulePreviewSchema = z.object({
   truncated: z
     .boolean()
     .describe('Whether the search for records that match the conditions stopped before the last'),
+  restricted: restrictedSchema,
   records: z.array(
     z.object({
       entity_id: z.string(),
@@ -318,10 +357,56 @@ export const rulePreviewSchema = z.object({
             message: z.string()
           })
         )
-        .describe('Where the rule could not write a value')
+        .describe('Where the rule could not write a value'),
+      matches: z
+        .boolean()
+        .nullable()
+        .describe(
+          'Whether the record meets the conditions in at least one of the locales and channels; ' +
+            'null when that depends on values the user cannot read'
+        ),
+      unmet: z
+        .array(
+          z.object({
+            condition: z.number().int().describe('Its place among the conditions, from 0'),
+            places: z.array(placeSchema).describe('Where it does not hold')
+          })
+        )
+        .describe('The conditions that keep the rule from the record, where they do'),
+      skipped: z
+        .array(rulePreviewSkipSchema)
+        .describe('The values the rule leaves as they are although the conditions are met')
     })
   )
 });
+
+export const ruleTotalsSchema = z.object({
+  problem: rulePreviewSchema.shape.problem,
+  action_problems: rulePreviewSchema.shape.action_problems,
+  restricted: restrictedSchema,
+  total: z
+    .number()
+    .int()
+    .describe('The records of the type the user can see, without archived ones'),
+  done: z.number().int().describe('How many of them this answer is about'),
+  next: z.string().nullable().describe('Give it as `after` to go on; null when all are done'),
+  matched: z.number().int().describe('Records that meet the conditions'),
+  set: z.number().int().describe('Values that would be set or changed'),
+  removed: z.number().int().describe('Values that would be gone'),
+  errors: z.number().int().describe('Values the rule could not work out'),
+  skipped: z.array(
+    z.object({
+      reason: skipReasonSchema,
+      source: z
+        .string()
+        .nullable()
+        .describe('The source of the value in the way, for has_value and outranked'),
+      count: z.number().int()
+    })
+  )
+});
+
+export type RuleTotals = z.infer<typeof ruleTotalsSchema>;
 
 export type RulePreview = z.infer<typeof rulePreviewSchema>;
 
@@ -332,6 +417,13 @@ export const RULE_PREVIEW_SCAN = 2000;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const ruleParam = workspaceParam.extend({ id: z.string() });
+
+const previewInput = workspaceParam.extend({
+  entity_type_id: z.string(),
+  rule: ruleInputSchema,
+  id: z.string().optional().describe('The rule being edited, if any'),
+  code: ruleCodeSchema.optional().describe('The code of a new rule, if it has one yet')
+});
 
 /** Anyone signed in can read; changes require schema.edit. */
 export const rulesContract = {
@@ -365,11 +457,7 @@ export const rulesContract = {
           'Runs a rule that is not saved, or the changes to one, on some records and saves nothing'
       })
       .input(
-        workspaceParam.extend({
-          entity_type_id: z.string(),
-          rule: ruleInputSchema,
-          id: z.string().optional().describe('The rule being edited, if any'),
-          code: ruleCodeSchema.optional().describe('The code of a new rule, if it has one yet'),
+        previewInput.extend({
           entity_ids: z
             .array(z.string())
             .max(20)
@@ -380,6 +468,21 @@ export const rulesContract = {
         })
       )
       .output(rulePreviewSchema),
+    previewTotals: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/preview/totals',
+        description:
+          'Counts what a rule that is not saved would do to all records, and saves nothing. Each ' +
+          'answer is about some of the records: add them up, and ask again with `next` until it is null'
+      })
+      .input(
+        previewInput.extend({
+          after: z.string().optional().describe('The `next` of the answer before')
+        })
+      )
+      .output(ruleTotalsSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

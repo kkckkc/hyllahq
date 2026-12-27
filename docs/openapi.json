@@ -100868,6 +100868,10 @@
                       "type": "boolean",
                       "description": "Whether the search for records that match the conditions stopped before the last"
                     },
+                    "restricted": {
+                      "type": "boolean",
+                      "description": "Whether something was left out because it depends on values the user cannot read"
+                    },
                     "records": {
                       "type": "array",
                       "items": {
@@ -100951,13 +100955,224 @@
                               ]
                             },
                             "description": "Where the rule could not write a value"
+                          },
+                          "matches": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Whether the record meets the conditions in at least one of the locales and channels; null when that depends on values the user cannot read"
+                          },
+                          "unmet": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "condition": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Its place among the conditions, from 0"
+                                },
+                                "places": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "locale": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                      },
+                                      "channel": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                      }
+                                    },
+                                    "required": [
+                                      "locale",
+                                      "channel"
+                                    ]
+                                  },
+                                  "description": "Where it does not hold"
+                                }
+                              },
+                              "required": [
+                                "condition",
+                                "places"
+                              ]
+                            },
+                            "description": "The conditions that keep the rule from the record, where they do"
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "reason": {
+                                  "enum": [
+                                    "has_value",
+                                    "outranked",
+                                    "inherited",
+                                    "not_in_family",
+                                    "no_result",
+                                    "not_accepted"
+                                  ],
+                                  "type": "string",
+                                  "description": "has_value: the rule fills only what is empty, and another source has a value; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
+                                },
+                                "message": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "More about the reason, if there is more to say"
+                                },
+                                "provenance": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "source": {
+                                          "type": "string",
+                                          "description": "The source that wrote the value, such as `ui` or `import:erp`"
+                                        },
+                                        "actor": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The user who wrote the value; null for system writes"
+                                        },
+                                        "token": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The API token the value was written through; null for sessions and jobs"
+                                        },
+                                        "job": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The job run that wrote the value, such as an import"
+                                        },
+                                        "raw_ref": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "Where in the upstream input the value was read, such as a file row and column"
+                                        },
+                                        "updated_at": {
+                                          "type": "string",
+                                          "description": "When the value was written, ISO 8601"
+                                        }
+                                      },
+                                      "required": [
+                                        "source",
+                                        "actor",
+                                        "token",
+                                        "job",
+                                        "raw_ref",
+                                        "updated_at"
+                                      ],
+                                      "description": "Where a stored value came from"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Where the value that stood in the way came from, if one did"
+                                }
+                              },
+                              "required": [
+                                "attribute_id",
+                                "locale",
+                                "channel",
+                                "reason",
+                                "message",
+                                "provenance"
+                              ]
+                            },
+                            "description": "The values the rule leaves as they are although the conditions are met"
                           }
                         },
                         "required": [
                           "entity_id",
                           "name",
                           "changes",
-                          "errors"
+                          "errors",
+                          "matches",
+                          "unmet",
+                          "skipped"
                         ]
                       }
                     }
@@ -100966,7 +101181,1170 @@
                     "problem",
                     "action_problems",
                     "truncated",
+                    "restricted",
                     "records"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/rules/preview/totals": {
+      "post": {
+        "operationId": "rules.previewTotals",
+        "description": "Counts what a rule that is not saved would do to all records, and saves nothing. Each answer is about some of the records: add them up, and ask again with `next` until it is null\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_type_id": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "record_filter": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "enum": [
+                              "all",
+                              "any"
+                            ],
+                            "type": "string",
+                            "description": "Whether every condition must hold, or at least one"
+                          },
+                          "conditions": {
+                            "type": "array",
+                            "maxItems": 40,
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale localised values are read in; any when left out"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                        },
+                                        "op": {
+                                          "const": "any_of"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries. Without values it matches nothing"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "attribute_id",
+                                        "op",
+                                        "values"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale localised values are read in; any when left out"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                        },
+                                        "op": {
+                                          "const": "none_of"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "attribute_id",
+                                        "op",
+                                        "values"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale localised values are read in; any when left out"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "equals",
+                                            "not_equals"
+                                          ]
+                                        },
+                                        "value": {
+                                          "description": "A whole value, as the value API has it; a list has no order"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "attribute_id",
+                                        "op"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale localised values are read in; any when left out"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                        },
+                                        "op": {
+                                          "const": "range"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "attribute_id",
+                                        "op"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale localised values are read in; any when left out"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "is_empty",
+                                            "is_not_empty"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "attribute_id",
+                                        "op"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "family"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "any_of",
+                                            "none_of"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "op",
+                                        "values"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "status"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "any_of",
+                                            "none_of"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "draft",
+                                              "active",
+                                              "archived"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "op",
+                                        "values"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "category"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "any_of",
+                                            "none_of"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "op",
+                                        "values"
+                                      ],
+                                      "description": "Placed in one of the categories or one below them"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "uncategorized"
+                                        },
+                                        "tree": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "tree"
+                                      ],
+                                      "description": "In no category of the tree"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "catalog"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "any_of",
+                                            "none_of"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "op",
+                                        "values"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "channel"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "channel"
+                                      ],
+                                      "description": "In the channel's catalog, which is every record when it has none"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "identifier"
+                                        },
+                                        "op": {
+                                          "enum": [
+                                            "is_empty",
+                                            "is_not_empty"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "system": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "op",
+                                        "system"
+                                      ],
+                                      "description": "Has an external identifier in the system, or none"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "text"
+                                        },
+                                        "text": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "text"
+                                      ],
+                                      "description": "In the id, external identifiers or text values; at least 3 characters"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "outdated"
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "locale"
+                                      ],
+                                      "description": "Has an outdated translation into the locale"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "completeness"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "'' for a channel without an enabled locale"
+                                        },
+                                        "min": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 100
+                                        },
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 100
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "channel",
+                                        "locale"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "readiness"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "'' for a channel without an enabled locale"
+                                        },
+                                        "value": {
+                                          "enum": [
+                                            "ready",
+                                            "not_ready"
+                                          ],
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "channel",
+                                        "locale",
+                                        "value"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "const": "signal"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        },
+                                        "kind": {
+                                          "enum": [
+                                            "listing_status",
+                                            "rating",
+                                            "review_count",
+                                            "search_rank",
+                                            "return_rate",
+                                            "content_score"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "'' for one about the whole channel; any when left out"
+                                        },
+                                        "statuses": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "live",
+                                              "inactive",
+                                              "suppressed",
+                                              "missing"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "description": "For `listing_status`"
+                                        },
+                                        "min": {
+                                          "type": "number"
+                                        },
+                                        "max": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "channel",
+                                        "kind"
+                                      ],
+                                      "description": "By the latest value, of the record or a variant below it"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "match",
+                          "conditions"
+                        ],
+                        "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
+                      },
+                      "locales": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "mode": {
+                        "enum": [
+                          "fill_empty",
+                          "keep_in_sync"
+                        ],
+                        "type": "string",
+                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "default"
+                                },
+                                "value": {
+                                  "description": "The value set where there is none"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "copy"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "derive"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "template",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "calculate"
+                                },
+                                "formula": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "formula",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "What the rule writes, one attribute each. An action can read what those before it write, and not what those after it do"
+                      },
+                      "family_ids": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "deprecated": true,
+                        "description": "In the old form; empty for every family of the entity type"
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "equals"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "The value the record must have"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_not_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "deprecated": true,
+                        "description": "In the old form, beside `family_ids`; all must hold"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is where the conditions and inputs are read and the values are written; an attribute without locales is written once"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, for a rule with one action"
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "calculate"
+                              },
+                              "formula": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "formula",
+                              "mode"
+                            ]
+                          }
+                        ],
+                        "deprecated": true,
+                        "description": "In the old form, beside `target`"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "enabled"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "The rule being edited, if any"
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "description": "The code of a new rule, if it has one yet"
+                  },
+                  "after": {
+                    "type": "string",
+                    "description": "The `next` of the answer before"
+                  }
+                },
+                "required": [
+                  "entity_type_id",
+                  "rule"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "problem": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the rule cannot be applied as it is; then no records are tried"
+                    },
+                    "action_problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Its place among the actions, from 0"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "message"
+                        ]
+                      },
+                      "description": "The actions that cannot be applied as they are; the others are tried without them"
+                    },
+                    "restricted": {
+                      "type": "boolean",
+                      "description": "Whether something was left out because it depends on values the user cannot read"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The records of the type the user can see, without archived ones"
+                    },
+                    "done": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many of them this answer is about"
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Give it as `after` to go on; null when all are done"
+                    },
+                    "matched": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records that meet the conditions"
+                    },
+                    "set": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values that would be set or changed"
+                    },
+                    "removed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values that would be gone"
+                    },
+                    "errors": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values the rule could not work out"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "enum": [
+                              "has_value",
+                              "outranked",
+                              "inherited",
+                              "not_in_family",
+                              "no_result",
+                              "not_accepted"
+                            ],
+                            "type": "string",
+                            "description": "has_value: the rule fills only what is empty, and another source has a value; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The source of the value in the way, for has_value and outranked"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "source",
+                          "count"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "problem",
+                    "action_problems",
+                    "restricted",
+                    "total",
+                    "done",
+                    "next",
+                    "matched",
+                    "set",
+                    "removed",
+                    "errors",
+                    "skipped"
                   ]
                 }
               }
