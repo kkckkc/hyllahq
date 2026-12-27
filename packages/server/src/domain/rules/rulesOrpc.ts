@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { authorize } from '@hyllahq/api-types/permissions';
 import { ruleActionsOf, toOldRuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
@@ -53,6 +54,22 @@ const definitionOf = ({
   record_filter: record_filter ?? fromOldRule({ family_ids, conditions }),
   ...ruleActionsOf(rule)
 });
+
+/**
+ * Refuses anyone who does not manage the workspace when one of the rules, as it is saved or as it
+ * is sent, overwrites what others wrote.
+ */
+const requireOverwrite = ({ event }: Context, ...definitions: (RuleDefinition | undefined)[]) => {
+  const { access } = event.context;
+  if (
+    definitions.some(definition => definition?.mode === 'overwrite') &&
+    !(access && authorize(access, 'members.manage'))
+  ) {
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Only administrators can change a rule that overwrites everything'
+    });
+  }
+};
 
 const refusal = (rule: RuleDb, problems: RuleProblems) => {
   const [first] = actionProblems(problems);
@@ -151,7 +168,7 @@ const save = (
  * and the saved one when that is being edited.
  */
 const ruleToTry = async (
-  db: DatabaseAdapter,
+  context: Context,
   input: {
     workspace: string;
     entity_type_id: string;
@@ -160,6 +177,7 @@ const ruleToTry = async (
     code?: string | undefined;
   }
 ) => {
+  const { db } = context;
   await requireWorkspace(db, input.workspace);
   found(
     await db.entities.getEntityType(input.workspace, input.entity_type_id),
@@ -172,6 +190,8 @@ const ruleToTry = async (
   if (existing && existing.entity_type_id !== input.entity_type_id) {
     throw new ORPCError('BAD_REQUEST', { message: 'The rule is for another entity type' });
   }
+  const definition = definitionOf(input.rule);
+  requireOverwrite(context, existing?.definition, definition);
   const now = new Date();
   // A code that is taken is refused when the rule is saved; the preview tries it under another
   const taken = (await db.rules.listRules(input.workspace)).some(
@@ -188,7 +208,7 @@ const ruleToTry = async (
     code,
     name: input.rule.name,
     enabled: true,
-    definition: definitionOf(input.rule),
+    definition,
     created_at: existing?.created_at ?? now,
     updated_at: now
   };
@@ -223,6 +243,8 @@ export const rulesRouter = base.router({
         await db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
       );
+      const definition = definitionOf(input.rule);
+      requireOverwrite(context, definition);
       const now = new Date();
       const rule = await checked(db, {
         id: randomUUID(),
@@ -231,7 +253,7 @@ export const rulesRouter = base.router({
         code: input.code,
         name: input.rule.name,
         enabled: input.rule.enabled,
-        definition: definitionOf(input.rule),
+        definition,
         created_at: now,
         updated_at: now
       });
@@ -240,7 +262,7 @@ export const rulesRouter = base.router({
     }),
 
     preview: base.rules.preview.handler(async ({ input, context }) => {
-      const { problem, action_problems, rule, existing } = await ruleToTry(context.db, input);
+      const { problem, action_problems, rule, existing } = await ruleToTry(context, input);
       if (rule === null) {
         return { problem, action_problems, truncated: false, restricted: false, records: [] };
       }
@@ -250,7 +272,7 @@ export const rulesRouter = base.router({
     }),
 
     previewTotals: base.rules.previewTotals.handler(async ({ input, context }) => {
-      const { problem, action_problems, rule, existing } = await ruleToTry(context.db, input);
+      const { problem, action_problems, rule, existing } = await ruleToTry(context, input);
       if (rule === null) {
         return {
           problem,
@@ -275,13 +297,15 @@ export const rulesRouter = base.router({
       const { db } = context;
       await requireWorkspace(db, input.workspace);
       const current = found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
+      const definition = definitionOf(input.rule);
+      requireOverwrite(context, current.definition, definition);
       const rule = await checked(
         db,
         {
           ...current,
           name: input.rule.name,
           enabled: input.rule.enabled,
-          definition: definitionOf(input.rule),
+          definition,
           updated_at: new Date()
         },
         current
@@ -296,6 +320,7 @@ export const rulesRouter = base.router({
         await context.db.rules.getRule(input.workspace, input.id),
         'Rule not found'
       );
+      requireOverwrite(context, current.definition);
       await save(context, input.workspace, current, undefined);
       return { success: true as const };
     })

@@ -125,6 +125,8 @@ export type WriteContext = {
    * values: it rebuilds each of them once, in the same transaction, instead of after every value
    */
   staleRecords?: Set<string>;
+  /** Set while rules write: their run goes on with the rules that read what changed */
+  byRules?: true;
 };
 
 export type ValueAddress = {
@@ -494,6 +496,7 @@ export const recordValueChange = async (
 /** How the rules write: as the system, within the version of what made them run. */
 const ruleContext = (context: WriteContext, changeSet = context.changeSet): WriteContext => ({
   workspaceId: context.workspaceId,
+  byRules: true,
   job: context.job ?? null,
   ...(changeSet ? { changeSet } : {}),
   ...(context.lazyChangeSet ? { lazyChangeSet: context.lazyChangeSet } : {}),
@@ -602,9 +605,9 @@ const applyChange = async (
       if (context.staleRecords) context.staleRecords.add(id);
       else await rebuildProjection(tx, context.workspaceId, id, options);
     }
-    // What a rule writes does not run rules from here: the run that wrote it goes on with those
-    // that read it, in order, so they cannot loop
-    if (!isRuleSource(key.source)) {
+    // What a rule writes or sets aside does not run rules from here: the run that did it goes on
+    // with those that read it, in order, so they cannot loop
+    if (!context.byRules && !isRuleSource(key.source)) {
       await runRules(tx, ruleContext(context, changeSet), key, ruleFunctions);
     }
     return true;
@@ -1021,6 +1024,8 @@ export const removeValue = async (
 const ruleFunctions: ValueFunctions = {
   set: setValue,
   remove: removeValue,
+  // Read when called, as it is defined further down
+  setState: (...args) => setValueState(...args),
   subtree,
   chain: entityChain,
   familyIds: familyAttributeIds,

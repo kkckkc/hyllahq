@@ -8,6 +8,7 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { ruleTotals } from '@hyllahq/server/domain/rules/ruleTotals';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
+import { setValue } from '@hyllahq/server/domain/values/valueService';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
@@ -465,6 +466,166 @@ describe('copy and derive rules', () => {
     expect((await shown(id, title))?.value).toBe('Acme One');
     await unset(id, model);
     expect(await shown(id, title)).toBeNull();
+  });
+});
+
+describe('what a rule may overwrite', () => {
+  const derived = (mode: string, extra: Body = {}, template = '{brand} {model}') =>
+    rule(title, { kind: 'derive', template, mode }, extra);
+  const importSource = 'import:erp';
+  const history = async (id: string) =>
+    (await json<{ items: { sequence: number }[] }>('GET', `/entities/${id}/history`)).items;
+
+  it('fills once, and then leaves the value', async () => {
+    const conditions = [{ operator: 'is_not_empty', attribute_id: season }];
+    const created = await createRule('title', derived('fill_once', { conditions }));
+    const id = await product({ [brand]: 'Acme', [model]: 'One', [season]: 'all' });
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+    await set(id, brand, 'Zed');
+    await unset(id, season);
+    await runJobs();
+    expect((await shown(id, title))?.value).toBe('Acme One');
+
+    await set(id, title, 'By hand');
+    expect(await sources(id, title)).toEqual(['ui@/']);
+    await set(id, season, 'all');
+    await unset(id, title);
+    expect((await shown(id, title))?.value).toBe('Zed One');
+
+    await json('DELETE', `/rules/${created.id}`);
+    await runJobs();
+    expect(await shown(id, title)).toBeNull();
+  });
+
+  it('says in a dry run that it filled the value before', async () => {
+    const created = await createRule('title', derived('fill_once'));
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    const { records } = await json<{ records: Body[] }>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      id: created.id,
+      rule: derived('fill_once', {}, '{model}')
+    });
+    expect(records).toMatchObject([
+      { entity_id: id, changes: [], skipped: [{ reason: 'already_filled' }] }
+    ]);
+  });
+
+  it('replaces a hand edit when it is saved and when what it reads changes', async () => {
+    await createRule(
+      'note',
+      rule(note, { kind: 'copy', from: { attribute_id: title }, mode: 'keep_in_sync' })
+    );
+    // One run at a time
+    await runJobs();
+    const id = await product({ [brand]: 'Acme', [model]: 'One', [title]: 'By hand' });
+    const tried = await json<{ records: Body[] }>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      rule: derived('overwrite')
+    });
+    expect(tried.records).toMatchObject([
+      { entity_id: id, changes: [{ before: 'By hand', after: 'Acme One' }], skipped: [] }
+    ]);
+    expect((await shown(id, title))?.value).toBe('By hand');
+
+    await createRule('title', derived('overwrite'));
+    await runJobs();
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+    // As does what reads it
+    expect((await shown(id, note))?.value).toBe('Acme One');
+
+    await set(id, title, 'Again');
+    expect((await shown(id, title))?.value).toBe('Again');
+    await set(id, brand, 'Zed');
+    expect((await shown(id, title))?.value).toBe('Zed One');
+    expect((await shown(id, note))?.value).toBe('Zed One');
+  });
+
+  it('replaces what it already agrees with its own value about', async () => {
+    await createRule('title', derived('overwrite', {}, '{brand}'));
+    const id = await product({ [brand]: 'Acme' });
+    await set(id, title, 'By hand');
+    // The value of the rule stays the same, but the hand edit is in its way
+    await set(id, brand, 'Acme');
+    expect(await shown(id, title)).toEqual({ value: 'Acme', source: 'rule:title' });
+  });
+
+  it('replaces an import that ranks above rules', async () => {
+    await json('PATCH', `/attributes/${title}`, { sources: [importSource, 'ui', 'rule:*'] });
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    const address = { entityId: id, attributeId: title, source: importSource };
+    await setValue(db, { workspaceId: 'default' }, address, 'Imported');
+    await createRule('title', derived('overwrite'));
+    await runJobs();
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+  });
+
+  it('leaves the others when its own value is refused', async () => {
+    await json('PATCH', `/attributes/${title}`, { config: { unique: true } });
+    await product({ [title]: 'Acme One' });
+    const id = await product({ [brand]: 'Acme', [model]: 'One', [title]: 'By hand' });
+    await createRule('title', derived('overwrite'));
+    await runJobs();
+    expect(await shown(id, title)).toEqual({ value: 'By hand', source: 'ui' });
+  });
+
+  it('lets what it replaced be restored, until what it reads changes', async () => {
+    const id = await product({ [brand]: 'Acme', [model]: 'One', [title]: 'By hand' });
+    const before = (await history(id))[0]!.sequence;
+    await createRule('title', derived('overwrite'));
+    await runJobs();
+    expect((await shown(id, title))?.value).toBe('Acme One');
+
+    await json('POST', `/entities/${id}/history/${before}/restore`, {
+      target: { kind: 'value', target_key: `${title}||||ui` }
+    });
+    expect(await shown(id, title)).toEqual({ value: 'By hand', source: 'ui' });
+    await set(id, model, 'Two');
+    expect((await shown(id, title))?.value).toBe('Acme Two');
+  });
+
+  it('is for those who manage members to widen to everything', async () => {
+    const everything = await createRule('title', derived('overwrite'));
+    const careful = await createRule(
+      'note',
+      rule(note, { kind: 'derive', template: '{brand}', mode: 'fill_empty' })
+    );
+    const role = await json('POST', '/roles', {
+      label: 'Modeller',
+      description: '',
+      capabilities: ['workspace.view', 'data.view', 'schema.edit']
+    });
+    const user = await db.auth.createUser({
+      id: 'modeller',
+      username: 'modeller',
+      email: null,
+      display_name: 'Modeller',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    const grant = { role_id: role.id, catalogs: [], locales: [], attribute_groups: [] };
+    await db.workspaces.setMemberGrants('default', user.id, [grant], now);
+    const login = await call('POST', '/auth/login', { username: 'modeller', password });
+    cookie = login.headers
+      .getSetCookie()
+      .map(c => c.split(';')[0])
+      .join('; ');
+
+    const status = async (method: string, path: string, body?: Body) =>
+      (await call(method, `${base}/rules${path}`, body)).status;
+    const wide = rule(season, { kind: 'copy', from: { attribute_id: brand }, mode: 'overwrite' });
+    const type = { entity_type_id: typeId };
+    expect(await status('POST', '', { ...type, code: 'x', rule: wide })).toBe(403);
+    expect(await status('POST', '/preview', { ...type, rule: wide })).toBe(403);
+    expect(await status('POST', '/preview/totals', { ...type, rule: wide })).toBe(403);
+    expect(await status('PUT', `/${careful.id}`, { rule: wide })).toBe(403);
+    expect(await status('PUT', `/${everything.id}`, { rule: derived('fill_empty') })).toBe(403);
+    expect(await status('DELETE', `/${everything.id}`)).toBe(403);
+    // Others are theirs to change
+    expect(await status('DELETE', `/${careful.id}`)).toBe(200);
   });
 });
 

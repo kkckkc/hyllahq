@@ -381,7 +381,7 @@ describe('copying the model between workspaces', () => {
         record_filter: { match: 'all', conditions: [] },
         locales: ['*'],
         channels: ['*'],
-        mode: 'keep_in_sync',
+        mode: 'overwrite',
         actions: [{ ...derive, attribute_id: terms.id }]
       }
     });
@@ -389,6 +389,7 @@ describe('copying the model between workspaces', () => {
     expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
     const { rules, channels } = await exportOf('target');
     expect(rules!.find(rule => rule.code === 'terms')).toMatchObject({
+      mode: 'overwrite',
       actions: [{ ...derive, attribute: 'terms' }]
     });
     expect(channels!.find(channel => channel.code === 'shop')?.templates).toMatchObject([

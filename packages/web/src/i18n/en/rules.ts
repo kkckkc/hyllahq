@@ -92,9 +92,24 @@ export const rules = {
   recordsOfType: 'Records of type',
   thatMatch: 'match',
   inAttribute: 'in',
-  modeFillEmpty: 'Only empty values',
+  modeFillOnce: 'Only empty values',
+  modeFillEmpty: 'Its own values',
+  modeOverwrite: 'Everything',
   modeKeepInSync: 'Keep in sync',
-  modeFillEmptyHint: 'Writes only where no editor, import or other source has a value.',
+  modeFillOnceHint:
+    'Fills a value where there is none, and then leaves it, also when what the rule reads changes or the record stops matching. It gives way when an editor, import or other source sets a value.',
+  modeFillEmptyHint:
+    'Writes only where no editor, import or other source has a value, and keeps what it wrote up to date.',
+  modeOverwriteHint:
+    'Replaces every value, also those set by hand, when you save the rule and whenever what it reads changes. Replaced values can be restored from the history of the record. A value set or restored later stays until the rule runs again.',
+  adminOnly:
+    'This rule overwrites everything, so only administrators can try, change or delete it.',
+  precedenceNotAllowed: 'The source precedence of {{name}} does not let this rule write it.',
+  precedenceOutranked:
+    '{{name}}: these sources take precedence over rules, so their values show instead: {{sources}}.',
+  precedenceUntilNextRun:
+    '{{name}}: these sources take precedence over rules, so what they change later shows until the rule runs again: {{sources}}.',
+  precedenceShow: 'Show the attribute',
   modeKeepInSyncHint:
     'Writes whenever what it reads changes. Which source wins, such as an editor, is decided by the precedence of the attribute.',
   modeDefaultHint: 'A default is only set where there is no other value.',
@@ -105,6 +120,7 @@ export const rules = {
   previewEmpty: '(empty)',
   previewRestricted: 'Something is left out, as it depends on values you cannot read.',
   skipHasValue: 'Already has a value',
+  skipAlreadyFilled: 'Filled before, and left as it is',
   skipOutranked: 'Another source takes precedence',
   skipInherited: 'The variant shows the value of its parent',
   skipNotInFamily: 'Not an attribute of the record’s family',

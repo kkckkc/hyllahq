@@ -286,8 +286,8 @@
     - @id:hh.model.rules
       Administrators can define rules that set a default value, copy a value between attributes, languages or
       channels, build a text from other values with a template, or calculate a number, measurement or price. A rule
-      applies to one entity type, optionally to some of its families. It writes only where there is no other value, or
-      keeps in step with its source; a value set by hand wins. Rules build on each other, and records that already
+      applies to one entity type, optionally to some of its families. What it may replace is chosen on the rule
+      (see hh.model.rules.overwrite). Rules build on each other, and records that already
       exist are updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes
       are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
       languages and channels chosen before its conditions and runs once for each combination: its conditions, what
@@ -298,6 +298,14 @@
         and search terms. Each action has its own kind, attribute and value, template or formula; they can be
         added, removed and put in order, and one can use what those above it write. An action that cannot be applied
         says so and does not stop the others. An attribute that does not vary by language or channel is written once.
+      - @id:hh.model.rules.overwrite
+        A rule can fill empty values once and then leave them, keep its own values up to date where no other source
+        has one, or overwrite everything, also what was set by hand. Overwriting everything is for administrators who
+        manage members. What it replaces is kept in the record's history and can be restored; a value set or restored
+        later stays until the rule runs again, which is when it is saved or something it reads changes. The editor says
+        when the source precedence of an attribute does not let the rule write it, or which sources rank above it.
+        Older rules can still keep in step with their source and leave to precedence which value shows. A default
+        only ever fills what is empty.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit

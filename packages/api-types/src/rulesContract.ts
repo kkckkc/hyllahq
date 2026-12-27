@@ -22,7 +22,7 @@ export const RULES_APPLY_JOB_TYPE = 'rules.apply';
 export const ruleKinds = ['default', 'copy', 'derive', 'calculate'] as const;
 export type RuleKind = (typeof ruleKinds)[number];
 
-export const ruleModes = ['fill_empty', 'keep_in_sync'] as const;
+export const ruleModes = ['fill_once', 'fill_empty', 'overwrite', 'keep_in_sync'] as const;
 export type RuleMode = (typeof ruleModes)[number];
 
 export const RULE_CODE_MAX = 48;
@@ -72,9 +72,12 @@ export const ruleCurrencySchema = z
 const modeSchema = z
   .enum(ruleModes)
   .describe(
-    'fill_empty writes only where no other source has a value; keep_in_sync writes whenever the ' +
-      'input changes, under the precedence of the attribute. A default always fills only what is ' +
-      'empty'
+    'What the rule may replace. fill_once writes only where no source has a value, and then leaves ' +
+      'what it wrote as it is, also when the record stops matching; fill_empty writes only where no ' +
+      'other source has a value, and keeps its own up to date; overwrite writes whenever what it ' +
+      'reads changes and sets aside the values of sources that rank higher, such as those set by ' +
+      'hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under ' +
+      'the precedence of the attribute. A default always fills only what is empty'
   );
 
 /** The kinds of actions, each with these fields beside its own. */
@@ -290,6 +293,7 @@ const rulePreviewChangeSchema = z.object({
 /** Why a rule that is for a record leaves a value of it as it is. */
 export const skipReasons = [
   'has_value',
+  'already_filled',
   'outranked',
   'inherited',
   'not_in_family',
@@ -301,7 +305,8 @@ export type SkipReason = (typeof skipReasons)[number];
 const skipReasonSchema = z
   .enum(skipReasons)
   .describe(
-    'has_value: the rule fills only what is empty, and another source has a value; outranked: the ' +
+    'has_value: the rule fills only what is empty, and another source has a value; ' +
+      'already_filled: the rule fills only once, and has; outranked: the ' +
       'value of another source takes precedence; inherited: the variant shows the value of its ' +
       'parent; not_in_family: the record has no such attribute; no_result: there was nothing to ' +
       'write, as for a missing input of a template; not_accepted: the value may not be written ' +
@@ -410,6 +415,9 @@ export type RuleTotals = z.infer<typeof ruleTotalsSchema>;
 
 export type RulePreview = z.infer<typeof rulePreviewSchema>;
 
+/** Said on the procedures that refuse a rule that may overwrite everything */
+const OVERWRITE_ACCESS = 'A rule with the mode overwrite also needs members.manage';
+
 export const RULE_PREVIEW_SAMPLE = 10;
 
 /** How many records a preview looks through for those that match the conditions */
@@ -425,7 +433,7 @@ const previewInput = workspaceParam.extend({
   code: ruleCodeSchema.optional().describe('The code of a new rule, if it has one yet')
 });
 
-/** Anyone signed in can read; changes require schema.edit. */
+/** Anyone signed in can read; changes require schema.edit, and members.manage to overwrite. */
 export const rulesContract = {
   rules: {
     list: oc
@@ -438,7 +446,7 @@ export const rulesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/rules',
-        description: 'Records that exist are updated by a background job'
+        description: `Records that exist are updated by a background job. ${OVERWRITE_ACCESS}`
       })
       .input(
         workspaceParam.extend({
@@ -454,7 +462,8 @@ export const rulesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/rules/preview',
         description:
-          'Runs a rule that is not saved, or the changes to one, on some records and saves nothing'
+          'Runs a rule that is not saved, or the changes to one, on some records and saves nothing. ' +
+          OVERWRITE_ACCESS
       })
       .input(
         previewInput.extend({
@@ -475,7 +484,8 @@ export const rulesContract = {
         path: '/workspaces/{workspace}/rules/preview/totals',
         description:
           'Counts what a rule that is not saved would do to all records, and saves nothing. Each ' +
-          'answer is about some of the records: add them up, and ask again with `next` until it is null'
+          'answer is about some of the records: add them up, and ask again with `next` until it is null. ' +
+          OVERWRITE_ACCESS
       })
       .input(
         previewInput.extend({
@@ -488,7 +498,7 @@ export const rulesContract = {
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/rules/{id}',
-        description: 'Records that exist are updated by a background job'
+        description: `Records that exist are updated by a background job. ${OVERWRITE_ACCESS}`
       })
       .input(ruleParam.extend({ rule: ruleInputSchema }))
       .output(ruleSchema),
@@ -497,7 +507,7 @@ export const rulesContract = {
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/rules/{id}',
-        description: 'The values the rule wrote are removed by a background job'
+        description: `The values the rule wrote are removed by a background job. ${OVERWRITE_ACCESS}`
       })
       .input(ruleParam)
       .output(z.object({ success: z.literal(true) }))

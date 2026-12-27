@@ -2,12 +2,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
-import {
-  type Rule,
-  RULE_CODE_MAX,
-  type RuleMode,
-  ruleModes
-} from '@hyllahq/api-types/rulesContract';
+import { type Rule, RULE_CODE_MAX, type RuleMode } from '@hyllahq/api-types/rulesContract';
 import { MAX_FILTER_CONDITIONS } from '@hyllahq/api-types/recordFilter';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -20,6 +15,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import editorStyles from '../attributes/AttributeEditorPage.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
 import { ConditionEditor } from '../criteria/ConditionEditor';
 import {
   type ConditionRow,
@@ -51,17 +47,34 @@ import styles from './RuleEditorPage.module.css';
 import { type ActionProblem, RulePreview } from './RulePreview';
 import { rulesQuery } from './ruleQueries';
 import { RuleActions } from './RuleActions';
+import { precedenceNotes } from './rulePrecedence';
+import { RulePrecedenceNotes } from './RulePrecedenceNotes';
 import { conditionReads, scopeItems, startingScopes } from './ruleScopes';
 import { Segments } from './Segments';
 
 const modeLabel = (mode: RuleMode) =>
-  ({ fill_empty: t('rules.modeFillEmpty'), keep_in_sync: t('rules.modeKeepInSync') })[mode];
+  ({
+    fill_once: t('rules.modeFillOnce'),
+    fill_empty: t('rules.modeFillEmpty'),
+    overwrite: t('rules.modeOverwrite'),
+    keep_in_sync: t('rules.modeKeepInSync')
+  })[mode];
 
 const modeHint = (mode: RuleMode) =>
   ({
+    fill_once: t('rules.modeFillOnceHint'),
     fill_empty: t('rules.modeFillEmptyHint'),
+    overwrite: t('rules.modeOverwriteHint'),
     keep_in_sync: t('rules.modeKeepInSyncHint')
   })[mode];
+
+/** What a rule can overwrite; keeping in sync is only for rules that already do. */
+const modesFor = (saved: RuleMode | undefined, isAdmin: boolean): RuleMode[] => [
+  'fill_once',
+  'fill_empty',
+  ...(isAdmin || saved === 'overwrite' ? (['overwrite'] as const) : []),
+  ...(saved === 'keep_in_sync' ? (['keep_in_sync'] as const) : [])
+];
 
 const labels = (attributes: readonly Attribute[]) =>
   attributes.map(({ label }) => label).join(', ');
@@ -139,7 +152,10 @@ const Editor = ({
     enabled: draft.entityTypeId !== ''
   });
   const input = ruleOf(draft, attributes);
-  const complete = input !== null && draft.entityTypeId !== '' && code !== '';
+  const isAdmin = useCan('members.manage');
+  // The server refuses any change to it, also to another mode
+  const adminOnly = rule?.mode === 'overwrite' && !isAdmin;
+  const complete = !adminOnly && input !== null && draft.entityTypeId !== '' && code !== '';
 
   const usable = attributes.filter(attribute => !attribute.archived);
   const conditionFields = [
@@ -174,6 +190,18 @@ const Editor = ({
   const channelItems = scopeItems(channels, draft.channels);
   const hasDefault = draft.actions.some(({ kind }) => kind === 'default');
   const onlyDefaults = draft.actions.every(({ kind }) => kind === 'default');
+
+  const precedence = precedenceNotes(
+    code,
+    draft.mode,
+    draft.actions.flatMap(({ kind, attributeId }) => {
+      const attribute = attributes.find(({ id }) => id === attributeId);
+      return attribute ? [{ attribute, isDefault: kind === 'default' }] : [];
+    })
+  ).filter(
+    // The same attribute may be chosen twice while the rule is being filled in
+    (note, index, all) => all.findIndex(other => other.attribute === note.attribute) === index
+  );
 
   const inputKey = JSON.stringify(input);
   // What the server said of the actions, for as long as the rule is as it was then
@@ -227,6 +255,7 @@ const Editor = ({
       <div className={styles.body}>
         <div className={styles.definition}>
           {problem && <p className={editorStyles.error}>{problem}</p>}
+          {adminOnly && <p className={styles.note}>{t('rules.adminOnly')}</p>}
           <div className={styles.identity}>
             <Field>
               <FieldLabel>{t('common.name')}</FieldLabel>
@@ -388,7 +417,10 @@ const Editor = ({
                 <>
                   <Segments
                     label={t('rules.rowOverwrite')}
-                    options={ruleModes.map(mode => ({ value: mode, label: modeLabel(mode) }))}
+                    options={modesFor(rule?.mode, isAdmin).map(mode => ({
+                      value: mode,
+                      label: modeLabel(mode)
+                    }))}
                     value={draft.mode}
                     onChange={mode => change({ mode })}
                   />
@@ -396,6 +428,7 @@ const Editor = ({
                 </>
               )}
               {hasDefault && <p className={styles.note}>{t('rules.modeDefaultHint')}</p>}
+              <RulePrecedenceNotes notes={precedence} />
             </div>
           </section>
         </div>
@@ -403,7 +436,7 @@ const Editor = ({
         <div className={styles.preview}>
           <RulePreview
             key={inputKey}
-            input={input}
+            input={adminOnly ? null : input}
             entityTypeId={draft.entityTypeId}
             ruleId={rule?.id}
             code={code}

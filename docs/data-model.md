@@ -476,6 +476,15 @@ same records, unless their conditions exclude each other, and cycles.
 - **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
   precedence. It is written only while no other source has a value at exactly that address, on the
   record or an ancestor, and is removed when one does.
+- **What a rule may overwrite** is its `mode`. `fill_empty` is as above and updates what the rule wrote.
+  `fill_once` fills in the same places, but then leaves its value when inputs or conditions change; it still
+  gives way to another source, and goes with the rule. `overwrite` writes like `keep_in_sync` and then sets the
+  values that rank above its own at that address to `rejected`, as an accepted AI suggestion does, so precedence
+  stays the only answer to which value shows (`values/outranking.ts`). Its own value is written first, so one that
+  is refused sets nothing aside. A change to only the target does not run it, so a hand edit or a value restored
+  from history stays until an input changes, the rule is saved, or the record is created, merged, moved or changes
+  family. When its value is taken back, what it set aside is not put back. Saving, trying or deleting such a rule
+  needs `members.manage`. `keep_in_sync` leaves to precedence what shows; the editor offers it only on rules that have it.
 - **Conditions.** A rule an administrator defines holds a record filter (`record_filter`) with
   conditions on attributes and families only, of which all or any must hold. Categories, completeness,
   readiness and signals are left out as they can depend on what rules write, and status as changing it

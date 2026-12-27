@@ -97569,11 +97569,13 @@
                       },
                       "mode": {
                         "enum": [
+                          "fill_once",
                           "fill_empty",
+                          "overwrite",
                           "keep_in_sync"
                         ],
                         "type": "string",
-                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                        "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
                       "actions": {
                         "type": "array",
@@ -97919,11 +97921,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -97969,11 +97973,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -98001,11 +98007,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -98052,7 +98060,7 @@
       },
       "post": {
         "operationId": "rules.create",
-        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Records that exist are updated by a background job. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -98632,11 +98640,13 @@
                       },
                       "mode": {
                         "enum": [
+                          "fill_once",
                           "fill_empty",
+                          "overwrite",
                           "keep_in_sync"
                         ],
                         "type": "string",
-                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                        "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
                       "actions": {
                         "type": "array",
@@ -98934,11 +98944,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -98984,11 +98996,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -99016,11 +99030,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -99330,11 +99346,13 @@
                     },
                     "mode": {
                       "enum": [
+                        "fill_once",
                         "fill_empty",
+                        "overwrite",
                         "keep_in_sync"
                       ],
                       "type": "string",
-                      "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                     },
                     "actions": {
                       "type": "array",
@@ -99680,11 +99698,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -99730,11 +99750,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -99762,11 +99784,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -99814,7 +99838,7 @@
     "/workspaces/{workspace}/rules/preview": {
       "post": {
         "operationId": "rules.preview",
-        "description": "Runs a rule that is not saved, or the changes to one, on some records and saves nothing\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Runs a rule that is not saved, or the changes to one, on some records and saves nothing. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -100389,11 +100413,13 @@
                       },
                       "mode": {
                         "enum": [
+                          "fill_once",
                           "fill_empty",
+                          "overwrite",
                           "keep_in_sync"
                         ],
                         "type": "string",
-                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                        "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
                       "actions": {
                         "type": "array",
@@ -100691,11 +100717,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -100741,11 +100769,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -100773,11 +100803,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -101034,6 +101066,7 @@
                                 "reason": {
                                   "enum": [
                                     "has_value",
+                                    "already_filled",
                                     "outranked",
                                     "inherited",
                                     "not_in_family",
@@ -101041,7 +101074,7 @@
                                     "not_accepted"
                                   ],
                                   "type": "string",
-                                  "description": "has_value: the rule fills only what is empty, and another source has a value; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
+                                  "description": "has_value: the rule fills only what is empty, and another source has a value; already_filled: the rule fills only once, and has; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
                                 },
                                 "message": {
                                   "anyOf": [
@@ -101194,7 +101227,7 @@
     "/workspaces/{workspace}/rules/preview/totals": {
       "post": {
         "operationId": "rules.previewTotals",
-        "description": "Counts what a rule that is not saved would do to all records, and saves nothing. Each answer is about some of the records: add them up, and ask again with `next` until it is null\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Counts what a rule that is not saved would do to all records, and saves nothing. Each answer is about some of the records: add them up, and ask again with `next` until it is null. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -101769,11 +101802,13 @@
                       },
                       "mode": {
                         "enum": [
+                          "fill_once",
                           "fill_empty",
+                          "overwrite",
                           "keep_in_sync"
                         ],
                         "type": "string",
-                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                        "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
                       "actions": {
                         "type": "array",
@@ -102071,11 +102106,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -102121,11 +102158,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -102153,11 +102192,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -102299,6 +102340,7 @@
                           "reason": {
                             "enum": [
                               "has_value",
+                              "already_filled",
                               "outranked",
                               "inherited",
                               "not_in_family",
@@ -102306,7 +102348,7 @@
                               "not_accepted"
                             ],
                             "type": "string",
-                            "description": "has_value: the rule fills only what is empty, and another source has a value; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
+                            "description": "has_value: the rule fills only what is empty, and another source has a value; already_filled: the rule fills only once, and has; outranked: the value of another source takes precedence; inherited: the variant shows the value of its parent; not_in_family: the record has no such attribute; no_result: there was nothing to write, as for a missing input of a template; not_accepted: the value may not be written there, such as one that has to be unique"
                           },
                           "source": {
                             "anyOf": [
@@ -102356,7 +102398,7 @@
     "/workspaces/{workspace}/rules/{id}": {
       "put": {
         "operationId": "rules.update",
-        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Records that exist are updated by a background job. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -102936,11 +102978,13 @@
                       },
                       "mode": {
                         "enum": [
+                          "fill_once",
                           "fill_empty",
+                          "overwrite",
                           "keep_in_sync"
                         ],
                         "type": "string",
-                        "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                        "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                       },
                       "actions": {
                         "type": "array",
@@ -103238,11 +103282,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -103288,11 +103334,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -103320,11 +103368,13 @@
                               },
                               "mode": {
                                 "enum": [
+                                  "fill_once",
                                   "fill_empty",
+                                  "overwrite",
                                   "keep_in_sync"
                                 ],
                                 "type": "string",
-                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                               }
                             },
                             "required": [
@@ -103632,11 +103682,13 @@
                     },
                     "mode": {
                       "enum": [
+                        "fill_once",
                         "fill_empty",
+                        "overwrite",
                         "keep_in_sync"
                       ],
                       "type": "string",
-                      "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                      "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                     },
                     "actions": {
                       "type": "array",
@@ -103982,11 +104034,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -104032,11 +104086,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -104064,11 +104120,13 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string",
-                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute. A default always fills only what is empty"
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
                             }
                           },
                           "required": [
@@ -104114,7 +104172,7 @@
       },
       "delete": {
         "operationId": "rules.delete",
-        "description": "The values the rule wrote are removed by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The values the rule wrote are removed by a background job. A rule with the mode overwrite also needs members.manage\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -148299,7 +148357,9 @@
                           },
                           "mode": {
                             "enum": [
+                              "fill_once",
                               "fill_empty",
+                              "overwrite",
                               "keep_in_sync"
                             ],
                             "type": "string"
@@ -148510,7 +148570,9 @@
                                   },
                                   "mode": {
                                     "enum": [
+                                      "fill_once",
                                       "fill_empty",
+                                      "overwrite",
                                       "keep_in_sync"
                                     ],
                                     "type": "string"
@@ -148556,7 +148618,9 @@
                                   },
                                   "mode": {
                                     "enum": [
+                                      "fill_once",
                                       "fill_empty",
+                                      "overwrite",
                                       "keep_in_sync"
                                     ],
                                     "type": "string"
@@ -148583,7 +148647,9 @@
                                   },
                                   "mode": {
                                     "enum": [
+                                      "fill_once",
                                       "fill_empty",
+                                      "overwrite",
                                       "keep_in_sync"
                                     ],
                                     "type": "string"
@@ -151478,7 +151544,9 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string"
@@ -151689,7 +151757,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"
@@ -151735,7 +151805,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"
@@ -151762,7 +151834,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"
@@ -155869,7 +155943,9 @@
                             },
                             "mode": {
                               "enum": [
+                                "fill_once",
                                 "fill_empty",
+                                "overwrite",
                                 "keep_in_sync"
                               ],
                               "type": "string"
@@ -156080,7 +156156,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"
@@ -156126,7 +156204,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"
@@ -156153,7 +156233,9 @@
                                     },
                                     "mode": {
                                       "enum": [
+                                        "fill_once",
                                         "fill_empty",
+                                        "overwrite",
                                         "keep_in_sync"
                                       ],
                                       "type": "string"

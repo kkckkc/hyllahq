@@ -47,6 +47,7 @@ export const RulesPage = () => {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const canEdit = useCan('schema.edit');
+  const isAdmin = useCan('members.manage');
 
   const remove = useMutation({
     mutationFn: (id: string) => api.rules.delete({ workspace, id }),
@@ -176,6 +177,7 @@ export const RulesPage = () => {
                           <MenuItem
                             tone="danger"
                             icon={<TrashIcon />}
+                            disabled={rule.mode === 'overwrite' && !isAdmin}
                             onClick={() => {
                               remove.reset();
                               setDeleting(rule);

@@ -317,7 +317,7 @@ test('copies each language from itself with one rule', async ({ page }) => {
   await expect(form.getByRole('combobox', { name: 'From language' })).toHaveText(
     'Same as the rule'
   );
-  await form.getByText('Keep in sync').click();
+  await form.getByText('Everything', { exact: true }).click();
   await form.getByRole('button', { name: 'Try on records' }).click();
   await expect(form.getByText(/^Records tried: [1-9]/)).toBeVisible();
   for (const language of ['English', 'Swedish']) {
@@ -391,7 +391,7 @@ test('writes several attributes with one rule, each building on those above it',
     await page.getByRole('option', { name: 'Short description', exact: true }).click();
     await second.getByLabel('Template').fill('By {brand}');
     await expect(first.getByText('Brand does not vary by language')).toBeVisible();
-    await form.getByText('Keep in sync').click();
+    await form.getByText('Everything', { exact: true }).click();
 
     await form.getByRole('button', { name: 'Try on records' }).click();
     await expect(form.getByRole('row', { name: /Short description.*By / }).first()).toBeVisible();
@@ -438,7 +438,7 @@ test('joins a list within a length, and says where a template cannot be read', a
     await page.getByRole('option', { name: 'Build text from other values' }).click();
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Short description', exact: true }).click();
-    await form.getByText('Keep in sync').click();
+    await form.getByText('Everything', { exact: true }).click();
 
     const template = form.getByLabel('Template');
     await template.fill('Made of {join(material)}');
@@ -467,6 +467,74 @@ test('joins a list within a length, and says where a template cannot be read', a
       .click();
     await expect(limit).toHaveValue('10');
     await expect(form.getByRole('combobox', { name: 'Counted in' })).toHaveText('Bytes');
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
+// Only for records with a VAT rate no other test uses, and removed afterwards
+test('overwrites a value set by hand, which can be restored from the history', async ({ page }) => {
+  const code = `e2e_overwrite_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Brand from VAT');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const condition = form.getByRole('group', { name: /^Condition 1/ });
+    await choose(condition, 'Field', 'VAT rate (%)');
+    await choose(condition, 'Test', 'Equals');
+    await condition.getByLabel('Value to match').fill('98');
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await page.getByRole('option', { name: 'Build text from other values' }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await form.getByLabel('Template').fill('House {vat_rate}');
+
+    const overwrite = form.getByRole('radiogroup', { name: 'Overwrite' });
+    await expect(overwrite.getByRole('radio')).toHaveCount(3);
+    await expect(overwrite.getByRole('radio', { name: 'Its own values' })).toBeChecked();
+    await expect(form.getByText(/take precedence over rules/)).toHaveCount(0);
+    await overwrite.getByRole('radio', { name: 'Everything' }).check();
+    await expect(
+      form.getByText(/^Brand: these sources take precedence.*Set by hand/)
+    ).toBeVisible();
+    await form.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(code) })).toBeVisible();
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(`E2E Overwrite ${Date.now()}`);
+    await page.getByLabel('Brand', { exact: true }).fill('By hand');
+    await page.getByRole('button', { name: 'Create record' }).click();
+    const sections = page.getByRole('navigation', { name: 'Record sections' });
+    await expect(sections).toBeVisible();
+    const brand = page.getByLabel('Brand', { exact: true });
+    await expect(brand).toHaveValue('By hand');
+    await page.getByLabel('VAT rate (%)', { exact: true }).fill('98');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(brand).toHaveValue('House 98');
+
+    await sections.getByRole('link', { name: 'History' }).click();
+    const rows = page.getByRole('list', { name: /^Versions/ }).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await rows.nth(1).getByRole('button').click();
+    const details = page.getByRole('region', { name: 'Version details' });
+    // One for the value of the rule, and one for the value it replaced
+    const restore = details.getByRole('button', { name: 'Restore old value: Brand' });
+    await expect(restore).toHaveCount(2);
+    await restore.last().click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText('It returns to “By hand”');
+    await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(rows).toHaveCount(3);
+    await sections.getByRole('link', { name: 'Content' }).click();
+    await expect(brand).toHaveValue('By hand');
   } finally {
     await deleteRules(page, code);
   }

@@ -7,6 +7,7 @@ import {
   ruleActionsOf,
   toOldRuleActions
 } from './ruleActionConversion';
+import { ruleModes } from './rulesContract';
 
 const scopes = { locales: ['en'], channels: ['*'] };
 const derived: RuleActions = {
@@ -24,6 +25,13 @@ describe('the actions of a rule', () => {
   it('are converted both ways', () => {
     expect(fromOldRuleActions(oldDerived)).toEqual(derived);
     expect(toOldRuleActions(derived)).toEqual(oldDerived);
+  });
+
+  it('keep every mode', () => {
+    for (const mode of ruleModes) {
+      const rule = { ...derived, mode };
+      expect(fromOldRuleActions(toOldRuleActions(rule)!)).toEqual(rule);
+    }
   });
 
   it('have no old form when there are several', () => {

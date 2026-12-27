@@ -10,6 +10,7 @@ import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { loadExternalSets, unitsOfExternalSets } from './externalRules';
 import { familiesAskedFor } from './ruleFamilies';
 import { resolveValue } from '../values/resolveValue';
+import { outrankingOf } from '../values/outranking';
 import type * as values from '../values/valueService';
 import {
   type Address,
@@ -32,6 +33,7 @@ const logger = createLogger('rules');
 export type ValueFunctions = {
   set: typeof values.setValue;
   remove: typeof values.removeValue;
+  setState: typeof values.setValueState;
   subtree: typeof values.subtree;
   chain: typeof values.entityChain;
   familyIds: typeof values.familyAttributeIds;
@@ -123,7 +125,7 @@ const evaluate = async (
   context: values.WriteContext,
   entityId: string,
   { units, changed, forced, trace }: Evaluation,
-  { set, remove, chain, familyIds, isRefusal }: ValueFunctions
+  { set, remove, setState, chain, familyIds, isRefusal }: ValueFunctions
 ): Promise<RuleOutcome> => {
   const { workspaceId } = context;
   const problems: RuleUnitProblem[] = [];
@@ -142,6 +144,21 @@ const evaluate = async (
   const at = candidatesAt;
   const shown = (all: ValueCandidateDb[], address: Address) =>
     shownAt(ancestry, all, address, policies);
+
+  /** Rejects what would be shown instead of the value of the rule; precedence stays as it is */
+  const setAsideOthers = async (address: values.ValueAddress) => {
+    const now = await tx.values.listCandidates(workspaceId, [entityId]);
+    const { attributeId, locale = '', channel = '', source } = address;
+    const mine = candidatesAt(now, { attributeId, locale, channel }).find(
+      candidate => candidate.source === source
+    );
+    const { sources } = policies.get(attributeId) ?? effectivePolicy(null, []);
+    const inTheWay = mine ? outrankingOf(now, sources, address, mine.value) : [];
+    for (const candidate of inTheWay) {
+      await setState(tx, context, { ...address, source: candidate.source }, 'rejected');
+    }
+    return inTheWay.length > 0;
+  };
 
   // The sources of administrator rules by the address they write
   const ruleSources = new Map<string, Set<string>>();
@@ -206,6 +223,13 @@ const evaluate = async (
       } else if (inherits()) skip('inherited');
     }
 
+    // Filled before, and nothing else has a value: it stays, whatever the rule would write now
+    if (unit.once && own && !shown(all.filter(isOther), unit.target)) {
+      const mine = at(all, unit.target).find(isOwn);
+      skip('already_filled', null, mine);
+      continue;
+    }
+
     let value: unknown;
     if (
       unit.applies(entity) &&
@@ -250,7 +274,10 @@ const evaluate = async (
         value === undefined
           ? own && (await remove(tx, context, address))
           : await set(tx, context, address, value, { skipUnchanged: true });
-      if (wrote) {
+      // Only once its own value is accepted, so that a refused one leaves the others as they were
+      const setAside =
+        unit.overwrites && value !== undefined ? await setAsideOthers(address) : false;
+      if (wrote || setAside) {
         loaded = null;
         written = true;
         if (changed !== 'all') changed.add(addressKey(unit.target));
