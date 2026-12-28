@@ -129,6 +129,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
   async sentTargets(source: string) {
     return this.all<{ target_id: string }>(
       `SELECT target_id FROM delivery_run WHERE release_id = ? AND status = 'succeeded'
+         AND reason IS NOT 'paused'
        UNION SELECT target_id FROM release_delivery_receipt WHERE release_id = ?`,
       [source, source],
       row => ({ target_id: row['target_id'] as string })
@@ -427,6 +428,22 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
       ORDER BY published_at DESC, id DESC LIMIT 1`,
         [workspace, channel, locale, id]
       )?.id ?? null
+    );
+  }
+
+  async latestPublished(workspace: string, channel: string) {
+    return this.all(
+      `${summaries} WHERE r.id IN (
+         SELECT id FROM (
+           SELECT id, ROW_NUMBER() OVER (PARTITION BY locale
+                                         ORDER BY published_at DESC, id DESC) AS position
+           FROM channel_release WHERE workspace_id = ? AND channel_code = ?
+             AND published_at IS NOT NULL
+             AND (snapshot IS NOT NULL OR rollback_source_id IS NOT NULL)
+         ) WHERE position = 1)
+       ORDER BY r.locale`,
+      [workspace, channel],
+      toSummary
     );
   }
 

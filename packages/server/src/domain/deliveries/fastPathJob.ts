@@ -114,11 +114,14 @@ export const createFastPathJob = (
     ) {
       throw new PermanentJobError('The target does not take a fast path');
     }
+    const paused = { skipped: 'The channel is paused' };
+    // What changes meanwhile is found once it is resumed
+    if (await db.locales.isChannelPaused(workspaceId, target.channel_code)) return paused;
     const baseline = await db.deliveries.getBaseline(target.id);
     if (baseline === null || baseline.layout !== layoutOf(target)) {
       return { skipped: 'The target waits for a full delivery' };
     }
-    const underway = { skipped: 'The target changed or has a delivery underway' };
+    const underway = { skipped: 'The target changed, was paused or has a delivery underway' };
     if (await db.deliveries.hasActiveRun(target.id)) return underway;
     // Read before the values, so that what changes meanwhile is looked at again
     const head = await db.events.headSequence(workspaceId);
@@ -153,6 +156,7 @@ export const createFastPathJob = (
         started_at: at
       });
       return db.core.transaction(async tx => {
+        if (await tx.locales.isChannelPaused(workspaceId, target.channel_code)) return null;
         if (!(await isCurrent(tx)) || (await tx.deliveries.hasActiveRun(target.id))) return null;
         await tx.deliveries.createRun(run);
         return run;
@@ -166,7 +170,8 @@ export const createFastPathJob = (
       isComplete = true
     ) =>
       context.commitChunk(async tx => {
-        // Locks the target before its run, as full deliveries do
+        // Locks the channel, the target and then its run, as full deliveries do
+        await tx.locales.isChannelPaused(workspaceId, target.channel_code);
         const current = await isCurrent(tx);
         await store?.(tx);
         if (store !== undefined && current && isComplete) await tx.deliveries.saveBaseline(moved);

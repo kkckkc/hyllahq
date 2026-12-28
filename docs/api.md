@@ -407,6 +407,23 @@ everything, and `first` that the target held nothing. A target with nothing to s
 When a target is sent another release first, a release that waits goes back to the state `checked` with the error
 `target_changed`. Check it again, and then confirm it; it is captured, and signed off, once more.
 
+## Pausing a channel and delivering to all its targets
+
+`POST …/channels/{channel}/pause` and `/resume` take no body and return the channel, whose `paused` tells since when
+(`at`) and `by` whom, or is null. Doing it twice changes nothing. While a channel is paused:
+
+- `POST …/deliveries/{id}/run` and `POST …/channels/{channel}/deliver` give 409.
+- Scheduled deliveries end as `skipped` with the reason `paused`.
+- Releases can be made, confirmed and signed off, but their targets in the channel stay `pending`.
+- `GET …/channels/{channel}/waiting` counts what is sent on resume: `deliveries` of live data, `releases`, and
+  `removals` of records.
+
+`POST …/channels/{channel}/deliver` starts a delivery to every enabled target that takes live data. It returns the runs
+in `started`, and in `left_out` the other targets with the `reason`: `disabled`, `follows_releases` or `in_progress`.
+`GET …/channels/{channel}/runs` lists the deliveries to all targets, of every kind, newest first.
+`GET …/channels/{channel}/current-releases` gives for each locale the release or rollback that was published last
+(`live`) and the confirmed one to be sent next (`next`).
+
 ## Release rollback
 
 A published release is rolled back on all its channels at once, or on some of its targets or for some products.

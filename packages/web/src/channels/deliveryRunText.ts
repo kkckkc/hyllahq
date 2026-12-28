@@ -21,6 +21,17 @@ export const deliveryStatus = ({ status }: Pick<DeliveryRun, 'status'>) => {
   }
 };
 
+/** What a delivery was of. */
+export const deliveryKind = ({
+  delist,
+  fast_path,
+  release_id
+}: Pick<DeliveryRun, 'delist' | 'fast_path' | 'release_id'>) => {
+  if (delist) return t('channels.delistRun');
+  if (fast_path) return t('channels.fastPath');
+  return release_id === null ? t('channels.runFull') : t('channels.releaseSource');
+};
+
 export const deliveryReason = (reason: DeliveryReason) => t(`channels.deliveryReason_${reason}`);
 
 /** Why nothing was sent, or what went wrong; null when nothing did. */

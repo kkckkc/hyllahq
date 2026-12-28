@@ -89,6 +89,7 @@ export const sv: Translation<typeof en> = {
     liveReason_no_matches: 'Inga produkter matchar kriterierna. Målen behåller det de har.',
     liveReason_unchanged: 'Inget har ändrats sedan den senaste leveransen.',
     liveReason_in_progress: 'Den förra leveransen pågick fortfarande.',
+    liveReason_paused: 'Kanalen är pausad.',
     liveReason_view_unavailable: 'Den sparade vyn som följs är borta eller delas inte längre.',
     liveReason_broken_criteria:
       'Ett villkor för urvalet gäller något som är borta eller inte kan användas.',

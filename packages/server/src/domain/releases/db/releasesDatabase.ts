@@ -285,6 +285,8 @@ export type ReleasesDatabase = {
     locale: string,
     id: string
   ): Promise<string | null>;
+  /** The latest of each locale that sent products, or that rolled back what another sent. */
+  latestPublished(workspace: string, channel: string): Promise<ReleaseSummary[]>;
   markPublished(id: string, at: Date): Promise<void>;
   getRequest(workspace: string, id: string): Promise<ReleaseRequest | null>;
   /** What the release was made from, also once its job has expired. */

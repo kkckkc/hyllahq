@@ -268,10 +268,43 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     );
   }
 
+  async listChannelRuns(
+    workspaceId: string,
+    channelCode: string,
+    { offset, limit }: { offset: number; limit: number }
+  ) {
+    const from = `FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+      WHERE t.workspace_id = ? AND t.channel_code = ?`;
+    const count = this.get<{ total: number }>(`SELECT COUNT(*) AS total ${from}`, [
+      workspaceId,
+      channelCode
+    ]);
+    const runs = this.all(
+      `SELECT r.* ${from} ORDER BY r.created_at DESC, r.rowid DESC LIMIT ? OFFSET ?`,
+      [workspaceId, channelCode, limit, offset],
+      mapRun
+    );
+    return { total: count?.total ?? 0, runs };
+  }
+
+  async heldRuns(workspaceId: string, channelCode: string) {
+    return this.all(
+      `SELECT * FROM (
+         SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.target_id
+                                        ORDER BY r.created_at DESC, r.rowid DESC) AS position
+         FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+         WHERE t.workspace_id = ? AND t.channel_code = ? AND r.release_id IS NULL
+           AND r.fast_path = 0 AND r.delist = 0 AND r.reason IS NOT 'in_progress'
+       ) WHERE position = 1 AND reason = 'paused'`,
+      [workspaceId, channelCode],
+      ({ position: _position, ...run }) => mapRun(run)
+    );
+  }
+
   async latestRun(targetId: string, fastPath: boolean) {
     return this.get(
       `SELECT * FROM delivery_run WHERE target_id = ? AND fast_path = ?
-         AND reason IS NOT 'in_progress'
+         AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused'))
        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       [targetId, fastPath ? 1 : 0],
       mapRun
@@ -281,7 +314,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async comparableRun(targetId: string, runId: string) {
     return this.get(
       `SELECT * FROM delivery_run WHERE target_id = ? AND id <> ? AND fast_path = 0 AND delist = 0
-         AND (reason IS NULL OR reason NOT IN ('in_progress', 'no_matches'))
+         AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused', 'no_matches'))
        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       [targetId, runId],
       mapRun

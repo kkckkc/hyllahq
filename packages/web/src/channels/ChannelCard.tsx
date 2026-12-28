@@ -8,7 +8,7 @@ import { format, t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
-import { describeTargets } from './channelOverview';
+import { describeTargets, pausedText } from './channelOverview';
 import { deliveriesQuery } from './deliveryQueries';
 
 export const lastDeliveryText = (health: HomeChannel) =>
@@ -44,7 +44,7 @@ export const ChannelCard = ({
       <header className={styles.cardHead}>
         <span
           className={styles.dot}
-          data-tone={health ? channelTone(health) : 'idle'}
+          data-tone={channel.paused ? 'warn' : health ? channelTone(health) : 'idle'}
           aria-hidden="true"
         />
         <h3 className={styles.cardTitle}>
@@ -59,6 +59,7 @@ export const ChannelCard = ({
         </h3>
         <span className={styles.cardLocales}>{channel.locale_codes.join(' · ')}</span>
       </header>
+      {channel.paused && <p className={styles.paused}>{pausedText(channel.paused)}</p>}
       {targets.data && <p className={styles.note}>{describeTargets(targets.data)}</p>}
       {health && (
         <>

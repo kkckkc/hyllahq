@@ -37,6 +37,14 @@ export const releasesQuery = (workspace: string, channel?: string, limit = LISTE
     refetchInterval: 5000
   });
 
+/** What is live in a channel for each locale, and what is to be sent next. */
+export const currentReleasesQuery = (workspace: string, channel: string) =>
+  queryOptions({
+    queryKey: ['releases', workspace, channel, 'current'],
+    queryFn: () => api.releases.current({ workspace, channel }),
+    refetchInterval: 5000
+  });
+
 /** Whether a job is at work on it, so that it soon looks different. */
 const isMoving = ({ state, channels }: WorkspaceRelease) =>
   state === null

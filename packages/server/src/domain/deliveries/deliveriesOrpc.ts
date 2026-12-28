@@ -1,7 +1,9 @@
 import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
+  type ChannelRun,
   type DeliveryTarget,
+  type LeftOutReason,
   deliveriesContract,
   type FeedFormat,
   isFeedFormat,
@@ -21,7 +23,8 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit } from '../audit/auditService';
 import { decryptSecret, encryptSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
-import { enqueueJob } from '../jobs/enqueueJob';
+import { waitingOf } from '../channels/channelPause';
+import { startDelivery } from './deliveryJob';
 import { reachAtStart } from '../transfers/runAuthority';
 import { requireReleaseAccess } from '../releases/releaseAccess';
 import { policyApplies } from '../releases/publicationPlan';
@@ -40,7 +43,6 @@ import {
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
 import { plannedRelease, releaseProblem, takesLiveData } from './deliveryFollows';
-import { deliveryJobType } from './deliveryJob';
 import {
   fastPathScheduleName,
   gdsnResponseScheduleName,
@@ -52,7 +54,6 @@ import {
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
 import { canReadRejections, toApiRun } from './deliveryRunApi';
-import { newDeliveryRun } from './newDeliveryRun';
 import { liveScheduleName } from '../liveDeliveries/liveDeliverySchedule';
 import type { RecurringRecurrence } from '@hyllahq/api-types/recurringContract';
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
@@ -124,6 +125,13 @@ const askAmazon = async <T>(
 const requireChannel = async (context: Context, workspace: string, code: string) => {
   await requireWorkspace(context.db, workspace);
   return found(await context.db.locales.getChannel(workspace, code), 'Channel not found');
+};
+
+/** Locks the channel too, so that it is not paused meanwhile. Call it before locking a target. */
+const refusePaused = async (tx: Context['db'], workspace: string, channel: string) => {
+  if (await tx.locales.isChannelPaused(workspace, channel)) {
+    throw new ORPCError('CONFLICT', { message: 'The channel is paused' });
+  }
 };
 
 const requireTarget = async (context: Context, workspace: string, channel: string, id: string) => {
@@ -657,6 +665,7 @@ const router = base.router({
     run: base.deliveries.run.handler(async ({ input, context }) => {
       const { workspace, channel, id, release_id } = input;
       return context.db.core.transaction(async tx => {
+        await refusePaused(tx, workspace, channel);
         const target = found(
           await tx.deliveries.getTarget(workspace, channel, id, true),
           'Delivery target not found'
@@ -702,21 +711,61 @@ const router = base.router({
           });
           requireReleaseAccess(owner.access);
         }
-        const queued = await enqueueJob(
-          tx,
-          deliveryJobType,
-          { target_id: target.id, release_id },
-          { workspaceId: input.workspace, createdBy: context.event.context.user.id }
-        );
-        const created = newDeliveryRun({
-          target_id: target.id,
-          release_id: release_id ?? null,
-          job_run_id: queued.id,
-          trigger_kind: 'manual'
-        });
-        await tx.deliveries.createRun(created);
+        const created = await startDelivery(tx, target, context.event.context.user.id, release_id);
         return toApiRun(context.event.context.access!, target, created);
       });
+    }),
+
+    deliver: base.deliveries.deliver.handler(async ({ input, context }) => {
+      const { workspace, channel } = input;
+      const { access, user } = context.event.context;
+      await requireChannel(context, workspace, channel);
+      return context.db.core.transaction(async tx => {
+        await refusePaused(tx, workspace, channel);
+        const started: ChannelRun[] = [];
+        const left_out: { target_id: string; target: string; reason: LeftOutReason }[] = [];
+        for (const { id, name } of await tx.deliveries.listTargets(workspace, channel)) {
+          const target = await tx.deliveries.getTarget(workspace, channel, id, true);
+          if (target === null) continue;
+          const reason: LeftOutReason | null = !target.enabled
+            ? 'disabled'
+            : !takesLiveData(target)
+              ? 'follows_releases'
+              : (await tx.deliveries.hasActiveRun(id))
+                ? 'in_progress'
+                : null;
+          if (reason !== null) {
+            left_out.push({ target_id: id, target: name, reason });
+            continue;
+          }
+          const run = await startDelivery(tx, target, user.id);
+          started.push({ ...toApiRun(access!, target, run), target: name });
+        }
+        return { started, left_out };
+      });
+    }),
+
+    channelRuns: base.deliveries.channelRuns.handler(async ({ input, context }) => {
+      const { workspace, channel, ...page } = input;
+      await requireChannel(context, workspace, channel);
+      const targets = new Map(
+        (await context.db.deliveries.listTargets(workspace, channel)).map(one => [one.id, one])
+      );
+      const { total, runs } = await context.db.deliveries.listChannelRuns(workspace, channel, page);
+      return {
+        total,
+        items: runs.flatMap(run => {
+          const target = targets.get(run.target_id);
+          if (target === undefined) return [];
+          return [{ ...toApiRun(context.event.context.access!, target, run), target: target.name }];
+        })
+      };
+    }),
+
+    waiting: base.deliveries.waiting.handler(async ({ input, context }) => {
+      const { paused } = await requireChannel(context, input.workspace, input.channel);
+      if (!paused) return { deliveries: 0, releases: 0, removals: 0 };
+      return waitingOf(context.db, input.workspace, input.channel);
     }),
 
     responses: base.deliveries.responses.handler(async ({ input, context }) => {

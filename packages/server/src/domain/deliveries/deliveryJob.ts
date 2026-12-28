@@ -86,6 +86,29 @@ export const deliveryJobType = {
   payloadSchema: deliveryPayloadSchema
 };
 
+/** Queues a full delivery to the target, which must have none underway. */
+export const startDelivery = async (
+  tx: DatabaseAdapter,
+  target: DeliveryTargetDb,
+  createdBy: string,
+  releaseId?: string
+) => {
+  const job = await enqueueJob(
+    tx,
+    deliveryJobType,
+    { target_id: target.id, release_id: releaseId },
+    { workspaceId: target.workspace_id, createdBy }
+  );
+  const run = newDeliveryRun({
+    target_id: target.id,
+    release_id: releaseId ?? null,
+    job_run_id: job.id,
+    trigger_kind: 'manual'
+  });
+  await tx.deliveries.createRun(run);
+  return run;
+};
+
 /**
  * Queues a delivery that takes the records off the target that are archived or no longer match the
  * criteria of its live delivery, when it holds any. A target
@@ -96,7 +119,10 @@ export const queueDelistRun = async (
   target: DeliveryTargetDb,
   createdBy: string
 ) => {
-  if (!target.enabled || (await tx.deliveries.hasActiveRun(target.id))) return null;
+  if (!target.enabled) return null;
+  // What is to be taken off is still known when the channel is resumed
+  if (await tx.locales.isChannelPaused(target.workspace_id, target.channel_code)) return null;
+  if (await tx.deliveries.hasActiveRun(target.id)) return null;
   if ((await tx.listings.pending(target.workspace_id, target.id)).length === 0) return null;
   const job = await enqueueJob(
     tx,
@@ -183,7 +209,23 @@ export const createDeliveryJob = (
       started_at: new Date(),
       finished_at: null
     };
-    await db.deliveries.updateRun(started);
+    let paused = false;
+    await context.commitChunk(async tx => {
+      paused = await tx.locales.isChannelPaused(target.workspace_id, target.channel_code);
+      if (paused) {
+        await tx.deliveries.updateRun({
+          ...started,
+          status: 'succeeded',
+          reason: 'paused',
+          started_at: null,
+          finished_at: new Date()
+        });
+        await settleLiveRun(tx, started.live_run_id);
+      } else await tx.deliveries.updateRun(started);
+      return { checkpoint: context.checkpoint, done: 0 };
+    });
+    // Resuming the channel starts it again, or has its release do so
+    if (paused) return { skipped: 'paused' };
 
     let rejections: ReturnType<typeof validateDelivery>['rejections'] = [];
     let validationReach: DeliveryRunDb['validation_reach'] = null;
@@ -221,6 +263,8 @@ export const createDeliveryJob = (
       sent?: (tx: DatabaseAdapter) => Promise<void>
     ) => {
       await context.commitChunk(async tx => {
+        // Locks the channel before the target, as what resumes it does
+        await tx.locales.isChannelPaused(target.workspace_id, target.channel_code);
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
         const reason = result.reason ?? null;

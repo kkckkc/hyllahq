@@ -1431,6 +1431,21 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.channel-pause
+      Administrators can pause a channel from its page and resume it, without changing which targets are enabled. While
+      it is paused nothing is sent to any of its targets: no live deliveries, price and stock updates, releases,
+      rollbacks or removals of archived records, and Deliver now is refused. A delivery that is already running
+      finishes. The page and the channel overview show since when it is paused and by whom, and the page what is
+      waiting. When it is resumed, live data is sent once, as it is then, archived records are taken off, and the
+      releases that waited are sent, oldest first. A release that only waits for the channel can still be cancelled.
+      Pausing and resuming are in the audit log.
+
+    - @id:hh.integration.channel-runs
+      A channel's page lists the recent deliveries to all its targets, of live data, releases, price and stock updates
+      and removals, with status, records and time, and opens the report of rejected records. Deliver now on
+      the page sends to every enabled target that follows live data, and names those that were left out and why. The page
+      also shows, for each language, which release or rollback is live and which one is next, with its time.
+
     - @id:hh.integration.delivery-target-source
       Each delivery target follows either live data or releases, chosen when it is made, so a live delivery
       never replaces what was released. One channel can have targets of both kinds. The channel page shows what each

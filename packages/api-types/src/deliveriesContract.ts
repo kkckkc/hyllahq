@@ -117,7 +117,7 @@ export const DELIVERY_TRIGGERS = ['manual', 'schedule'] as const;
 export const deliveryTriggerSchema = z.enum(DELIVERY_TRIGGERS);
 
 /** Why a run of a live delivery sent a target nothing. */
-export const DELIVERY_SKIP_REASONS = ['no_matches', 'unchanged', 'in_progress'] as const;
+export const DELIVERY_SKIP_REASONS = ['no_matches', 'unchanged', 'in_progress', 'paused'] as const;
 export type DeliverySkipReason = (typeof DELIVERY_SKIP_REASONS)[number];
 /** Why the criteria of a live delivery could not be used for a target. */
 export const DELIVERY_CRITERIA_REASONS = [
@@ -281,6 +281,21 @@ export const deliveryRunSchema = z.object({
   finished_at: z.string().nullable()
 });
 export type DeliveryRun = z.infer<typeof deliveryRunSchema>;
+
+export const channelRunSchema = deliveryRunSchema.extend({
+  target: z.string().describe('The name of the delivery target')
+});
+export type ChannelRun = z.infer<typeof channelRunSchema>;
+
+export const leftOutReasonSchema = z.enum(['disabled', 'follows_releases', 'in_progress']);
+export type LeftOutReason = z.infer<typeof leftOutReasonSchema>;
+
+export const channelWaitingSchema = z.object({
+  deliveries: z.number().int().describe('Targets that get live data once'),
+  releases: z.number().int().describe('Releases and rollbacks whose time has come'),
+  removals: z.number().int().describe('Records to take off, counted for each target')
+});
+export type ChannelWaiting = z.infer<typeof channelWaitingSchema>;
 
 const rollbackSetupSchema = z.enum(['off', 'track', 'empty']);
 export type RollbackSetup = z.infer<typeof rollbackSetupSchema>;
@@ -472,6 +487,46 @@ export const deliveriesContract = {
       })
       .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),
+    deliver: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/deliver',
+        description:
+          'Queues a delivery to every enabled target of the channel that takes live data. Refused while the channel is paused'
+      })
+      .input(channelParams)
+      .output(
+        z.object({
+          started: z.array(channelRunSchema),
+          left_out: z.array(
+            z.object({ target_id: z.string(), target: z.string(), reason: leftOutReasonSchema })
+          )
+        })
+      ),
+    channelRuns: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/runs',
+        description: 'The deliveries to all targets of the channel, of every kind, newest first'
+      })
+      .input(
+        channelParams.extend({
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().nonnegative().default(0)
+        })
+      )
+      .output(z.object({ total: z.number().int(), items: z.array(channelRunSchema) })),
+    waiting: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/waiting',
+        description: 'What is sent when the channel is resumed; nothing while it is not paused'
+      })
+      .input(channelParams)
+      .output(channelWaitingSchema),
     responses: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

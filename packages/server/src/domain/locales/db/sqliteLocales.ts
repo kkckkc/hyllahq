@@ -8,6 +8,7 @@ import {
 } from './channelMappingRows';
 import type {
   ChannelDb,
+  ChannelPause,
   ChannelTreeLink,
   LocaleChanges,
   LocaleDb,
@@ -32,6 +33,9 @@ type ChannelLinks = {
   mappings: MappingRow[];
   templates: TemplateRow[];
 };
+
+const CHANNELS = `SELECT c.*, COALESCE(u.display_name, u.username) AS paused_by_name
+  FROM channel c LEFT JOIN app_user u ON u.id = c.paused_by`;
 
 export class SqliteLocalesDatabase extends SqliteDatabaseBase implements LocalesDatabase {
   async lockLocales() {
@@ -134,7 +138,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async listChannels(workspaceId: string) {
     const rows = this.all(
-      'SELECT * FROM channel WHERE workspace_id = ? ORDER BY code',
+      `${CHANNELS} WHERE c.workspace_id = ? ORDER BY c.code`,
       [workspaceId],
       row => row
     );
@@ -173,7 +177,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async getChannel(workspaceId: string, code: string) {
     const row = this.get<Record<string, unknown>>(
-      'SELECT * FROM channel WHERE workspace_id = ? AND code = ?',
+      `${CHANNELS} WHERE c.workspace_id = ? AND c.code = ?`,
       [workspaceId, code]
     );
     if (!row) return null;
@@ -324,6 +328,29 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     return result.changes === 1;
   }
 
+  // A transaction has the only connection that writes, so there is nothing to lock
+  async isChannelPaused(workspaceId: string, code: string) {
+    return (
+      this.get(
+        'SELECT 1 FROM channel WHERE workspace_id = ? AND code = ? AND paused_at IS NOT NULL',
+        [workspaceId, code]
+      ) !== null
+    );
+  }
+
+  async setChannelPause(
+    workspaceId: string,
+    code: string,
+    pause: Pick<ChannelPause, 'at' | 'by'> | null
+  ) {
+    const result = this.run(
+      `UPDATE channel SET paused_at = ?, paused_by = ?
+       WHERE workspace_id = ? AND code = ? AND (paused_at IS NULL) = ?`,
+      [pause?.at.toISOString() ?? null, pause?.by ?? null, workspaceId, code, pause ? 1 : 0]
+    );
+    return result.changes === 1;
+  }
+
   async setChannelSyndicationLevel(workspaceId: string, code: string, level: number | null) {
     const result = this.run(
       'UPDATE channel SET syndication_level = ? WHERE workspace_id = ? AND code = ?',
@@ -417,6 +444,14 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         .map(link => link.currency_code),
       attribute_mappings: mappings.filter(link => link.channel_code === row['code']).map(toMapping),
       templates: templates.filter(link => link.channel_code === row['code']).map(toTemplate),
+      paused:
+        row['paused_at'] == null
+          ? null
+          : {
+              at: new Date(row['paused_at'] as string),
+              by: row['paused_by'] as string | null,
+              by_name: row['paused_by_name'] as string | null
+            },
       created_at: new Date(row['created_at'] as string)
     };
   }

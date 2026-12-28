@@ -28,6 +28,7 @@ import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
 import { channelTrees } from '../categories/taxonomy/exportTaxonomy';
 import { exportChannel } from './channelExport';
+import { resumeChannel } from './channelPause';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
 import { exportStructuredData } from './structuredDataExport';
 import { orVariantError } from '../variants/variantTree';
@@ -41,8 +42,19 @@ type Context = {
 
 const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 
-const toChannel = ({ workspace_id, created_at: _created, ...channel }: ChannelDb): Channel => ({
+const toChannel = ({
+  workspace_id,
+  created_at: _created,
+  paused,
+  ...channel
+}: ChannelDb): Channel => ({
   ...channel,
+  paused: paused
+    ? {
+        at: paused.at.toISOString(),
+        by: paused.by === null ? null : { id: paused.by, name: paused.by_name ?? paused.by }
+      }
+    : null,
   content_generation: channel.content_generation ?? null,
   requires_category: channel.requires_category ?? false,
   workspace: workspace_id
@@ -211,8 +223,34 @@ const requireCategorySource = async (
   }
 };
 
-/** A channel as it is logged. */
-const channelState = (channel: ChannelDb) => snapshot(channel);
+/** A channel as it is logged; pausing it is logged by itself. */
+const channelState = ({ paused: _paused, ...channel }: ChannelDb) => snapshot(channel);
+
+/** Pauses or resumes a channel, and logs it unless it was so already. */
+const changePause = (
+  { db, event }: Context,
+  { workspace, channel: code }: { workspace: string; channel: string },
+  change: (tx: DatabaseAdapter, user: string) => Promise<boolean>,
+  paused: boolean
+) =>
+  db.core.transaction(async tx => {
+    await requireWorkspace(tx, workspace);
+    const changed = await change(tx, event.context.user.id);
+    const channel = found(await tx.locales.getChannel(workspace, code), 'Channel not found');
+    if (changed) {
+      await recordAudit(tx, auditContextOf(event, workspace), [
+        {
+          kind: 'channel',
+          targetId: channel.code,
+          label: channel.label,
+          action: 'update',
+          old: { paused: !paused },
+          new: { paused }
+        }
+      ]);
+    }
+    return toChannel(channel);
+  });
 
 const uniqueLinks = (links: ChannelTreeLink[]) => [
   ...new Map(links.map(link => [`${link.tree_code}|${link.role}`, link])).values()
@@ -398,6 +436,25 @@ const router = base.router({
       await removeRenditionFiles(context.storage, input.workspace, renditions);
       return { ok: true };
     }),
+
+    pause: channels.pause.handler(({ input, context }) =>
+      changePause(
+        context,
+        input,
+        (tx, by) =>
+          tx.locales.setChannelPause(input.workspace, input.channel, { at: new Date(), by }),
+        true
+      )
+    ),
+
+    resume: channels.resume.handler(({ input, context }) =>
+      changePause(
+        context,
+        input,
+        (tx, user) => resumeChannel(tx, input.workspace, input.channel, user),
+        false
+      )
+    ),
 
     export: channels.export.handler(async ({ input, context }) => {
       const channel = found(

@@ -107,6 +107,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   async sentTargets(source: string) {
     const rows = await this.sql<{ target_id: string }[]>`
       SELECT target_id FROM delivery_run WHERE release_id = ${source} AND status = 'succeeded'
+        AND reason IS DISTINCT FROM 'paused'
       UNION SELECT target_id FROM release_delivery_receipt WHERE release_id = ${source}`;
     return rows.map(row => row.target_id);
   }
@@ -347,6 +348,19 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       ORDER BY published_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return row?.id ?? null;
+  }
+
+  async latestPublished(workspace: string, channel: string) {
+    return await this.sql<ReleaseSummary[]>`
+      SELECT ${this.sql.unsafe(releaseSummaryColumns)} FROM ${this.sql.unsafe(releaseSummaryTables)}
+      WHERE r.id IN (
+        SELECT DISTINCT ON (locale) id FROM channel_release
+        WHERE workspace_id = ${workspace} AND channel_code = ${channel}
+          AND published_at IS NOT NULL
+          AND (snapshot IS NOT NULL OR rollback_source_id IS NOT NULL)
+        ORDER BY locale, published_at DESC, id DESC)
+      ORDER BY r.locale COLLATE "C"
+    `.catch(normalizePostgresError);
   }
 
   async markPublished(id: string, at: Date) {

@@ -151,6 +151,7 @@ export const DeliveryTargetsPanel = ({
           <DialogDescription>{t('channels.deliveriesDescription')}</DialogDescription>
         </DialogHeader>
         <DialogBody>
+          {channel.paused && <p>{t('channels.pausedCannotDeliver')}</p>}
           {failure && <p role="alert">{errorMessage(failure)}</p>}
           {targets.data && list.length === 0 && (
             <p className={styles.muted}>{t('channels.noDeliveryTargets')}</p>
@@ -226,7 +227,7 @@ export const DeliveryTargetsPanel = ({
                                 variant="ghost"
                                 tone="neutral"
                                 size="sm"
-                                disabled={run.isPending}
+                                disabled={run.isPending || channel.paused !== null}
                                 onClick={() => run.mutate({ id: target.id })}
                               >
                                 {t('channels.deliverNow')}
@@ -237,6 +238,7 @@ export const DeliveryTargetsPanel = ({
                                 variant="ghost"
                                 tone="neutral"
                                 size="sm"
+                                disabled={channel.paused !== null}
                                 onClick={() => setReleaseTarget(target)}
                               >
                                 {t('channels.deliverRelease')}

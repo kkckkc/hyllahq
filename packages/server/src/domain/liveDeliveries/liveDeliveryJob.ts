@@ -51,19 +51,33 @@ const startTargets = async (tx: DatabaseAdapter, delivery: LiveDeliveryDb, run: 
     return finishLiveRun(tx, run, [], 'no_targets');
   }
   if (!targets.some(target => target.enabled)) return finishLiveRun(tx, run, [], 'disabled');
-  // In a set order, so that two transactions never wait for each other
-  for (const { id: targetId, channel_code } of targets.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+  // In a set order, channels before their targets, so that two transactions never wait for each other
+  const inOrder = targets.toSorted(
+    (a, b) =>
+      Number(a.channel_code > b.channel_code) - Number(a.channel_code < b.channel_code) ||
+      (a.id < b.id ? -1 : 1)
+  );
+  const paused = new Set<string>();
+  for (const code of new Set(inOrder.map(target => target.channel_code))) {
+    if (await tx.locales.isChannelPaused(workspace_id, code)) paused.add(code);
+  }
+  for (const { id: targetId, channel_code } of inOrder) {
     const target = await tx.deliveries.getTarget(workspace_id, channel_code, targetId, true);
     if (!target?.enabled) continue;
     const started = { target_id: targetId, trigger_kind: 'schedule', live_run_id: run.id } as const;
     // An update of the fast path is over soon, and the delivery waits for it
-    if (await tx.deliveries.hasActiveRun(targetId, false)) {
+    const skipped = paused.has(channel_code)
+      ? 'paused'
+      : (await tx.deliveries.hasActiveRun(targetId, false))
+        ? 'in_progress'
+        : null;
+    if (skipped !== null) {
       await tx.deliveries.createRun(
         newDeliveryRun({
           ...started,
           job_run_id: null,
           status: 'succeeded',
-          reason: 'in_progress',
+          reason: skipped,
           finished_at: new Date()
         })
       );

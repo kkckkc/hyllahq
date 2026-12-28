@@ -373,6 +373,16 @@ export const releasesContract = {
       })
       .input(channelParams.extend({ id: z.string() }))
       .output(releaseSchema),
+    current: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/current-releases',
+        description:
+          'For each locale the release or rollback that was published last, and the confirmed one that is to be sent next. Requires workspace-wide record access.'
+      })
+      .input(channelParams)
+      .output(z.object({ live: z.array(releaseSchema), next: z.array(releaseSchema) })),
     previewCriteria: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
