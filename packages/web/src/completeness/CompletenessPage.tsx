@@ -47,7 +47,7 @@ export const CompletenessPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.distribution')}
+        eyebrow={t('navigation.dataQuality')}
         title={t('common.completeness')}
         subtitle={t('completeness.theShareOfRequiredValues')}
       />

@@ -1,6 +1,6 @@
 # Battery passport template
 
-"New battery passport" on the channels page creates a passport channel for the batteries that need a battery
+"New battery passport" on the Catalogs & channels page creates a passport channel for the batteries that need a battery
 passport from 18 February 2027 under Article 77 of
 [Regulation (EU) 2023/1542](https://eur-lex.europa.eu/eli/reg/2023/1542/oj/eng). It adds the attributes below, a
 family per battery category with its requirements, and the field names of the passport. The field is the attribute

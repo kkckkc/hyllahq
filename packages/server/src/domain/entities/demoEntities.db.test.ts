@@ -59,6 +59,12 @@ describe('demo entities', () => {
     const counts = await seedDemoEntities(db);
     expect(counts).toEqual({ products: 105, variants: 79, brands: 6, materials: 10 });
     expect(await seedDemoEntities(db)).toEqual(none);
+    const channels = await db.locales.listChannels('default');
+    expect(channels.map(channel => [channel.code, channel.catalog_code]).toSorted()).toEqual([
+      ['print', null],
+      ['web', 'retail']
+    ]);
+    expect(channels.find(channel => channel.code === 'web')?.locale_codes).toHaveLength(3);
 
     const types = await db.entities.listEntityTypes('default');
     const [type, brand, material] = types;

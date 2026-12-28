@@ -1,4 +1,4 @@
-import { catalogsOfRecords } from './postgresCatalogMembership';
+import { catalogsOfRecords, memberOfCatalogs } from './postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
 
@@ -120,6 +120,21 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
       WHERE workspace_id = ${workspaceId} AND catalog_code = ${code} ORDER BY entity_id
     `.catch(normalizePostgresError);
     return rows.map(row => row.entity_id);
+  }
+
+  async countRecords(workspaceId: string, within: readonly (readonly string[])[]) {
+    // An empty list would be sent as a parameter, so the conditions are joined into one fragment
+    const conditions = within.reduce(
+      (joined, catalogs) =>
+        this
+          .sql`${joined} AND ${memberOfCatalogs(this.sql, workspaceId, this.sql`e.id`, catalogs)}`,
+      this.sql``
+    );
+    const [row] = await this.sql<{ records: number }[]>`
+      SELECT COUNT(*)::int AS records FROM entity e
+      WHERE e.workspace_id = ${workspaceId} AND e.status <> 'archived' ${conditions}
+    `.catch(normalizePostgresError);
+    return row!.records;
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {

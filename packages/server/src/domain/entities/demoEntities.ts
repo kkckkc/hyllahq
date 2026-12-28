@@ -47,6 +47,11 @@ export const seedDemoEntities = async (
         await tx.catalogs.createCatalog({ ...catalog, workspace_id: workspaceId, created_at: now });
       }
     }
+    // The web shop sells the retail assortment; the print catalogue shows everything
+    const web = dataset === 'demo' ? await tx.locales.getChannel(workspaceId, 'web') : null;
+    if (web) {
+      await tx.locales.updateChannel(workspaceId, web.code, { ...web, catalog_code: 'retail' });
+    }
 
     const families = new Map(
       (await tx.entities.listFamilies(workspaceId, product.id)).map(family => [

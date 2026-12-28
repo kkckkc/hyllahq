@@ -1,5 +1,6 @@
 import { catalogsQuery } from '../../catalogs/catalogQueries';
-import { placeParts, scopeChoices, scopeFromId, scopeId, sharedScope } from '../contentScope';
+import { placeParts, scopeChoices, scopeId, sharedScope } from '../contentScope';
+import { ScopeSelect } from '../ScopeSelect';
 import { t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { findReplace } from '@hyllahq/api-types/findReplace';
@@ -412,20 +413,13 @@ export const RecordGridPage = ({
         </PageHeader>
       </div>
       <div className={styles.toolbar}>
-        <Select
-          value={scopeId(scope)}
-          onValueChange={value => setScope(scopeFromId(String(value)))}
-          items={scopes}
-        >
-          <SelectTrigger aria-label={t('catalog.contentScope')} size="sm" />
-          <SelectContent>
-            {scopes.map(candidate => (
-              <SelectItem key={candidate.value} value={candidate.value}>
-                {candidate.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ScopeSelect
+          choices={scopes}
+          scope={scope}
+          size="sm"
+          showLabel={false}
+          onChange={setScope}
+        />
         {localeList.length > 0 && (
           <Select
             value={locale ?? ''}

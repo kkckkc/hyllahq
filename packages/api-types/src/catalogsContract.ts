@@ -35,6 +35,16 @@ export const assortmentSettingSchema = catalogSchema.extend({
   editable: z.boolean()
 });
 
+export const catalogSizesSchema = z.object({
+  records: z.number().int().describe('Records in the workspace that are not archived'),
+  catalogs: z.array(
+    z.object({
+      catalog: z.string(),
+      records: z.number().int().describe('Of those, records effectively in the catalog')
+    })
+  )
+});
+
 export const catalogsContract = {
   catalogs: {
     list: oc
@@ -42,6 +52,16 @@ export const catalogsContract = {
       .route({ method: 'GET', path: '/workspaces/{workspace}/catalogs' })
       .input(workspaceParam)
       .output(z.array(catalogSchema)),
+    sizes: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/catalog-sizes',
+        description:
+          'How many records each catalog holds, products and variants alike, counting only what the caller can view'
+      })
+      .input(workspaceParam)
+      .output(catalogSizesSchema),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -121,3 +141,4 @@ export const catalogsContract = {
 };
 
 export type Catalog = z.infer<typeof catalogSchema>;
+export type CatalogSizes = z.infer<typeof catalogSizesSchema>;

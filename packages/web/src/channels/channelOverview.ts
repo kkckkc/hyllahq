@@ -1,0 +1,56 @@
+import type { Catalog } from '@hyllahq/api-types/catalogsContract';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { t } from '../i18n/i18n';
+import { describeRecurrence } from '../jobs/jobFormat';
+
+export type CatalogSection = {
+  /** Null for the channels in no catalog, which publish from the whole workspace. */
+  catalog: Catalog | null;
+  channels: Channel[];
+};
+
+/**
+ * The global section and then every catalog, each with its channels. Unlike the groups of a picker,
+ * a catalog without channels is listed too, as this is where it gets one.
+ */
+export const catalogSections = (
+  catalogs: readonly Catalog[],
+  channels: readonly Channel[]
+): CatalogSection[] =>
+  [null, ...catalogs].map(catalog => ({
+    catalog,
+    channels: channels.filter(channel => channel.catalog_code === (catalog?.code ?? null))
+  }));
+
+/** Every locale the channels publish in, each once. */
+export const localesOf = (channels: readonly Pick<Channel, 'locale_codes'>[]) => [
+  ...new Set(channels.flatMap(channel => channel.locale_codes))
+];
+
+/** Every currency the channels are limited to; null when one of them takes any. */
+export const currenciesOf = (channels: readonly Pick<Channel, 'currency_codes'>[]) =>
+  channels.some(channel => channel.currency_codes.length === 0)
+    ? null
+    : [...new Set(channels.flatMap(channel => channel.currency_codes))];
+
+/** How much of the workspace a catalog holds, as a percentage; nothing of an empty workspace. */
+export const shareOf = (records: number, total: number) =>
+  total === 0 ? 0 : Math.min(100, (records / total) * 100);
+
+/** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
+export const describeTargets = (
+  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'recurrence'>[]
+) => {
+  const first = targets.find(target => target.enabled) ?? targets[0];
+  if (first === undefined) return t('channels.notDelivered');
+  return [
+    first.name,
+    !first.enabled
+      ? t('channels.deliveryDisabled')
+      : first.recurrence === null
+        ? t('channels.deliveredByHand')
+        : describeRecurrence(first.recurrence),
+    ...(targets.length > 1 ? [t('channels.moreTargets', { count: targets.length - 1 })] : [])
+  ].join(' · ');
+};

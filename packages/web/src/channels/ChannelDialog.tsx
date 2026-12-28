@@ -50,6 +50,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 /** Creates a channel, or changes the name, locales and syndicated level of an existing one. */
 export const ChannelDialog = ({
   channel,
+  initialCatalog = null,
   locales,
   catalogs,
   trees,
@@ -57,6 +58,8 @@ export const ChannelDialog = ({
 }: {
   /** Null to create a new channel */
   channel: Channel | null;
+  /** The catalog a new channel starts in */
+  initialCatalog?: string | null;
   locales: Locale[];
   catalogs: Catalog[];
   trees: CategoryTree[];
@@ -71,7 +74,9 @@ export const ChannelDialog = ({
     contentGeneration !== (channel?.content_generation ?? emptyContentGeneration);
   const [label, setLabel] = useState(channel?.label ?? '');
   const [selected, setSelected] = useState<string[]>(channel?.locale_codes ?? []);
-  const [catalogCode, setCatalogCode] = useState(channel?.catalog_code ?? '');
+  const [catalogCode, setCatalogCode] = useState(
+    (channel ? channel.catalog_code : initialCatalog) ?? ''
+  );
   // Rows get an id so that React can tell them apart while they are edited
   const [rows, setRows] = useState(() =>
     (channel?.category_trees ?? []).map(link => ({
@@ -193,6 +198,7 @@ export const ChannelDialog = ({
               <Field>
                 <FieldLabel>{t('common.catalog')}</FieldLabel>
                 <select
+                  aria-label={t('common.catalog')}
                   className={styles.select}
                   value={catalogCode}
                   onChange={event => setCatalogCode(event.target.value)}

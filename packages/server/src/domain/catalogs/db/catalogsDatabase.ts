@@ -51,6 +51,11 @@ export type CatalogsDatabase = {
   ): Promise<{ entity_id: string; catalog_code: string }[]>;
   /** The ids of all entities effectively in the catalog. */
   listEntityIds(workspaceId: string, code: string): Promise<string[]>;
+  /**
+   * How many records are not archived and are in every one of these sets of catalogs, where a record
+   * is in a set when it is effectively in one of its catalogs. Without sets, the whole workspace.
+   */
+  countRecords(workspaceId: string, within: readonly (readonly string[])[]): Promise<number>;
   /** False when already a member. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
   addToCatalog(
     workspaceId: string,

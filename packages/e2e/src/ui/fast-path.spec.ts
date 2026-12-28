@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('sets up price and stock updates on a delivery target', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Deliveries' })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Deliveries' }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   const enabled = editor.getByRole('checkbox', { name: 'Send changes every 5 minutes' });

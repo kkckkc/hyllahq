@@ -1,5 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import { inCatalogsSql } from './sqliteCatalogMembership';
+import { catalogMembers, inCatalogsSql } from './sqliteCatalogMembership';
 import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
 
 const mapCatalog = (row: Record<string, unknown>): CatalogDb => ({
@@ -158,6 +158,16 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
       [workspaceId, code],
       row => row['entity_id'] as string
     );
+  }
+
+  async countRecords(workspaceId: string, within: readonly (readonly string[])[]) {
+    const conditions = within.map(() => 'AND id IN (SELECT value FROM json_each(?))').join(' ');
+    return this.get(
+      `SELECT COUNT(*) AS records FROM entity
+       WHERE workspace_id = ? AND status <> 'archived' ${conditions}`,
+      [workspaceId, ...within.map(catalogs => catalogMembers(this.db, workspaceId, catalogs))],
+      row => Number(row['records'])
+    )!;
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {

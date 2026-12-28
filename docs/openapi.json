@@ -64130,6 +64130,67 @@
         }
       }
     },
+    "/workspaces/{workspace}/catalog-sizes": {
+      "get": {
+        "operationId": "catalogs.sizes",
+        "description": "How many records each catalog holds, products and variants alike, counting only what the caller can view\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records in the workspace that are not archived"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "catalog": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Of those, records effectively in the catalog"
+                          }
+                        },
+                        "required": [
+                          "catalog",
+                          "records"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "records",
+                    "catalogs"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/catalogs/{catalog}": {
       "patch": {
         "operationId": "catalogs.update",

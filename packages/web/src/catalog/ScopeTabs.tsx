@@ -1,7 +1,6 @@
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
-import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { t } from '../i18n/i18n';
-import { type ContentScope, scopeChoices, scopeId } from './contentScope';
+import { type ContentScope, type NamedChannel, scopeChoices, scopeId } from './contentScope';
 import styles from './EntityDetailPage.module.css';
 
 /** Picks whose content of a record to edit: the shared values, or those of a catalog or channel. */
@@ -12,7 +11,7 @@ export const ScopeTabs = ({
   onChange
 }: {
   catalogs: readonly Pick<Catalog, 'code' | 'label'>[];
-  channels: readonly Pick<Channel, 'code' | 'label'>[];
+  channels: readonly NamedChannel[];
   scope: ContentScope;
   onChange: (scope: ContentScope) => void;
 }) => (
@@ -25,7 +24,7 @@ export const ScopeTabs = ({
         className={styles.tab}
         onClick={() => onChange(choice.scope)}
       >
-        {choice.label}
+        {choice.fullLabel}
       </button>
     ))}
   </fieldset>

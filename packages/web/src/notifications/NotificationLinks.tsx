@@ -97,9 +97,9 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
       )}
       {item.release_id !== null && item.release_channel !== null && (
         <Link
-          to="/$workspace/channels"
-          params={{ workspace }}
-          search={{ channel: item.release_channel, release: item.release_id }}
+          to="/$workspace/channels/$channel"
+          params={{ workspace, channel: item.release_channel }}
+          search={{ release: item.release_id }}
         >
           {t(
             item.kind === 'release.rollback' ? 'channels.rollbackOpen' : 'notifications.openRelease'
@@ -114,18 +114,18 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           </Link>
         ) : (
           <Link
-            to="/$workspace/channels"
-            params={{ workspace }}
-            search={{ channel: item.release_channel, recurring: true }}
+            to="/$workspace/channels/$channel"
+            params={{ workspace, channel: item.release_channel }}
+            search={{ recurring: true }}
           >
             {t('recurring.show')}
           </Link>
         ))}
       {item.kind === 'channel.rejected' && item.release_channel !== null && (
         <Link
-          to="/$workspace/channels"
-          params={{ workspace }}
-          search={{ channel: item.release_channel }}
+          to="/$workspace/channels/$channel"
+          params={{ workspace, channel: item.release_channel }}
+          search={{}}
         >
           {t('notifications.openChannel')}
         </Link>

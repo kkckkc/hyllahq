@@ -147,7 +147,7 @@ export const common: Translation<typeof en.common> = {
   status_draft: 'Utkast',
   status_active: 'Aktiv',
   status_archived: 'Arkiverad',
-  distribution: 'Distribution',
+  catalogsChannels: 'Kataloger och kanaler',
   unknown: 'Okänd',
   notFound: 'Sidan finns inte',
   uncategorized: 'Okategoriserade'

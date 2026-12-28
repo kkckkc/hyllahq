@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
@@ -114,13 +114,16 @@ test('suggests a category for a record and accepts it from the queue', async ({ 
   await expect(page.getByText('There are no AI classifications to review.')).toBeVisible();
 });
 
+/** The web shop only takes the products of the Retail catalog. */
+const chooseRetail = async (page: Page) => {
+  await page.getByRole('button', { name: 'No catalogs' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Retail' }).click();
+  await page.keyboard.press('Escape');
+};
+
 test('configures channel content generation and reviews a generated title', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Tone of voice').fill('Friendly and concise');
   const titleSettings = settings.getByRole('group', { name: 'Title', exact: true });
@@ -137,6 +140,7 @@ test('configures channel content generation and reviews a generated title', asyn
   await page.getByRole('button', { name: 'New record' }).click();
   const name = `E2E generate ${Date.now()}`;
   await page.getByLabel('Name', { exact: true }).fill(name);
+  await chooseRetail(page);
   await page.getByRole('button', { name: 'Create record' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Generate content' }).click();
@@ -164,6 +168,7 @@ test('fills empty content from the bulk action dialog', async ({ page }) => {
   const list = page.url();
   await page.getByRole('button', { name: 'New record' }).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
+  await chooseRetail(page);
   await page.getByRole('button', { name: 'Create record' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 

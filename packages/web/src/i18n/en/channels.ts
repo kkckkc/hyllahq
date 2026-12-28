@@ -161,7 +161,7 @@ export const channels = {
   newChannel: 'New channel',
   aChannelIsAPlace:
     'A channel is a place the catalogue is published to, such as a web shop or a print catalogue, with its own locales, currencies, field names and view of the variants.',
-  nonePublishesTheWholeWorkspace: 'None, publishes the whole workspace',
+  nonePublishesTheWholeWorkspace: 'Global, the whole workspace',
   addLocalesFirst: 'Add locales first',
   requiresCategory: 'Requires a category',
   requiresCategoryHint:
@@ -177,10 +177,6 @@ export const channels = {
   fieldNameInTheChannel: 'Field name in the channel',
   fieldName: 'Field name',
   addMapping: 'Add mapping',
-  channels2_one: '{{count, num}} channel',
-  channels2_other: '{{count, num}} channels',
-  noChannelsYetAddThe:
-    'No channels yet. Add the places the catalogue is published to, such as a web shop or a print catalogue.',
   currencies: 'Currencies',
   mappedFields: 'Mapped fields',
   publishes: 'Publishes',
@@ -477,5 +473,31 @@ export const channels = {
   deliveryRefusedReason: 'Refused by Google: {{message}}',
   deliveryProcessingReason: 'Disapproved by Google: {{message}}',
   valueRulesElsewhere: 'Checks on the values of a record are set under Rules.',
-  valueRulesShow: 'Open rules'
+  valueRulesShow: 'Open rules',
+  catalogsChannelsIntro:
+    'A catalog decides which products are sold somewhere, such as in one country. A channel in a catalog sends the products of that catalog. Channels in no catalog are global and publish from the whole workspace.',
+  valueResolves: 'A product value resolves',
+  mostSpecificWins: '· the most specific value wins.',
+  assortment: 'Assortment',
+  allRecords_one: 'All {{count, num}} records',
+  allRecords_other: 'All {{count, num}} records',
+  recordsOfTotal: '{{records}} of {{total}} records',
+  editCatalog: 'Edit catalog',
+  deleteCatalog: 'Delete catalog',
+  addChannelTo: '+ Add channel to {{catalog}}',
+  noChannelsHere: 'No channels',
+  notDelivered: 'No delivery targets',
+  deliveredByHand: 'on demand',
+  moreTargets_one: '{{count, num}} more',
+  moreTargets_other: '{{count, num}} more',
+  inScope: 'In scope',
+  inScopeHint: 'scored records sent to the channel',
+  valid: 'Valid',
+  validHint_one: '{{count, num}} record complete and accepted',
+  validHint_other: '{{count, num}} records complete and accepted',
+  rejected: 'Rejected',
+  rejectedHint: 'records with an open rejection',
+  deliveredAgo: '{{target}} · delivered {{when}}',
+  deliveryFailedAgo: '{{target}} · failed {{when}}',
+  scope: 'Scope'
 };

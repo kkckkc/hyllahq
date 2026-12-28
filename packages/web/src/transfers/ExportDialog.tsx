@@ -1,4 +1,5 @@
 import { scopeChoices, scopeFromId, scopeId, sharedScope } from '../catalog/contentScope';
+import { ScopeOptions } from '../catalog/ScopeSelect';
 import { t } from '../i18n/i18n';
 import { searchableFilter } from '@hyllahq/api-types/recordFilter';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
@@ -235,11 +236,7 @@ export const ExportDialog = ({
                   value={scopeId(scope)}
                   onChange={event => setScope(scopeFromId(event.target.value))}
                 >
-                  {scopes.map(choice => (
-                    <option key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </option>
-                  ))}
+                  <ScopeOptions choices={scopes} />
                 </select>
               </Field>
             )}

@@ -144,7 +144,7 @@ export const common = {
   status_draft: 'Draft',
   status_active: 'Active',
   status_archived: 'Archived',
-  distribution: 'Distribution',
+  catalogsChannels: 'Catalogs & channels',
   unknown: 'Unknown',
   notFound: 'Page not found',
   uncategorized: 'Uncategorised'

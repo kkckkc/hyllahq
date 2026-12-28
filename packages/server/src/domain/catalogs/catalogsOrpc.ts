@@ -1,4 +1,5 @@
 import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContract';
+import { scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -67,6 +68,21 @@ const router = base.router({
     list: catalogs.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       return (await context.db.catalogs.listCatalogs(input.workspace)).map(toCatalog);
+    }),
+
+    sizes: catalogs.sizes.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      const scope = scopeOf(context.event.context.access!, 'data.view');
+      const reach = scope === 'all' ? [] : [scope];
+      const sizes = [];
+      for (const { code } of await context.db.catalogs.listCatalogs(workspace)) {
+        sizes.push({
+          catalog: code,
+          records: await context.db.catalogs.countRecords(workspace, [[code], ...reach])
+        });
+      }
+      return { records: await context.db.catalogs.countRecords(workspace, reach), catalogs: sizes };
     }),
 
     create: catalogs.create.handler(async ({ input, context }) => {

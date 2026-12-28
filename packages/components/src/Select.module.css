@@ -42,6 +42,10 @@
     composes: item from "./shared.module.css";
     justify-content: space-between;
 
+    &[data-nested] {
+      padding-inline-start: calc(var(--spacing) * 7);
+    }
+
     &[data-selected] {
       font-weight: 600;
     }

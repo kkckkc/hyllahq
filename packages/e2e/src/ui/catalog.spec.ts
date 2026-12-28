@@ -478,6 +478,7 @@ test('previews bulk find and replace with the channel chosen in the header', asy
   const created = await page.request.post(`${base}/entities`, {
     data: {
       entity_type_id: entityTypeId,
+      catalog_codes: ['retail'],
       values: [
         { attribute_id: name.id, locale: 'en', channel: '*', value: title },
         ...['*', 'web', 'print'].map(channel => ({
@@ -568,25 +569,31 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
       { attribute_id: idOf('short_description'), locale: 'en', value: 'For everyone' }
     ]
   });
-  await send('patch', `${base}/channels/web`, { catalog_code: 'retail' });
 
   try {
     await page.goto(`/default/catalog/${entityTypeId}/${id}`);
     const pick = async (on: typeof page, name: string) => {
-      await on.getByRole('combobox', { name: 'Channel' }).click();
+      await on.getByRole('combobox', { name: 'Content for' }).click();
       await on.getByRole('option', { name, exact: true }).click();
     };
     const description = page.getByLabel('Short description', { exact: true });
-    await pick(page, 'Catalog: Retail');
+    await pick(page, 'Retail (all channels)');
     await description.fill('For retail');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
-    await pick(page, 'Web shop');
+    await pick(page, 'Web shop · Retail');
     await expect(description).toHaveValue('For retail');
     await expect(page.getByText('Shown from: en · Catalog: Retail.')).toBeVisible();
     await pick(page, 'Print catalogue');
     await expect(description).toHaveValue('For everyone');
+
+    // The record list shows the channel below its catalog
+    await page.goto(`/default/catalog/${entityTypeId}`);
+    await page.getByRole('combobox', { name: 'Channel' }).click();
+    const retail = page.getByRole('group', { name: 'Retail' });
+    await retail.getByRole('option', { name: 'Web shop', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Channel' })).toHaveText(/Web shop · Retail/);
 
     // Someone limited to the catalog starts there, and only reads what others share
     const credentials = { username: 'retail-editor', password: 'orange-kettle-42' };
@@ -598,7 +605,9 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
     const login = await limited.request.post('/api/auth/login', { data: credentials });
     expect(login.ok()).toBe(true);
     await limited.goto(`/default/catalog/${entityTypeId}/${id}`);
-    await expect(limited.getByRole('combobox', { name: 'Channel' })).toHaveText(/Catalog: Retail/);
+    await expect(limited.getByRole('combobox', { name: 'Content for' })).toHaveText(
+      /Retail \(all channels\)/
+    );
     await expect(limited.getByLabel('Short description', { exact: true })).toHaveValue(
       'For retail'
     );
@@ -609,7 +618,6 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
     await limited.close();
   } finally {
     await page.request.delete(`${base}/entities/${id}`);
-    await page.request.patch(`${base}/channels/web`, { data: { catalog_code: null } });
   }
 });
 

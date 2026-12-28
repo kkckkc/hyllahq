@@ -1,6 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import { scopeChoices, scopeFromId, scopeId } from '../catalog/contentScope';
+import { type NamedChannel, scopeChoices } from '../catalog/contentScope';
+import { ScopeSelect } from '../catalog/ScopeSelect';
 import { t } from '../i18n/i18n';
 import styles from './Comments.module.css';
 import { type CommentTarget, fieldTarget, withKind } from './commentTarget';
@@ -59,7 +60,7 @@ export const CommentTargetPicker = ({
   fieldAttributes: readonly Attribute[];
   locales: readonly Named[];
   catalogs: readonly Named[];
-  channels: readonly Named[];
+  channels: readonly NamedChannel[];
   /** The locale a field starts at */
   defaultLocale: string;
   /** A caption before the choices */
@@ -150,11 +151,11 @@ export const CommentTargetPicker = ({
             />
           )}
           {attribute?.scopable === true && (
-            <Pick
-              label={t('common.channel')}
-              value={scopeId(target)}
+            <ScopeSelect
               choices={scopeChoices(catalogs, channels)}
-              onPick={value => onChange({ ...target, ...scopeFromId(value) })}
+              scope={target}
+              size="sm"
+              onChange={scope => onChange({ ...target, ...scope })}
             />
           )}
         </>

@@ -10,6 +10,7 @@ export const navigation: Translation<typeof en.navigation> = {
   expandSidebar: 'Fäll ut sidofältet',
   manage: 'Hantera',
   keywordsInbox: 'aviseringar notiser',
+  keywordsChannels: 'katalog sortiment distribution',
   keywordsQuality: 'poäng stavning ordlista',
   keywordsTranslations: 'översätt språk inaktuell saknas',
   keywordsImport: 'ladda upp csv excel',
