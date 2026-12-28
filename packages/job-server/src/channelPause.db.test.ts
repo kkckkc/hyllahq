@@ -34,6 +34,8 @@ let a: string;
 let b: string;
 /** What each address was sent, oldest first: the titles, or the raw file when it has none. */
 let received: Map<string, unknown[]>;
+/** Whether the receivers are out of reach for now, so that a delivery is tried again. */
+let down: boolean;
 
 const call = (method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -51,22 +53,28 @@ const post = <T = { id: string }>(path: string, body: unknown = {}) =>
   json<T>(call('POST', path, body));
 
 const http: typeof defaultSenders.http = async ({ config: { url = '' }, file }) => {
+  if (down) throw new Error('Out of reach');
   const parsed = JSON.parse(file.bytes.toString()) as { values?: Record<string, string> }[];
   const titles = Array.isArray(parsed) && parsed.every(row => row.values?.[title] !== undefined);
   const content = titles ? parsed.map(row => row.values![title]).sort() : parsed;
   received.set(url, [...(received.get(url) ?? []), content]);
 };
-const runJobs = async (passes = 14) => {
+/** With `retry`, only deliveries are run, late enough for those that failed to be tried again. */
+const runJobs = async (passes = 14, retry = false) => {
   const senders = { ...defaultSenders, http };
   const server = createJobServer({
     db,
     definitions: [
-      createLiveDeliveryJob(db),
       createDeliveryJob(db, config, senders),
-      createFastPathJob(db, config, senders),
-      createPublicationJob(db)
+      ...(retry
+        ? []
+        : [
+            createLiveDeliveryJob(db),
+            createFastPathJob(db, config, senders),
+            createPublicationJob(db)
+          ])
     ],
-    now: () => new Date(Date.now() + 10_000),
+    now: () => new Date(Date.now() + (retry ? 3_600_000 : 10_000)),
     id: 'pause-worker',
     name: 'Pause worker',
     maxConcurrency: 1,
@@ -140,10 +148,24 @@ const publish = async (targets: DeliveryTarget[], ids: string[], name = 'Launch'
   await runJobs(3);
   return act(await releaseOf(id), 'confirm');
 };
+/** Undoes a release on all its channels, without running the jobs. */
+const rollBack = async ({ id }: WorkspaceRelease) => {
+  const path = `${releases}/${id}/rollback`;
+  const { fingerprint } = await post<{ fingerprint: string }>(`${path}/preview`, {
+    selection: {}
+  });
+  return post<WorkspaceRelease>(path, {
+    selection: {},
+    fingerprint,
+    reason: 'Faulty',
+    request_key: crypto.randomUUID()
+  });
+};
 const following = { follows: 'releases' };
 
 beforeEach(async () => {
   received = new Map();
+  down = false;
   db = await createTestDatabase();
   const password = 'correct horse';
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
@@ -390,4 +412,36 @@ it('delivers to every target that takes live data, and tells which were left out
   expect((await deliverAll()).left_out.map(({ reason }) => reason)).toContain('in_progress');
   await runJobs();
   expect([sent('one').length, sent('two').length]).toEqual([1, 1]);
+});
+
+it('rolls back the other channels at once, and the paused one on resume', async () => {
+  const tracked = { ...following, rollback: 'empty' };
+  const web = await newTarget('web', 'web', tracked);
+  const phone = await newTarget('app', 'phone', tracked);
+  const release = await publish([web, phone], [a]);
+  await pause();
+  const { id } = await rollBack(release);
+  await runJobs();
+  expect([sent('web').length, sent('phone').length]).toEqual([1, 2]);
+  expect((await releaseOf(id)).state).toBe('publishing');
+  await resume();
+  expect([sent('web').length, sent('phone').length]).toEqual([2, 2]);
+  expect((await releaseOf(id)).state).toBe('published');
+});
+
+it('sends a rollback on resume that failed once before the pause', async () => {
+  const web = await newTarget('web', 'web', { ...following, rollback: 'empty' });
+  const release = await publish([web], [a]);
+  down = true;
+  const { id } = await rollBack(release);
+  await runJobs(4);
+  expect((await runs())[0]).toMatchObject({ status: 'queued', error: 'Out of reach' });
+  await pause();
+  down = false;
+  await runJobs(2, true);
+  expect((await runs())[0]).toMatchObject({ status: 'skipped', reason: 'paused' });
+  expect(sent('web')).toHaveLength(1);
+  await resume();
+  expect(sent('web')).toHaveLength(2);
+  expect((await releaseOf(id)).state).toBe('published');
 });

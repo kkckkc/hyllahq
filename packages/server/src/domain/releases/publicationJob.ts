@@ -232,8 +232,12 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
   for (const target of planned) {
     if (target.status !== 'queued') continue;
     const run = await tx.deliveries.getRun(target.id, target.run_id!);
-    // The channel was paused before it started, so that its turn is still to come
-    if (run?.reason === 'paused') Object.assign(target, { status: 'pending', run_id: null });
+    if (run?.reason !== 'paused') continue;
+    // The channel was paused before it was sent, so that its turn is still to come. An attempt
+    // before that can have reached the target, with the same as it is sent then
+    target.tried_runs = [...(target.tried_runs ?? []), run.id];
+    target.status = 'pending';
+    target.run_id = null;
   }
   let mayStart = parts.some(
     ({ row, targets }) =>

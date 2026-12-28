@@ -1,5 +1,6 @@
 import { Button } from '@hyllahq/components/Button';
 import type { Release } from '@hyllahq/api-types/releasesContract';
+import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -14,7 +15,16 @@ import { publicationStatus, releaseStatus, releaseTime, releaseTitle } from './r
 const LATEST = 5;
 
 /** The releases of a channel in each locale, or that there is none. */
-const PerLocale = ({ releases, none }: { releases: Release[]; none: string }) => {
+const PerLocale = ({
+  releases,
+  listed,
+  none
+}: {
+  releases: Release[];
+  /** The latest releases, which tell what a rollback undoes */
+  listed: readonly WorkspaceRelease[];
+  none: string;
+}) => {
   const workspace = useWorkspaceId();
   const locales = useQuery(localesQuery(workspace));
   if (releases.length === 0) return none;
@@ -24,7 +34,12 @@ const PerLocale = ({ releases, none }: { releases: Release[]; none: string }) =>
     return (
       <div key={id}>
         <Link to="/$workspace/releases/$id" params={{ workspace, id: release.release.id }}>
-          {releaseTitle({ number: release.release.number, name, rollback })}
+          {releaseTitle({
+            number: release.release.number,
+            name,
+            rollback: rollback !== undefined,
+            rollback_of: listed.find(one => one.id === release.release.id)?.rollback_of ?? null
+          })}
         </Link>{' '}
         {[
           ...(locale === ''
@@ -67,11 +82,11 @@ export const ChannelReleases = ({ channel }: { channel: string }) => {
         <dl className={styles.facts}>
           <dt>{t('releases.live')}</dt>
           <dd>
-            <PerLocale releases={current.data.live} none={t('releases.liveNone')} />
+            <PerLocale releases={current.data.live} listed={items} none={t('releases.liveNone')} />
           </dd>
           <dt>{t('releases.next')}</dt>
           <dd>
-            <PerLocale releases={current.data.next} none={t('releases.nextNone')} />
+            <PerLocale releases={current.data.next} listed={items} none={t('releases.nextNone')} />
           </dd>
         </dl>
       )}
