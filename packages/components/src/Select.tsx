@@ -43,9 +43,17 @@ export const SelectContent = ({ children }: { children: ReactNode }) => (
 export const SelectItem = ({
   className,
   children,
+  nested = false,
   ...props
-}: StyledProps<ComponentProps<typeof BaseSelect.Item>>) => (
-  <BaseSelect.Item {...props} className={cx(styles.item, className)}>
+}: StyledProps<ComponentProps<typeof BaseSelect.Item>> & {
+  /** Indents the item, as one that belongs to the item above */
+  nested?: boolean;
+}) => (
+  <BaseSelect.Item
+    {...props}
+    className={cx(styles.item, className)}
+    data-nested={nested ? '' : undefined}
+  >
     <BaseSelect.ItemText>{children}</BaseSelect.ItemText>
     <BaseSelect.ItemIndicator className={styles.indicator}>
       <CheckIcon />

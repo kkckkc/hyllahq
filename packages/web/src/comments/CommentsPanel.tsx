@@ -102,7 +102,7 @@ export const CommentsPanel = ({
   threads: readonly CommentThread[];
   attributes: readonly Attribute[];
   catalogs: readonly { code: string; label: string }[];
-  channels: readonly { code: string; label: string }[];
+  channels: readonly { code: string; label: string; catalog_code: string | null }[];
   locales: readonly { code: string; label: string }[];
   /** The records of the variant tree; empty outside one */
   treeItems: readonly EntityTreeItem[];

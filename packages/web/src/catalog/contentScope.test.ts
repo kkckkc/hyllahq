@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogScope,
+  channelGroups,
+  channelName,
   channelScope,
   placeParts,
   scopeChoices,
@@ -25,11 +27,60 @@ describe('content scope', () => {
     expect(scopeId(catalogScope('web'))).not.toBe(scopeId(channelScope('web')));
   });
 
-  it('offers shared values first, then catalogs and channels', () => {
-    expect(scopeChoices(catalogs, channels).map(choice => choice.label)).toEqual([
-      'Shared',
-      'Catalog: Web assortment',
-      'Web shop',
+  it('offers shared values, then each catalog with its channels, then other channels', () => {
+    const unordered = [
+      ...channels.toReversed(),
+      { code: 'trade', label: 'Trade portal', catalog_code: 'not_listed' }
+    ];
+    expect(
+      scopeChoices(catalogs, unordered).map(({ label, fullLabel, nested }) => [
+        label,
+        fullLabel,
+        nested
+      ])
+    ).toEqual([
+      ['Shared', 'Shared', false],
+      ['Web assortment (all channels)', 'Web assortment (all channels)', false],
+      ['Web shop', 'Web shop · Web assortment', true],
+      ['Print', 'Print', false],
+      ['Trade portal', 'Trade portal', false]
+    ]);
+  });
+
+  it('lists the channels of catalogs that cannot be picked below them', () => {
+    const others = [
+      ...catalogs,
+      { code: 'trade', label: 'Trade' },
+      { code: 'empty', label: 'Empty' }
+    ];
+    const portal = { code: 'portal', label: 'Portal', catalog_code: 'trade' };
+    expect(
+      scopeChoices(catalogs, [...channels, portal], others)
+        .slice(3)
+        .map(({ label, fullLabel, nested, disabled }) => [label, fullLabel, nested, disabled])
+    ).toEqual([
+      ['Trade (record not in this catalog)', 'Trade (record not in this catalog)', false, true],
+      ['Portal', 'Portal · Trade', true, false],
+      ['Print', 'Print', false, false]
+    ]);
+  });
+
+  it('groups channels by catalog, without catalogs that have none', () => {
+    const listed = [{ code: 'empty', label: 'Empty' }, ...catalogs];
+    expect(
+      channelGroups(listed, channels.toReversed()).map(group => [
+        group.catalog?.code,
+        group.channels.map(channel => channel.code)
+      ])
+    ).toEqual([
+      ['web', ['web']],
+      [undefined, ['print']]
+    ]);
+  });
+
+  it('names a channel with its catalog', () => {
+    expect(channels.map(channel => channelName(channel, catalogs))).toEqual([
+      'Web shop · Web assortment',
       'Print'
     ]);
   });

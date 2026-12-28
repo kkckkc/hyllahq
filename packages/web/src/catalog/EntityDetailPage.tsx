@@ -5,11 +5,12 @@ import {
   channelScope,
   type ContentScope,
   scopeChoices,
-  scopeFromId,
   scopeId,
   sharedScope,
   valueCatalogOf
 } from './contentScope';
+import { ScopeSelect } from './ScopeSelect';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { setContentContext, useContentContext } from './contentContextPreferences';
 import { useCanGenerateContent } from '../ai/contentGeneration';
@@ -220,8 +221,7 @@ export const EntityDetailPage = ({
   const [chosenScope, setScope] = useState<ContentScope | null>(null);
   const [chosenLocale, setLocale] = useState<string | null>(focus.locale ?? null);
   // What is picked in the header is remembered, so that every screen starts from it
-  const pickScope = (id: string) => {
-    const next = scopeFromId(id);
+  const pickScope = (next: ContentScope) => {
     setScope(next);
     setContentContext({ channel: next.channel === unscoped ? undefined : next.channel });
   };
@@ -240,6 +240,7 @@ export const EntityDetailPage = ({
   const channelList = channels.data ?? [];
   // Editing and reading can be limited to the record's effective catalogs and to locales
   const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
+  const allCatalogs = useQuery(catalogsQuery(workspace));
   const catalogCodes = useMemo(
     () => (catalogs.data ?? []).map(catalog => catalog.code),
     [catalogs.data]
@@ -811,20 +812,11 @@ export const EntityDetailPage = ({
               unsaved={pendingCount > 0}
             />
           )}
-          <Select
-            items={scopeChoices(catalogs.data ?? [], channelList)}
-            value={scopeId(scope)}
-            onValueChange={value => pickScope(String(value))}
-          >
-            <SelectTrigger aria-label={t('common.channel')} label={t('common.channel')} />
-            <SelectContent>
-              {scopeChoices(catalogs.data ?? [], channelList).map(choice => (
-                <SelectItem key={choice.value} value={choice.value}>
-                  {choice.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ScopeSelect
+            choices={scopeChoices(catalogs.data ?? [], channelList, allCatalogs.data)}
+            scope={scope}
+            onChange={pickScope}
+          />
           <Select
             items={localeList.map(item => ({ value: item.code, label: item.label }))}
             value={locale}
@@ -871,7 +863,7 @@ export const EntityDetailPage = ({
         <div className={styles.detailTitles}>
           <PageHeader
             align="center"
-            eyebrow={t('common.catalog')}
+            eyebrow={t('common.records')}
             title={title}
             subtitle={
               <div className={styles.meta}>

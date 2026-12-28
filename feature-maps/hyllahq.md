@@ -716,7 +716,7 @@
     Users browse, create and edit product records.
     - @id:hh.catalog.list
       Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
-      the records of its catalog. Free-text search takes at
+      the records of its catalog, and channels are listed below their catalog. Free-text search takes at
       least three characters and matches identifiers and the values shown. A record's main image shows as a small
       thumbnail beside its title, and its primary identifier, or else its id, below it. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
@@ -765,7 +765,8 @@
 
     - @id:hh.catalog.detail
       Users can view and edit a record's values by attribute group, in the order its entity type gives the groups, for
-      a chosen locale, as shared values or for one of the record's catalogs or a channel; invalid values are reported on the attribute concerned. The channel and locale
+      a chosen locale, as shared values or for one of the record's catalogs or a channel, with channels listed below the catalog whose content they take over;
+      invalid values are reported on the attribute concerned. The channel and locale
       are picked in the bar at the top and are remembered per browser, so the record list and every record open with
       the last ones picked. Saving, proposing and discarding changes sit in a bar at the bottom.
 
@@ -1656,7 +1657,7 @@
     Background processing and administration.
     - @id:hh.operations.demo-workspace
       Developers can reset a development database and open a sample workspace with 105 product models,
-      apparel variants, brands and materials, Retail and Trade assortments, three category trees, translated
+      apparel variants, brands and materials, Retail and Trade assortments with the web shop selling Retail, three category trees, translated
       values, sample rules that write, propose and check values, and downloadable sample photos with persistent
       storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.

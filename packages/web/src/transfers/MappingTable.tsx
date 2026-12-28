@@ -1,4 +1,5 @@
 import { scopeChoices, scopeFromId, scopeId } from '../catalog/contentScope';
+import { ScopeOptions } from '../catalog/ScopeSelect';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
@@ -374,13 +375,9 @@ export const MappingTable = ({
                     >
                       <option value="">{t('transfers.choose')}</option>
                       {/* A column without a scope would set shared values, which imports refuse */}
-                      {scopeChoices(catalogs.data ?? [], channels.data ?? [])
-                        .slice(1)
-                        .map(choice => (
-                          <option key={choice.value} value={choice.value}>
-                            {choice.label}
-                          </option>
-                        ))}
+                      <ScopeOptions
+                        choices={scopeChoices(catalogs.data ?? [], channels.data ?? []).slice(1)}
+                      />
                     </select>
                   )}
                 </TableCell>

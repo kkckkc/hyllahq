@@ -22,7 +22,14 @@ import {
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectGroup,
+  SelectGroupLabel
+} from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -52,7 +59,7 @@ import { assetThumbnailUrl } from '../assets/assetFiles';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
-import { channelScope } from './contentScope';
+import { channelGroups, channelName, channelScope } from './contentScope';
 import { useCanGenerateContent } from '../ai/contentGeneration';
 import { GenerateContentDialog } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
@@ -687,7 +694,10 @@ export const CatalogPage = ({
             <Select
               items={[
                 { value: ALL, label: t('catalog.any') },
-                ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
+                ...channels.data.map(channel => ({
+                  value: channel.code,
+                  label: channelName(channel, catalogs.data)
+                }))
               ]}
               value={channel ?? ALL}
               onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
@@ -695,10 +705,23 @@ export const CatalogPage = ({
               <SelectTrigger aria-label={t('common.channel')} label={t('common.channel')} />
               <SelectContent>
                 <SelectItem value={ALL}>{t('catalog.any')}</SelectItem>
-                {channels.data.map(channel => (
-                  <SelectItem key={channel.code} value={channel.code}>
-                    {channel.label}
-                  </SelectItem>
+                {channelGroups(catalogs.data ?? [], channels.data).map((group, _index, groups) => (
+                  <SelectGroup key={group.catalog?.code ?? ''}>
+                    {(group.catalog !== null || groups.length > 1) && (
+                      <SelectGroupLabel>
+                        {group.catalog?.label ?? t('catalog.noCatalog')}
+                      </SelectGroupLabel>
+                    )}
+                    {group.channels.map(channel => (
+                      <SelectItem
+                        key={channel.code}
+                        value={channel.code}
+                        nested={group.catalog !== null || groups.length > 1}
+                      >
+                        {channel.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
@@ -755,7 +778,7 @@ export const CatalogPage = ({
         )}
         <div className={styles.page}>
           <PageHeader
-            eyebrow={t('common.catalog')}
+            eyebrow={t('common.records')}
             title={entityType.label}
             subtitle={records.data ? t('catalog.records', { count: total }) : undefined}
           >
