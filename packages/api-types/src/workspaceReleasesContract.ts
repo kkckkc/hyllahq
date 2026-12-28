@@ -74,8 +74,10 @@ export const workspaceReleaseIssueSchema = publicationIssueSchema.extend({
 export type WorkspaceReleaseIssue = z.infer<typeof workspaceReleaseIssueSchema>;
 
 export const releaseIssueKindSchema = z
-  .enum(['blocking', 'other'])
-  .describe('blocking holds the product back; other are warnings, and products left out by hand');
+  .enum(['blocking', 'other', 'refused'])
+  .describe(
+    'blocking holds the product back; other are warnings, and products left out by hand; refused is what the receivers refused or disapproved after the release was sent, which is only given when asked for'
+  );
 export type ReleaseIssueKind = z.infer<typeof releaseIssueKindSchema>;
 
 export const releaseChangeSchema = z.object({

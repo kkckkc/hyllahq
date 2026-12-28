@@ -33,7 +33,9 @@ export const renditionsWithFiles = async (
 const linkedImages = async (db: DatabaseAdapter, workspaceId: string, channel: string) => {
   const links = new Set<string>();
   const add = (rows: readonly ExportedEntity[]) => {
-    for (const row of rows) for (const image of row.images ?? []) links.add(image);
+    for (const { images = [], parent } of rows) {
+      for (const image of [...images, ...(parent?.images ?? [])]) links.add(image);
+    }
   };
   for (const target of await db.deliveries.listTargets(workspaceId, channel)) {
     const listed = await db.listings.listed(target.id);

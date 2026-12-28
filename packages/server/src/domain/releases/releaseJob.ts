@@ -15,7 +15,8 @@ import {
   exportEntityValues,
   exportExtras,
   isExportedAt,
-  loadExportShaping
+  loadExportShaping,
+  withParents
 } from '../variants/flattenExport';
 import type { ReleaseCapture, ReleaseRequest } from './db/releasesDatabase';
 import { captureAccess } from './releaseAccess';
@@ -136,7 +137,7 @@ const capture = async (
     selected_products: roots.length,
     excluded_products: roots.length - included.size,
     records: exported.length,
-    snapshot: JSON.stringify(exported),
+    snapshot: JSON.stringify(await withParents(db, shaping, exported)),
     roots: Object.fromEntries(rootsByEntity),
     versions: exported.map(({ entity_id }) => ({ entity_id, sequence })),
     ...(resolved === null

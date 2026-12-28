@@ -180,6 +180,52 @@ describe('a complete file', () => {
   });
 });
 
+describe('a target that lists records one by one', () => {
+  const at = target({
+    format: 'amazon_listings',
+    fast_path: { fields: ['price'], key_fields: [] }
+  });
+  const planOf = (before: ExportedEntity, after: ExportedEntity, outdated?: Set<string>) =>
+    planTarget(at, held(at, before), [after], rootOf, changes, outdated);
+  const variant = (more: Partial<ExportedEntity> = {}): ExportedEntity => ({
+    ...row('a-1', { price: 1 }),
+    group_id: 'a',
+    images: ['/1.jpg'],
+    parent: { values: { name: 'Chair', price: 1 } },
+    ...more
+  });
+
+  it('gets what has another image or another parent', () => {
+    expect(planOf(variant(), variant()).entity_ids).toEqual([]);
+    expect(planOf(variant(), variant({ images: ['/2.jpg'] })).changes).toMatchObject([
+      { fields: [{ field: 'images' }] }
+    ]);
+    const renamed = variant({ parent: { values: { name: 'Stool', price: 1 } } });
+    expect(planOf(variant(), renamed).changes).toMatchObject([{ fields: [{ field: 'parent' }] }]);
+  });
+
+  it('is not behind for a price of the parent that updates send', () => {
+    const priced = variant({ parent: { values: { name: 'Chair', price: 2 } } });
+    expect(planOf(variant(), priced).entity_ids).toEqual([]);
+  });
+
+  it('gets what its settings make something else of', () => {
+    const planned = planOf(variant(), variant(), new Set(['a-1']));
+    expect(planned).toMatchObject({
+      entity_ids: ['a-1'],
+      changes: [{ kind: 'changed', fields: [] }]
+    });
+  });
+
+  it('leaves the parent out of what a file target gets', () => {
+    const file = target();
+    const renamed = variant({ parent: { values: { name: 'Stool' } } });
+    expect(planTarget(file, held(file, variant()), [renamed], rootOf, changes).entity_ids).toEqual(
+      []
+    );
+  });
+});
+
 it('takes off what is held of the products', () => {
   const at = target();
   const state = held(at, row('a-1'), row('a-2'), row('b'));

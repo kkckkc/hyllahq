@@ -1,4 +1,4 @@
-import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
+import { isFeedFormat, supportsRollback } from '@hyllahq/api-types/deliveriesContract';
 import type {
   RollbackBlocker,
   RollbackPreview,
@@ -8,7 +8,6 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
-import { withFastValues } from '../deliveries/fastPathPlan';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import type { loadLineage } from '../listings/listingService';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -22,7 +21,7 @@ import type {
   RollbackTargetState
 } from './db/releasesDatabase';
 import { fingerprint } from './fingerprint';
-import { keptFields } from './keptFields';
+import { keepHeld, keptFields } from './keptFields';
 import { describeTarget, publicationOf, targetVersion } from './publicationPlan';
 import { receiptEntity, rollbackDestination } from './rollbackHistory';
 import { heldState } from './targetPlan';
@@ -85,16 +84,6 @@ export const sentTargets = async (db: DatabaseAdapter, source: ReleaseSummary) =
       ?.targets.filter(target => target.status === 'succeeded')
       .map(target => target.id) ?? [])
   ]);
-
-/** The records as they are restored: with what a target holds of the fields it keeps. */
-export const keepHeld =
-  (kept: readonly string[], held: ReadonlyMap<string, Pick<ListingDb, 'row'>>) =>
-  (row: ExportedEntity): ExportedEntity => {
-    const listing = held.get(row.entity_id);
-    return listing === undefined || kept.length === 0
-      ? row
-      : withFastValues(row, listing.row, { fields: [...kept] });
-  };
 
 /** Without the fields that change by themselves while a rollback is looked at. */
 const digestRow = ({ operation, ...row }: RollbackRow, kept: ReadonlySet<string>) => [
@@ -183,11 +172,16 @@ export const buildRollback = async (
       unchanged: null,
       removed: null,
       held_after: null,
+      problem: null,
       version: target === null ? null : targetVersion(target),
       entity_ids: [],
       rejections: []
     };
     targets.push(planned);
+    if (target !== null && !supportsRollback(target.format)) {
+      blocked(id, null, 'not_supported');
+      continue;
+    }
     if (
       !target?.enabled ||
       target.locale !== source.locale ||

@@ -190,7 +190,13 @@ export const publicationTargetSchema = z.object({
     .number()
     .int()
     .nullable()
-    .describe('Records the target holds once the release is sent')
+    .describe('Records the target holds once the release is sent'),
+  problem: z
+    .enum(['schema_unavailable'])
+    .nullable()
+    .describe(
+      'Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes'
+    )
 });
 export type PublicationTarget = z.infer<typeof publicationTargetSchema>;
 
@@ -246,6 +252,7 @@ export type RollbackOperation = z.infer<typeof rollbackOperationSchema>;
 const rollbackBlocker = z.enum([
   'history_unavailable',
   'not_tracked',
+  'not_supported',
   'target_unavailable',
   'newer_delivery',
   'validation_failed',

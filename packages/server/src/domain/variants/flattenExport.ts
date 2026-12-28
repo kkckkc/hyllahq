@@ -30,6 +30,11 @@ export type ExportedEntity = ExportedCategories & {
   images?: string[];
   /** The checks that keep the record from the channel, by the name of the rule. */
   failed_checks?: { name: string; message: string }[];
+  /**
+   * What the root of a variant held when a release froze it, for targets that list the root itself.
+   * Only in releases of channels with such a target.
+   */
+  parent?: ExportedCategories & { values: Record<string, unknown>; images?: string[] };
 };
 
 /**
@@ -79,12 +84,25 @@ export const loadExportShaping = async (
       target.format === 'amazon_listings' ||
       target.format === 'google_merchant'
   );
+  const freezesParents = targets.some(
+    target => target.format === 'amazon_listings' && target.follows === 'releases'
+  );
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
     severity: 'blocking'
   });
-  return { channel, locale, attributes, locales, images, feed, taxonomy, checks };
+  return {
+    channel,
+    locale,
+    attributes,
+    locales,
+    images,
+    feed,
+    freezesParents,
+    taxonomy,
+    checks
+  };
 };
 
 export const publicImagesOf = async (
@@ -228,6 +246,24 @@ export const exportEntityValues = async (
     channel,
     attributes,
     locales
+  );
+};
+
+/** Gives the variants of a release what their roots hold, where a target needs it. */
+export const withParents = async (
+  db: DatabaseAdapter,
+  shaping: ExportShaping,
+  rows: readonly ExportedEntity[]
+): Promise<ExportedEntity[]> => {
+  if (!shaping.freezesParents) return [...rows];
+  const parents = new Map<string, NonNullable<ExportedEntity['parent']>>();
+  for (const { group_id: root } of rows) {
+    if (root === undefined || parents.has(root)) continue;
+    const { failed_checks: _failed, ...extras } = await exportExtras(db, shaping, root, root);
+    parents.set(root, { ...extras, values: await exportEntityValues(db, shaping, root) });
+  }
+  return rows.map(row =>
+    row.group_id === undefined ? row : { ...row, parent: parents.get(row.group_id)! }
   );
 };
 

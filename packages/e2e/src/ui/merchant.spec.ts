@@ -10,6 +10,7 @@ import {
   SERVICE_ACCOUNT,
   startFakeMerchantApi
 } from '../../../server/src/domain/deliveries/merchant/testing/fakeMerchantApi';
+import { createPublicationJob } from '../../../server/src/domain/releases/publicationJob';
 import { enqueueJob } from '../../../server/src/domain/jobs/enqueueJob';
 import { e2eEnv, merchantPort } from '../support/env';
 
@@ -27,7 +28,11 @@ const work = async (db: DatabaseAdapter) => {
   const config = loadServerConfig(e2eEnv);
   const server = createJobServer({
     db,
-    definitions: [createDeliveryJob(db, config), createMerchantStatusJob(db, config)],
+    definitions: [
+      createDeliveryJob(db, config),
+      createMerchantStatusJob(db, config),
+      createPublicationJob(db, config)
+    ],
     id: 'merchant-e2e',
     name: 'Merchant test worker',
     maxConcurrency: 1,
@@ -74,40 +79,101 @@ const cleanUp = (targetId: string) =>
     await db.deliveries.deleteTarget('default', 'web', targetId);
   });
 
-test('shows what Google disapproves after a delivery, until it clears', async ({ page }) => {
-  test.setTimeout(180_000);
-  const fake = await startFakeMerchantApi(merchantPort);
-  fake.paging.size = 250;
-  const { privateKey } = generateKeyPairSync('rsa', {
+const newTarget = (name: string, key: string, more: Record<string, unknown> = {}) => ({
+  name,
+  method: 'google_merchant',
+  format: 'google_merchant',
+  locale: 'en',
+  secret: JSON.stringify({ client_email: SERVICE_ACCOUNT, private_key: key }),
+  output_template: Object.entries({
+    title: 'A product',
+    description: 'About it',
+    link: 'https://shop.example/p',
+    image_link: 'https://shop.example/p.jpg',
+    availability: 'in_stock',
+    price: '10.00 EUR'
+  }).map(([column, value]) => ({ name: column, source: { type: 'text', value } })),
+  merchant: {
+    merchant_id: '42',
+    data_source: 'accounts/42/dataSources/7',
+    content_language: 'en',
+    feed_label: 'DE'
+  },
+  ...more
+});
+
+const newKey = () =>
+  generateKeyPairSync('rsa', {
     modulusLength: 2048,
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     publicKeyEncoding: { type: 'spki', format: 'pem' }
-  });
+  }).privateKey;
+
+test('releases a product to Google and shows on the release what Google refuses', async ({
+  page
+}) => {
+  test.setTimeout(120_000);
+  const fake = await startFakeMerchantApi(merchantPort);
   const name = `Merchant ${randomUUID().slice(0, 8)}`;
   let targetId: string | undefined;
   try {
     const created = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
-      data: {
-        name,
-        method: 'google_merchant',
-        format: 'google_merchant',
-        locale: 'en',
-        secret: JSON.stringify({ client_email: SERVICE_ACCOUNT, private_key: privateKey }),
-        output_template: Object.entries({
-          title: 'A product',
-          description: 'About it',
-          link: 'https://shop.example/p',
-          image_link: 'https://shop.example/p.jpg',
-          availability: 'in_stock',
-          price: '10.00 EUR'
-        }).map(([column, value]) => ({ name: column, source: { type: 'text', value } })),
-        merchant: {
-          merchant_id: '42',
-          data_source: 'accounts/42/dataSources/7',
-          content_language: 'en',
-          feed_label: 'DE'
-        }
-      }
+      data: newTarget(name, newKey(), { follows: 'releases' })
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    targetId = ((await created.json()) as { id: string }).id;
+
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+    await page.getByRole('button', { name: 'Release' }).click();
+    await page.getByRole('menuitem', { name: 'Create release' }).click();
+    const creation = page.getByRole('dialog', { name: 'Create release' });
+    await creation.getByRole('textbox', { name: 'Name' }).fill('Merchant release');
+    await creation.getByRole('checkbox', { name }).check();
+    await creation.getByRole('button', { name: 'Create', exact: true }).click();
+    const main = page.getByRole('main');
+    await expect(main.getByText('Checking products', { exact: true })).toBeVisible();
+    const confirm = main.getByRole('button', { name: 'Confirm publication' });
+    await expect
+      .poll(async () => {
+        await withDatabase(work);
+        return confirm.count();
+      })
+      .toBe(1);
+    expect(fake.calls).toEqual([]);
+
+    fake.refused.set('*', [{ field: 'productAttributes.title', description: 'Too vague' }]);
+    await confirm.click();
+    const refusals = main.getByRole('region', { name: 'Refused by the receiver' });
+    await expect
+      .poll(
+        async () => {
+          await withDatabase(work);
+          return refusals.count();
+        },
+        { timeout: 60_000 }
+      )
+      .toBe(1);
+    await expect(refusals.getByText(/Too vague/).first()).toBeVisible();
+  } finally {
+    await fake.close();
+    if (targetId !== undefined) await cleanUp(targetId);
+  }
+});
+
+test('shows what Google disapproves after a delivery, until it clears', async ({ page }) => {
+  test.setTimeout(180_000);
+  const fake = await startFakeMerchantApi(merchantPort);
+  fake.paging.size = 250;
+  const name = `Merchant ${randomUUID().slice(0, 8)}`;
+  let targetId: string | undefined;
+  try {
+    const created = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
+      data: newTarget(name, newKey())
     });
     expect(created.ok(), await created.text()).toBe(true);
     const { id } = (await created.json()) as { id: string };
@@ -160,7 +226,7 @@ test('shows what Google disapproves after a delivery, until it clears', async ({
     const history = page.getByRole('dialog', { name });
     await history.getByRole('button', { name: /reject/i }).click();
     await expect(
-      history.getByText('Disapproved by Google: The image cannot be fetched').first()
+      history.getByText('Disapproved by the receiver: The image cannot be fetched').first()
     ).toBeVisible();
 
     fake.statuses.set('*', { destinationStatuses: [{ approvedCountries: ['DE'] }] });

@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import {
   MERCHANT_STATUS_JOB_TYPE,
   type MerchantItemIssue,
@@ -11,10 +10,12 @@ import type { JobDefinition } from '../../jobs/jobDefinition';
 import { PermanentJobError } from '../../jobs/jobRetry';
 import type { DeliveryTargetDb, MerchantItemDb } from '../db/deliveriesDatabase';
 import { DeliveryError } from '../deliveryErrors';
-import { type DeliveryEnvironment, secretOf } from '../deliverySending';
+import { reportFindings } from '../deliveryReports';
+import { type DeliveryEnvironment, failDeliveryRun, secretOf } from '../deliverySending';
 import { replaceItemRejections } from '../itemRejections';
 import { createMerchantClient, type MerchantProductState } from './merchantApiClient';
 import { feedNameOf } from './merchantProduct';
+import { endRenewal, renewMerchantProducts } from './merchantRenewal';
 
 const MAX_MESSAGE = 1000;
 
@@ -113,56 +114,15 @@ const applyStates = async (
   }
 };
 
-/**
- * Brings what Google disapproves into the reports of the deliveries that sent the products last.
- * What else a report holds, and what it says of products sent again since, stays.
- */
-const updateReports = async (db: DatabaseAdapter, target: DeliveryTargetDb) => {
-  const items = (await db.deliveries.listMerchantItems(target.id)).filter(
-    item => item.status !== 'deleted'
-  );
-  for (const [runId, sent] of Map.groupBy(items, item => item.run_id)) {
-    const run = await db.deliveries.getRun(target.id, runId);
-    if (run === null) continue;
-    const before = await db.deliveries.listRejections(runId, Number.MAX_SAFE_INTEGER, 0);
-    const ids = new Set(sent.map(item => item.entity_id));
-    const after = [
-      ...before.filter(row => row.reason.code !== 'processing' || !ids.has(row.entity_id)),
-      ...sent.flatMap(item =>
-        disapprovals(item.issues).map(
-          ({ attribute, message }): DeliveryRejection => ({
-            entity_id: item.entity_id,
-            field: attribute ?? 'product',
-            reason: { code: 'processing', message }
-          })
-        )
-      )
-    ];
-    const sorted = (rows: readonly DeliveryRejection[]) =>
-      rows
-        .map(({ entity_id, field, reason }) =>
-          JSON.stringify([entity_id, field, reason.code, 'message' in reason && reason.message])
-        )
-        .toSorted();
-    if (isDeepStrictEqual(sorted(before), sorted(after))) continue;
-    await db.deliveries.replaceRejections(runId, after);
-    await db.deliveries.updateRun({
-      ...run,
-      rejected_records: new Set(after.map(row => row.entity_id)).size,
-      // The report is for those who can see all that the target could be sent
-      validation_reach: run.validation_reach ?? target.reach
-    });
-  }
-};
-
 /** Asks Google how the products a target has delivered stand, now that it has processed them. */
 export const createMerchantStatusJob = (
   db: DatabaseAdapter,
-  env: Pick<DeliveryEnvironment, 'ai' | 'merchantApiUrl'>
+  env: Pick<DeliveryEnvironment, 'ai' | 'merchantApiUrl' | 'publicAppUrl'>
 ): JobDefinition<z.infer<typeof payloadSchema>> => ({
   type: MERCHANT_STATUS_JOB_TYPE,
   payloadSchema,
   handler: async context => {
+    await endRenewal(db, context.runId);
     const target = await db.deliveries.getTargetById(context.payload.target_id);
     if (target?.format !== 'google_merchant' || target.merchant === null) {
       return { skipped: 'The target puts nothing in Merchant Center' };
@@ -174,6 +134,7 @@ export const createMerchantStatusJob = (
     );
     if (items.size === 0) return { checked: 0 };
     let checked = 0;
+    let renewed = 0;
     try {
       const client = createMerchantClient({
         settings: target.merchant,
@@ -197,6 +158,7 @@ export const createMerchantStatusJob = (
         checked += states.length;
         pageToken = page.next;
       } while (pageToken !== undefined);
+      renewed = await renewMerchantProducts(db, target, client, env.publicAppUrl, context);
     } catch (error) {
       if (error instanceof DeliveryError && error.permanent) {
         throw new PermanentJobError(error.message);
@@ -204,9 +166,24 @@ export const createMerchantStatusJob = (
       throw error;
     }
     await context.commitChunk(async tx => {
-      await updateReports(tx, target);
+      await reportFindings(
+        tx,
+        target,
+        (await tx.deliveries.listMerchantItems(target.id))
+          .filter(item => item.status !== 'deleted')
+          .map(({ entity_id, run_id, issues }) => ({
+            entity_id,
+            run_id,
+            found: disapprovals(issues).map(({ attribute, message }) => ({
+              field: attribute ?? 'product',
+              message
+            }))
+          }))
+      );
       return { checkpoint: null, done: 0 };
     });
-    return { checked };
-  }
+    return { checked, ...(renewed > 0 ? { renewed } : {}) };
+  },
+  // Only a renewal has a delivery run
+  onFailed: jobRun => failDeliveryRun(db, jobRun)
 });

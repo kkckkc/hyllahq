@@ -22,7 +22,8 @@ export const layoutOf = (target: DeliveryTargetDb) =>
           target.amazon.sku_field,
           target.amazon.price_field,
           target.amazon.stock_field
-        ])
+        ]),
+    ...(target.merchant == null ? [] : [target.merchant])
   ]);
 
 /** Only the rules about what is sent; the others were for the full delivery to check. */

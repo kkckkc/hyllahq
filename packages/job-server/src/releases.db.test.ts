@@ -65,7 +65,7 @@ const runJobs = async (
 ) => {
   const server = createJobServer({
     db,
-    definitions: [releaseJob, deliveryJob, createPublicationJob(db)],
+    definitions: [releaseJob, deliveryJob, createPublicationJob(db, config)],
     now,
     id: 'release-worker',
     name: 'Release worker',

@@ -1402,7 +1402,9 @@
       sending, with variant families as parent and child listings. Deliveries send only what changed, update price and
       stock on their own, and delete archived records. Price and stock can also be updated every 5 minutes between
       full deliveries. What Amazon refuses or later finds shows as rejections on the
-      attribute, with each record's ASIN, status and listing status.
+      attribute, with each record's ASIN, status and listing status. A target can follow releases instead of live
+      data: the pre-check holds back what Amazon would not take, the frozen values are sent, listings keep the price and
+      stock that updates have sent, and what Amazon refuses or later finds shows on the release. Rollback is not supported.
 
     - @id:hh.integration.bulk-write
       Other systems can create and update up to 500 records and their values in one call, matching records by id or
@@ -1448,7 +1450,7 @@
 
     - @id:hh.integration.delivery-target-source
       Each delivery target follows either live data or releases, chosen when it is made, so a live delivery
-      never replaces what was released. One channel can have targets of both kinds. The channel page shows what each
+      never replaces what was released. All but GDSN targets can follow releases. One channel can have targets of both kinds. The channel page shows what each
       follows, and targets that cannot take a release are shown as unavailable, with the reason, when one is made.
       Existing targets that have had both, or neither, are listed on the Channels page until an administrator chooses;
       the choice says what happens next and is in the audit log.
@@ -1503,7 +1505,10 @@
       puts every product in the chosen data source, and Google's reason for each product it refuses shows in the
       delivery history. Google is asked every 15 minutes how the products stand: what it disapproves shows as
       rejections on the attribute and in the delivery history until it clears, with each record's Merchant Center
-      status. Archived records are deleted from Merchant Center. Releases and rollback are not supported.
+      status. Archived records are deleted from Merchant Center. A target can follow
+      releases instead of live data: the pre-check holds back what lacks what Google requires, the frozen values are sent
+      and renewed every week so that Google keeps the products, and what Google refuses or disapproves shows on the
+      release. Rollback is not supported.
 
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the
@@ -1546,7 +1551,8 @@
       held back from any channel in one list, with the channel, a link to the record and a way to exclude the
       product, and what changes compared with what each target held before, by product. Administrators can plan a
       release there from criteria or a saved view, beside a preview of its products, channels, blockers and who has
-      to sign it off; the rules of the targets are checked once it is made. A channel's page lists the latest
+      to sign it off; the rules of the targets are checked once it is made. Once sent, it lists what
+      Amazon or Google refused or later disapproved. A channel's page lists the latest
       releases that include it. Links in the inbox, delivery history and the history of records open the
       release. Members with workspace-wide record access who may not publish see the pages without the actions.
 
@@ -1587,7 +1593,7 @@
       catalog drafts as they are. Feeds are sent again as they were, with nothing to set up; JSON and CSV targets opt
       in to rollback tracking. Price and stock stay as the target holds them. A target that fails does not stop the
       others and can be tried again. Those who watch any of the channels are told the outcome once in their inbox.
-      Releases that took products off cannot be rolled back.
+      Releases that took products off cannot be rolled back, and neither can what went to Amazon or Merchant Center.
 
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every

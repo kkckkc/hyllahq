@@ -25,6 +25,12 @@ export const releases: Translation<typeof en.releases> = {
   changed: 'Ändrade produkter',
   blockers: 'Hinder',
   noBlockers: 'Inget hålls tillbaka.',
+  refusals: 'Avvisat av mottagaren',
+  refusalsText:
+    'Det som Amazon eller Google avvisade när utgåvan skickades, eller hittade fel på senare. De tillfrågas var 15:e minut.',
+  parentRecord: 'Överordnad produkt',
+  problem_schema_unavailable:
+    'Amazon kunde inte tillfrågas om vad produkttyperna tar emot. Kontrollera målets inloggningsuppgifter och kontrollera utgåvan igen.',
   otherIssues_one: '{{count, num}} varning eller utelämnad produkt',
   otherIssues_other: '{{count, num}} varningar och utelämnade produkter',
   exclude: 'Utelämna',

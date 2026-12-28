@@ -351,9 +351,9 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
 
   async saveAmazonItem(item: AmazonItemDb) {
     await this.sql`
-      INSERT INTO amazon_item (target_id, entity_id, workspace_id, sku, parent_sku, product_type, asin, content_hash, offer_hash, status, issues, rejection_ids, sent_at, checked_at)
-      VALUES (${item.target_id}, ${item.entity_id}, ${item.workspace_id}, ${item.sku}, ${item.parent_sku}, ${item.product_type}, ${item.asin}, ${item.content_hash}, ${item.offer_hash}, ${item.status}, ${this.json(item.issues)}, ${this.json(item.rejection_ids)}, ${item.sent_at}, ${item.checked_at})
-      ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, sku = excluded.sku, parent_sku = excluded.parent_sku, product_type = excluded.product_type, asin = excluded.asin, content_hash = excluded.content_hash, offer_hash = excluded.offer_hash, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at, checked_at = excluded.checked_at
+      INSERT INTO amazon_item (target_id, entity_id, workspace_id, sku, parent_sku, product_type, asin, content_hash, offer_hash, status, issues, rejection_ids, run_id, sent_at, checked_at)
+      VALUES (${item.target_id}, ${item.entity_id}, ${item.workspace_id}, ${item.sku}, ${item.parent_sku}, ${item.product_type}, ${item.asin}, ${item.content_hash}, ${item.offer_hash}, ${item.status}, ${this.json(item.issues)}, ${this.json(item.rejection_ids)}, ${item.run_id}, ${item.sent_at}, ${item.checked_at})
+      ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, sku = excluded.sku, parent_sku = excluded.parent_sku, product_type = excluded.product_type, asin = excluded.asin, content_hash = excluded.content_hash, offer_hash = excluded.offer_hash, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, run_id = excluded.run_id, sent_at = excluded.sent_at, checked_at = excluded.checked_at
     `.catch(normalizePostgresError);
   }
 

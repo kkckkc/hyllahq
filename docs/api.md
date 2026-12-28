@@ -438,7 +438,7 @@ Releases that a feed was sent before this was kept cannot be rolled back.
 
 A delivery target follows either live data or releases. `follows` is set when the target is created: `"live"`
 (the default) or `"releases"`, and cannot be changed afterwards. Create a target for releases with
-`follows: "releases"`; a release cannot be sent to one that follows live data, and that one cannot be rolled back.
+`follows: "releases"`, in any format but `gdsn_xml`; a release cannot be sent to one that follows live data, and that one cannot be rolled back.
 Targets from before this choice can have `follows: null` when it is not known which they are for. They get both, so
 a live delivery can replace a release and invalidate the baseline, until `follows` is set once with an update.
 `GET /workspaces/{workspace}/undecided-deliveries` lists them.
@@ -456,7 +456,11 @@ Price and stock are not rolled back. A record that the target still holds keeps 
 those that fill its price and availability, as they are when the rollback is sent. `keeps` lists them. A record that
 the target no longer holds comes back with those it had.
 
-A release that took products off, and a rollback, cannot be rolled back.
+A release that took products off, and a rollback, cannot be rolled back. Amazon and Merchant Center targets are left out
+of a rollback with the blocker `not_supported`.
+
+`GET /workspaces/{workspace}/releases/{id}/precheck?kind=refused` lists what the receivers refused when the release was
+sent, or found wrong with it since.
 
 Targets that opt in must handle files named `rollback-v1-<delivery-id>.json` or `.csv` as changes to their
 feed. In JSON, the object contains `version` (1), `release_id`, `delivery_id`, and `operations`. Each operation

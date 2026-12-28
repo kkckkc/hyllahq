@@ -12,6 +12,7 @@ import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { countMatches, reasonOf } from '../liveDeliveries/liveCriteria';
 import { readTitles } from '../variants/variantTree';
 import { publicationOf } from './publicationPlan';
+import { receiverRefusals } from './receiverRefusals';
 import { requireReleaseAccess } from './releaseAccess';
 import { criteriaOf, isBlocking, toReleaseApi } from './releaseApi';
 import {
@@ -206,11 +207,14 @@ const router = base.router({
       requireReleaseAccess(event.context.access!);
       const { workspace, id, kind, offset, limit } = input;
       const { release, rows } = await readRelease(db, workspace, id);
-      const issues = rows.flatMap(row =>
-        (publicationOf(row)?.issues ?? [])
-          .filter(issue => kind === undefined || isBlocking(issue) === (kind === 'blocking'))
-          .map(issue => ({ ...issue, channel: row.channel_code, locale: row.locale }))
-      );
+      const issues =
+        kind === 'refused'
+          ? await receiverRefusals(db, rows)
+          : rows.flatMap(row =>
+              (publicationOf(row)?.issues ?? [])
+                .filter(issue => kind === undefined || isBlocking(issue) === (kind === 'blocking'))
+                .map(issue => ({ ...issue, channel: row.channel_code, locale: row.locale }))
+            );
       const page = issues.slice(offset, offset + limit);
       const ids = [...new Set(page.flatMap(issue => [issue.product_id, issue.entity_id]))];
       return {

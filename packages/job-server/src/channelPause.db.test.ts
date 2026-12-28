@@ -71,7 +71,7 @@ const runJobs = async (passes = 14, retry = false) => {
         : [
             createLiveDeliveryJob(db),
             createFastPathJob(db, config, senders),
-            createPublicationJob(db)
+            createPublicationJob(db, config)
           ])
     ],
     now: () => new Date(Date.now() + (retry ? 3_600_000 : 10_000)),

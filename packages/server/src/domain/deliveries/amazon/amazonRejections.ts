@@ -2,7 +2,7 @@ import type { AmazonIssue } from '@hyllahq/api-types/amazon';
 import type { DatabaseAdapter } from '../../../db/database';
 import type { AmazonItemDb, DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { replaceItemRejections } from '../itemRejections';
-import { channelFieldOf } from './amazonItem';
+import { amazonFieldOf } from './amazonItem';
 
 /**
  * Makes the channel reject a record for the errors Amazon has about its listing, in place of what
@@ -14,11 +14,7 @@ export const replaceAmazonRejections = async (
   item: Pick<AmazonItemDb, 'entity_id' | 'product_type' | 'rejection_ids'>,
   issues: readonly AmazonIssue[]
 ) => {
-  const settings = target.amazon!;
-  const fieldOf = channelFieldOf(
-    settings,
-    settings.product_types.find(entry => entry.product_type === item.product_type)
-  );
+  const fieldOf = amazonFieldOf(target, item.product_type);
   const found = issues
     .filter(issue => issue.severity === 'ERROR')
     .map(({ code, message, attributes }) => ({

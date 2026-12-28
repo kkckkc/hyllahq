@@ -51,7 +51,11 @@ const refusal = async (response: Response | Promise<Response>) => {
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [createReleaseJob(db), createDeliveryJob(db, config), createPublicationJob(db)],
+    definitions: [
+      createReleaseJob(db),
+      createDeliveryJob(db, config),
+      createPublicationJob(db, config)
+    ],
     // Publications look at their deliveries again a little later
     now: () => new Date(Date.now() + 10_000),
     id: 'follows-worker',

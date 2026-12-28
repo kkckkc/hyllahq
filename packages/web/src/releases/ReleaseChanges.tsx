@@ -19,7 +19,9 @@ export const ReleaseChanges = ({ release: { id, revision } }: { release: Workspa
   const changes = useQuery(releaseChangesQuery(workspace, id, revision, offset));
   // Fields the channel renames have the name they are sent by
   const fieldLabel = (field: string) =>
-    attributes.data?.find(attribute => attribute.id === field)?.label ?? field;
+    field === 'parent'
+      ? t('releases.parentRecord')
+      : (attributes.data?.find(attribute => attribute.id === field)?.label ?? field);
 
   const record = (change: ReleaseChange, product: string) => (
     <div key={change.entity_id}>

@@ -440,6 +440,7 @@ for (const { driver, create, skip } of databases) {
         status: 'accepted' as const,
         issues: [],
         rejection_ids: [],
+        run_id: null,
         sent_at: now,
         checked_at: null
       };
@@ -450,6 +451,7 @@ for (const { driver, create, skip } of databases) {
         asin: 'B000000001',
         issues: [{ severity: 'WARNING' as const, code: '1', message: 'm', attributes: ['color'] }],
         rejection_ids: ['r'],
+        run_id: 'run',
         checked_at: later
       };
       await db.deliveries.saveAmazonItem(checked);

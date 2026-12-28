@@ -11,13 +11,14 @@ import { e2eEnv } from '../support/env';
 const SLOW = { timeout: 20_000 };
 
 const runJobs = async () => {
+  const config = loadServerConfig(e2eEnv);
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
   const server = createJobServer({
     db,
     definitions: [
       createReleaseJob(db),
-      createPublicationJob(db),
-      createDeliveryJob(db, loadServerConfig(e2eEnv))
+      createPublicationJob(db, config),
+      createDeliveryJob(db, config)
     ],
     id: 'release-e2e',
     name: 'Release test worker',

@@ -348,7 +348,7 @@ describe('Merchant Center delivery', () => {
     expect([...fake.products.keys()]).toEqual([`en~DE~${second}`]);
   });
 
-  it('is not a target that takes a release', async () => {
+  it('takes no release while it follows live data', async () => {
     const response = await app.request(`/api${base}/channels/web/deliveries/${targetId}/run`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },

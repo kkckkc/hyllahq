@@ -11,7 +11,6 @@ import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
-import { checkDelivery } from '../deliveries/deliveryValidation';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { readinessOf } from '../readiness/readinessService';
@@ -21,8 +20,10 @@ import {
   exportEntityValues,
   exportExtras,
   isExportedAt,
-  loadExportShaping
+  loadExportShaping,
+  withParents
 } from '../variants/flattenExport';
+import { checkForReceiver, type ReleaseSchemas } from './receiverCheck';
 import { captureAccess } from './releaseAccess';
 import { resolveCriteria } from './releaseCriteria';
 import { lineageOf, releaseLocaleMatches } from './releaseJob';
@@ -48,7 +49,9 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     target.owner_user_id,
     target.reach,
     // Left out when there is none, so that plans made before templates existed stay valid
-    ...(target.output_template === null ? [] : [target.output_template])
+    ...(target.output_template === null ? [] : [target.output_template]),
+    ...(target.amazon === null ? [] : [target.amazon]),
+    ...(target.merchant === null ? [] : [target.merchant])
   ]);
 
 export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTargetDb) => {
@@ -78,7 +81,8 @@ const planDefaults = {
   first: null,
   unchanged: null,
   removed: null,
-  held_after: null
+  held_after: null,
+  problem: null
 };
 
 /** The plan of a release, with the defaults of what older plans do not hold. */
@@ -92,10 +96,15 @@ export const publicationOf = (row: { publication: string | null }): PublicationD
   };
 };
 
-/** Of a plan, apart from how many records a target ends up with, which archiving one changes too. */
+/**
+ * Of a plan, apart from how many records a target ends up with, which archiving one changes too. A
+ * target with a problem already differs by its status and version.
+ */
 const planFingerprint = (targets: readonly PlannedTarget[], ...content: unknown[]) =>
   fingerprint([
-    targets.map(({ held_after: _after, removed: _removed, ...target }) => target),
+    targets.map(
+      ({ held_after: _after, removed: _removed, problem: _problem, ...target }) => target
+    ),
     ...content
   ]);
 
@@ -108,7 +117,8 @@ export const buildPublication = async (
   request: ReleaseRequest,
   plan: PublicationData,
   at: Date,
-  signal: AbortSignal
+  signal: AbortSignal,
+  { schemas, publicAppUrl }: { schemas: ReleaseSchemas; publicAppUrl?: string | undefined }
 ) => {
   const access = await captureAccess(db, request, at);
   const { workspace_id: workspace, channel_code: code, locale, selection } = request;
@@ -152,6 +162,7 @@ export const buildPublication = async (
       destination: known === null ? '' : describeTarget(known),
       format: known?.format ?? ('json' as const),
       run_id: null,
+      problem: null,
       version: target === undefined ? null : targetVersion(target)
     };
   };
@@ -369,10 +380,12 @@ export const buildPublication = async (
     rows.push(...shaped);
   }
   rows.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+  const frozen = await withParents(db, shaping, rows);
 
   const available = await readTargets();
-  const rootOf = (id: string) => rootByEntity.get(id)!;
-  const selectedRows = rows.filter(row => selected.has(rootOf(row.entity_id)));
+  // A product whose variants are exported is not among the records, but can be held back itself
+  const rootOf = (id: string) => rootByEntity.get(id) ?? id;
+  const selectedRows = frozen.filter(row => selected.has(rootOf(row.entity_id)));
   const targets: PlannedTarget[] = [];
   const sent = new Set<string>();
   for (const id of targetIds) {
@@ -384,15 +397,29 @@ export const buildPublication = async (
     }
     const { target, state } = found;
     const candidates =
-      plan.options.first_release === 'everything' && state.held.length === 0 ? rows : selectedRows;
-    const { rejections } = checkDelivery(candidates, target);
+      plan.options.first_release === 'everything' && state.held.length === 0
+        ? frozen
+        : selectedRows;
+    const checked = await checkForReceiver(
+      db,
+      target,
+      state.held,
+      candidates,
+      schemas,
+      publicAppUrl
+    );
+    if (checked === null) {
+      targets.push({ ...described, ...unavailable, version: null, problem: 'schema_unavailable' });
+      continue;
+    }
+    const { rejections, outdated } = checked;
     const rejected = new Set(rejections.map(row => rootOf(row.entity_id)));
-    const accepted = candidates.filter(row => !rejected.has(rootOf(row.entity_id)));
+    const accepted = checked.rows.filter(row => !rejected.has(rootOf(row.entity_id)));
     const {
       duplicates,
       changes: made,
       ...planned
-    } = planTarget(target, state, accepted, rootOf, plan.options);
+    } = planTarget(target, state, accepted, rootOf, plan.options, outdated);
     changes.push(...made);
     const heldRoots = new Map(state.held.map(listing => [listing.entity_id, listing.root_id]));
     for (const rejection of [...rejections, ...duplicates]) {
@@ -414,7 +441,7 @@ export const buildPublication = async (
       rejections
     });
   }
-  const snapshot = rows.filter(row => sent.has(row.entity_id));
+  const snapshot = frozen.filter(row => sent.has(row.entity_id));
   const sentProducts = new Set(snapshot.map(row => rootOf(row.entity_id)));
   const filled = [...sentProducts].filter(id => !selected.has(id)).length;
   const criteria: ResolvedCriteria | undefined =

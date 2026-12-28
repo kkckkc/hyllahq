@@ -798,8 +798,9 @@ own envelope, and only the fields and texts shape their `values`.
 
 A delivery target follows either live data or releases (`follows`), so that a live delivery never
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it
-is `live` unless `releases` is given. Only a target that follows live data can belong to a live delivery. GDSN, Amazon and
-Merchant Center targets always follow live data. Price and stock updates, and taking off archived records,
+is `live` unless `releases` is given. Only a target that follows live data can belong to a live delivery. GDSN
+targets always follow live data. To have an Amazon or Merchant Center target that follows live data follow releases,
+disable or delete it and make a new one for the same account, so that two targets do not send the same products. Price and stock updates, and taking off archived records,
 apply to both kinds.
 
 A release goes to targets of one or more channels, and is frozen for all of them at the same moment, with one
@@ -958,8 +959,15 @@ the full delivery, as does a listing whose content Amazon refused.
 
 Every 15 minutes Amazon is asked about up to 200 listings per target, those not asked about for
 longest first. Errors become rejections of the channel on the attribute they concern, warnings show
-with the record's Amazon status, and each answer is stored as a `listing_status` signal. Releases and
-rollback are not available for Amazon targets.
+with the record's Amazon status, and each answer is stored as a `listing_status` signal. Errors
+are also in the report of the delivery that sent the listing last.
+
+A target can follow releases. The pre-check holds back what Amazon's schemas do not take, and a SKU that
+the target already lists another record by. Amazon is asked for a schema that is a day old, and the old one is used
+when it does not answer. The release freezes the variants and the product above them, and what it froze is
+sent. A listing that Amazon has keeps the price and stock that updates have sent, if they are turned on;
+a new one starts with those of the release. What Amazon refuses or finds later is listed on the release. Rollback
+is not available for Amazon targets.
 
 Requests are limited to 5 a second, and a job to `JOB_SERVER_JOB_TIMEOUT_MS` (10 minutes, about
 3,000 listings). A larger first delivery continues where it stopped when it is retried or run again.

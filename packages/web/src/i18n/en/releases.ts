@@ -22,6 +22,12 @@ export const releases = {
   changed: 'Changed products',
   blockers: 'Blockers',
   noBlockers: 'Nothing is held back.',
+  refusals: 'Refused by the receiver',
+  refusalsText:
+    'What Amazon or Google refused when the release was sent, or found wrong with it later. They are asked every 15 minutes.',
+  parentRecord: 'Parent product',
+  problem_schema_unavailable:
+    'Amazon could not be asked what its product types take. Check the credential of the target, and check the release again.',
   otherIssues_one: '{{count, num}} warning or excluded product',
   otherIssues_other: '{{count, num}} warnings and excluded products',
   exclude: 'Exclude',

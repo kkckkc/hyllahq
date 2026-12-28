@@ -158,6 +158,8 @@ export type AmazonItemDb = {
   issues: AmazonIssue[];
   /** The channel rejections its issues made, which the next answer replaces. */
   rejection_ids: string[];
+  /** The delivery that sent it last, apart from price and stock; null when it is not known. */
+  run_id: string | null;
   sent_at: Date;
   checked_at: Date | null;
 };
