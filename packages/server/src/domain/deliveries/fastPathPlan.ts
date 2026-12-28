@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { DeliveryValidationRule, FastPath } from '@hyllahq/api-types/deliveriesContract';
 import type { ListingDb } from '../listings/db/listingsDatabase';
-import { fingerprint } from '../releases/publicationPlan';
+import { fingerprint } from '../releases/fingerprint';
 import type { ExportedEntity } from '../variants/flattenExport';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 

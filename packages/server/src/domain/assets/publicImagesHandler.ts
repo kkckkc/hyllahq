@@ -12,7 +12,7 @@ const notFound = () => new Response('Not found', { status: 404 });
  * Serves image renditions to anyone who has their link, for channels that have public image links
  * turned on, such as those of a shopping feed. It is mounted before authentication. A link holds the
  * random key of the rendition's file, so it cannot be guessed, and changes when the image is
- * rendered again. It stops working when the channel turns the links off or the rights end.
+ * rendered again; the earlier link keeps serving the earlier image. It stops working when the channel turns the links off or the rights end.
  */
 export const createPublicImagesHandler = (db: DatabaseAdapter, storage: FileStorage) =>
   defineHandler(async event => {

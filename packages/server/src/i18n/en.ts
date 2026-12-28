@@ -50,6 +50,9 @@ export const en = {
     releaseApproval: '“{{release}}” to {{channel}} waits for your sign-off',
     releaseApprovalBody_one: 'A release of {{count, num}} product is ready to be sent.',
     releaseApprovalBody_other: 'A release of {{count, num}} products is ready to be sent.',
+    releaseRecheck: '“{{release}}” to {{channel}} has to be confirmed again',
+    releaseRecheckBody:
+      '{{target}} was sent something else first. Check the products again, and confirm to send them.',
     recurring_published: '“{{name}}” was published on schedule',
     recurring_skipped: '“{{name}}” was skipped this time',
     recurring_failed: 'The recurring “{{name}}” failed',

@@ -4,11 +4,17 @@ import type {
   AssetRenditionDb,
   ChannelAssetConfigDb,
   ChannelAssetRuleDb,
-  ChannelRenditionDb
+  ChannelRenditionDb,
+  RetiredRenditionDb
 } from './assetDeliveryDatabase';
 
 // size is a BIGINT, which the driver returns as a string
 const mapRendition = (row: AssetRenditionDb): AssetRenditionDb => ({
+  ...row,
+  size: Number(row.size)
+});
+
+const mapRetired = (row: RetiredRenditionDb): RetiredRenditionDb => ({
   ...row,
   size: Number(row.size)
 });
@@ -170,7 +176,13 @@ export class PostgresAssetDeliveryDatabase
 
   async getRenditionByFile(workspaceId: string, fileKey: string) {
     const [row] = await this.sql<AssetRenditionDb[]>`
-      SELECT * FROM asset_rendition WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
+      SELECT workspace_id, asset_id, channel_code, rendition_code, file_key,
+         content_type, width, height, size, source_sha256, spec, created_at
+      FROM asset_rendition WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
+      UNION ALL
+      SELECT workspace_id, asset_id, channel_code, rendition_code, file_key,
+         content_type, width, height, size, source_sha256, spec, created_at
+      FROM asset_rendition_retired WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
     `.catch(normalizePostgresError);
     return row ? mapRendition(row) : null;
   }
@@ -194,6 +206,42 @@ export class PostgresAssetDeliveryDatabase
       RETURNING asset_id
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async retireRendition(rendition: AssetRenditionDb, at: Date) {
+    const row: RetiredRenditionDb = { ...rendition, retired_at: at };
+    await this.sql`
+      INSERT INTO asset_rendition_retired ${this.sql(row)}
+      ON CONFLICT (file_key) DO UPDATE SET asset_id = EXCLUDED.asset_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listRetiredRenditions(
+    workspaceId: string,
+    { assetIds, channel }: { assetIds?: readonly string[]; channel?: string }
+  ) {
+    const rows = await this.sql<RetiredRenditionDb[]>`
+      SELECT * FROM asset_rendition_retired WHERE workspace_id = ${workspaceId}
+      ${assetIds === undefined ? this.sql`` : this.sql`AND asset_id = ANY (${[...assetIds]}::text[])`}
+      ${channel === undefined ? this.sql`` : this.sql`AND channel_code = ${channel}`}
+      ORDER BY retired_at, file_key
+    `.catch(normalizePostgresError);
+    return rows.map(mapRetired);
+  }
+
+  async listRetiredBefore(before: Date) {
+    const rows = await this.sql<RetiredRenditionDb[]>`
+      SELECT * FROM asset_rendition_retired WHERE retired_at < ${before}
+      ORDER BY workspace_id, channel_code, file_key
+    `.catch(normalizePostgresError);
+    return rows.map(mapRetired);
+  }
+
+  async deleteRetiredRendition(workspaceId: string, fileKey: string) {
+    await this.sql`
+      DELETE FROM asset_rendition_retired
+      WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
+    `.catch(normalizePostgresError);
   }
 
   async listImageAssetIds(workspaceId: string) {

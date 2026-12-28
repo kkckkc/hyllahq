@@ -67,6 +67,29 @@ export const channels = {
   publicationTarget_queued: 'Queued',
   publicationTarget_succeeded: 'Sent',
   publicationTarget_failed: 'Unavailable or failed',
+  publicationTarget_unchanged: 'Nothing changed',
+  publicationAction: 'What the release does',
+  publicationAction_send: 'Send the products',
+  publicationAction_remove: 'Take the products off the targets',
+  publicationSend: 'Products to send',
+  publicationSend_everything: 'Everything in the release',
+  publicationSend_changes: 'Only products that changed for the target',
+  publicationAlwaysComplete: 'Always gets a complete file, with everything it already holds.',
+  publicationFill: 'Send new targets everything the channel publishes',
+  publicationFillText:
+    'For targets that hold nothing yet. The others only get the products of the release.',
+  publicationFirstEverything:
+    '{{target}} holds nothing yet, so it is sent everything the channel publishes.',
+  publicationFirstSelection:
+    '{{target}} holds nothing yet, so it is sent only the products of this release.',
+  publicationRemoves: 'This release takes its products off the targets.',
+  publicationSent: 'Sent',
+  publicationUnchanged: 'Unchanged',
+  publicationRemoved: 'Taken off',
+  publicationHeldAfter: 'Held afterwards',
+  publicationComplete: 'complete file',
+  publicationTargetChanged:
+    'A target was sent something else after this release was confirmed. Check it again, then confirm.',
   publicationExclude: 'Exclude product',
   publicationConfirm: 'Confirm publication',
   publicationApprove: 'Sign off',
@@ -504,8 +527,8 @@ export const channels = {
   followsReleasesText: 'Sends only what releases and rollbacks hold.',
   followsFixed: 'This cannot be changed later. To change it, make another target.',
   followsOnlyLive: 'This format sends changes of live data, so it cannot be sent releases.',
-  followsFeedWarning:
-    'Each release replaces the whole file, so products that are not in it are removed from the feed.',
+  followsFeedText:
+    'Each release updates its products in the file and leaves the others as they were released.',
   followsUndecidedText:
     'This target gets both, so the next live delivery replaces what a release sent. Choose one of them. The choice is final.',
   followsNextLive:

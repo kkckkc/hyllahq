@@ -1451,7 +1451,8 @@
       A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the
       values named as OpenAI names them or from the target's layout. Variants are grouped and described by their
       variant options. Records that miss what the schema requires are held back and reported, also in a release's
-      pre-check. Every file is a full snapshot, so it cannot be rolled back, and a schedule can send it as often as
+      pre-check. Every file is a full snapshot, in which a release updates its own products; it
+      cannot be rolled back, and a schedule can send it as often as
       every 5 minutes.
 
     - @id:hh.integration.bmecat-export
@@ -1459,13 +1460,14 @@
       field by field. Records carry their ETIM class and the features of the class, with units and value codes, when
       an ETIM tree classifies the channel. Records that lack what BMEcat requires, such as an article number,
       description, order unit or price, or break its limits, are held back and reported, also in a release's
-      pre-check. A catalog target cannot be rolled back, as each file replaces the whole catalog. @status:partial
+      pre-check. Each file holds the whole catalog, in which a release updates its own products; a
+      catalog target cannot be rolled back. @status:partial
 
     - @id:hh.integration.shopping-feed
       A delivery target can write a Google Shopping product feed (XML), from the values named as Google names them or
       laid out column by column, with variants grouped and the record's images linked. Records that lack what Google
-      requires or break its limits are held back and reported, also in a release's pre-check. A feed target cannot be
-      rolled back, as each file replaces the whole feed. The feed also carries the attributes Google's Universal
+      requires or break its limits are held back and reported, also in a release's pre-check. Each file holds the whole
+      feed, in which a release updates its own products; a feed target cannot be rolled back. The feed also carries the attributes Google's Universal
       Commerce Protocol and conversational shopping read, such as checkout eligibility, variant options, questions
       and answers, related products and consumer notices.
 
@@ -1500,6 +1502,15 @@
       at a set time or after pending product reviews finish. A pre-check shows channel and target blockers, and
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
       Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
+
+    - @id:hh.integration.release-changes
+      A release updates its own products on each target and leaves the rest of what the target holds, also in feeds
+      that are sent as complete files. Publishers choose whether it sends its products or takes them off the targets,
+      and whether everything in it is sent or only what changed for each target, so a target that missed a release
+      catches up. A target that holds nothing yet can be sent all the channel publishes. Before confirming they see
+      per target how many records are sent, unchanged, taken off and held afterwards. When another release reaches a
+      target first, a waiting release has to be checked, confirmed and signed off again, and its creator is told in
+      their inbox. Image links in what was released keep working when the images are rendered again.
 
     - @id:hh.integration.live-deliveries
       A live delivery keeps delivery targets up to date by itself: administrators choose the products, the targets, of

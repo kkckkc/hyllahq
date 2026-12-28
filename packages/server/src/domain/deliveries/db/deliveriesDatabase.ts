@@ -97,6 +97,14 @@ export type DeliveryBaselineDb = {
   position: number | null;
 };
 
+/** The last full delivery or release a target was sent, for a release to be planned against. */
+export type TargetHoldingDb = {
+  target_id: string;
+  run_id: string;
+  /** The locale of what it holds. */
+  locale: string;
+};
+
 export type LatestDeliveryDb = {
   channel_code: string;
   target_name: string;
@@ -225,6 +233,8 @@ export type DeliveriesDatabase = {
   hasActiveRun(targetId: string, fastPath?: boolean): Promise<boolean>;
   getBaseline(targetId: string): Promise<DeliveryBaselineDb | null>;
   saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;
+  getHolding(targetId: string): Promise<TargetHoldingDb | null>;
+  saveHolding(holding: TargetHoldingDb): Promise<void>;
   listGdsnItems(targetId: string): Promise<GdsnItemDb[]>;
   /** The items of the records, at every target. */
   listGdsnItemsOfEntities(workspaceId: string, entityIds: readonly string[]): Promise<GdsnItemDb[]>;

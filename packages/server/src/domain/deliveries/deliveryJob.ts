@@ -1,5 +1,7 @@
 import type { PlannedTarget } from '../releases/db/releasesDatabase';
 import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
+import { holdWaitingReleases } from '../releases/staleReleases';
+import { goneVariants, heldState, mergeHeld } from '../releases/targetPlan';
 import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHistory';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
@@ -183,6 +185,12 @@ export const createDeliveryJob = (
     let delivered: ExportedEntity[] = [];
     let rollback: PlannedTarget['rollback'];
     let delisted: string[] = [];
+    /** Whether it only takes records off: a delisting, or a release that removes products. */
+    let takesOff = run.delist;
+    /** What a complete file made for a release no longer holds. */
+    let dropped: string[] = [];
+    /** Variants a release no longer has, for the delisting that follows to take off. */
+    let gone: string[] = [];
     // The change feed as it was before the export, so that changes made during it are found later,
     // and the version history position of what is sent
     let position: number | null = null;
@@ -209,7 +217,7 @@ export const createDeliveryJob = (
         // Nothing went to the target, so what it holds is as it was
         if (result.status === 'succeeded' && !heldAsIs) {
           await sent?.(tx);
-          const operations = started.delist
+          const operations = takesOff
             ? delisted.map(entity_id => ({
                 entity_id,
                 operation: 'unpublish' as const,
@@ -224,20 +232,33 @@ export const createDeliveryJob = (
             runId: started.id,
             releaseId,
             historySequence: position,
+            layout: layoutOf(target),
             at: finishedAt,
-            rows: started.delist
+            rows: takesOff
               ? []
               : operations === undefined
                 ? delivered
                 : operations.flatMap(({ entity_id, level, values }) =>
                     values === null ? [] : [{ entity_id, level: level!, values }]
                   ),
-            unpublished:
-              operations?.filter(item => item.operation === 'unpublish').map(i => i.entity_id) ??
-              [],
-            replaces: isFeedFormat(target.format) && !started.delist
+            unpublished: [
+              ...(operations ?? [])
+                .filter(item => item.operation === 'unpublish')
+                .map(item => item.entity_id),
+              ...dropped
+            ],
+            replaces: isFeedFormat(target.format) && !takesOff && releaseId === null
           });
-          if (!started.delist && supportsFastPath(target.method, target.format)) {
+          if (gone.length > 0) await tx.listings.markForRemoval(target.id, gone);
+          if (!started.delist && target.follows !== 'live') {
+            await tx.deliveries.saveHolding({
+              target_id: target.id,
+              run_id: started.id,
+              locale: target.locale
+            });
+            await holdWaitingReleases(tx, target);
+          }
+          if (!takesOff && supportsFastPath(target.method, target.format)) {
             await tx.deliveries.saveBaseline({
               target_id: target.id,
               layout: layoutOf(target),
@@ -349,6 +370,54 @@ export const createDeliveryJob = (
         sent
       );
       return { records, bytes };
+    };
+
+    /** The file that takes the records off a target that does not get complete files. */
+    const delistFile = async (
+      listings: readonly Pick<ListingDb, 'entity_id' | 'root_id'>[],
+      format: 'json' | 'csv'
+    ) => {
+      const archives = await db.listings.getArchives(target.workspace_id, [
+        ...new Set(listings.flatMap(item => [item.entity_id, item.root_id]))
+      ]);
+      const redirects = new Map(archives.map(item => [item.entity_id, item.redirect_url]));
+      return buildDelistFile(
+        listings.map(({ entity_id, root_id }) => ({
+          entity_id,
+          redirect_url: redirects.get(entity_id) ?? redirects.get(root_id) ?? null
+        })),
+        format,
+        started.id
+      );
+    };
+
+    /** Takes the records of a release that removes products off the target. */
+    const sendRemoval = async (channel: ChannelDb, ids: ReadonlySet<string>) => {
+      takesOff = true;
+      const listed = await db.listings.listed(target.id);
+      const leaving = listed.filter(listing => ids.has(listing.entity_id));
+      delisted = leaving.map(listing => listing.entity_id);
+      // Taken off meanwhile, as they were archived
+      if (leaving.length === 0) {
+        await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
+        return { records: 0, bytes: 0 };
+      }
+      if (!isFeedFormat(target.format)) {
+        return send([await delistFile(leaving, target.format === 'csv' ? 'csv' : 'json')]);
+      }
+      const { held } = await heldState(db, target);
+      const kept = held.filter(listing => !ids.has(listing.entity_id));
+      const keptIds = new Set(kept.map(listing => listing.entity_id));
+      dropped = listed.map(item => item.entity_id).filter(id => !ids.has(id) && !keptIds.has(id));
+      const file = buildDeliveryFile(
+        kept.map(listing => listing.row),
+        target.format,
+        channel.code,
+        started.created_at,
+        target.output_template,
+        await feedContext(target.format, target.workspace_id, channel.label, target.locale)
+      );
+      return send([file], leaving.length);
     };
 
     /** Sends what a GDSN target has to send, which may be nothing. */
@@ -525,18 +594,7 @@ export const createDeliveryJob = (
             records: pending.length
           };
         } else {
-          const archives = await db.listings.getArchives(workspaceId, [
-            ...new Set(pending.flatMap(item => [item.entity_id, item.root_id]))
-          ]);
-          const redirects = new Map(archives.map(item => [item.entity_id, item.redirect_url]));
-          file = buildDelistFile(
-            pending.map(({ entity_id, root_id }) => ({
-              entity_id,
-              redirect_url: redirects.get(entity_id) ?? redirects.get(root_id) ?? null
-            })),
-            target.format,
-            started.id
-          );
+          file = await delistFile(pending, target.format === 'csv' ? 'csv' : 'json');
         }
         return await send([file]);
       }
@@ -563,6 +621,8 @@ export const createDeliveryJob = (
         return await sendGdsn(gdsn.send);
       }
       let entities: ExportedEntity[];
+      /** The rows are all a release has of their products, and not only some variants. */
+      let wholeProducts = false;
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
         position = await db.events.headSequence(workspaceId);
@@ -582,7 +642,7 @@ export const createDeliveryJob = (
         }
         const publication = publicationOf(row);
         const snapshot =
-          row.rollback_source_id === null
+          row.rollback_source_id === null && publication?.options.action !== 'remove'
             ? await db.releases.readSnapshot(workspaceId, channel.code, target.locale, releaseId)
             : '[]';
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
@@ -617,6 +677,10 @@ export const createDeliveryJob = (
           ) {
             throw new PermanentJobError('Release sign-off is no longer valid');
           }
+          if (publication.options.action === 'remove') {
+            return await sendRemoval(channel, new Set(planned.entity_ids));
+          }
+          wholeProducts = true;
           rollback = planned.rollback;
           if (row.rollback_source_id !== null && rollback === undefined) {
             throw new PermanentJobError('The rollback operations are unavailable');
@@ -638,10 +702,32 @@ export const createDeliveryJob = (
           throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
       }
       // A record archived after a release was captured is still pulled from it
-      if (releaseId === null) delivered = validation.accepted;
-      else {
-        const { isArchived } = await loadLineage(db, workspaceId);
-        delivered = validation.accepted.filter(entity => !isArchived(entity.entity_id));
+      let content: ExportedEntity[];
+      if (releaseId === null) {
+        delivered = validation.accepted;
+        content = delivered;
+      } else {
+        const lineage = await loadLineage(db, workspaceId);
+        delivered = validation.accepted.filter(entity => !lineage.isArchived(entity.entity_id));
+        content = delivered;
+        if (rollback === undefined) {
+          const roots = await db.releases.getRoots(releaseId);
+          const rootOf = (id: string) => roots[id] ?? lineage.rootOf(id);
+          const { held } = await heldState(db, target);
+          if (isFeedFormat(target.format)) {
+            const merged = mergeHeld(target, held, delivered, rootOf, wholeProducts);
+            content = merged.rows;
+            const ids = new Set(content.map(row => row.entity_id));
+            dropped = (await db.listings.listed(target.id))
+              .map(listing => listing.entity_id)
+              .filter(id => !ids.has(id));
+            if (merged.duplicates.length > 0) {
+              rejections = [...rejections, ...merged.duplicates];
+              rejectedRecords = new Set(rejections.map(item => item.entity_id)).size;
+              validationReach = reachAtStart(access, 'export');
+            }
+          } else if (wholeProducts) gone = goneVariants(held, delivered, rootOf);
+        }
       }
       const feed = await feedContext(target.format, workspaceId, channel.label, target.locale);
       if (releaseId === null) {
@@ -654,7 +740,7 @@ export const createDeliveryJob = (
       const file =
         rollback === undefined
           ? buildDeliveryFile(
-              delivered,
+              content,
               target.format,
               channel.code,
               releaseId === null ? new Date() : started.created_at,

@@ -363,6 +363,26 @@ record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categori
 form it has when a release is created, the release gets those records from then on. The entity type cannot change
 (400). Without it the release keeps what it was made from, and goes on following a saved view.
 
+## What a release does to its targets
+
+The `publication` of a release, and the `options` of a new check, take three choices besides timing, targets and
+exclusions. Each has a default, so existing requests keep working:
+
+- `action`: `"send"` (the default) sends the products; `"remove"` takes them off the targets, and cannot be combined
+  with the timing `after_reviews`.
+- `send`: `"everything"` (the default), or `"changes"` for only the products that differ from what the target holds.
+  Google Shopping, OpenAI and BMEcat targets get a complete file either way.
+- `first_release`: `"selection"` (the default), or `"everything"` to send all the channel publishes to targets that
+  hold nothing yet.
+
+The rest of what a target holds is left as it is. After the check, each target gives the number of `records` of the
+release that are sent, and how many are `unchanged`, `removed` and `held_after`; `complete` tells that the file holds
+everything, and `first` that the target held nothing. A target with nothing to send has the status `unchanged`. For
+`"remove"`, `records` and `removed` are both the number of records taken off.
+
+When a target is sent another release first, a release that waits goes back to the state `checked` with the error
+`target_changed`. Check it again, and then confirm it; it is captured, and signed off, once more.
+
 ## Release rollback
 
 Enable rollback tracking on a delivery target with `rollback: "track"`. Use `"empty"` to confirm that the

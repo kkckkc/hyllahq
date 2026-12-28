@@ -135,7 +135,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture, criteria, selection } = update;
+    const { data, due, capture, criteria, selection, reset } = update;
     const chosen = selection ? JSON.stringify(selection) : null;
     const result = await this.sql`
       UPDATE channel_release SET publication = ${JSON.stringify(data)},
@@ -151,6 +151,16 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
+    if (reset) {
+      await this.sql`
+        UPDATE channel_release SET captured_at = NULL, selected_products = NULL,
+          excluded_products = NULL, records = NULL, snapshot = NULL, snapshot_roots = NULL
+        WHERE id = ${id}
+      `.catch(normalizePostgresError);
+      await this.sql`DELETE FROM release_record WHERE release_id = ${id}`.catch(
+        normalizePostgresError
+      );
+    }
     await this.storeRecords(workspace, id, capture);
     return true;
   }
@@ -173,6 +183,16 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     ];
   }
 
+  async waitingSnapshots(workspace: string, channel: string) {
+    const rows = await this.sql<{ snapshot: string }[]>`
+      SELECT snapshot FROM channel_release
+      WHERE workspace_id = ${workspace} AND channel_code = ${channel}
+        AND snapshot IS NOT NULL AND published_at IS NULL
+        AND COALESCE(publication::jsonb ->> 'state', '') <> 'cancelled'
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.snapshot);
+  }
+
   async getPolicy(workspace: string) {
     const [row] = await this.sql<{ policy: string }[]>`
       SELECT policy FROM workspace_release_policy WHERE workspace_id = ${workspace}
@@ -191,6 +211,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     const [row] = await this.sql<{ id: string }[]>`
       SELECT id FROM channel_release WHERE workspace_id = ${workspace} AND channel_code = ${channel}
         AND locale = ${locale} AND id <> ${id} AND published_at IS NOT NULL AND rollback_source_id IS NULL
+        AND snapshot IS NOT NULL
       ORDER BY published_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return row?.id ?? null;

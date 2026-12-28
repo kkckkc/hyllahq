@@ -38,6 +38,11 @@ export type PlannedTarget = PublicationTarget & {
   version: string | null;
   entity_ids: string[];
   rejections: DeliveryRejection[];
+  /**
+   * The last full delivery or release the target had been sent when this was planned; left out of
+   * rollbacks and of plans from before it was kept.
+   */
+  held_run?: string | null;
   rollback?: { generation: string; operations: RollbackOperation[] };
 };
 export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'published_at'> & {
@@ -45,12 +50,16 @@ export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'publis
   issues: PublicationIssue[];
   fingerprint: string | null;
   product_ids: string[];
+  /** The other products of the channel, for targets that hold nothing yet. */
+  fill_ids?: string[];
   rollback?: { reason: string };
 };
 export type PublicationUpdate = {
   data: PublicationData;
   due: Date | null;
   capture?: ReleaseCapture;
+  /** Drops what was captured, so that the release is frozen again when it is next confirmed. */
+  reset?: boolean;
   /** Other records to release, for which what was resolved before no longer counts. */
   selection?: ReleaseSelection;
   /** Set when the products were resolved from criteria; what is stored is kept otherwise. */
@@ -181,8 +190,11 @@ export type ReleasesDatabase = {
   ): Promise<{ workspace_id: string; channel_code: string; id: string }[]>;
   /** The releases of a channel that are confirmed and not sent yet, with the targets they go to. */
   unsentPublications(workspace: string, channel: string): Promise<UnsentPublication[]>;
+  /** The snapshots of the channel that are captured and not sent yet. */
+  waitingSnapshots(workspace: string, channel: string): Promise<string[]>;
   getPolicy(workspace: string): Promise<ReleasePolicy>;
   setPolicy(workspace: string, policy: ReleasePolicy): Promise<void>;
+  /** The latest that sent products, leaving out rollbacks and those that took products off. */
   previousPublished(
     workspace: string,
     channel: string,

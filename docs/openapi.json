@@ -74116,6 +74116,33 @@
                           "type": "string"
                         },
                         "default": []
+                      },
+                      "action": {
+                        "enum": [
+                          "send",
+                          "remove"
+                        ],
+                        "type": "string",
+                        "default": "send",
+                        "description": "Whether the products are sent to the targets or taken off them"
+                      },
+                      "send": {
+                        "enum": [
+                          "everything",
+                          "changes"
+                        ],
+                        "type": "string",
+                        "default": "everything",
+                        "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                      },
+                      "first_release": {
+                        "enum": [
+                          "selection",
+                          "everything"
+                        ],
+                        "type": "string",
+                        "default": "selection",
+                        "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                       }
                     },
                     "required": [
@@ -74339,6 +74366,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -74380,11 +74434,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -74395,6 +74451,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -74404,7 +74521,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -74808,6 +74930,33 @@
                                   "type": "string"
                                 },
                                 "default": []
+                              },
+                              "action": {
+                                "enum": [
+                                  "send",
+                                  "remove"
+                                ],
+                                "type": "string",
+                                "default": "send",
+                                "description": "Whether the products are sent to the targets or taken off them"
+                              },
+                              "send": {
+                                "enum": [
+                                  "everything",
+                                  "changes"
+                                ],
+                                "type": "string",
+                                "default": "everything",
+                                "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                              },
+                              "first_release": {
+                                "enum": [
+                                  "selection",
+                                  "everything"
+                                ],
+                                "type": "string",
+                                "default": "selection",
+                                "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                               }
                             },
                             "required": [
@@ -74849,11 +74998,13 @@
                                   "enum": [
                                     "pending",
                                     "skipped",
+                                    "unchanged",
                                     "queued",
                                     "succeeded",
                                     "failed"
                                   ],
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "unchanged: the target already holds everything as it would be sent"
                                 },
                                 "run_id": {
                                   "anyOf": [
@@ -74864,6 +75015,67 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "complete": {
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "It gets a complete file, with what it holds besides the release"
+                                },
+                                "first": {
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "It holds nothing yet"
+                                },
+                                "unchanged": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Records of the release that the target already holds as they are"
+                                },
+                                "removed": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Records the release takes off the target"
+                                },
+                                "held_after": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Records the target holds once the release is sent"
                                 }
                               },
                               "required": [
@@ -74873,7 +75085,12 @@
                                 "format",
                                 "records",
                                 "status",
-                                "run_id"
+                                "run_id",
+                                "complete",
+                                "first",
+                                "unchanged",
+                                "removed",
+                                "held_after"
                               ]
                             }
                           },
@@ -75242,6 +75459,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -75283,11 +75527,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -75298,6 +75544,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -75307,7 +75614,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -76398,6 +76710,33 @@
                           "type": "string"
                         },
                         "default": []
+                      },
+                      "action": {
+                        "enum": [
+                          "send",
+                          "remove"
+                        ],
+                        "type": "string",
+                        "default": "send",
+                        "description": "Whether the products are sent to the targets or taken off them"
+                      },
+                      "send": {
+                        "enum": [
+                          "everything",
+                          "changes"
+                        ],
+                        "type": "string",
+                        "default": "everything",
+                        "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                      },
+                      "first_release": {
+                        "enum": [
+                          "selection",
+                          "everything"
+                        ],
+                        "type": "string",
+                        "default": "selection",
+                        "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                       }
                     },
                     "required": [
@@ -76830,6 +77169,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -76871,11 +77237,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -76886,6 +77254,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -76895,7 +77324,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -77951,6 +78385,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -77992,11 +78453,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -78007,6 +78470,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -78016,7 +78540,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -78404,6 +78933,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -78445,11 +79001,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -78460,6 +79018,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -78469,7 +79088,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -78857,6 +79481,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -78898,11 +79549,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -78913,6 +79566,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -78922,7 +79636,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -79761,6 +80480,33 @@
                                 "type": "string"
                               },
                               "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
                             }
                           },
                           "required": [
@@ -79802,11 +80548,13 @@
                                 "enum": [
                                   "pending",
                                   "skipped",
+                                  "unchanged",
                                   "queued",
                                   "succeeded",
                                   "failed"
                                 ],
-                                "type": "string"
+                                "type": "string",
+                                "description": "unchanged: the target already holds everything as it would be sent"
                               },
                               "run_id": {
                                 "anyOf": [
@@ -79817,6 +80565,67 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "complete": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It gets a complete file, with what it holds besides the release"
+                              },
+                              "first": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "It holds nothing yet"
+                              },
+                              "unchanged": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records of the release that the target already holds as they are"
+                              },
+                              "removed": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the release takes off the target"
+                              },
+                              "held_after": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records the target holds once the release is sent"
                               }
                             },
                             "required": [
@@ -79826,7 +80635,12 @@
                               "format",
                               "records",
                               "status",
-                              "run_id"
+                              "run_id",
+                              "complete",
+                              "first",
+                              "unchanged",
+                              "removed",
+                              "held_after"
                             ]
                           }
                         },
@@ -148994,6 +149808,7 @@
                               "bulk.finished",
                               "release.rollback",
                               "release.approval",
+                              "release.recheck",
                               "recurring.finished",
                               "recurring.failed",
                               "live.finished",

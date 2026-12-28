@@ -70,8 +70,8 @@ portal. The target also needs the SHA-256 fingerprint of the server's host key, 
 S3, HTTP and file methods work too.
 
 Every file is a full snapshot. A record that is archived is taken out by sending the file again
-without it. Rollback tracking is not available, and a release of some products leaves the others out
-of the file.
+without it. A release updates its own products in the file and leaves the others as they were released
+before. Rollback tracking is not available.
 
 For frequent refresh, give the target a schedule; the shortest interval is 5 minutes. Each run
 builds and sends the whole feed.

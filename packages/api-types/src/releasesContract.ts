@@ -113,11 +113,33 @@ export const publicationTimingSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('after_reviews') })
 ]);
 
-export const publicationOptionsSchema = z.object({
+/** The options of a release. The defaults also hold for releases from before there was a choice. */
+export const publicationOptionFields = z.object({
   timing: publicationTimingSchema,
   targets: z.array(z.string()).min(1).max(100),
-  exclusions: z.array(z.string()).max(20000).default([])
+  exclusions: z.array(z.string()).max(20000).default([]),
+  action: z
+    .enum(['send', 'remove'])
+    .default('send')
+    .describe('Whether the products are sent to the targets or taken off them'),
+  send: z
+    .enum(['everything', 'changes'])
+    .default('everything')
+    .describe(
+      'Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file'
+    ),
+  first_release: z
+    .enum(['selection', 'everything'])
+    .default('selection')
+    .describe(
+      'What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes'
+    )
 });
+
+export const publicationOptionsSchema = publicationOptionFields.refine(
+  ({ action, timing }) => action === 'send' || timing.mode !== 'after_reviews',
+  { message: 'Products can be taken off now or at a set time, not after reviews' }
+);
 export type PublicationOptions = z.infer<typeof publicationOptionsSchema>;
 
 export const releasePolicySchema = z
@@ -149,8 +171,26 @@ export const publicationTargetSchema = z.object({
   destination: z.string(),
   format: deliveryFormatSchema,
   records: z.number(),
-  status: z.enum(['pending', 'skipped', 'queued', 'succeeded', 'failed']),
-  run_id: z.string().nullable()
+  status: z
+    .enum(['pending', 'skipped', 'unchanged', 'queued', 'succeeded', 'failed'])
+    .describe('unchanged: the target already holds everything as it would be sent'),
+  run_id: z.string().nullable(),
+  complete: z
+    .boolean()
+    .nullable()
+    .describe('It gets a complete file, with what it holds besides the release'),
+  first: z.boolean().nullable().describe('It holds nothing yet'),
+  unchanged: z
+    .number()
+    .int()
+    .nullable()
+    .describe('Records of the release that the target already holds as they are'),
+  removed: z.number().int().nullable().describe('Records the release takes off the target'),
+  held_after: z
+    .number()
+    .int()
+    .nullable()
+    .describe('Records the target holds once the release is sent')
 });
 export type PublicationTarget = z.infer<typeof publicationTargetSchema>;
 
@@ -158,7 +198,7 @@ export const publicationSchema = z.object({
   state: publicationStateSchema,
   entity_type_id: z.string(),
   revision: z.number().int(),
-  options: publicationOptionsSchema,
+  options: publicationOptionFields,
   targets: z.array(publicationTargetSchema),
   approval_role: z.string().nullable(),
   approval_label: z.string().nullable(),

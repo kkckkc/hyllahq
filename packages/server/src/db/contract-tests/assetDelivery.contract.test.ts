@@ -311,6 +311,34 @@ for (const { driver, create, skip } of databases) {
         expect(await db.assetDelivery.getRenditionByFile('other', row.file_key)).toBeNull();
       });
 
+      it('are kept for their links once retired, until deleted or their asset is', async () => {
+        const image = await asset();
+        const other = await asset();
+        const row = rendition(image.id, 'web', 'zoom');
+        await db.assetDelivery.retireRendition(row, now);
+        const retired = { ...row, retired_at: now };
+        expect(await db.assetDelivery.getRenditionByFile('default', row.file_key)).toEqual(row);
+        const listRetired = (filter: { assetIds?: string[]; channel?: string }) =>
+          db.assetDelivery.listRetiredRenditions('default', filter);
+        expect(await listRetired({ assetIds: [image.id] })).toEqual([retired]);
+        expect(await listRetired({ channel: 'amazon' })).toEqual([]);
+        expect(await db.assetDelivery.listRetiredBefore(now)).toEqual([]);
+        expect(await db.assetDelivery.listRetiredBefore(new Date(now.getTime() + 1))).toEqual([
+          retired
+        ]);
+
+        // As when the asset is merged into the other
+        await db.assetDelivery.retireRendition({ ...row, asset_id: other.id }, now);
+        await db.assets.deleteAsset('default', image.id);
+        expect(await listRetired({})).toMatchObject([{ asset_id: other.id }]);
+        await db.assetDelivery.deleteRetiredRendition('default', row.file_key);
+        expect(await listRetired({})).toEqual([]);
+
+        await db.assetDelivery.retireRendition(rendition(other.id, 'web', 'zoom'), now);
+        await db.assets.deleteAsset('default', other.id);
+        expect(await listRetired({})).toEqual([]);
+      });
+
       it('go with their asset', async () => {
         const image = await asset();
         await db.assetDelivery.upsertRendition(rendition(image.id, 'web', 'zoom'));

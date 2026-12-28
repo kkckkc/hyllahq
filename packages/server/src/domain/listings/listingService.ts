@@ -25,6 +25,8 @@ type Sent = {
   releaseId: string | null;
   /** The version history position the rows were exported at. */
   historySequence: number | null;
+  /** Of the target and the form the rows were sent in. */
+  layout: string;
   at: Date;
   rows: readonly ExportedEntity[];
   unpublished: readonly string[];
@@ -34,7 +36,8 @@ type Sent = {
 
 /** Keeps what a target holds after a delivery that succeeded. */
 export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
-  const { workspaceId, targetId, runId, releaseId, historySequence, at, rows, replaces } = sent;
+  const { workspaceId, targetId, runId, releaseId, historySequence, layout, at, rows, replaces } =
+    sent;
   const unpublished = [...sent.unpublished];
   if (replaces) {
     const kept = new Set(rows.map(row => row.entity_id));
@@ -51,7 +54,8 @@ export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
         entity_id: row.entity_id,
         root_id: rootOf(row.entity_id),
         row,
-        history_sequence: historySequence
+        history_sequence: historySequence,
+        layout
       })),
       runId,
       releaseId,

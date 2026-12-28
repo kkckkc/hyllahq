@@ -239,6 +239,7 @@ export const ReleasesDialog = ({
                     !selected.data.rollback &&
                     canEdit &&
                     selected.data.published_at !== null &&
+                    selected.data.publication?.options.action !== 'remove' &&
                     (!selected.data.publication ||
                       ['published', 'partial'].includes(selected.data.publication.state)) && (
                       <Button onClick={() => setRollbackOpen(true)}>
@@ -380,7 +381,10 @@ export const CreateReleaseDialog = ({
   const [options, setOptions] = useState<PublicationOptions>({
     timing: { mode: 'now' },
     targets: [],
-    exclusions: []
+    exclusions: [],
+    action: 'send',
+    send: 'everything',
+    first_release: 'selection'
   });
   const create = useMutation({
     mutationFn: ({

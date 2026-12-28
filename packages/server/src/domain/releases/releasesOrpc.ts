@@ -21,8 +21,10 @@ import {
   followedView,
   ReleaseCriteriaError
 } from './releaseCriteria';
-import { comparePublication, fingerprint, policyApplies, publicationOf } from './publicationPlan';
+import { fingerprint } from './fingerprint';
+import { comparePublication, policyApplies, publicationOf } from './publicationPlan';
 import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
+import { TARGET_CHANGED } from './staleReleases';
 import { publicationTime, queuePublication } from './publicationJob';
 import { requireCriteria } from './requireCriteria';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -72,15 +74,14 @@ const toApi = (row: ReleaseSummary): Release => {
             revision: row.publication_revision,
             options: plan.options,
             targets: plan.targets.map(
-              ({ id, name, destination, format, records, status, run_id }) => ({
-                id,
-                name,
-                destination,
-                format,
-                records,
-                status,
-                run_id
-              })
+              ({
+                version: _version,
+                entity_ids: _entities,
+                rejections: _rejections,
+                held_run: _run,
+                rollback: _rollback,
+                ...target
+              }) => target
             ),
             approval_role: plan.approval_role,
             approval_label: plan.approval_label,
@@ -111,7 +112,8 @@ const rollbackSource = async (
   if (
     row.rollback_source_id !== null ||
     row.published_at === null ||
-    (plan !== null && !['published', 'partial'].includes(plan.state))
+    (plan !== null &&
+      (!['published', 'partial'].includes(plan.state) || plan.options.action === 'remove'))
   ) {
     throw badRequest('Choose a published release');
   }
@@ -374,6 +376,7 @@ const router = base.router({
       change(context, input, (plan, row) => {
         if (row.created_by !== context.event.context.user.id) throw new ORPCError('FORBIDDEN');
         if (plan.state !== 'checked') throw conflict();
+        if (plan.error === TARGET_CHANGED) throw badRequest('Check the release again first');
         if (
           !plan.targets.some(target => target.records > 0) &&
           plan.options.timing.mode !== 'after_reviews'
@@ -521,7 +524,10 @@ const router = base.router({
             options: {
               timing: { mode: 'now' },
               targets: targets.map(target => target.id),
-              exclusions: []
+              exclusions: [],
+              action: 'send',
+              send: 'everything',
+              first_release: 'selection'
             },
             entity_type_id: selectionType,
             state: approval === null ? 'scheduled' : 'waiting_approval',

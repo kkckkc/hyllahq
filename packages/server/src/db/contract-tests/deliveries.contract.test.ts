@@ -1,3 +1,4 @@
+import { publicationOptionFields } from '@hyllahq/api-types/releasesContract';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
@@ -182,7 +183,7 @@ for (const { driver, create, skip } of databases) {
       const data = {
         state: 'checking' as const,
         entity_type_id: 'product',
-        options: { timing: { mode: 'now' as const }, targets: ['target'], exclusions: [] },
+        options: publicationOptionFields.parse({ timing: { mode: 'now' }, targets: ['target'] }),
         targets: [],
         issues: [],
         product_ids: [],
@@ -259,6 +260,16 @@ for (const { driver, create, skip } of databases) {
       expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBeNull();
       expect(await db.releases.listRecords(id)).toEqual(capture.versions);
       expect(await db.releases.releasesOf('default', ['one'])).toEqual([]);
+      expect(await db.releases.waitingSnapshots('default', 'web')).toEqual(['[]']);
+      // It is captured again when it is next confirmed
+      await db.releases.updatePublication('default', id, 4, { data, due: null, reset: true });
+      expect(await db.releases.getSummary('default', 'web', id)).toMatchObject({
+        captured_at: null,
+        records: null
+      });
+      expect(await db.releases.listRecords(id)).toEqual([]);
+      expect(await db.releases.waitingSnapshots('default', 'web')).toEqual([]);
+      await db.releases.updatePublication('default', id, 5, { data, due: null, capture });
       await db.releases.markPublished(id, later);
       expect(await db.releases.releasesOf('default', ['one', 'other'])).toEqual([
         {
@@ -781,6 +792,19 @@ for (const { driver, create, skip } of databases) {
       }
       await db.deliveries.deleteTarget('default', 'web', target.id);
       expect(await db.deliveries.getBaseline(target.id)).toBeNull();
+    });
+
+    it('keeps what a target was sent last until the target goes', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getHolding(target.id)).toBeNull();
+      for (const run_id of ['first', 'second']) {
+        const holding = { target_id: target.id, run_id, locale: 'en' };
+        await db.deliveries.saveHolding(holding);
+        expect(await db.deliveries.getHolding(target.id)).toEqual(holding);
+      }
+      await db.deliveries.deleteTarget('default', 'web', target.id);
+      expect(await db.deliveries.getHolding(target.id)).toBeNull();
     });
 
     it('deletes finished runs created before a time', async () => {

@@ -835,8 +835,17 @@ frozen, approved set at a chosen time.
   records they already hold.
 - **What a target holds** is in `channel_listing`, with the release that put it there. An update of price or stock
   keeps that release.
-- A feed that follows releases is replaced as a whole by each one, until releases can add to what a target holds
-  (#698).
+- **A release adds to what a target holds** (#698). Its unit is the product, with its exported variants. A feed is
+  built from the rows in `channel_listing` and those of the release; JSON and CSV targets get the rows of the release
+  alone. A release can also take its products off (`action`).
+- **Changed** is what differs in the row as the target receives it, after its layout and apart from the fields price
+  and stock updates send. `channel_listing.layout` is the form a row was sent in; another form counts as a change.
+- **A release is planned against `target_holding`**, the last run that changed what the target was released. When
+  another release gets there first, one that waits goes back to `checked` with the error `target_changed`. Its
+  snapshot and sign-off are dropped, and it is captured again when confirmed.
+- **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links, so that links
+  that were sent keep working. A daily job deletes the files retired over a week ago that neither a target nor a
+  waiting release links to.
 
 ## Catalogs and derived workspaces
 

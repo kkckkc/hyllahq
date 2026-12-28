@@ -19,6 +19,7 @@ import { ReleaseCriteriaError } from './releaseCriteria';
 import { rollbackGenerationMatches } from './rollbackHistory';
 import { notifyApprovers } from './approvalNotifications';
 import { notifyRollback } from './rollbackNotifications';
+import { checkAgain, isStale, notifyRecheck, TARGET_CHANGED } from './staleReleases';
 import { buildPublication, publicationOf, targetVersion } from './publicationPlan';
 
 const publicationJob = {
@@ -58,7 +59,7 @@ const save = async (
   db: DatabaseAdapter,
   workspace: string,
   row: ReleaseSummary,
-  update: PublicationUpdate
+  update: PublicationUpdate & { stale?: string }
 ) => {
   if (!(await db.releases.updatePublication(workspace, row.id, row.publication_revision, update))) {
     throw new PublicationChanged();
@@ -72,6 +73,10 @@ const save = async (
   }
   if (state === 'waiting_approval') {
     await notifyApprovers(db, workspace, row, update.data);
+  }
+  if (state === 'checked' && update.data.error === TARGET_CHANGED) {
+    const stale = update.data.targets.find(target => target.id === update.stale);
+    await notifyRecheck(db, workspace, row, stale?.name ?? '');
   }
   if (update.due !== null) {
     await queuePublication(
@@ -116,6 +121,7 @@ const prepare = async (
     issues: result.issues,
     fingerprint: result.fingerprint,
     product_ids: result.products,
+    fill_ids: result.fill,
     pending_reviews: result.pending,
     error: null
   };
@@ -142,7 +148,7 @@ const prepare = async (
   if (data.options.timing.mode === 'after_reviews' && result.pending > 0) {
     return { data: { ...plan, state: 'waiting_reviews' }, due: later(), criteria };
   }
-  if (result.capture.records === 0) {
+  if (!result.targets.some(target => target.status === 'pending')) {
     return { data: { ...plan, state: 'blocked' }, due: null, criteria };
   }
   const awaitingApproval = result.approval_role !== null;
@@ -164,7 +170,7 @@ const advanceDelivery = async (
   tx: DatabaseAdapter,
   request: ReleaseRequest,
   data: PublicationData
-): Promise<PublicationUpdate> => {
+): Promise<PublicationUpdate & { stale?: string }> => {
   const { workspace_id: workspace, channel_code: channel, id, created_by: creator } = request;
   const now = new Date();
   if (
@@ -205,6 +211,13 @@ const advanceDelivery = async (
     for (const target of targets) if (target.status === 'pending') target.status = 'failed';
     mayStart = false;
   }
+  if (mayStart && targets.every(target => target.run_id === null)) {
+    for (const planned of targets) {
+      if (planned.status === 'failed') continue;
+      await tx.deliveries.getTarget(workspace, channel, planned.id, true);
+      if (await isStale(tx, planned)) return { ...checkAgain(data), stale: planned.id };
+    }
+  }
   for (const planned of targets) {
     if (planned.status === 'queued') {
       const run = await tx.deliveries.getRun(planned.id, planned.run_id!);
@@ -226,6 +239,11 @@ const advanceDelivery = async (
       continue;
     }
     if (await tx.deliveries.hasActiveRun(target.id)) continue;
+    // The others are sent already, so this one alone is left out
+    if (await isStale(tx, planned)) {
+      planned.status = 'failed';
+      continue;
+    }
     if (
       planned.rollback &&
       !rollbackGenerationMatches(

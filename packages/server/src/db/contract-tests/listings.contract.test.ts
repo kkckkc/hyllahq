@@ -99,6 +99,30 @@ for (const { driver, create, skip } of databases) {
       }
     });
 
+    it('takes off what is marked for removal, and keeps the layout records were sent in', async () => {
+      const target = randomUUID();
+      // More than are written at a time
+      const many = Array.from({ length: 1201 }, (_, index) => sent(`many-${index}`));
+      const rows = [{ ...sent('variant', 'root'), layout: 'csv' }, sent('other'), ...many];
+      await db.listings.record('default', target, rows, 'run', null, now);
+      const listed = await db.listings.listed(target);
+      expect(listed).toHaveLength(1203);
+      expect(listed.find(item => item.entity_id === 'variant')?.layout).toBe('csv');
+      expect(listed.find(item => item.entity_id === 'other')?.layout).toBeNull();
+
+      await db.listings.delist(
+        target,
+        many.map(item => item.entity_id),
+        now
+      );
+      await db.listings.markForRemoval(target, ['variant']);
+      const pending = async () =>
+        (await db.listings.pending('default', target)).map(item => item.entity_id);
+      expect(await pending()).toEqual(['variant']);
+      await db.listings.record('default', target, [sent('variant', 'root')], 'next', null, later);
+      expect(await pending()).toEqual([]);
+    });
+
     it('has pending what is archived, below an archived record, or gone', async () => {
       const target = randomUUID();
       await db.listings.record(

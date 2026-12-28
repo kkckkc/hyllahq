@@ -1,3 +1,5 @@
+import { renditionsWithFiles } from './retiredRenditions';
+import type { AssetRenditionDb } from './db/assetDeliveryDatabase';
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
@@ -174,7 +176,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
       delete: base.assets.delete.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const localeFiles = await context.db.assets.listLocaleFiles(input.workspace, [input.id]);
-        const renditions = await context.db.assetDelivery.listRenditions(input.workspace, {
+        const renditions = await renditionsWithFiles(context.db, input.workspace, {
           assetIds: [input.id]
         });
         const deleted = found(
@@ -281,9 +283,21 @@ export const createAssetsRouter = (storage: FileStorage) =>
             await tx.assets.deleteLocaleFile(workspace, id, file.purpose, file.locale);
             await tx.assets.putLocaleFile({ ...file, asset_id: into });
           }
-          const renditions = await tx.assetDelivery.listRenditions(workspace, {
-            assetIds: [id]
-          });
+          // Links to the images of the duplicate in what was sent go on working
+          const linkable = new Set(
+            (await tx.assetDelivery.listChannelConfigs(workspace))
+              .filter(config => config.public_images)
+              .map(config => config.channel_code)
+          );
+          const renditions: AssetRenditionDb[] = [];
+          for (const rendition of await renditionsWithFiles(tx, workspace, { assetIds: [id] })) {
+            if (!linkable.has(rendition.channel_code)) {
+              renditions.push(rendition);
+              continue;
+            }
+            const { retired_at, ...row } = { retired_at: new Date(), ...rendition };
+            await tx.assetDelivery.retireRendition({ ...row, asset_id: into }, retired_at);
+          }
           const {
             created_by_name: _a,
             usage_count: _b,
@@ -317,7 +331,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
         const { workspace, ids } = input;
         await requireWorkspace(context.db, workspace);
         const localeFiles = await context.db.assets.listLocaleFiles(workspace, ids);
-        const renditions = await context.db.assetDelivery.listRenditions(workspace, {
+        const renditions = await renditionsWithFiles(context.db, workspace, {
           assetIds: ids
         });
         const deleted = await context.db.core.transaction(tx =>

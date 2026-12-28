@@ -17,6 +17,7 @@ const toListing = (row: Record<string, unknown>): ListingDb => ({
   run_id: row['run_id'] as string,
   release_id: row['release_id'] as string | null,
   history_sequence: row['history_sequence'] as number | null,
+  layout: row['layout'] as string | null,
   listed_at: new Date(row['listed_at'] as string),
   delisted_at: row['delisted_at'] === null ? null : new Date(row['delisted_at'] as string)
 });
@@ -33,12 +34,12 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     for (const row of rows) {
       this.run(
         `INSERT INTO channel_listing (workspace_id, target_id, entity_id, root_id, sent_row, run_id,
-           release_id, history_sequence, listed_at, delisted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+           release_id, history_sequence, layout, listed_at, delisted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
          ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
            sent_row = excluded.sent_row, run_id = excluded.run_id,
            release_id = excluded.release_id, history_sequence = excluded.history_sequence,
-           listed_at = excluded.listed_at, delisted_at = NULL, unmatched = 0`,
+           layout = excluded.layout, listed_at = excluded.listed_at, delisted_at = NULL, unmatched = 0`,
         [
           workspaceId,
           targetId,
@@ -48,6 +49,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
           runId,
           releaseId,
           row.history_sequence,
+          row.layout ?? null,
           at.toISOString()
         ]
       );
@@ -83,6 +85,15 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
       `UPDATE channel_listing SET unmatched = root_id NOT IN (SELECT value FROM json_each(?))
        WHERE target_id = ? AND delisted_at IS NULL`,
       [JSON.stringify(matchingRoots), targetId]
+    );
+  }
+
+  async markForRemoval(targetId: string, entityIds: readonly string[]) {
+    this.run(
+      `UPDATE channel_listing SET unmatched = 1
+       WHERE target_id = ? AND delisted_at IS NULL
+         AND entity_id IN (SELECT value FROM json_each(?))`,
+      [targetId, JSON.stringify(entityIds)]
     );
   }
 
