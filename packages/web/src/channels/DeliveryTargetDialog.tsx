@@ -12,6 +12,7 @@ import {
   isFeedFormat,
   type RollbackSetup,
   supportsFastPath,
+  supportsReleases,
   MIN_DELIVERY_INTERVAL_MINUTES
 } from '@hyllahq/api-types/deliveriesContract';
 import {
@@ -43,6 +44,7 @@ import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './D
 import { DeliveryTemplateEditor } from './DeliveryTemplateEditor';
 import { gdsnDraftOf, gdsnSettingsOf } from './gdsnDraft';
 import { FastPathFields } from './FastPathFields';
+import { FollowsField } from './FollowsField';
 import { GdsnSettingsFields } from './GdsnSettingsFields';
 import { columnRowsOf, templateOf } from './deliveryTemplateDraft';
 
@@ -202,6 +204,9 @@ export const DeliveryTargetDialog = ({
   const [amazon, setAmazon] = useState(() => amazonDraftOf(target?.amazon ?? null));
   const [refreshToken, setRefreshToken] = useState('');
   const [merchant, setMerchant] = useState(() => merchantDraftOf(target?.merchant ?? null));
+  const [chosenFollows, setFollows] = useState(target?.follows ?? null);
+  const [followsMissing, setFollowsMissing] = useState(false);
+  const follows = chosenFollows ?? (supportsReleases(format) ? null : 'live');
   const isAmazon = format === 'amazon_listings';
   const isMerchant = format === 'google_merchant';
   const [chosenFastPath, setFastPath] = useState(target?.fast_path ?? null);
@@ -266,6 +271,8 @@ export const DeliveryTargetDialog = ({
         method,
         format,
         locale,
+        // Settled once, when the target is made or by someone who chooses for an undecided one
+        ...(target?.follows == null && follows !== null ? { follows } : {}),
         enabled,
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
@@ -279,10 +286,11 @@ export const DeliveryTargetDialog = ({
           ? currentRollback === 'off'
             ? undefined
             : ('off' as const)
-          : rollback === currentRollback
+          : rollback === currentRollback || follows === 'live'
             ? undefined
             : rollback,
-        recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
+        recurrence:
+          follows === 'releases' ? null : recurrenceOf(recurrenceType, minutes, time, weekday)
       };
       const secretValue =
         secret === ''
@@ -302,6 +310,12 @@ export const DeliveryTargetDialog = ({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The form checks its own fields only, and these radio buttons are plain ones
+    if (target === null && follows === null) {
+      setFollowsMissing(true);
+      event.currentTarget.querySelector<HTMLInputElement>('input[type=radio]:required')?.focus();
+      return;
+    }
     save.mutate();
   };
 
@@ -353,8 +367,15 @@ export const DeliveryTargetDialog = ({
             )}
             {isAmazon && <p className={styles.muted}>{t('channels.deliveryAmazonHint')}</p>}
             {isMerchant && <p className={styles.muted}>{t('channels.deliveryMerchantHint')}</p>}
+            <FollowsField
+              target={target}
+              format={format}
+              value={follows}
+              missing={followsMissing && follows === null}
+              onChange={setFollows}
+            />
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
-            {canConfigureRollback && !noRollback && (
+            {canConfigureRollback && !noRollback && follows !== 'live' && (
               <Field>
                 <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
                 <select
@@ -490,49 +511,58 @@ export const DeliveryTargetDialog = ({
                 />
               </Field>
             )}
-            <Field>
-              <FieldLabel>{t('channels.schedule')}</FieldLabel>
-              <select
-                className={styles.select}
-                value={recurrenceType}
-                onChange={event => setRecurrenceType(event.target.value as RecurrenceType)}
-              >
-                <option value="none">{t('channels.manualOnly')}</option>
-                <option value="interval">{t('channels.everyFewMinutes')}</option>
-                <option value="daily">{t('channels.everyDay')}</option>
-                <option value="weekly">{t('channels.everyWeek')}</option>
-              </select>
-            </Field>
-            {recurrenceType === 'interval' && (
-              <Field>
-                <FieldLabel>{t('channels.minutesBetween')}</FieldLabel>
-                <Input
-                  type="number"
-                  min={MIN_DELIVERY_INTERVAL_MINUTES}
-                  required
-                  value={minutes}
-                  onChange={event => setMinutes(event.target.value)}
-                />
-              </Field>
-            )}
-            {recurrenceType === 'weekly' && (
-              <Field>
-                <FieldLabel>{t('channels.weekday')}</FieldLabel>
-                <select
-                  className={styles.select}
-                  value={weekday}
-                  onChange={event => setWeekday(event.target.value)}
-                >
-                  {WEEKDAYS.map((label, index) => (
-                    <option key={label()} value={String(index)}>
-                      {label()}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            {(recurrenceType === 'daily' || recurrenceType === 'weekly') && (
-              <TextField label={t('channels.timeUtc')} required value={time} onChange={setTime} />
+            {follows !== 'releases' && (
+              <>
+                <Field>
+                  <FieldLabel>{t('channels.schedule')}</FieldLabel>
+                  <select
+                    className={styles.select}
+                    value={recurrenceType}
+                    onChange={event => setRecurrenceType(event.target.value as RecurrenceType)}
+                  >
+                    <option value="none">{t('channels.manualOnly')}</option>
+                    <option value="interval">{t('channels.everyFewMinutes')}</option>
+                    <option value="daily">{t('channels.everyDay')}</option>
+                    <option value="weekly">{t('channels.everyWeek')}</option>
+                  </select>
+                </Field>
+                {recurrenceType === 'interval' && (
+                  <Field>
+                    <FieldLabel>{t('channels.minutesBetween')}</FieldLabel>
+                    <Input
+                      type="number"
+                      min={MIN_DELIVERY_INTERVAL_MINUTES}
+                      required
+                      value={minutes}
+                      onChange={event => setMinutes(event.target.value)}
+                    />
+                  </Field>
+                )}
+                {recurrenceType === 'weekly' && (
+                  <Field>
+                    <FieldLabel>{t('channels.weekday')}</FieldLabel>
+                    <select
+                      className={styles.select}
+                      value={weekday}
+                      onChange={event => setWeekday(event.target.value)}
+                    >
+                      {WEEKDAYS.map((label, index) => (
+                        <option key={label()} value={String(index)}>
+                          {label()}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {(recurrenceType === 'daily' || recurrenceType === 'weekly') && (
+                  <TextField
+                    label={t('channels.timeUtc')}
+                    required
+                    value={time}
+                    onChange={setTime}
+                  />
+                )}
+              </>
             )}
             {canFastPath && (
               <FastPathFields
@@ -548,7 +578,9 @@ export const DeliveryTargetDialog = ({
                 checked={enabled}
                 onChange={event => setEnabled(event.target.checked)}
               />
-              {t('channels.deliveryEnabled')}
+              {follows === 'releases'
+                ? t('channels.deliveryEnabledReleases')
+                : t('channels.deliveryEnabled')}
             </label>
             {format !== 'amazon_listings' && (
               <DeliveryTemplateEditor

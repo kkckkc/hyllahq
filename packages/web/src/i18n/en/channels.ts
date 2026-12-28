@@ -499,5 +499,30 @@ export const channels = {
   rejectedHint: 'records with an open rejection',
   deliveredAgo: '{{target}} · delivered {{when}}',
   deliveryFailedAgo: '{{target}} · failed {{when}}',
-  scope: 'Scope'
+  scope: 'Scope',
+  nounDeliveryTarget: 'delivery target',
+  follows: 'Content comes from',
+  followsMissing: 'Choose where the content comes from.',
+  followsLive: 'Live data',
+  followsReleases: 'Releases',
+  followsUndecided: 'Live data and releases',
+  followsLiveText: 'Sends the products as they are now, on a schedule or on demand.',
+  followsReleasesText: 'Sends only what releases and rollbacks hold.',
+  followsFixed: 'This cannot be changed later. To change it, make another target.',
+  followsOnlyLive: 'This format sends changes of live data, so it cannot be sent releases.',
+  followsFeedWarning:
+    'Each release replaces the whole file, so products that are not in it are removed from the feed.',
+  followsUndecidedText:
+    'This target gets both, so the next live delivery replaces what a release sent. Choose one of them. The choice is final.',
+  followsNextLive:
+    'Releases can no longer be sent to this target. The next delivery sends everything the channel publishes, and replaces what was released.',
+  followsNextReleases:
+    'Nothing is sent now. The schedule is removed, and the target keeps what it last received until its first release. Price and stock updates go on, and archived records are still taken off.',
+  followsNeedsChoice: 'Needs a choice',
+  followsTakesNoReleases: 'Follows live data, so it cannot be sent releases.',
+  deliveryEnabledReleases: 'Send releases to this target',
+  deliveredByRelease: 'with each release',
+  undecidedTargets: 'Choose what these delivery targets follow',
+  undecidedTargetsText:
+    'They get both live data and releases, so a delivery can replace what was released. Open the deliveries of the channel and edit the target to choose one.'
 };

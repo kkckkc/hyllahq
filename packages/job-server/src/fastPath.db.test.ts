@@ -290,6 +290,9 @@ it('holds back values that break a rule, until they change', async () => {
 
 it('follows a release that holds an older stock with the current one', async () => {
   const target = await newTarget();
+  // As one from before what targets follow was chosen, which takes both
+  const stored = (await db.deliveries.getTargetById(target.id))!;
+  await db.deliveries.updateTarget({ ...stored, follows: null });
   await deliver(target);
   const [{ id: typeId }] = await json<[{ id: string }]>(call('GET', `${base}/entity-types`));
   const release = await post<{ id: string }>(`${base}/channels/web/releases`, {
@@ -302,6 +305,14 @@ it('follows a release that holds an older stock with the current one', async () 
   expect(await update(target)).toHaveLength(1);
   await deliver(target, { release_id: release.id });
   expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { [stock]: 6 } }]);
+
+  // A target that only follows releases gets the current stock too, and still holds the release
+  const released = await newTarget({ name: 'Released', follows: 'releases' });
+  await deliver(released, { release_id: release.id });
+  expect(await update(released)).toMatchObject([{ entity_id: lamp, values: { [stock]: 6 } }]);
+  expect(await db.listings.listed(released.id)).toMatchObject([
+    { entity_id: lamp, release_id: release.id }
+  ]);
 });
 
 it('makes a scheduled full delivery wait for an update, not skip its time', async () => {

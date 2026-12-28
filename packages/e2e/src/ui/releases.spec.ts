@@ -45,7 +45,7 @@ test('creates a release from the catalog and downloads it through a delivery tar
 }) => {
   await page.goto('/');
   const target = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
-    data: { name: 'Web file', method: 'file', locale: 'en' }
+    data: { name: 'Web file', method: 'file', locale: 'en', follows: 'releases' }
   });
   expect(target.ok()).toBe(true);
   await page
@@ -138,7 +138,7 @@ test('edits a copy of the criteria of a saved view, also of a release and its sc
   });
   await expect(view).toBeOK();
   const target = await page.request.post(`${base}/channels/web/deliveries`, {
-    data: { name: 'Edited file', method: 'file', locale: 'en' }
+    data: { name: 'Edited file', method: 'file', locale: 'en', follows: 'releases' }
   });
   await expect(target).toBeOK();
 
@@ -226,7 +226,7 @@ test('edits a copy of the criteria of a saved view, also of a release and its sc
 test('repeats a release on a schedule, and shows how its runs ended', async ({ page }) => {
   await page.goto('/');
   const target = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
-    data: { name: 'Nightly file', method: 'file', locale: 'en' }
+    data: { name: 'Nightly file', method: 'file', locale: 'en', follows: 'releases' }
   });
   expect(target.ok()).toBe(true);
   await page
@@ -300,6 +300,7 @@ test('configures a target rule and opens its rejection report', async ({ page })
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Validated file');
+  await editor.getByRole('radio', { name: /^Live data/ }).check();
   await editor.getByRole('button', { name: 'Add validation rule' }).click();
   await editor.getByRole('textbox', { name: 'Exported field' }).fill('missing_target_title');
   await editor.getByRole('button', { name: 'Save' }).click();
@@ -323,6 +324,7 @@ test('saves the file layout of a delivery target', async ({ page }) => {
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Own layout');
+  await editor.getByRole('radio', { name: /^Live data/ }).check();
   await editor.getByRole('checkbox', { name: 'Choose columns and fields' }).check();
   await editor.getByRole('textbox', { name: 'Column or field name' }).fill('sku');
   await editor.getByRole('button', { name: 'Add all fields' }).click();
@@ -348,7 +350,13 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   const channel = `${base}/channels/web`;
   await page.goto('/default/channels/web');
   const targetResponse = await page.request.post(`${channel}/deliveries`, {
-    data: { name: 'Rollback file', method: 'file', locale: 'en', rollback: 'empty' }
+    data: {
+      name: 'Rollback file',
+      method: 'file',
+      locale: 'en',
+      follows: 'releases',
+      rollback: 'empty'
+    }
   });
   expect(targetResponse.ok()).toBe(true);
   await page
@@ -407,6 +415,9 @@ test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
     .getByRole('combobox', { name: 'Format' })
     .selectOption({ label: 'Google Shopping (XML)' });
   await expect(editor.getByText('Google replaces its products')).toBeVisible();
+  await editor.getByRole('radio', { name: /^Releases/ }).check();
+  await expect(editor.getByText('Each release replaces the whole file')).toBeVisible();
+  await editor.getByRole('radio', { name: /^Live data/ }).check();
   await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeHidden();
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toBeHidden();
@@ -442,7 +453,8 @@ test('marks a release and what is live in the history of a record', async ({ pag
   const target = await post('/channels/web/deliveries', {
     name: `History ${Date.now()}`,
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
   const release = await post('/channels/web/releases', {
     name: releaseName,
@@ -464,16 +476,122 @@ test('marks a release and what is live in the history of a record', async ({ pag
   ).toHaveText(/^Live in channels: v\d+ via release .* · Web shop$/);
   await expect(page.getByText(/^Live · Web shop$/).first()).toBeVisible();
 
-  await post(`/channels/web/deliveries/${target.id}/run`, {});
+  // Another target of the channel follows live data
+  const feed = await post('/channels/web/deliveries', {
+    name: `Live ${Date.now()}`,
+    method: 'file',
+    locale: 'en'
+  });
+  await post(`/channels/web/deliveries/${feed.id}/run`, {});
   await runJobs();
   await page.reload();
   const live = page.getByRole('list', { name: 'Live in channels' });
   await expect(
     live.getByText(/^Live in channels: v\d+ via delivery · .*Web shop/).first()
   ).toBeVisible();
-  await expect(live.getByText(releaseName)).toHaveCount(0);
+  await expect(live.getByText(releaseName)).toBeVisible();
   await expect(page.getByText(/^Live · .*Web shop/).first()).toBeVisible();
 
   await page.getByRole('link', { name: releaseName }).click();
   await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
+});
+
+test('makes a target of each kind, and only offers a release the one that follows releases', async ({
+  page
+}) => {
+  const stamp = Date.now();
+  const live = `Live feed ${stamp}`;
+  const released = `Released shop ${stamp}`;
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Deliveries' }).click();
+  const create = async (name: string, follows: RegExp) => {
+    await page.getByRole('button', { name: 'New delivery target' }).click();
+    const editor = page.getByRole('dialog', { name: 'New delivery target' });
+    await editor.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await editor.getByRole('textbox', { name: 'Locale' }).fill('en');
+    // Nothing is chosen for the user
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(editor.getByRole('alert')).toHaveText('Choose where the content comes from.');
+    await expect(editor.getByRole('radio', { name: /^Live data/ })).toBeFocused();
+    await editor.getByRole('radio', { name: follows }).check();
+    const schedule = editor.getByText('Schedule', { exact: true });
+    await expect(schedule).toHaveCount(name === released ? 0 : 1);
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(editor).toBeHidden();
+  };
+  await create(live, /^Live data/);
+  await create(released, /^Releases/);
+
+  const row = page.getByRole('row').filter({ hasText: released });
+  await expect(row.getByRole('button', { name: 'Deliver release' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Deliver now' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const saved = page.getByRole('dialog', { name: released });
+  await expect(saved.getByText('This cannot be changed later.')).toBeVisible();
+  await expect(saved.getByRole('radio')).toHaveCount(0);
+  await saved.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  const targets = page.getByRole('region', { name: 'Delivery targets' }).getByRole('listitem');
+  await expect(targets.filter({ hasText: released })).toContainText('Releases');
+  await expect(targets.filter({ hasText: live })).toContainText('Live data');
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+  await page.getByRole('button', { name: 'Release' }).click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
+  const creation = page.getByRole('dialog', { name: 'Create release' });
+  await creation.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  await creation.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: /^(English|en)$/ }).click();
+  await expect(creation.getByRole('checkbox', { name: released })).toBeEnabled();
+  const refused = creation.getByRole('checkbox', { name: live });
+  await expect(refused).toBeDisabled();
+  await expect(refused).toHaveAccessibleDescription(
+    'Follows live data, so it cannot be sent releases.'
+  );
+});
+
+test('lets an administrator choose for a target that takes both', async ({ page }) => {
+  const name = `Both ways ${Date.now()}`;
+  const response = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
+    data: { name, method: 'file', locale: 'en' }
+  });
+  expect(response.ok()).toBe(true);
+  const { id } = (await response.json()) as { id: string };
+  // As one from before what targets follow was chosen
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  try {
+    await db.deliveries.updateTarget({
+      ...(await db.deliveries.getTargetById(id))!,
+      follows: null
+    });
+  } finally {
+    await db.core.close();
+  }
+  await page.goto('/default/channels');
+  await page
+    .getByRole('region', { name: 'Choose what these delivery targets follow' })
+    .getByRole('link', { name })
+    .click();
+  await page.getByRole('button', { name: 'Deliveries' }).click();
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).toContainText('Needs a choice');
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const editor = page.getByRole('dialog', { name });
+  await editor.getByRole('radio', { name: /^Releases/ }).check();
+  await expect(editor.getByText('keeps what it last received')).toBeVisible();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor).toBeHidden();
+  await expect(row).not.toContainText('Needs a choice');
+  await expect(row.getByRole('button', { name: 'Deliver now' })).toHaveCount(0);
+
+  await page.goto('/default/settings/audit-log?kind=delivery_target');
+  const events = page.getByRole('region', { name: 'Events' });
+  await expect(
+    events.getByRole('button', { name: new RegExp(`delivery target.*${name}`) })
+  ).toBeVisible();
 });

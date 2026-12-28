@@ -367,9 +367,15 @@ form it has when a release is created, the release gets those records from then 
 
 Enable rollback tracking on a delivery target with `rollback: "track"`. Use `"empty"` to confirm that the
 destination starts empty. Existing destinations start with unknown history. HyllaHQ records what a successful
-release delivery sent and the preceding rows it can establish. An intervening live delivery or an uncertain
-send invalidates that baseline. A target that tracks releases independently of live feeds can retain rollback
-history across successive releases.
+release delivery sent and the preceding rows it can establish. An uncertain send invalidates that
+baseline.
+
+A delivery target follows either live data or releases. `follows` is set when the target is created: `"live"`
+(the default) or `"releases"`, and cannot be changed afterwards. Create a target for releases with
+`follows: "releases"`; a release cannot be sent to one that follows live data, and that one cannot be rolled back.
+Targets from before this choice can have `follows: null` when it is not known which they are for. They get both, so
+a live delivery can replace a release and invalidate the baseline, until `follows` is set once with an update.
+`GET /workspaces/{workspace}/undecided-deliveries` lists them.
 
 For a published release, post a selection to its `/rollback/preview` endpoint. Omitted product and target IDs
 select the whole release. Post the same selection, preview fingerprint, reason, and a client-generated UUID

@@ -181,6 +181,14 @@ afterEach(async () => {
   cookie = '';
 });
 
+/** Makes the target as those from before what they follow was chosen, which take both. */
+const undecided = async (created: Promise<DeliveryTarget>) => {
+  const target = await created;
+  const stored = (await db.deliveries.getTargetById(target.id))!;
+  await db.deliveries.updateTarget({ ...stored, follows: null });
+  return { ...target, follows: null };
+};
+
 it('captures when the job runs and sends the same rows after records and channel shaping change', async () => {
   const release = await createRelease([product, draft]);
   expect(release.status).toBe('queued');
@@ -197,11 +205,13 @@ it('captures when the job runs and sends the same rows after records and channel
     []
   );
 
-  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'Download',
-    method: 'file',
-    locale: 'en'
-  });
+  const target = await undecided(
+    post<DeliveryTarget>(`${channel}/deliveries`, {
+      name: 'Download',
+      method: 'file',
+      locale: 'en'
+    })
+  );
   const delivery = `${channel}/deliveries/${target.id}`;
   const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
   expect(run.release_id).toBe(release.id);
@@ -226,7 +236,8 @@ it('captures when the job runs and sends the same rows after records and channel
   const mismatched = await post<DeliveryTarget>(`${channel}/deliveries`, {
     name: 'Swedish',
     method: 'file',
-    locale: 'sv'
+    locale: 'sv',
+    follows: 'releases'
   });
   expect(
     (await call('POST', `${channel}/deliveries/${mismatched.id}/run`, { release_id: release.id }))
@@ -245,7 +256,8 @@ it('captures the content of the catalog the channel is in', async () => {
   const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
     name: 'Download',
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
   await runJobs();
   const delivery = `${channel}/deliveries/${target.id}`;
@@ -279,7 +291,8 @@ it('fails a queued release delivery when the target locale changes', async () =>
   const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
     name: 'Download',
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
   const delivery = `${channel}/deliveries/${target.id}`;
   const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
@@ -309,18 +322,21 @@ it('does not expose release metadata or files to users limited to a locale', asy
   const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
     name: 'Download',
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
   const delivery = `${channel}/deliveries/${target.id}`;
   const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
   await runJobs();
 
-  const blockedTarget = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'Validated release',
-    method: 'file',
-    locale: 'en',
-    validation_rules: [{ field: 'missing', required: true }]
-  });
+  const blockedTarget = await undecided(
+    post<DeliveryTarget>(`${channel}/deliveries`, {
+      name: 'Validated release',
+      method: 'file',
+      locale: 'en',
+      validation_rules: [{ field: 'missing', required: true }]
+    })
+  );
   const blockedDelivery = `${channel}/deliveries/${blockedTarget.id}`;
   const blockedRun = await post<DeliveryRun>(`${blockedDelivery}/run`, { release_id: release.id });
   await runJobs();
@@ -418,12 +434,14 @@ it('holds back invalid live variants and validates frozen release values', async
       allowed_values: ['After capture']
     }
   ];
-  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'Validated',
-    method: 'file',
-    locale: 'en',
-    validation_rules
-  });
+  const target = await undecided(
+    post<DeliveryTarget>(`${channel}/deliveries`, {
+      name: 'Validated',
+      method: 'file',
+      locale: 'en',
+      validation_rules
+    })
+  );
   const delivery = `${channel}/deliveries/${target.id}`;
   expect(target.validation_rules).toEqual(validation_rules);
   expect(await json(call('PATCH', delivery, { name: 'Validated file' }))).toMatchObject({
@@ -546,6 +564,7 @@ const fileTarget = (name: string, rules: unknown[] = []) =>
     name,
     method: 'file',
     locale: 'en',
+    follows: 'releases',
     validation_rules: rules
   });
 
@@ -801,6 +820,7 @@ const rollbackTarget = (name: string, rollback: 'track' | 'empty', format = 'jso
     name,
     method: 'file',
     locale: 'en',
+    follows: 'releases',
     rollback,
     format
   });
@@ -887,7 +907,7 @@ it('restores a delivered variant from frozen history, reuses the rollback reques
 });
 
 it('sends a removal-only CSV for a known-empty destination and rejects a preview after a live send', async () => {
-  const target = await rollbackTarget('Tracked CSV', 'empty', 'csv');
+  const target = await undecided(rollbackTarget('Tracked CSV', 'empty', 'csv'));
   const first = await publishForRollback(target);
   const path = `${channel}/releases/${first.id}/rollback`;
   const preview = await post<RollbackPreview>(`${path}/preview`, { selection: {} });
@@ -1131,7 +1151,9 @@ it('delivers and releases a shopping feed with image links, variant groups and i
   expect((await call('POST', `${channel}/deliveries`, { ...body, rollback: 'track' })).status).toBe(
     400
   );
-  const target = await post<DeliveryTarget>(`${channel}/deliveries`, { ...body, output_template });
+  const target = await undecided(
+    post<DeliveryTarget>(`${channel}/deliveries`, { ...body, output_template })
+  );
   const delivery = `${channel}/deliveries/${target.id}`;
   const deliveryJob = createDeliveryJob(db, { ...config, publicAppUrl: 'https://pim.example' });
 
@@ -1179,11 +1201,13 @@ it('shows in the history of a record which version was released and is live', as
   // App exports products only, not their variants
   expect(await liveOf(variant)).toEqual([{ channel: 'web', label: 'Web', ...none }]);
 
-  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'Download',
-    method: 'file',
-    locale: 'en'
-  });
+  const target = await undecided(
+    post<DeliveryTarget>(`${channel}/deliveries`, {
+      name: 'Download',
+      method: 'file',
+      locale: 'en'
+    })
+  );
   const captured = await latestVersion(product);
   const release = await createRelease([product]);
   await runJobs();

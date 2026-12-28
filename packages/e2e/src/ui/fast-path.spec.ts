@@ -7,6 +7,7 @@ test('sets up price and stock updates on a delivery target', async ({ page }) =>
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   const enabled = editor.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Stock hook');
+  await editor.getByRole('radio', { name: /^Releases/ }).check();
   // A file kept for download is not sent anywhere
   await expect(enabled).toBeHidden();
   await editor.getByRole('combobox').first().selectOption('http');

@@ -7,7 +7,7 @@ import type {
 } from '@hyllahq/api-types/releasesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
   Table,
@@ -29,6 +29,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
 import { reasonLabel } from './DeliveryRejections';
+import { releaseProblem } from './deliveryFollows';
 import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
 import { PAGE, Pagination } from './Pagination';
 import { useCriteria } from '../criteria/useCriteria';
@@ -67,21 +68,28 @@ export const PublicationTargetsField = ({
           {targets.data && choices.length === 0 && (
             <p className={styles.noTargets}>{t('channels.publicationNoTargets')}</p>
           )}
-          {choices.map(target => (
-            // A field of its own, or the label of the group would name the checkbox
-            <Field key={target.id}>
-              <Checkbox
-                checked={selected.includes(target.id)}
-                onCheckedChange={checked => {
-                  onChange(
-                    checked ? [...selected, target.id] : selected.filter(id => id !== target.id)
-                  );
-                }}
-              >
-                {target.name}
-              </Checkbox>
-            </Field>
-          ))}
+          {choices.map(target => {
+            const problem = releaseProblem(target);
+            const checked = selected.includes(target.id);
+            return (
+              // A field of its own, or the label of the group would name the checkbox
+              <Field key={target.id}>
+                <Checkbox
+                  checked={checked}
+                  // One chosen before it followed live data can still be left out
+                  disabled={problem !== null && !checked}
+                  onCheckedChange={next => {
+                    onChange(
+                      next ? [...selected, target.id] : selected.filter(id => id !== target.id)
+                    );
+                  }}
+                >
+                  {target.name}
+                </Checkbox>
+                {problem !== null && <FieldDescription>{problem}</FieldDescription>}
+              </Field>
+            );
+          })}
         </div>
       </Field>
     </>

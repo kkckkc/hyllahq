@@ -1,5 +1,6 @@
 import type {
   DeliveryConfig,
+  DeliveryFollows,
   DeliveryFormat,
   DeliveryMethod,
   DeliveryRejection,
@@ -28,6 +29,8 @@ export type DeliveryTargetDb = {
   format: DeliveryFormat;
   /** `''` for no locale. */
   locale: string;
+  /** Null takes both live data and releases, until someone chooses. */
+  follows: DeliveryFollows | null;
   config: DeliveryConfig;
   validation_rules: DeliveryValidationRule[];
   /** Null sends the whole shaped export. */
@@ -179,6 +182,8 @@ export type MerchantItemDb = {
 export type DeliveriesDatabase = {
   /** By name. */
   listTargets(workspaceId: string, channelCode: string): Promise<DeliveryTargetDb[]>;
+  /** The targets of the workspace that follow nothing yet, by channel and name. */
+  listUndecidedTargets(workspaceId: string): Promise<DeliveryTargetDb[]>;
   getTarget(
     workspaceId: string,
     channelCode: string,

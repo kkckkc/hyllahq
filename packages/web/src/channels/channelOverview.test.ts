@@ -56,6 +56,7 @@ describe('shareOf', () => {
 describe('describeTargets', () => {
   const target = (name: string, enabled = true, minutes?: number) => ({
     name,
+    follows: 'live' as const,
     enabled,
     recurrence: minutes === undefined ? null : { type: 'interval' as const, minutes }
   });
@@ -67,5 +68,8 @@ describe('describeTargets', () => {
       'File · on demand · 1 more'
     );
     expect(describeTargets([target('Old', false, 60)])).toBe('Old · disabled');
+    expect(describeTargets([{ ...target('Shop'), follows: 'releases' }])).toBe(
+      'Shop · with each release'
+    );
   });
 });

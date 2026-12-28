@@ -503,5 +503,31 @@ export const channels: Translation<typeof en.channels> = {
   rejectedHint: 'poster med ett öppet avvisande',
   deliveredAgo: '{{target}} · levererad {{when}}',
   deliveryFailedAgo: '{{target}} · misslyckades {{when}}',
-  scope: 'Omfattning'
+  scope: 'Omfattning',
+  nounDeliveryTarget: 'leveransmål',
+  follows: 'Innehållet kommer från',
+  followsMissing: 'Välj var innehållet kommer från.',
+  followsLive: 'Aktuella data',
+  followsReleases: 'Utgåvor',
+  followsUndecided: 'Aktuella data och utgåvor',
+  followsLiveText: 'Skickar produkterna som de är nu, enligt schema eller på begäran.',
+  followsReleasesText: 'Skickar bara det som utgåvor och återställningar innehåller.',
+  followsFixed: 'Det går inte att ändra senare. Skapa ett nytt mål om det ska ändras.',
+  followsOnlyLive:
+    'Formatet skickar ändringar av aktuella data och kan därför inte ta emot utgåvor.',
+  followsFeedWarning:
+    'Varje utgåva ersätter hela filen, så produkter som inte ingår tas bort från flödet.',
+  followsUndecidedText:
+    'Målet får båda, så nästa leverans av aktuella data ersätter det en utgåva skickade. Välj en av dem. Valet är slutgiltigt.',
+  followsNextLive:
+    'Utgåvor kan inte längre skickas till målet. Nästa leverans skickar allt som kanalen publicerar och ersätter det som publicerats med utgåvor.',
+  followsNextReleases:
+    'Inget skickas nu. Schemat tas bort och målet behåller det som senast levererades till sin första utgåva. Pris- och lageruppdateringar fortsätter, och arkiverade poster tas fortfarande bort.',
+  followsNeedsChoice: 'Behöver ett val',
+  followsTakesNoReleases: 'Följer aktuella data och kan därför inte ta emot utgåvor.',
+  deliveryEnabledReleases: 'Skicka utgåvor till målet',
+  deliveredByRelease: 'med varje utgåva',
+  undecidedTargets: 'Välj vad de här leveransmålen följer',
+  undecidedTargetsText:
+    'De får både aktuella data och utgåvor, så en leverans kan ersätta det som publicerats. Öppna kanalens leveranser och redigera målet för att välja en av dem.'
 };

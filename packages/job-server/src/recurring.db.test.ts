@@ -202,7 +202,8 @@ beforeEach(async () => {
   target = await post<DeliveryTarget>(`${channel}/deliveries`, {
     name: 'File',
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
 });
 
@@ -511,7 +512,8 @@ it('takes its schedule with it when it or its channel is deleted', async () => {
   const print = await post<DeliveryTarget>(`${base}/channels/print/deliveries`, {
     name: 'File',
     method: 'file',
-    locale: 'en'
+    locale: 'en',
+    follows: 'releases'
   });
   await create({}, { channel: 'print', targets: [print.id] });
   expect(await db.jobs.listSchedules()).toHaveLength(1);

@@ -802,6 +802,33 @@ reason `processing`.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.
 
+## Deliveries and releases (#701)
+
+Products reach a channel in two ways: **live deliveries** keep a target up to date, and **releases** send a
+frozen, approved set at a chosen time.
+
+| Concept                | Answers                                                         | Belongs to  | State                                              |
+| ---------------------- | --------------------------------------------------------------- | ----------- | -------------------------------------------------- |
+| Delivery target        | Where products are sent, in which language and format           | One channel | Built                                              |
+| Channel release        | What was frozen for one channel and language                    | A release   | Built, on its own                                  |
+| Delivery run           | One sending to one target, and how it went                      | One target  | Built                                              |
+| Price and stock update | The latest price and stock between other deliveries             | One target  | Built                                              |
+| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Not built (#695); each target has its own schedule |
+| Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Not built (#696); a release has one channel        |
+
+- **A target follows one of them** (#694). `delivery_target.follows` is `live` or `releases`, and is fixed when
+  the target is made: otherwise the next live delivery would overwrite what was released. A channel can have
+  targets of both kinds.
+- **Undecided targets.** `follows` is null for a target from before this rule that has had both, or neither. It
+  gets both until an administrator chooses, once. The choice sends nothing and is in the audit log.
+- **Only live data** goes to GDSN, Amazon and Merchant Center (until #699), which take changes one by one.
+- **Price and stock updates and delistings** are not part of the choice: they go to both kinds of target, for the
+  records they already hold.
+- **What a target holds** is in `channel_listing`, with the release that put it there. An update of price or stock
+  keeps that release.
+- A feed that follows releases is replaced as a whole by each one, until releases can add to what a target holds
+  (#698).
+
 ## Catalogs and derived workspaces
 
 A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the

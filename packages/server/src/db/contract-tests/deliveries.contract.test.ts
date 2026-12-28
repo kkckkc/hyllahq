@@ -69,6 +69,7 @@ for (const { driver, create, skip } of databases) {
       method: 'http',
       format: 'json',
       locale: '',
+      follows: null,
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
@@ -198,6 +199,7 @@ for (const { driver, create, skip } of databases) {
         true
       );
       expect(await db.releases.updatePublication('default', id, 0, { data, due: now })).toBe(false);
+      expect(await db.releases.unsentPublications('default', 'web')).toEqual([]);
       const criteria: ResolvedCriteria = {
         record_filter: { match: 'all', conditions: [] },
         view_name: 'Mine',
@@ -233,7 +235,12 @@ for (const { driver, create, skip } of databases) {
         })
       ).toBe(true);
       // An update that resolves nothing keeps what is stored
-      await db.releases.updatePublication('default', id, 2, { data, due: null });
+      const scheduled = { ...data, state: 'scheduled' as const };
+      await db.releases.updatePublication('default', id, 2, { data: scheduled, due: null });
+      expect(await db.releases.unsentPublications('default', 'web')).toEqual([
+        { id, name: expect.any(String), targets: ['target'] }
+      ]);
+      expect(await db.releases.unsentPublications('default', 'print')).toEqual([]);
       expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
         resolved: criteria
       });
@@ -576,10 +583,17 @@ for (const { driver, create, skip } of databases) {
         'Another',
         'Shop'
       ]);
+      const undecided = await db.deliveries.listUndecidedTargets('default');
+      expect(undecided.map(item => [item.channel_code, item.name])).toEqual([
+        ['print', 'Shop'],
+        ['web', 'Another'],
+        ['web', 'Shop']
+      ]);
 
       const updated = {
         ...target,
         name: 'Store',
+        follows: 'releases' as const,
         enabled: false,
         recurrence: { type: 'interval' as const, minutes: 30 },
         schedule_id: randomUUID(),
@@ -587,6 +601,7 @@ for (const { driver, create, skip } of databases) {
       };
       expect(await db.deliveries.updateTarget(updated)).toBe(true);
       expect(await db.deliveries.getTarget('default', 'web', target.id)).toEqual(updated);
+      expect(await db.deliveries.listUndecidedTargets('default')).toHaveLength(2);
 
       expect(await db.deliveries.deleteTarget('default', 'web', target.id)).toBe(true);
       expect(await db.deliveries.deleteTarget('default', 'web', target.id)).toBe(false);

@@ -65,6 +65,14 @@ export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat)
   ((format === 'json' || format === 'csv') &&
     (method === 'http' || method === 's3' || method === 'sftp'));
 
+/** What decides the content of a target: the data as it is now, or what releases froze. */
+export const deliveryFollowsSchema = z.enum(['live', 'releases']);
+export type DeliveryFollows = z.infer<typeof deliveryFollowsSchema>;
+
+/** Whether a target can be sent releases. These formats send changes of live data instead. */
+export const supportsReleases = (format: DeliveryFormat) =>
+  format !== 'gdsn_xml' && format !== 'amazon_listings' && format !== 'google_merchant';
+
 const fastPathFieldSchema = z.string().trim().min(1).max(100);
 
 export const fastPathSchema = z
@@ -277,6 +285,11 @@ export const deliveryTargetSchema = z.object({
   method: deliveryMethodSchema,
   format: deliveryFormatSchema,
   locale: z.string().describe('The locale of the values; empty for none'),
+  follows: deliveryFollowsSchema
+    .nullable()
+    .describe(
+      'What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses'
+    ),
   config: deliveryConfigSchema,
   validation_rules: validationRulesSchema,
   output_template: outputTemplateSchema
@@ -329,6 +342,18 @@ export const deliveriesContract = {
       })
       .input(channelParams)
       .output(z.array(deliveryTargetSchema)),
+    undecided: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/undecided-deliveries',
+        description:
+          'The targets of every channel that take both live data and releases, until someone chooses which they follow'
+      })
+      .input(workspaceParam)
+      .output(
+        z.array(deliveryTargetSchema.pick({ id: true, channel: true, name: true, format: true }))
+      ),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -344,6 +369,11 @@ export const deliveriesContract = {
           method: deliveryMethodSchema,
           format: deliveryFormatSchema.default('json'),
           locale: locale.default(''),
+          follows: deliveryFollowsSchema
+            .default('live')
+            .describe(
+              'Cannot be changed later. Releases need a format that takes them, and no recurrence'
+            ),
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
@@ -375,6 +405,11 @@ export const deliveriesContract = {
           method: deliveryMethodSchema.optional(),
           format: deliveryFormatSchema.optional(),
           locale: locale.optional(),
+          follows: deliveryFollowsSchema
+            .optional()
+            .describe(
+              'Only for a target that has none yet, and then for good. Releases remove the recurrence, and the target keeps what it holds until its first release'
+            ),
           config: deliveryConfigSchema.optional(),
           validation_rules: validationRulesSchema
             .optional()
@@ -411,7 +446,7 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
         description:
-          'Queues a live delivery or sends a ready release of the target’s channel and locale. Returns the run, which is followed with runs.list'
+          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. Returns the run, which is followed with runs.list'
       })
       .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),

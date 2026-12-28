@@ -171,6 +171,7 @@ describe('home channels', () => {
       method: 'http' as const,
       format: 'json' as const,
       locale: '',
+      follows: 'live' as const,
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,

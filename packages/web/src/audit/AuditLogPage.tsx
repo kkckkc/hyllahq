@@ -172,6 +172,15 @@ const KINDS: {
     }
   },
   {
+    value: 'delivery_target',
+    get label() {
+      return t('channels.publicationTargets');
+    },
+    get noun() {
+      return t('channels.nounDeliveryTarget');
+    }
+  },
+  {
     value: 'catalog',
     get label() {
       return t('common.catalogs');

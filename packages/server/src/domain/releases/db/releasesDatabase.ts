@@ -139,6 +139,17 @@ export type RollbackRequest = {
   fingerprint: string;
 };
 
+export type UnsentPublication = { id: string; name: string; targets: string[] };
+
+/** The states between the confirmation of a release and its outcome. */
+export const UNSENT_STATES = [
+  'confirming',
+  'waiting_reviews',
+  'waiting_approval',
+  'scheduled',
+  'publishing'
+] as const satisfies readonly PublicationData['state'][];
+
 export type ReleasesDatabase = {
   getEntityType(workspace: string, id: string): Promise<string | null>;
   /** Every record a release holds. */
@@ -168,6 +179,8 @@ export type ReleasesDatabase = {
     at: Date,
     limit: number
   ): Promise<{ workspace_id: string; channel_code: string; id: string }[]>;
+  /** The releases of a channel that are confirmed and not sent yet, with the targets they go to. */
+  unsentPublications(workspace: string, channel: string): Promise<UnsentPublication[]>;
   getPolicy(workspace: string): Promise<ReleasePolicy>;
   setPolicy(workspace: string, policy: ReleasePolicy): Promise<void>;
   previousPublished(

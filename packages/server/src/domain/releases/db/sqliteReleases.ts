@@ -13,7 +13,9 @@ import {
   type ReleaseReceipt,
   type RollbackRequest,
   type RollbackTargetState,
-  type ReleaseSummary
+  type ReleaseSummary,
+  UNSENT_STATES,
+  type UnsentPublication
 } from './releasesDatabase';
 
 const summaries = `SELECT ${releaseSummaryColumns}
@@ -212,6 +214,21 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
         workspace_id: row['workspace_id'] as string,
         channel_code: row['channel_code'] as string,
         id: row['id'] as string
+      })
+    );
+  }
+
+  async unsentPublications(workspace: string, channel: string) {
+    return this.all<UnsentPublication>(
+      `SELECT id, name, json_extract(publication, '$.options.targets') AS targets
+       FROM channel_release WHERE workspace_id = ? AND channel_code = ?
+         AND json_extract(publication, '$.state') IN (SELECT value FROM json_each(?))
+       ORDER BY created_at, id`,
+      [workspace, channel, JSON.stringify(UNSENT_STATES)],
+      row => ({
+        id: row['id'] as string,
+        name: row['name'] as string,
+        targets: JSON.parse(row['targets'] as string) as string[]
       })
     );
   }

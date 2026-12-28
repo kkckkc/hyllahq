@@ -11,6 +11,7 @@ import { type AuthenticatedEvent, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { releaseTargetsProblem } from '../deliveries/deliveryFollows';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { PublicationData, PublicationUpdate, ReleaseSummary } from './db/releasesDatabase';
 import { mayApproveRelease, requireReleaseAccess } from './releaseAccess';
@@ -123,6 +124,16 @@ const validateSchedule = (options: PublicationOptions) => {
   }
 };
 
+const requireTargets = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  channel: string,
+  { targets }: PublicationOptions
+) => {
+  const problem = await releaseTargetsProblem(db, workspace, channel, targets);
+  if (problem !== null) throw badRequest(problem);
+};
+
 const change = (
   context: Context,
   input: { workspace: string; channel: string; id: string; revision: number },
@@ -166,7 +177,10 @@ const router = base.router({
       const createdBy = event.context.user.id;
       const createdAt = new Date();
       return db.core.transaction(async tx => {
-        if (publication) validateSchedule(publication);
+        if (publication) {
+          validateSchedule(publication);
+          await requireTargets(tx, workspace, channel, publication);
+        }
         const job = publication
           ? null
           : await enqueueJob(
@@ -317,6 +331,7 @@ const router = base.router({
         }
         validateSchedule(input.options);
         const { workspace, channel, selection } = input;
+        await requireTargets(tx, workspace, channel, input.options);
         if (selection !== undefined) {
           if (selection.entity_type_id !== plan.entity_type_id) {
             throw badRequest('A release keeps its record type; make another one');

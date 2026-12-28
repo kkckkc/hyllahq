@@ -1412,11 +1412,18 @@
 
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
-      downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target is delivered on
-      demand, with Deliver now in the channel's Deliveries panel or through the API, or on a schedule: at an interval,
-      daily or weekly. Each delivery is recorded with its status, record count, size and error, and the panel shows the
+      downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target
+      that follows live data is delivered on demand, with Deliver now in the channel's Deliveries panel or through the
+      API, or on a schedule: at an interval, daily or weekly. Each delivery is recorded with its status, record count, size and error, and the panel shows the
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
+
+    - @id:hh.integration.delivery-target-source
+      Each delivery target follows either live data or releases, chosen when it is made, so a delivery on a schedule
+      never replaces what was released. One channel can have targets of both kinds. The channel page shows what each
+      follows, and targets that cannot take a release are shown as unavailable, with the reason, when one is made.
+      Existing targets that have had both, or neither, are listed on the Channels page until an administrator chooses;
+      the choice says what happens next and is in the audit log.
 
     - @id:hh.integration.delivery-templates
       Administrators can choose the columns or fields of a delivery target's CSV or JSON file: their names and order,
@@ -1486,8 +1493,8 @@
       release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
-      Administrators can manually send a ready release to a matching delivery target and see it in the target's
-      delivery history. Scheduled deliveries continue to send live channel data. A release can publish immediately,
+      Administrators can manually send a ready release to a matching delivery target that follows releases, and see it in the
+      target's delivery history. A release can publish immediately,
       at a set time or after pending product reviews finish. A pre-check shows channel and target blockers, and
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
       Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
@@ -1513,7 +1520,7 @@
       Administrators can roll back a published release for one channel and locale. They choose the products and
       delivery targets, preview the versions to restore or rows to unpublish, and record a reason. Rollback creates
       a new release, follows the workspace sign-off policy and preserves prior releases and catalog drafts. Delivery
-      targets opt in to rollback tracking, and channel watchers are told the outcome in their inbox.
+      targets that follow releases opt in to rollback tracking, and channel watchers are told the outcome in their inbox.
 
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
