@@ -309,13 +309,8 @@ describe('filters stored before there were conditions', () => {
       selections, excluded_ids, status, auto_apply, created_by, created_at, updated_at)
       VALUES ('publication', 'default', 'other', 'P', ?, '[]', 'active', 0, ?, ?, ?)`)
       .run(JSON.stringify([byIds, { entity_type_id: typeId, filter: status }]), user, at, at);
-    raw
-      .prepare(`INSERT INTO recurring_definition (id, workspace_id, channel_code, name, locale,
-      selection, targets, run_unchanged, owner_id, created_at, updated_at)
-      VALUES ('recurring', 'default', 'web', 'R', 'en', ?, '[]', 0, ?, ?, ?)`)
-      .run(JSON.stringify(selection), user, at, at);
     const stamps = () =>
-      ['saved_view', 'workspace_publication', 'recurring_definition'].map(table =>
+      ['saved_view', 'workspace_publication'].map(table =>
         raw.prepare(`SELECT updated_at FROM ${table}`).all()
       );
     const before = stamps();
@@ -357,7 +352,7 @@ describe('filters stored before there were conditions', () => {
       actions: [{ ...action, attribute_id: name }]
     });
     // The two of the release are in one table
-    expect(await convertStoredFilters(db)).toBe(7);
+    expect(await convertStoredFilters(db)).toBe(6);
     expect(await convertStoredFilters(db)).toBe(0);
     expect(await read()).toEqual(old);
     await reconcileWorkspace(db, 'default');
@@ -368,8 +363,6 @@ describe('filters stored before there were conditions', () => {
       .prepare('SELECT selection, resolved_criteria FROM channel_release')
       .get() as Record<string, string>;
     const scored = all(drafts, { field: 'completeness', channel: '', locale: '', min: 0 });
-    const recurring = after.prepare('SELECT selection FROM recurring_definition').get();
-    expect(recurring).toEqual({ selection: stored['selection'] });
     expect(JSON.parse(stored['selection']!)).toEqual({
       entity_type_id: typeId,
       record_filter: scored
@@ -380,7 +373,7 @@ describe('filters stored before there were conditions', () => {
       ...counts
     });
     expect(
-      ['saved_view', 'workspace_publication', 'recurring_definition'].map(table =>
+      ['saved_view', 'workspace_publication'].map(table =>
         after.prepare(`SELECT updated_at FROM ${table}`).all()
       )
     ).toEqual(before);

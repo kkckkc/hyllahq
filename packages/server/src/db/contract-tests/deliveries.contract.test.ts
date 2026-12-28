@@ -79,10 +79,8 @@ for (const { driver, create, skip } of databases) {
       fast_path: null,
       secret_encrypted: 'encrypted',
       enabled: true,
-      recurrence: { type: 'daily', timeUtc: '04:00' },
       owner_user_id: userId,
       reach: [{ capabilities: ['data.view'] }],
-      schedule_id: null,
       created_at: now,
       updated_at: now,
       ...overrides
@@ -98,6 +96,9 @@ for (const { driver, create, skip } of databases) {
       fast_path: false,
       history_sequence: null,
       status: 'queued' as const,
+      reason: null,
+      live_run_id: null,
+      content_hash: null,
       records: 0,
       rejected_records: 0,
       validation_reach: null,
@@ -571,9 +572,7 @@ for (const { driver, create, skip } of databases) {
     it('creates, lists, updates and deletes targets', async () => {
       const target = newTarget();
       await db.deliveries.createTarget(target);
-      await db.deliveries.createTarget(
-        newTarget({ name: 'Another', recurrence: null, reach: null })
-      );
+      await db.deliveries.createTarget(newTarget({ name: 'Another', reach: null }));
       await db.deliveries.createTarget(newTarget({ channel_code: 'print' }));
 
       expect(await db.deliveries.getTarget('default', 'web', target.id)).toEqual(target);
@@ -595,8 +594,6 @@ for (const { driver, create, skip } of databases) {
         name: 'Store',
         follows: 'releases' as const,
         enabled: false,
-        recurrence: { type: 'interval' as const, minutes: 30 },
-        schedule_id: randomUUID(),
         updated_at: later
       };
       expect(await db.deliveries.updateTarget(updated)).toBe(true);
@@ -710,6 +707,43 @@ for (const { driver, create, skip } of databases) {
       ).toEqual(['print', 'web']);
     });
 
+    it('leaves deliveries that were skipped out of the latest, and tells what to compare with', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const at = (hour: number) => new Date(now.getTime() + hour * 3_600_000);
+      const done = (hour: number, more: Partial<DeliveryRunDb> = {}) => {
+        const time = at(hour);
+        return newRun(target, {
+          status: 'succeeded',
+          created_at: time,
+          finished_at: time,
+          ...more
+        });
+      };
+      const sent = done(1, { content_hash: 'a' });
+      const unchanged = done(2, { reason: 'unchanged', content_hash: 'a' });
+      const nothing = done(3, { reason: 'no_matches' });
+      const busy = done(4, { reason: 'in_progress' });
+      const delist = done(5, { delist: true });
+      const current = newRun(target, { created_at: at(6) });
+      await db.deliveries.createRun(sent);
+      await db.deliveries.createRun(unchanged);
+      expect(await db.deliveries.getRun(target.id, unchanged.id)).toEqual(unchanged);
+      expect(await db.deliveries.latestRunByChannel('default')).toMatchObject([{ run: sent }]);
+      await db.deliveries.createRun(nothing);
+      await db.deliveries.createRun(busy);
+      expect(await db.deliveries.latestRun(target.id, false)).toEqual(nothing);
+      await db.deliveries.createRun(delist);
+      await db.deliveries.createRun(current);
+      expect(await db.deliveries.comparableRun(target.id, current.id)).toEqual(unchanged);
+      expect(await db.deliveries.comparableRun(target.id, unchanged.id)).toEqual(current);
+      await db.deliveries.updateRun({ ...current, reason: 'broken_criteria', content_hash: 'b' });
+      expect(await db.deliveries.getRun(target.id, current.id)).toMatchObject({
+        reason: 'broken_criteria',
+        content_hash: 'b'
+      });
+    });
+
     it('stores the fast path, and tells its runs from the others', async () => {
       const fast_path = { fields: ['price'], key_fields: ['sku'] };
       const target = newTarget({ fast_path });
@@ -724,6 +758,8 @@ for (const { driver, create, skip } of databases) {
       const fast = newRun(target, { fast_path: true, created_at: later });
       await db.deliveries.createRun(fast);
       expect(await db.deliveries.hasActiveRun(target.id, true)).toBe(true);
+      expect(await db.deliveries.hasActiveRun(target.id, false)).toBe(false);
+      expect(await db.deliveries.hasActiveRun(target.id)).toBe(true);
       await db.deliveries.updateRun({ ...fast, status: 'succeeded', finished_at: later });
       expect(await db.deliveries.hasActiveRun(target.id, true)).toBe(false);
       expect((await db.deliveries.latestRun(target.id, true))?.id).toBe(fast.id);

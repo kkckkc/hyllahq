@@ -16,12 +16,6 @@ export const storedFilterColumns = {
     always: false,
     newForm: NEW_FORM
   },
-  recurring: {
-    table: 'recurring_definition',
-    column: 'selection',
-    always: false,
-    newForm: NEW_FORM
-  },
   publication: {
     table: 'workspace_publication',
     column: 'selections',

@@ -11,6 +11,12 @@ export const mayPublish = (access: Access) =>
 export const mayReceive = (access: Access) =>
   authorize(access, 'schema.edit') && authorize(access, 'data.edit');
 
+/** What the owner of something that runs by itself may do now; null when it no longer is enough. */
+export const publisherAccess = async (db: DatabaseAdapter, workspaceId: string, userId: string) => {
+  const access = await currentAccess(db, { workspaceId, userId, tokenId: null }, new Date());
+  return access !== null && mayPublish(access) ? access : null;
+};
+
 export const requirePublisher = (access: Access) => {
   if (!mayPublish(access)) {
     throw new ORPCError('FORBIDDEN', {

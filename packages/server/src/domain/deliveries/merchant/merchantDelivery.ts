@@ -42,16 +42,19 @@ export const prepareMerchantProducts = async ({
   target,
   channel,
   access,
-  publicAppUrl
+  publicAppUrl,
+  rootIds
 }: {
   db: DatabaseAdapter;
   target: DeliveryTargetDb;
   channel: ChannelDb;
   access: Access;
   publicAppUrl?: string | undefined;
+  /** Only these products, when given. */
+  rootIds?: readonly string[] | undefined;
 }) => {
   const settings = settingsOf(target);
-  const exported = await exportChannel(db, channel, target.locale, access);
+  const exported = await exportChannel(db, channel, target.locale, access, rootIds);
   const ruled = validateDelivery(exported, target.validation_rules);
   const refused = validateFeed(ruled.accepted, target.output_template);
   const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
@@ -162,6 +165,15 @@ export const saveMerchantItems = async (
     });
   }
 };
+
+/** How long a product is left alone while it is the same: Google drops those that are not renewed. */
+const RENEW_AFTER_MS = 7 * 86_400_000;
+
+/** Whether a product was sent so long ago that all are to be sent again. */
+export const merchantItemsExpire = async (db: DatabaseAdapter, target: DeliveryTargetDb) =>
+  (await db.deliveries.listMerchantItems(target.id)).some(
+    item => item.status !== 'deleted' && item.sent_at.getTime() < Date.now() - RENEW_AFTER_MS
+  );
 
 /** Keeps that products are deleted, and clears what they were rejected for. In a transaction. */
 export const markMerchantItemsDeleted = async (

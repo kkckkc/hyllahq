@@ -42,7 +42,7 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
         ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
           sent_row = excluded.sent_row, run_id = excluded.run_id,
           release_id = excluded.release_id, history_sequence = excluded.history_sequence,
-          listed_at = excluded.listed_at, delisted_at = NULL
+          listed_at = excluded.listed_at, delisted_at = NULL, unmatched = FALSE
       `.catch(normalizePostgresError);
     }
   }
@@ -63,6 +63,19 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     return rows.map(toListing);
   }
 
+  async markUnmatched(targetId: string, matchingRoots: readonly string[] | null) {
+    if (matchingRoots === null) {
+      await this.sql`
+        UPDATE channel_listing SET unmatched = FALSE WHERE target_id = ${targetId} AND unmatched
+      `.catch(normalizePostgresError);
+      return;
+    }
+    await this.sql`
+      UPDATE channel_listing SET unmatched = NOT (root_id = ANY(${[...matchingRoots]}::text[]))
+      WHERE target_id = ${targetId} AND delisted_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+
   async pending(workspaceId: string, targetId: string) {
     // The catalog of the channel the target delivers, when it has one
     const catalog = this.sql`
@@ -76,7 +89,7 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
       )
       SELECT l.* FROM channel_listing l
       WHERE l.workspace_id = ${workspaceId} AND l.target_id = ${targetId} AND l.delisted_at IS NULL
-        AND (l.entity_id IN (SELECT id FROM archived)
+        AND (l.unmatched OR l.entity_id IN (SELECT id FROM archived)
           OR NOT EXISTS (SELECT 1 FROM entity e WHERE e.workspace_id = l.workspace_id AND e.id = l.entity_id)
           OR (EXISTS (${catalog}) AND NOT ${memberOfCatalogs(this.sql, workspaceId, this.sql`l.entity_id`, catalog)}))
       ORDER BY l.entity_id

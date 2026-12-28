@@ -36,16 +36,17 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   view_id: row.view_id,
   job_run_id: row.job_run_id,
   release_channel:
-    row.release_id ||
-    row.kind === 'channel.rejected' ||
-    row.kind === 'signal.alert' ||
-    row.kind.startsWith('recurring.')
+    row.release_id || row.kind === 'channel.rejected' || row.kind === 'signal.alert'
       ? (row.release_channel ?? null)
       : null,
   entity_id: row.entity_id ?? null,
   release_id: row.release_id ?? null,
   comment_thread_id: row.comment_thread_id ?? null,
   tree_code: row.params?.type === 'taxonomy.new_version' ? row.params.tree : null,
+  live_delivery_id:
+    row.params?.type === 'live.finished' || row.params?.type === 'live.failed'
+      ? row.params.id
+      : null,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });

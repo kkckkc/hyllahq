@@ -399,27 +399,41 @@ Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/
 or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
 runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).
 
-### Recurring releases and publications
+### Live deliveries
 
-A recurring definition (`/api/workspaces/{workspace}/recurring`) makes a release of a channel, or a
-version of a workspace publication, on a schedule named `recurring:<id>` with the job type
-`recurring.run`. What a run makes is an ordinary release or version, so delivery, sign-off, rollback
-and automatic application work as usual. Each run is recorded with its outcome:
+A live delivery (`/api/workspaces/{workspace}/live-deliveries`) keeps delivery targets of one or more channels up to
+date: which products (`selection`: a `record_filter`, a followed `view_id`, or null for everything), to which `targets`,
+and how often (`recurrence`). It runs on a schedule named `live-delivery:<id>` with the job type `live-delivery.run`,
+which starts one delivery per target. Each target belongs to at most one live delivery.
 
-| Situation                                                             | Outcome                                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------------------- |
-| There is something to send                                            | A release or version; blocked records are held back         |
-| Nothing matches, or nothing that matches can be sent                  | Skipped, also with `run_unchanged`                          |
-| Same content and targets as the last published run                    | Skipped, unless `run_unchanged`; failed targets are retried |
-| The previous release waits for sign-off, and something changed        | The waiting release is cancelled and its run is replaced    |
-| The previous release waits for sign-off, and nothing changed          | Skipped, unless `run_unchanged`; the waiting one stays      |
-| The previous release is still being delivered                         | Skipped                                                     |
-| View or locale gone, too many matches, no usable target, disconnected | Failed, with the reason; a waiting release stays            |
-| The owner may no longer publish                                       | Failed; paused, and workspace administrators are told       |
+The criteria only narrow what the channel of each target publishes. They also apply when the target is delivered to on
+its own. Every run is recorded with what came of each target:
 
-Runs act as the owner: whoever saved the definition last, or resumed it after the owner lost access.
-Creating, editing and resuming therefore need a signed-in user, not an API token. Times are stored in
-UTC, so the local time moves by an hour when the clocks change.
+| Situation                                               | Outcome for the target                            |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| It would be sent something else than it holds           | Sent                                              |
+| It holds the same already                               | Skipped, unless `run_unchanged`                   |
+| The last delivery failed, or refused records at Google  | Sent                                              |
+| Nothing matches                                         | Skipped; the target keeps what it holds           |
+| Some of what it holds no longer matches                 | Taken off, unless `when_unmatched` is `keep`      |
+| A delivery to it is already underway                    | Skipped; during a price and stock update it waits |
+| The view is gone, or the criteria cannot be used        | Failed, with the reason; it keeps what it holds   |
+| The owner may no longer publish, or no targets are left | The run fails, and the live delivery is paused    |
+
+A Merchant Center target is also sent unchanged products when the oldest were last sent a week ago, as Google drops
+products that are not refreshed. The owner and those who watch a channel it reaches are told on the first run and
+when the outcome differs from the run before.
+
+### Recurring publications
+
+A recurring definition (`/api/workspaces/{workspace}/recurring`) makes versions of a workspace publication on a
+schedule named `recurring:<id>` with the job type `recurring.run`. A run is skipped when nothing matches, or when
+nothing changed since the last version unless `run_unchanged`, and fails with a reason when the view is gone, too many
+records match or the other workspace has disconnected.
+
+Live deliveries and recurring publications act as their owner: whoever saved them last, or resumed them after the
+owner lost access. Creating, editing and resuming therefore need a signed-in user, not an API token. Times are stored
+in UTC, so the local time moves by an hour when the clocks change.
 
 ### Quality and spell checking
 
@@ -774,9 +788,9 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
-A delivery target follows either live data or releases (`follows`), so that a delivery on a schedule never
+A delivery target follows either live data or releases (`follows`), so that a live delivery never
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it
-is `live` unless `releases` is given. Only a target that follows live data has a schedule. GDSN, Amazon and
+is `live` unless `releases` is given. Only a target that follows live data can belong to a live delivery. GDSN, Amazon and
 Merchant Center targets always follow live data. Price and stock updates, and taking off archived records,
 apply to both kinds. Existing targets that have had both, or neither, are listed on the Channels page until
 an administrator chooses. See [docs/data-model.md](docs/data-model.md#deliveries-and-releases-701).

@@ -11,10 +11,9 @@ import { visibleView } from '../savedViews/visibleView';
 import type { ReleaseRequest } from './db/releasesDatabase';
 
 const messages: Record<ReleaseCriteriaErrorCode, string> = {
-  view_unavailable: 'The saved view of the release is gone or no longer shared',
+  view_unavailable: 'The saved view is gone or no longer shared',
   not_scored: 'The channel is not scored in this locale, so choose one of its locales',
-  not_ready:
-    'A release only holds ready records: the criteria can ask for those, where all of them must hold',
+  not_ready: 'The criteria can only ask for ready records, and only where all of them must hold',
   broken_criteria:
     'The criteria refer to something that is gone, or ask what cannot be asked, so nothing is selected',
   no_matches: 'No records match the criteria',
@@ -28,12 +27,19 @@ export class ReleaseCriteriaError extends PermanentJobError {
   }
 }
 
-type Asked = Pick<ReleaseRequest, 'workspace_id' | 'locale' | 'created_by' | 'selection'>;
+/** What is searched for, for which locale, and as whom. */
+export type AskedCriteria = Pick<ReleaseRequest, 'workspace_id' | 'locale' | 'created_by'> & {
+  selection: Omit<ReleaseRequest['selection'], 'ids'>;
+};
 
 /** The view a release follows, if whoever made the release may see it; null otherwise. */
 export const followedView = async (
   db: DatabaseAdapter,
-  { workspace_id, created_by, selection }: Pick<Asked, 'workspace_id' | 'created_by' | 'selection'>
+  {
+    workspace_id,
+    created_by,
+    selection
+  }: Pick<AskedCriteria, 'workspace_id' | 'created_by' | 'selection'>
 ) => {
   const { entity_type_id, view_id } = selection;
   return view_id === undefined
@@ -50,7 +56,11 @@ const scoredLocales = async (db: DatabaseAdapter, channel: ChannelDb) => {
 };
 
 /** The criteria as they are now, with completeness and readiness those of the release's channel and locale. */
-export const currentCriteria = async (db: DatabaseAdapter, asked: Asked, channel: ChannelDb) => {
+export const currentCriteria = async (
+  db: DatabaseAdapter,
+  asked: AskedCriteria,
+  channel: ChannelDb
+) => {
   const { selection, locale } = asked;
   const view = await followedView(db, asked);
   if (selection.view_id !== undefined && view === null) {
@@ -92,7 +102,7 @@ export const currentCriteria = async (db: DatabaseAdapter, asked: Asked, channel
 export const criteriaSearch = async (
   db: DatabaseAdapter,
   access: Access,
-  asked: Asked,
+  asked: AskedCriteria,
   record_filter: RecordFilter
 ) => {
   const search = { record_filter, entity_type_id: asked.selection.entity_type_id };
@@ -103,13 +113,14 @@ export const criteriaSearch = async (
 };
 
 /**
- * The products the criteria match now, and the criteria as used. What is stored of readiness can be
- * behind, so it is left out of the search: with `ready` the caller checks each product instead.
+ * The products the criteria match now, however many, and the criteria as used. What is stored of
+ * readiness can be behind, so it is left out of the search: with `ready` the caller checks each
+ * product instead.
  */
-export const resolveCriteria = async (
+export const searchCriteria = async (
   db: DatabaseAdapter,
   access: Access,
-  asked: Asked,
+  asked: AskedCriteria,
   channel: ChannelDb
 ) => {
   const criteria = await currentCriteria(db, asked, channel);
@@ -119,7 +130,18 @@ export const resolveCriteria = async (
     asked.workspace_id,
     await criteriaSearch(db, access, asked, { match, conditions: others })
   );
+  return {
+    products,
+    criteria,
+    ready: others.length < conditions.length || asked.selection.ready === true
+  };
+};
+
+/** As `searchCriteria`, for a release, which holds some products and not too many. */
+export const resolveCriteria = async (...asked: Parameters<typeof searchCriteria>) => {
+  const found = await searchCriteria(...asked);
+  const { products } = found;
   if (products.length === 0) throw new ReleaseCriteriaError('no_matches');
   if (products.length > BULK_ACTION_MAX_RECORDS) throw new ReleaseCriteriaError('too_many_matches');
-  return { products, criteria, ready: others.length < conditions.length || asked.selection.ready };
+  return found;
 };

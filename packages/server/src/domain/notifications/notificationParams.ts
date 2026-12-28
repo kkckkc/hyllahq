@@ -1,4 +1,6 @@
 import type { AssetKind } from '@hyllahq/api-types/assetsContract';
+import type { DeliveryReason } from '@hyllahq/api-types/deliveriesContract';
+import type { LiveRunReason } from '@hyllahq/api-types/liveDeliveriesContract';
 import type { RecurringReason } from '@hyllahq/api-types/recurringContract';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { MessageKey, Translator } from '../../i18n/translator';
@@ -76,12 +78,31 @@ export type NotificationParams =
   | {
       type: 'recurring.finished';
       name: string;
-      outcome: 'published' | 'partial' | 'skipped';
+      outcome: 'published' | 'skipped';
       reason: RecurringReason | null;
       sent: number;
-      held_back: number;
     }
   | { type: 'recurring.failed'; name: string; reason: RecurringReason; paused: boolean }
+  | {
+      type: 'live.finished';
+      /** The live delivery, to link to. */
+      id: string;
+      name: string;
+      outcome: 'sent' | 'partial' | 'skipped';
+      /** Why nothing was sent, when it was the same for every target. */
+      reason: LiveRunReason | DeliveryReason | null;
+      records: number;
+      targets: number;
+      failed: number;
+    }
+  | {
+      type: 'live.failed';
+      id: string;
+      name: string;
+      reason: LiveRunReason | DeliveryReason | null;
+      targets: number;
+      paused: boolean;
+    }
   | { type: 'job.failed'; job: string }
   | { type: 'channel.rejected'; channel: string; count: number }
   | {
@@ -122,6 +143,7 @@ const JOB_NAMES: Record<string, MessageKey> = {
   'release.capture': 'job.release',
   'release.publication': 'job.release',
   'recurring.run': 'job.recurring',
+  'live-delivery.run': 'job.liveDelivery',
   'workspace-publication.capture': 'job.workspacePublication',
   'workspace-publication.apply': 'job.workspacePublication',
   connector_run: 'job.connector',
@@ -380,12 +402,7 @@ export const notificationText = (
         title: t(`notification.recurring_${params.outcome}`, { name: params.name }),
         body:
           params.reason === null
-            ? [
-                t('notification.recurringSent', { count: params.sent }),
-                ...(params.held_back > 0
-                  ? [t('notification.recurringHeldBack', { count: params.held_back })]
-                  : [])
-              ].join(' ')
+            ? t('notification.recurringSent', { count: params.sent })
             : t(`notification.recurringReason_${params.reason}`)
       };
     case 'recurring.failed':
@@ -395,6 +412,31 @@ export const notificationText = (
           { name: params.name }
         ),
         body: t(`notification.recurringReason_${params.reason}`)
+      };
+    case 'live.finished': {
+      const sent = t('notification.liveSent', { count: params.records });
+      const bodies = {
+        sent,
+        partial: `${sent} ${t('notification.liveTargetsFailed', { count: params.failed, total: params.targets })}`,
+        skipped:
+          params.reason === null
+            ? t('notification.liveNothingSent')
+            : t(`notification.liveReason_${params.reason}`)
+      };
+      return {
+        title: t(`notification.live_${params.outcome}`, { name: params.name }),
+        body: bodies[params.outcome]
+      };
+    }
+    case 'live.failed':
+      return {
+        title: t(params.paused ? 'notification.live_paused' : 'notification.live_failed', {
+          name: params.name
+        }),
+        body:
+          params.reason === null
+            ? t('notification.liveAllFailed', { count: params.targets })
+            : t(`notification.liveReason_${params.reason}`)
       };
     case 'bulk.stopped':
       return {

@@ -181,10 +181,8 @@ describe('home channels', () => {
       fast_path: null,
       secret_encrypted: null,
       enabled: true,
-      recurrence: null,
       owner_user_id: (await db.auth.getUserByUsername('admin'))!.id,
       reach: null,
-      schedule_id: null,
       created_at: now,
       updated_at: now
     };
@@ -198,6 +196,9 @@ describe('home channels', () => {
       delist: false,
       fast_path: false,
       history_sequence: null,
+      reason: null,
+      live_run_id: null,
+      content_hash: null,
       status: 'succeeded',
       records: 3,
       rejected_records: 0,

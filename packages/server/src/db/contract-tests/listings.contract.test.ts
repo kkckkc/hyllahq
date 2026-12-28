@@ -117,6 +117,24 @@ for (const { driver, create, skip } of databases) {
       expect(await pending()).toEqual(['merged', 'variant']);
     });
 
+    it('has pending what no longer matches, until it is sent again or everything matches', async () => {
+      const target = randomUUID();
+      const rows = [sent('variant', 'root'), sent('other')];
+      await db.listings.record('default', target, rows, 'run', null, now);
+      const pending = async () =>
+        (await db.listings.pending('default', target)).map(item => item.entity_id);
+      await db.listings.markUnmatched(target, ['root']);
+      expect(await pending()).toEqual(['other']);
+      await db.listings.markUnmatched(target, ['other']);
+      expect(await pending()).toEqual(['variant']);
+      await db.listings.markUnmatched(target, null);
+      expect(await pending()).toEqual([]);
+      await db.listings.markUnmatched(target, []);
+      await db.listings.record('default', target, rows.slice(0, 1), 'run', null, later);
+      expect(await pending()).toEqual(['other']);
+      expect(await db.listings.pending('default', randomUUID())).toEqual([]);
+    });
+
     it('keeps when a record was archived for as long as it is', async () => {
       await archive('other');
       await db.listings.setArchiveDetails('default', 'other', {

@@ -3,7 +3,7 @@ import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { deliveryJobType } from '../deliveries/deliveryJob';
-import type { DeliveryRunDb } from '../deliveries/db/deliveriesDatabase';
+import { newDeliveryRun } from '../deliveries/newDeliveryRun';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
@@ -17,7 +17,7 @@ import type {
 import { captureAccess, mayApproveRelease } from './releaseAccess';
 import { ReleaseCriteriaError } from './releaseCriteria';
 import { rollbackGenerationMatches } from './rollbackHistory';
-import { notifyApprovers, notifyReleaseRun } from '../recurring/recurringNotifications';
+import { notifyApprovers } from './approvalNotifications';
 import { notifyRollback } from './rollbackNotifications';
 import { buildPublication, publicationOf, targetVersion } from './publicationPlan';
 
@@ -70,11 +70,7 @@ const save = async (
   ) {
     await notifyRollback(db, workspace, row, state);
   }
-  if (state === 'published' || state === 'partial' || state === 'failed') {
-    await notifyReleaseRun(db, row, update.data);
-  }
   if (state === 'waiting_approval') {
-    // Whoever approved it lost the role, so someone else has to
     await notifyApprovers(db, workspace, row, update.data);
   }
   if (update.due !== null) {
@@ -252,26 +248,14 @@ const advanceDelivery = async (
         dedupeKey: `release:${id}:${target.id}`
       }
     );
-    const run: DeliveryRunDb = {
+    const run = newDeliveryRun({
       id: runId,
       target_id: target.id,
       release_id: id,
       job_run_id: job.id,
       trigger_kind: 'schedule',
-      delist: false,
-      fast_path: false,
-      history_sequence: null,
-      status: 'queued',
-      records: 0,
-      rejected_records: 0,
-      validation_reach: null,
-      bytes: 0,
-      file_id: null,
-      error: null,
-      created_at: now,
-      started_at: null,
-      finished_at: null
-    };
+      created_at: now
+    });
     await tx.deliveries.createRun(run);
     planned.run_id = runId;
     planned.status = 'queued';
@@ -344,7 +328,6 @@ export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload
           data: failed,
           due: null
         });
-        if (updated) await notifyReleaseRun(tx, row, failed);
         if (updated && data.rollback) await notifyRollback(tx, workspace, row, 'failed');
       });
     }

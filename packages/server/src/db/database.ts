@@ -50,6 +50,7 @@ import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
 import type { WorkspacePublicationsDatabase } from '../domain/workspacePublications/db/workspacePublicationsDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
+import type { LiveDeliveriesDatabase } from '../domain/liveDeliveries/db/liveDeliveriesDatabase';
 import type { ListingsDatabase } from '../domain/listings/db/listingsDatabase';
 import type { RecurringDatabase } from '../domain/recurring/db/recurringDatabase';
 import type { ReleasesDatabase } from '../domain/releases/db/releasesDatabase';
@@ -85,6 +86,7 @@ export type DatabaseAdapter = {
   deliveries: DeliveriesDatabase;
   releases: ReleasesDatabase;
   recurring: RecurringDatabase;
+  liveDeliveries: LiveDeliveriesDatabase;
   listings: ListingsDatabase;
   rejections: RejectionsDatabase;
   signals: SignalsDatabase;

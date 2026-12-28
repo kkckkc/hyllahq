@@ -17,7 +17,7 @@ const iso = (value: Date | null) => value?.toISOString() ?? null;
 const json = (value: unknown) => (value == null ? null : JSON.stringify(value));
 const parse = (value: unknown) => (value == null ? null : JSON.parse(value as string));
 
-const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
+export const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   ...(row as unknown as DeliveryTargetDb),
   config: parse(row['config']),
   validation_rules: parse(row['validation_rules']),
@@ -27,7 +27,6 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   merchant: parse(row['merchant']),
   fast_path: parse(row['fast_path']),
   enabled: row['enabled'] === 1,
-  recurrence: parse(row['recurrence']),
   reach: parse(row['reach']),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
@@ -57,7 +56,7 @@ const mapMerchantItem = (row: Record<string, unknown>): MerchantItemDb => ({
   checked_at: date(row['checked_at'])
 });
 
-const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
+export const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
   ...(row as unknown as DeliveryRunDb),
   validation_reach: parse(row['validation_reach']),
   delist: row['delist'] === 1,
@@ -100,10 +99,10 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async createTarget(target: DeliveryTargetDb) {
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
-         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
+         config, secret_encrypted, enabled, owner_user_id, reach,
          created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant,
          follows)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -115,10 +114,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.config),
         target.secret_encrypted,
         target.enabled ? 1 : 0,
-        json(target.recurrence),
         target.owner_user_id,
         json(target.reach),
-        target.schedule_id,
         target.created_at.toISOString(),
         target.updated_at.toISOString(),
         json(target.validation_rules),
@@ -136,8 +133,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     return (
       this.run(
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
-           secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
-           schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?,
+           secret_encrypted = ?, enabled = ?, owner_user_id = ?, reach = ?,
+           updated_at = ?, validation_rules = ?, output_template = ?,
            gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
@@ -148,10 +145,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.config),
           target.secret_encrypted,
           target.enabled ? 1 : 0,
-          json(target.recurrence),
           target.owner_user_id,
           json(target.reach),
-          target.schedule_id,
           target.updated_at.toISOString(),
           json(target.validation_rules),
           json(target.output_template),
@@ -181,8 +176,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-         delist, fast_path, history_sequence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         delist, fast_path, history_sequence, live_run_id, reason, content_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -201,7 +196,10 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(run.validation_reach),
         run.delist ? 1 : 0,
         run.fast_path ? 1 : 0,
-        run.history_sequence
+        run.history_sequence,
+        run.live_run_id,
+        run.reason,
+        run.content_hash
       ]
     );
   }
@@ -222,7 +220,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
          started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?,
-         history_sequence = ?
+         history_sequence = ?, reason = ?, content_hash = ?
        WHERE id = ?`,
       [
         run.status,
@@ -235,6 +233,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.rejected_records,
         json(run.validation_reach),
         run.history_sequence,
+        run.reason,
+        run.content_hash,
         run.id
       ]
     );
@@ -270,8 +270,19 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async latestRun(targetId: string, fastPath: boolean) {
     return this.get(
       `SELECT * FROM delivery_run WHERE target_id = ? AND fast_path = ?
+         AND reason IS NOT 'in_progress'
        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       [targetId, fastPath ? 1 : 0],
+      mapRun
+    );
+  }
+
+  async comparableRun(targetId: string, runId: string) {
+    return this.get(
+      `SELECT * FROM delivery_run WHERE target_id = ? AND id <> ? AND fast_path = 0 AND delist = 0
+         AND (reason IS NULL OR reason NOT IN ('in_progress', 'no_matches'))
+       ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      [targetId, runId],
       mapRun
     );
   }
@@ -284,6 +295,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
                                    ORDER BY r.finished_at DESC, r.rowid DESC) AS position
          FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
          WHERE t.workspace_id = ? AND r.finished_at IS NOT NULL AND r.fast_path = 0
+           AND (r.status = 'failed' OR r.reason IS NULL)
        ) WHERE position = 1 ORDER BY channel_code`,
       [workspaceId],
       row => {
@@ -312,14 +324,14 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     );
   }
 
-  async hasActiveRun(targetId: string, fastPath = false) {
+  async hasActiveRun(targetId: string, fastPath?: boolean) {
     // A run whose job run was cancelled or lost stays unfinished, but is not active
     return (
       this.get(
         `SELECT 1 AS found FROM delivery_run r LEFT JOIN job_run j ON j.id = r.job_run_id
          WHERE r.target_id = ? AND r.status IN ('queued', 'running')
            AND (r.job_run_id IS NULL OR j.status IN ('queued', 'running'))
-           ${fastPath ? 'AND r.fast_path = 1' : ''}
+           ${fastPath === undefined ? '' : `AND r.fast_path = ${fastPath ? 1 : 0}`}
          LIMIT 1`,
         [targetId]
       ) !== null

@@ -54,7 +54,7 @@ test('adds a catalog and a channel in it, and removes both', async ({ page }) =>
 test('keeps links to the pages it replaced working', async ({ page }) => {
   await page.goto('/default/catalogs');
   await expect(page).toHaveURL(/\/default\/channels$/);
-  await page.goto('/default/channels?channel=web&recurring=true');
-  await expect(page).toHaveURL(/\/default\/channels\/web\?recurring=true$/);
+  await page.goto('/default/channels?channel=web&release=gone');
+  await expect(page).toHaveURL(/\/default\/channels\/web\?release=gone$/);
   await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
 });

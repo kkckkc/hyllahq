@@ -47,7 +47,15 @@ export type ListingsDatabase = {
   delist(targetId: string, entityIds: readonly string[], at: Date): Promise<void>;
   /** What the target holds now. */
   listed(targetId: string): Promise<ListingDb[]>;
-  /** What the target holds of records that are now archived, below an archived one, or gone. */
+  /**
+   * Marks what the target holds of other products as no longer matching the criteria of its live
+   * delivery, and the rest as matching; null has everything match.
+   */
+  markUnmatched(targetId: string, matchingRoots: readonly string[] | null): Promise<void>;
+  /**
+   * What the target holds of records that are now archived, below an archived one, gone, out of the
+   * catalog of the channel or marked as no longer matching.
+   */
   pending(workspaceId: string, targetId: string): Promise<ListingDb[]>;
   /** Every listing, delisted or not, of records that are, or are variants of, one of the ids. */
   listingsOf(workspaceId: string, ids: readonly string[]): Promise<ListingDb[]>;

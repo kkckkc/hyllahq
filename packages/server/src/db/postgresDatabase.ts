@@ -51,6 +51,7 @@ import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks
 import { PostgresWorkspacePublicationsDatabase } from '../domain/workspacePublications/db/postgresWorkspacePublications';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
 import { PostgresListingsDatabase } from '../domain/listings/db/postgresListings';
+import { PostgresLiveDeliveriesDatabase } from '../domain/liveDeliveries/db/postgresLiveDeliveries';
 import { PostgresRecurringDatabase } from '../domain/recurring/db/postgresRecurring';
 import { PostgresReleasesDatabase } from '../domain/releases/db/postgresReleases';
 import type { DatabaseAdapter } from './database';
@@ -73,6 +74,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   deliveries: new PostgresDeliveriesDatabase(sql),
   releases: new PostgresReleasesDatabase(sql),
   recurring: new PostgresRecurringDatabase(sql),
+  liveDeliveries: new PostgresLiveDeliveriesDatabase(sql),
   listings: new PostgresListingsDatabase(sql),
   rejections: new PostgresRejectionsDatabase(sql),
   signals: new PostgresSignalsDatabase(sql),
@@ -169,6 +171,7 @@ export const createPostgresDatabase = async (
     deliveries: new PostgresDeliveriesDatabase(sql),
     releases: new PostgresReleasesDatabase(sql),
     recurring: new PostgresRecurringDatabase(sql),
+    liveDeliveries: new PostgresLiveDeliveriesDatabase(sql),
     listings: new PostgresListingsDatabase(sql),
     rejections: new PostgresRejectionsDatabase(sql),
     signals: new PostgresSignalsDatabase(sql),

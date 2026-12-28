@@ -51,7 +51,6 @@ const readers: Record<StoredFilterKind, (stored: never) => unknown> = {
   category: readSmartCriteria,
   release: readReleaseSelection,
   resolved_release: readResolvedCriteria,
-  recurring: readReleaseSelection,
   publication: readPublicationSelections,
   rule: readRuleDefinition
 };

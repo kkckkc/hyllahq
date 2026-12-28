@@ -6,14 +6,12 @@ import {
   DELIVERY_METHODS,
   type DeliveryConfig,
   type DeliveryMethod,
-  type DeliveryRecurrence,
   type DeliveryTarget,
   type FeedFormat,
   isFeedFormat,
   type RollbackSetup,
   supportsFastPath,
-  supportsReleases,
-  MIN_DELIVERY_INTERVAL_MINUTES
+  supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
 import {
   Dialog,
@@ -38,6 +36,7 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { LiveDeliveryLink } from '../liveDeliveries/LiveDeliveryLink';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './DeliveryRuleEditor';
@@ -84,30 +83,6 @@ const FEED_HINTS: Record<FeedFormat, () => string> = {
   google_xml: () => t('channels.deliveryFeedHint'),
   openai_jsonl: () => t('channels.deliveryOpenAiFeedHint'),
   bmecat_xml: () => t('channels.deliveryBmecatHint')
-};
-
-type RecurrenceType = 'none' | DeliveryRecurrence['type'];
-
-const WEEKDAYS = [
-  () => t('channels.sunday'),
-  () => t('channels.monday'),
-  () => t('channels.tuesday'),
-  () => t('channels.wednesday'),
-  () => t('channels.thursday'),
-  () => t('channels.friday'),
-  () => t('channels.saturday')
-];
-
-const recurrenceOf = (
-  type: RecurrenceType,
-  minutes: string,
-  time: string,
-  weekday: string
-): DeliveryRecurrence | null => {
-  if (type === 'interval') return { type, minutes: Number(minutes) };
-  if (type === 'daily') return { type, timeUtc: time };
-  if (type === 'weekly') return { type, timeUtc: time, weekdayUtc: Number(weekday) };
-  return null;
 };
 
 const configOf = (method: DeliveryMethod, config: Record<string, string>): DeliveryConfig => {
@@ -245,20 +220,6 @@ export const DeliveryTargetDialog = ({
   const [columns, setColumns] = useState(() =>
     target?.output_template ? columnRowsOf(target.output_template) : null
   );
-  const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
-    target?.recurrence?.type ?? 'none'
-  );
-  const recurrence = target?.recurrence;
-  const [minutes, setMinutes] = useState(
-    recurrence?.type === 'interval' ? String(recurrence.minutes) : '60'
-  );
-  const [time, setTime] = useState(
-    recurrence && recurrence.type !== 'interval' ? recurrence.timeUtc : '06:00'
-  );
-  const [weekday, setWeekday] = useState(
-    recurrence?.type === 'weekly' ? String(recurrence.weekdayUtc) : '1'
-  );
-
   const setField = (key: string) => (value: string) => setConfig({ ...config, [key]: value });
   const field = (key: string) => config[key] ?? '';
 
@@ -288,9 +249,7 @@ export const DeliveryTargetDialog = ({
             : ('off' as const)
           : rollback === currentRollback || follows === 'live'
             ? undefined
-            : rollback,
-        recurrence:
-          follows === 'releases' ? null : recurrenceOf(recurrenceType, minutes, time, weekday)
+            : rollback
       };
       const secretValue =
         secret === ''
@@ -512,57 +471,16 @@ export const DeliveryTargetDialog = ({
               </Field>
             )}
             {follows !== 'releases' && (
-              <>
-                <Field>
-                  <FieldLabel>{t('channels.schedule')}</FieldLabel>
-                  <select
-                    className={styles.select}
-                    value={recurrenceType}
-                    onChange={event => setRecurrenceType(event.target.value as RecurrenceType)}
-                  >
-                    <option value="none">{t('channels.manualOnly')}</option>
-                    <option value="interval">{t('channels.everyFewMinutes')}</option>
-                    <option value="daily">{t('channels.everyDay')}</option>
-                    <option value="weekly">{t('channels.everyWeek')}</option>
-                  </select>
-                </Field>
-                {recurrenceType === 'interval' && (
-                  <Field>
-                    <FieldLabel>{t('channels.minutesBetween')}</FieldLabel>
-                    <Input
-                      type="number"
-                      min={MIN_DELIVERY_INTERVAL_MINUTES}
-                      required
-                      value={minutes}
-                      onChange={event => setMinutes(event.target.value)}
-                    />
-                  </Field>
+              <p className={styles.muted}>
+                {target?.live_delivery ? (
+                  <>
+                    {t('liveDeliveries.belongsTo')}{' '}
+                    <LiveDeliveryLink delivery={target.live_delivery} />
+                  </>
+                ) : (
+                  t('liveDeliveries.targetHint')
                 )}
-                {recurrenceType === 'weekly' && (
-                  <Field>
-                    <FieldLabel>{t('channels.weekday')}</FieldLabel>
-                    <select
-                      className={styles.select}
-                      value={weekday}
-                      onChange={event => setWeekday(event.target.value)}
-                    >
-                      {WEEKDAYS.map((label, index) => (
-                        <option key={label()} value={String(index)}>
-                          {label()}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-                {(recurrenceType === 'daily' || recurrenceType === 'weekly') && (
-                  <TextField
-                    label={t('channels.timeUtc')}
-                    required
-                    value={time}
-                    onChange={setTime}
-                  />
-                )}
-              </>
+              </p>
             )}
             {canFastPath && (
               <FastPathFields

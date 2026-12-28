@@ -7,6 +7,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
+import { settleLiveRun } from '../liveDeliveries/liveRun';
 import type { DeliveryFile } from './deliveryOutput';
 import type { DeliverySender } from './senders/deliverySender';
 import { sendHttp } from './senders/httpSender';
@@ -99,10 +100,13 @@ export const sendFiles = async (
 export const failDeliveryRun = async (db: DatabaseAdapter, jobRun: JobRunDb) => {
   const run = await db.deliveries.getRunByJobRun(jobRun.id);
   if (run === null || run.status === 'succeeded' || run.status === 'failed') return;
-  await db.deliveries.updateRun({
-    ...run,
-    status: 'failed',
-    error: run.error ?? scrubMessage(jobRun.error ?? 'The delivery failed', []),
-    finished_at: new Date()
+  await db.core.transaction(async tx => {
+    await tx.deliveries.updateRun({
+      ...run,
+      status: 'failed',
+      error: run.error ?? scrubMessage(jobRun.error ?? 'The delivery failed', []),
+      finished_at: new Date()
+    });
+    await settleLiveRun(tx, run.live_run_id);
   });
 };

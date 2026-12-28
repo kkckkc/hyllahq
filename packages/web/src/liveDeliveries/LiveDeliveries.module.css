@@ -1,0 +1,101 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.page p {
+  margin: 0;
+}
+
+.page h2 {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-foreground-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-text);
+}
+
+.settings {
+  padding: 0.875rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.link {
+  color: var(--color-foreground-strong);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > legend {
+  margin-block-end: 0.375rem;
+  padding: 0;
+  font-weight: 500;
+}
+
+.channel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.channel > legend {
+  margin-block-end: 0.25rem;
+  padding: 0;
+  color: var(--color-foreground-muted);
+}
+
+.target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run {
+  padding: 0.625rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.run summary {
+  cursor: pointer;
+}

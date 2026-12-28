@@ -104,8 +104,8 @@ condition may match, all of them count. Only ask for the facets you show, as eac
 ### Record filters
 
 A record filter is `{ "match": "all" | "any", "conditions": [ … ] }`, with at most 40 conditions. The same
-format selects records in searches, saved views, smart categories (in `criteria`), releases, recurring
-releases, workspace publications, exports, tasks and bulk actions. The bodies of those take it as an object.
+format selects records in searches, saved views, smart categories (in `criteria`), releases, live
+deliveries, workspace publications, exports, tasks and bulk actions. The bodies of those take it as an object.
 The MCP tool `search_records` takes the same conditions with codes instead of ids.
 
 | `field`         | Asks                                                                        | With                                              |
@@ -144,8 +144,8 @@ Elsewhere `op` is `any_of` or `none_of`. For an attribute it is one of these, as
   them. Values from a fallback locale do not count. Without `locale` a value in any locale does.
 - **Access.** What the caller cannot read matches nothing, also not `is_empty`.
 - **What is gone.** A condition about something that has been deleted matches nothing in a search. A smart
-  category then keeps its records and lists the condition under `problems`; releases, recurring
-  releases and publications fail with the reason `broken_criteria`, and an export fails with a message.
+  category then keeps its records and lists the condition under `problems`; releases, live
+  deliveries and publications fail with the reason `broken_criteria`, and an export fails with a message.
 
 ### Filters from before conditions (deprecated)
 

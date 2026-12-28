@@ -1,10 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import {
-  DELIVERY_ALL_REJECTED_MESSAGE,
-  type DeliveryRun,
-  type DeliveryTarget
-} from '@hyllahq/api-types/deliveriesContract';
+import type { DeliveryRun, DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -28,31 +24,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { LiveDeliveryLink } from '../liveDeliveries/LiveDeliveryLink';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { DeliverReleaseDialog, ReleaseHistoryLabel } from './ReleaseDialogs';
 import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
 import { followsLabel, releaseProblem } from './deliveryFollows';
+import { deliveryProblem, deliveryStatus } from './deliveryRunText';
 import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
-
-export const DELIVERY_STATUS_LABELS = {
-  get queued() {
-    return t('channels.deliveryQueued');
-  },
-  get running() {
-    return t('channels.deliveryRunning');
-  },
-  get succeeded() {
-    return t('channels.deliverySucceeded');
-  },
-  get failed() {
-    return t('channels.deliveryFailed');
-  }
-};
-
-const runError = (error: string | null) =>
-  error === DELIVERY_ALL_REJECTED_MESSAGE ? t('channels.deliveryAllRejected') : error;
 
 const RunsTable = ({
   channel,
@@ -100,7 +80,7 @@ const RunsTable = ({
           <TableBody>
             {list.map(run => (
               <TableRow key={run.id}>
-                <TableCell>{DELIVERY_STATUS_LABELS[run.status]}</TableCell>
+                <TableCell>{deliveryStatus(run)}</TableCell>
                 <TableCell>
                   {run.delist && t('channels.delistRun')}
                   {run.fast_path && t('channels.fastPath')}
@@ -111,7 +91,7 @@ const RunsTable = ({
                 <TableCell>{new Date(run.started_at ?? run.created_at).toLocaleString()}</TableCell>
                 <TableCell>{run.records}</TableCell>
                 <TableCell>
-                  {runError(run.error)}
+                  {deliveryProblem(run)}
                   {run.rejected_records !== null && run.rejected_records > 0 && (
                     <Button
                       variant="ghost"
@@ -197,6 +177,11 @@ export const DeliveryTargetsPanel = ({
                         {followsLabel(target.follows)}
                         {target.follows === null && ` · ${t('channels.followsNeedsChoice')}`}
                       </div>
+                      {target.live_delivery !== null && (
+                        <div>
+                          <LiveDeliveryLink delivery={target.live_delivery} />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       {METHOD_LABELS[target.method]} · {target.format.toUpperCase()}
@@ -206,10 +191,8 @@ export const DeliveryTargetsPanel = ({
                         <span className={styles.muted}>{t('channels.neverDelivered')}</span>
                       ) : (
                         <>
-                          {DELIVERY_STATUS_LABELS[target.last_run.status]}
-                          {target.last_run.error && (
-                            <span className={styles.muted}> {runError(target.last_run.error)}</span>
-                          )}
+                          {deliveryStatus(target.last_run)}
+                          <span className={styles.muted}> {deliveryProblem(target.last_run)}</span>
                         </>
                       )}
                       {target.fast_path !== null && (
@@ -218,8 +201,8 @@ export const DeliveryTargetsPanel = ({
                           {target.last_fast_run === null
                             ? t('channels.fastPathNoneYet')
                             : [
-                                DELIVERY_STATUS_LABELS[target.last_fast_run.status],
-                                runError(target.last_fast_run.error)
+                                deliveryStatus(target.last_fast_run),
+                                deliveryProblem(target.last_fast_run)
                               ]
                                 .filter(Boolean)
                                 .join(' ')}

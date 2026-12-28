@@ -20,6 +20,8 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
+import { LiveDeliveriesPage } from './liveDeliveries/LiveDeliveriesPage';
+import { LiveDeliveryPage } from './liveDeliveries/LiveDeliveryPage';
 import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
@@ -509,6 +511,23 @@ const editRuleRoute = createRoute({
   component: () => <RuleEditorPage code={editRuleRoute.useParams().code} />
 });
 
+const liveDeliveriesRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'live-deliveries',
+  component: LiveDeliveriesPage
+});
+
+const liveDeliveryRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'live-deliveries/$id',
+  component: () => {
+    const { id } = liveDeliveryRoute.useParams();
+    return <LiveDeliveryPage key={id} id={id} />;
+  }
+});
+
 const assetRolesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'asset-roles',
@@ -775,8 +794,7 @@ const catalogsRoute = createRoute({
 });
 
 const channelSearch = (search: Record<string, unknown>): ChannelSearch => ({
-  release: typeof search['release'] === 'string' ? search['release'] : undefined,
-  recurring: search['recurring'] === true ? true : undefined
+  release: typeof search['release'] === 'string' ? search['release'] : undefined
 });
 
 const channelsRoute = createRoute({
@@ -1016,6 +1034,8 @@ export const router = createRouter({
         newRelationTypeRoute,
         editRelationTypeRoute,
         assetRolesRoute,
+        liveDeliveriesRoute,
+        liveDeliveryRoute,
         rulesRoute,
         newRuleRoute,
         editRuleRoute,

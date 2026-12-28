@@ -50,7 +50,8 @@ export const notifications: Translation<typeof en.notifications> = {
   channelEmailDigest: 'Daglig sammanfattning',
   eventMentions: 'Någon nämner mig',
   eventReviewAssigned: 'Ändringar eller publiceringar väntar på min granskning',
-  eventJobFailed: 'Ett jobb som jag har startat eller en återkommande publicering misslyckas',
+  eventJobFailed:
+    'Ett jobb som jag har startat, en löpande leverans eller en återkommande publicering misslyckas',
   eventChannelRejections: 'En kanal som jag bevakar avvisar poster',
   eventSignalAlerts: 'En produkt går sämre i en kanal',
   openProduct: 'Öppna produkten',
@@ -60,7 +61,8 @@ export const notifications: Translation<typeof en.notifications> = {
   eventViewChanges: 'En sparad vy som jag bevakar ändras',
   eventAssetRights: 'Rättigheter till resurser går ut',
   eventReleaseRollback: 'En återställning i en kanal som jag bevakar avslutas',
-  eventRecurringRuns: 'En återkommande publicering publiceras eller hoppas över',
+  eventRecurringRuns:
+    'Utfallet av en löpande leverans ändras, eller en återkommande publicering körs',
   openRelease: 'Öppna publiceringen',
   eventSecurityAlerts: 'Säkerhetslarm för arbetsytan',
   eventTaxonomyUpdates: 'Google publicerar en ny version av sin taxonomi',

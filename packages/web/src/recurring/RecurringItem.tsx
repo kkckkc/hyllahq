@@ -1,40 +1,22 @@
 import type { RecurringDefinition } from '@hyllahq/api-types/recurringContract';
 import { Button } from '@hyllahq/components/Button';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
-import { describeRecurrence, weekdayNames } from '../jobs/jobFormat';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import styles from './Recurring.module.css';
 import { RecurringDialog } from './RecurringDialog';
 import { RecurringRuns, runResult } from './RecurringRuns';
-import { draftOf } from './recurrenceTime';
+import { recurrenceText } from './recurrenceText';
 import { useRecurringAction } from './recurringQueries';
-
-/** When it runs, in the time zone of the user. */
-const recurrenceText = (recurrence: RecurringDefinition['recurrence']) => {
-  const { type, time, days } = draftOf(recurrence, format().utcOffset(new Date()));
-  switch (type) {
-    case 'interval':
-      return describeRecurrence(recurrence);
-    case 'daily':
-      return t('recurring.dailyAt', { time });
-    case 'weekdays':
-      return t('recurring.weekdaysAt', { days: weekdayNames(days), time });
-  }
-};
 
 /** Something that is repeated: when, what came of it, and what can be done about it. */
 export const RecurringItem = ({
   definition,
-  name,
-  children,
-  onOpenRelease
+  name
 }: {
   definition: RecurringDefinition;
   name: string;
-  children?: ReactNode;
-  onOpenRelease?: (release: string) => void;
 }) => {
   const [open, setOpen] = useState<'edit' | 'delete' | null>(null);
   const [showsRuns, setShowsRuns] = useState(false);
@@ -54,7 +36,6 @@ export const RecurringItem = ({
     <section className={styles.item} aria-label={name}>
       <div className={styles.header}>
         <div>
-          {children}
           <p>{recurrenceText(definition.recurrence)}</p>
           <p className={styles.muted} role="status">
             {[
@@ -103,7 +84,7 @@ export const RecurringItem = ({
           </Button>
         )}
       </p>
-      {showsRuns && <RecurringRuns id={definition.id} name={name} onOpenRelease={onOpenRelease} />}
+      {showsRuns && <RecurringRuns id={definition.id} name={name} />}
       {open === 'edit' && (
         <RecurringDialog
           name={name}

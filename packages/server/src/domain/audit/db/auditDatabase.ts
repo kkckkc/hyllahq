@@ -25,6 +25,7 @@ export const AUDIT_KINDS = [
   'workspace_publication',
   'recurring_definition',
   'delivery_target',
+  'live_delivery',
   'change_policy'
 ] as const;
 

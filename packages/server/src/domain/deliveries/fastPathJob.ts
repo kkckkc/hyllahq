@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
@@ -16,6 +15,7 @@ import { planAmazonOffers, sendAmazonOffers } from './amazon/amazonOffers';
 import { createSpApiClient } from './amazon/spApiClient';
 import type { DeliveryBaselineDb, DeliveryRunDb } from './db/deliveriesDatabase';
 import { queueDelistRun } from './deliveryJob';
+import { newDeliveryRun } from './newDeliveryRun';
 import { buildUpdateFile } from './deliveryOutput';
 import {
   defaultSenders,
@@ -142,26 +142,16 @@ export const createFastPathJob = (
     /** Starts a run, unless another delivery came first. */
     const start = async () => {
       const at = new Date();
-      const run: DeliveryRunDb = {
-        id: randomUUID(),
+      const run = newDeliveryRun({
         target_id: target.id,
-        release_id: null,
         job_run_id: context.runId,
         trigger_kind: 'schedule',
-        delist: false,
         fast_path: true,
         history_sequence: head,
         status: 'running',
-        records: 0,
-        rejected_records: 0,
-        validation_reach: null,
-        bytes: 0,
-        file_id: null,
-        error: null,
         created_at: at,
-        started_at: at,
-        finished_at: null
-      };
+        started_at: at
+      });
       return db.core.transaction(async tx => {
         if (!(await isCurrent(tx)) || (await tx.deliveries.hasActiveRun(target.id))) return null;
         await tx.deliveries.createRun(run);
