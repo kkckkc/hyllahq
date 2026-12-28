@@ -91,6 +91,9 @@ export const ReleasesPage = ({
                   >
                     {releaseTitle(release)}
                   </Link>
+                  {release.rollback_of !== null && (
+                    <div className={styles.muted}>{release.rollback_of.reason}</div>
+                  )}
                 </TableCell>
                 <TableCell>{releaseStatus(release)}</TableCell>
                 <TableCell>{releaseTime(release)}</TableCell>

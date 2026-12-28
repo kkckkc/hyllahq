@@ -58,12 +58,7 @@ const save = async (tx: DatabaseAdapter, loaded: PlannedRelease, step: Step) => 
     const { data } = change.update;
     return { row: part.row, plan: data };
   });
-  for (const { row, plan } of parts) {
-    const { state } = plan;
-    if (plan.rollback && (state === 'published' || state === 'partial' || state === 'failed')) {
-      await notifyRollback(tx, release.workspace_id, row, state);
-    }
-  }
+  await notifyRollback(tx, { release, parts }, release.revision);
   await notifyApprovers(tx, { release, parts }, release.revision);
   if (step.stale !== undefined) await notifyRecheck(tx, loaded, step.stale);
 };
@@ -285,7 +280,9 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
     };
   }
   if (mayStart && !started) {
-    for (const { row, targets } of parts) {
+    for (const { row, plan, targets } of parts) {
+      // A target that a rollback can no longer undo does not hold up the others
+      if (plan.rollback !== undefined) continue;
       for (const target of targets) {
         if (target.status === 'failed') continue;
         await tx.deliveries.getTarget(workspace, row.channel_code, target.id, true);
@@ -322,11 +319,12 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
         continue;
       }
       if (
-        planned.rollback &&
+        planned.rollback?.generation != null &&
         !rollbackGenerationMatches(
           await tx.releases.getRollbackState(target.id),
           target,
-          planned.rollback.generation
+          planned.rollback.generation,
+          planned.tried_runs
         )
       ) {
         planned.status = 'failed';
@@ -429,9 +427,11 @@ export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload
         parts: stopped.map(({ row, plan }) => ({ id: row.id, update: failed(plan) }))
       });
       if (!updated) return;
-      for (const { row, plan } of stopped) {
-        if (plan.rollback) await notifyRollback(tx, loaded.release.workspace_id, row, 'failed');
-      }
+      const parts = loaded.parts.map(({ row, plan }) => ({
+        row,
+        plan: isUnderway(plan.state) ? failed(plan).data : plan
+      }));
+      await notifyRollback(tx, { release: loaded.release, parts }, loaded.release.revision);
     });
   }
 });

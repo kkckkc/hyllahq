@@ -61,6 +61,7 @@ export const toApi = (row: ReleaseSummary): Release => {
                 entity_ids: _entities,
                 rejections: _rejections,
                 held_run: _run,
+                tried_runs: _tried,
                 rollback: _rollback,
                 ...target
               }) => target
@@ -168,6 +169,7 @@ export const toReleaseApi = (
     plans.find(plan => plan.approval_role !== null);
   const published = rows.flatMap(row => (row.published_at === null ? [] : [row.published_at]));
   const products = new Set(plans.flatMap(plan => plan.product_ids)).size;
+  const undone = rows.find(row => row.rollback_release_id !== null);
   return {
     id: release.id,
     number: release.number,
@@ -193,6 +195,14 @@ export const toReleaseApi = (
         ? null
         : new Date(Math.min(...published.map(date => date.getTime()))).toISOString(),
     rollback: rows.some(row => row.rollback_source_id !== null),
+    rollback_of:
+      undone === undefined
+        ? null
+        : {
+            id: undone.rollback_release_id!,
+            number: undone.rollback_release_number!,
+            reason: publicationOf(undone)?.rollback?.reason ?? ''
+          },
     channels: rows.map(toApi)
   };
 };

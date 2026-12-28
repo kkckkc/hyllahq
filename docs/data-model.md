@@ -837,12 +837,16 @@ frozen, approved set at a chosen time.
   keeps that release.
 - **A release** (#696) is a `workspace_release`: its number, products or criteria, revision, and when its job is due.
   It has one `channel_release` per channel and locale of its targets, with the plan, the frozen export and the
-  outcome for that place. Releases from before this, snapshots and rollbacks have a `workspace_release` with one
-  channel release, and the same id.
+  outcome for that place. Releases from before this have the same id as their one
+  channel release, and snapshots have one channel release too.
 - **One job moves all its channel releases together**, in one transaction. They are read in one snapshot of the
   database, so what they froze is of the same moment. The state of the release follows from theirs.
 - **Changes are to the whole release**, guarded by its revision. The paths under a channel can only change a release
-  that has one channel release. A rollback is still made per channel (#700).
+  that has one channel release.
+- **A rollback** (#700) is a `workspace_release` too, with a channel release for each one it undoes
+  (`rollback_source_id`). What it restores comes from `release_delivery_receipt`, which holds what each delivery of a
+  release replaced. JSON and CSV targets that track rollbacks have the current state in `target_rollback_state`; that
+  of a feed is in `channel_listing`.
 - **A target that failed** can be sent what was frozen for it, unless `target_holding` says it was sent something
   else since. If it was edited, a release that needed sign-off needs it once more.
 - **A release adds to what a target holds** (#698). Its unit is the product, with its exported variants. A feed is
@@ -863,8 +867,8 @@ frozen, approved set at a chosen time.
   pending in `channel_listing`, and the baseline of price and stock updates does not move. The targets of a release stay
   `pending`, and the release has no `due` while it only waits for paused channels; resuming makes it due again.
 - **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links, so that links
-  that were sent keep working. A daily job deletes the files retired over a week ago that neither a target nor a
-  waiting release links to.
+  that were sent keep working. A daily job deletes the files retired over a week ago that neither a target, what
+  a feed can be rolled back to nor a waiting release links to.
 
 ## Catalogs and derived workspaces
 

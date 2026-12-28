@@ -11,9 +11,8 @@ import { releaseTargetsProblem } from '../deliveries/deliveryFollows';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { readTitles } from '../variants/variantTree';
-import type { PublicationData, ReleaseSummary } from './db/releasesDatabase';
-import { fingerprint } from './fingerprint';
-import { comparePublication, policyApplies, publicationOf } from './publicationPlan';
+import type { ReleaseSummary } from './db/releasesDatabase';
+import { comparePublication, publicationOf } from './publicationPlan';
 import { requireReleaseAccess } from './releaseAccess';
 import { criteriaOf, toApi } from './releaseApi';
 import {
@@ -24,37 +23,22 @@ import {
   checkRelease,
   type Command,
   confirmRelease,
-  conflict,
   validateSchedule
 } from './releaseCommands';
 import { criteriaSearch } from './releaseCriteria';
 import { releaseJobType, releaseLocaleMatches } from './releaseJob';
 import { newPlan, saveRelease } from './releaseStore';
 import { requireCriteria } from './requireCriteria';
-import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
+import {
+  createRollback,
+  describeRollback,
+  ofOneChannel,
+  previewRollback
+} from './rollbackCommands';
 
 type ReleaseInput = { workspace: string; channel: string; id: string; revision: number };
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(releasesContract).$context<Context>().use(enforceAccess);
-
-const rollbackSource = async (
-  tx: DatabaseAdapter,
-  workspace: string,
-  channel: string,
-  id: string
-) => {
-  const row = found(await tx.releases.getSummary(workspace, channel, id), 'Release not found');
-  const plan = publicationOf(row);
-  if (
-    row.rollback_source_id !== null ||
-    row.published_at === null ||
-    (plan !== null &&
-      (!['published', 'partial'].includes(plan.state) || plan.options.action === 'remove'))
-  ) {
-    throw badRequest('Choose a published release');
-  }
-  return row;
-};
 
 const requireTargets = async (
   db: DatabaseAdapter,
@@ -278,154 +262,36 @@ const router = base.router({
     rollback: {
       preview: base.releases.rollback.preview.handler(({ input, context }) => {
         requireReleaseAccess(context.event.context.access!);
-        const { workspace, channel, id, selection, offset, limit } = input;
+        const { workspace, channel, id, selection, ...page } = input;
         return context.db.core.readSnapshot(async tx => {
-          const source = await rollbackSource(tx, workspace, channel, id);
-          const plan = await buildRollback(tx, workspace, source, selection);
-          return rollbackReport(tx, workspace, plan.targets, plan.rows, plan.digest, offset, limit);
+          const source = found(
+            await tx.releases.getSummary(workspace, channel, id),
+            'Release not found'
+          );
+          return ofOneChannel(await previewRollback(tx, workspace, [source], selection, page));
         });
       }),
       create: base.releases.rollback.create.handler(({ input, context }) => {
         requireReleaseAccess(context.event.context.access!);
-        const { workspace, channel, id, selection, request_key, reason } = input;
-        const user = context.event.context.user.id;
+        const { workspace, channel, id } = input;
         return context.db.core.transaction(async tx => {
-          const source = await rollbackSource(tx, workspace, channel, id);
-          const creation = {
-            source_id: id,
-            user_id: user,
-            request_key,
-            release_id: randomUUID(),
-            fingerprint: fingerprint([input.fingerprint, selection, reason])
-          };
-          if (!(await tx.releases.reserveRollback(creation))) {
-            const prior = found(
-              await tx.releases.getRollbackRequest(creation),
-              'Rollback request not found'
-            );
-            if (prior.fingerprint !== creation.fingerprint) throw conflict();
-            return toApi(
-              found(
-                await tx.releases.getSummary(workspace, channel, prior.release_id),
-                'Release not found'
-              )
-            );
-          }
-          const plan = await buildRollback(tx, workspace, source, selection, true);
-          if (plan.digest !== input.fingerprint) throw conflict();
-          const targets = plan.targets.filter(target => target.records > 0);
-          if (targets.length === 0 || plan.rows.some(row => row.blocker !== null)) {
-            throw badRequest('Choose rollback operations without blockers');
-          }
-          const productIds = [
-            ...new Set(plan.rows.flatMap(row => (row.product_id === null ? [] : [row.product_id])))
-          ];
-          const selectionType = found(
-            await tx.releases.getEntityType(workspace, id),
-            'Release selection not found'
+          const source = found(
+            await tx.releases.getSummary(workspace, channel, id),
+            'Release not found'
           );
-          const approval =
-            plan.policy !== null && policyApplies(plan.policy, productIds.length)
-              ? plan.policy.role_id
-              : null;
-          const approvalLabel =
-            approval === null
-              ? null
-              : ((await tx.workspaces.getRole(workspace, approval))?.label ?? null);
-          const now = new Date();
-          const releaseId = randomUUID();
-          await tx.releases.createRelease({
-            id: releaseId,
-            workspace_id: workspace,
-            name: source.name,
-            created_by: user,
-            token_id: tokenIdOf(context.event),
-            created_at: now,
-            selection: { entity_type_id: selectionType, ids: productIds }
-          });
-          const data: PublicationData = {
-            options: {
-              timing: { mode: 'now' },
-              targets: targets.map(target => target.id),
-              exclusions: [],
-              action: 'send',
-              send: 'everything',
-              first_release: 'selection'
-            },
-            entity_type_id: selectionType,
-            state: approval === null ? 'scheduled' : 'waiting_approval',
-            targets,
-            issues: [],
-            fingerprint: plan.digest,
-            product_ids: productIds,
-            approval_role: approval,
-            approval_label: approvalLabel,
-            approved_by: null,
-            approved_name: null,
-            approved_at: null,
-            previous_release_id: id,
-            pending_reviews: 0,
-            error: null,
-            rollback: { reason }
-          };
-          const capture = {
-            captured_at: now,
-            selected_products: productIds.length,
-            excluded_products: 0,
-            records: targets.reduce((total, target) => total + target.records, 0),
-            snapshot: null,
-            versions: await restoredVersions(tx, plan.restored)
-          };
-          await saveRelease(
-            tx,
-            { id: releaseId, workspace_id: workspace, revision: 0 },
-            {
-              due: approval === null ? now : null,
-              added: [
-                {
-                  id: creation.release_id,
-                  channel_code: channel,
-                  locale: source.locale,
-                  rollback_source_id: id
-                }
-              ],
-              parts: [{ id: creation.release_id, update: { data, capture } }]
-            }
-          );
-          return toApi(
-            found(
-              await tx.releases.getSummary(workspace, channel, creation.release_id),
-              'Release not found'
-            )
-          );
+          const made = await createRollback(tx, context.event, workspace, [source], input);
+          const [row] = await tx.releases.listParts(workspace, [made]);
+          return toApi(found(row ?? null, 'Release not found'));
         });
       }),
       details: base.releases.rollback.details.handler(async ({ input, context }) => {
         requireReleaseAccess(context.event.context.access!);
-        const { workspace, channel, id, offset, limit } = input;
+        const { workspace, channel, id, ...page } = input;
         const row = found(
           await context.db.releases.getSummary(workspace, channel, id),
           'Release not found'
         );
-        const plan = publicationOf(row);
-        if (!plan?.rollback) throw new ORPCError('NOT_FOUND', { message: 'Rollback not found' });
-        const rows = plan.targets.flatMap(target =>
-          (target.rollback?.operations ?? []).map(operation => ({
-            target_id: target.id,
-            product_id: operation.product_id,
-            operation,
-            blocker: null
-          }))
-        );
-        return rollbackReport(
-          context.db,
-          workspace,
-          plan.targets,
-          rows,
-          plan.fingerprint ?? '',
-          offset,
-          limit
-        );
+        return ofOneChannel(await describeRollback(context.db, workspace, [row], page));
       }),
       watch: base.releases.rollback.watch.handler(async ({ input, context }) => {
         requireReleaseAccess(context.event.context.access!);

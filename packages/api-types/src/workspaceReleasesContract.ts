@@ -10,7 +10,10 @@ import {
   releaseCriteriaErrors,
   releaseCriteriaSchema,
   releaseSchema,
-  releaseSelectionSchema
+  releaseSelectionSchema,
+  rollbackReportFields,
+  rollbackSelectionSchema,
+  rollbackTargetSchema
 } from './releasesContract';
 
 export const workspaceReleaseSchema = z.object({
@@ -50,6 +53,14 @@ export const workspaceReleaseSchema = z.object({
   approved_at: z.iso.datetime().nullable(),
   published_at: z.iso.datetime().nullable().describe('When the first target was sent it'),
   rollback: z.boolean(),
+  rollback_of: z
+    .object({
+      id: z.string(),
+      number: z.number().int(),
+      reason: z.string()
+    })
+    .nullable()
+    .describe('The release that a rollback undoes, and why'),
   channels: z
     .array(releaseSchema)
     .describe('What it holds for each channel and locale, all frozen at the same moment')
@@ -111,6 +122,21 @@ export const releaseForecastSchema = z.object({
   titles
 });
 export type ReleaseForecast = z.infer<typeof releaseForecastSchema>;
+
+export const releaseRollbackSchema = rollbackReportFields.extend({
+  approval: z
+    .object({ label: z.string() })
+    .nullable()
+    .describe('The role that has to sign it off, by the policy of the workspace'),
+  channels: z.array(
+    z.object({
+      channel: z.string(),
+      locale: z.string(),
+      targets: z.array(rollbackTargetSchema)
+    })
+  )
+});
+export type ReleaseRollback = z.infer<typeof releaseRollbackSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const params = workspaceParam.extend({ id: z.string() });
@@ -320,6 +346,45 @@ export const workspaceReleasesContract = {
             .describe('Left out for all that failed and can be sent it')
         })
       )
-      .output(workspaceReleaseSchema)
+      .output(workspaceReleaseSchema),
+    rollback: {
+      preview: oc
+        .meta(publisher)
+        .route({
+          method: 'POST',
+          path: `${path}/{id}/rollback/preview`,
+          description:
+            'What a rollback of a published release restores and unpublishes on each target, and what it leaves out and why. Without target or product IDs it is of the whole release. Saves nothing.'
+        })
+        .input(params.extend({ selection: rollbackSelectionSchema, ...page }))
+        .output(releaseRollbackSchema),
+      create: oc
+        .meta(publisher)
+        .route({
+          method: 'POST',
+          path: `${path}/{id}/rollback`,
+          successStatus: 202,
+          description:
+            'Makes one release that undoes it on all chosen targets. What the preview tells is blocked is left out. The same request key gives the same rollback.'
+        })
+        .input(
+          params.extend({
+            selection: rollbackSelectionSchema,
+            fingerprint: z.string().length(64).describe('Of the preview'),
+            request_key: z.uuid(),
+            reason: z.string().trim().min(1).max(1000)
+          })
+        )
+        .output(workspaceReleaseSchema),
+      details: oc
+        .meta(reader)
+        .route({
+          method: 'GET',
+          path: `${path}/{id}/rollback`,
+          description: 'What a rollback restores and unpublishes'
+        })
+        .input(params.extend(page))
+        .output(releaseRollbackSchema)
+    }
   }
 };

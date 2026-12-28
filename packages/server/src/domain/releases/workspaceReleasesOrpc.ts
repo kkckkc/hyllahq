@@ -29,6 +29,7 @@ import { type PartPlace, placeKey, planParts } from './releaseParts';
 import { forecastRelease } from './releaseForecast';
 import { newPlan, type PlannedRelease, saveRelease } from './releaseStore';
 import { requireCriteria } from './requireCriteria';
+import { createRollback, describeRollback, previewRollback } from './rollbackCommands';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(workspaceReleasesContract).$context<Context>().use(enforceAccess);
@@ -325,7 +326,35 @@ const router = base.router({
     ),
     retry: base.workspaceReleases.retry.handler(({ input, context }) =>
       change(context, input, retryRelease(input.targets))
-    )
+    ),
+    rollback: {
+      preview: base.workspaceReleases.rollback.preview.handler(({ input, context }) => {
+        requireReleaseAccess(context.event.context.access!);
+        const { workspace, id, selection, ...page } = input;
+        return context.db.core.readSnapshot(async tx => {
+          const { rows } = await readRelease(tx, workspace, id);
+          return previewRollback(tx, workspace, rows, selection, page);
+        });
+      }),
+      create: base.workspaceReleases.rollback.create.handler(({ input, context }) => {
+        requireReleaseAccess(context.event.context.access!);
+        const { workspace, id } = input;
+        return context.db.core.transaction(async tx => {
+          const source = await readRelease(tx, workspace, id);
+          const made = await createRollback(tx, context.event, workspace, source.rows, input);
+          const { release, rows } = await readRelease(tx, workspace, made);
+          return describe(tx, release, rows);
+        });
+      }),
+      details: base.workspaceReleases.rollback.details.handler(
+        async ({ input, context: { db, event } }) => {
+          requireReleaseAccess(event.context.access!);
+          const { workspace, id, ...page } = input;
+          const { rows } = await readRelease(db, workspace, id);
+          return describeRollback(db, workspace, rows, page);
+        }
+      )
+    }
   }
 });
 

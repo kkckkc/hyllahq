@@ -25,7 +25,7 @@ type RootOf = (entityId: string) => string;
 export const heldState = async (
   db: DatabaseAdapter,
   target: DeliveryTargetDb
-): Promise<HeldState> => {
+): Promise<{ run: string | null; held: readonly ListingDb[] }> => {
   const holding = await db.deliveries.getHolding(target.id);
   const run = holding?.run_id ?? null;
   if (isFeedFormat(target.format) && holding !== null && holding.locale !== target.locale) {

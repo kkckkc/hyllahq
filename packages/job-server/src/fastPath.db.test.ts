@@ -367,7 +367,6 @@ it('refuses a fast path the target cannot send', async () => {
   const refused = [
     { ...body, method: 'file', secret: undefined },
     { ...body, method: 'http', format: 'google_xml' },
-    { ...body, method: 'http', rollback: 'track' },
     {
       ...body,
       method: 'http',
@@ -379,7 +378,7 @@ it('refuses a fast path the target cannot send', async () => {
   }
   const target = await newTarget();
   const tracked = await call('PATCH', `${deliveries}/${target.id}`, { rollback: 'track' });
-  expect(tracked.status).toBe(400);
+  expect(tracked.status).toBe(200);
   expect((await call('DELETE', `${deliveries}/${target.id}`)).status).toBe(200);
   expect(await db.jobs.getScheduleByName(`delivery-fast:${target.id}`)).toBeNull();
 });

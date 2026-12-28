@@ -426,10 +426,15 @@ in `started`, and in `left_out` the other targets with the `reason`: `disabled`,
 
 ## Release rollback
 
-Enable rollback tracking on a delivery target with `rollback: "track"`. Use `"empty"` to confirm that the
-destination starts empty. Existing destinations start with unknown history. HyllaHQ records what a successful
-release delivery sent and the preceding rows it can establish. An uncertain send invalidates that
-baseline.
+A published release is rolled back on all its channels at once, or on some of its targets or for some products.
+That makes one new release with one reason, which is signed off once.
+
+JSON and CSV targets have to opt in with `rollback: "track"`, as their receivers have to handle rollback files. Use
+`"empty"` to confirm that the destination starts empty. Existing destinations start with unknown history. HyllaHQ
+records what a successful release delivery sent and the preceding rows it can establish. An uncertain send
+invalidates that baseline, unless the same is sent again and succeeds. Feeds (`google_xml`, `openai_jsonl` and
+`bmecat_xml`) need no tracking: each release keeps what it replaced, and a rollback sends the complete file again.
+Releases that a feed was sent before this was kept cannot be rolled back.
 
 A delivery target follows either live data or releases. `follows` is set when the target is created: `"live"`
 (the default) or `"releases"`, and cannot be changed afterwards. Create a target for releases with
@@ -438,10 +443,20 @@ Targets from before this choice can have `follows: null` when it is not known wh
 a live delivery can replace a release and invalidate the baseline, until `follows` is set once with an update.
 `GET /workspaces/{workspace}/undecided-deliveries` lists them.
 
-For a published release, post a selection to its `/rollback/preview` endpoint. Omitted product and target IDs
-select the whole release. Post the same selection, preview fingerprint, reason, and a client-generated UUID
-for `request_key` to `/rollback`. A stale preview returns HTTP 409. The new release can wait for the workspace
-sign-off policy and exposes its frozen operations and delivery status.
+Post a selection to `/workspaces/{workspace}/releases/{id}/rollback/preview`. Omitted product and target IDs select
+the whole release. The preview tells per channel and target what is restored and unpublished, what is left out and
+why (`blocker`), and who has to sign it off. Post the same selection, the fingerprint of the preview, a reason, and a
+client-generated UUID for `request_key` to `/rollback`. What is blocked is left out and the rest goes back; it is
+refused when nothing is left. A stale preview returns HTTP 409. The new release tells which it undoes in
+`rollback_of`, and `GET …/{id}/rollback` returns its frozen operations. Targets that fail do not stop the others, and
+can be sent it again with `/retry`, unless they were sent something else since. The paths under
+`/channels/{channel}/releases/{id}/rollback` do the same for one channel release.
+
+Price and stock are not rolled back. A record that the target still holds keeps its `fast_path` fields, and in a feed
+those that fill its price and availability, as they are when the rollback is sent. `keeps` lists them. A record that
+the target no longer holds comes back with those it had.
+
+A release that took products off, and a rollback, cannot be rolled back.
 
 Targets that opt in must handle files named `rollback-v1-<delivery-id>.json` or `.csv` as changes to their
 feed. In JSON, the object contains `version` (1), `release_id`, `delivery_id`, and `operations`. Each operation

@@ -850,7 +850,7 @@ the fields, `null` or empty when it has no value, so the same update can be appl
   the next run.
 - A full delivery or release underway to the same target holds updates back until it is done, and the
   job server needs a free slot (`JOB_SERVER_MAX_CONCURRENCY`). Keep both in mind to stay within 15 minutes.
-- Rollback tracking cannot be combined with a fast path.
+- A rollback leaves the fields of the fast path as the target holds them.
 
 An Amazon target can have a `fast_path` too, with its `price_field`, its `stock_field` or both as
 `fields` and no `key_fields`. It patches the listings instead of sending a file; see "Amazon listings".
@@ -916,9 +916,10 @@ product.
 
 Google replaces its products with those in the file, so the file is always complete. A release updates
 its own products in it and leaves the others as they were released before; products come out when a
-release takes them off, or when they are archived. A feed target cannot be rolled back. The image links
-of a release keep working when the images are rendered again: the earlier files are kept while a target
-or a waiting release links to them.
+release takes them off, or when they are archived. Rolling a release back sends the
+file again with what it held before, but with the price and availability it holds now. The image links
+of a release keep working when the images are rendered again: the earlier files are kept while a target,
+what it can be rolled back to or a waiting release links to them.
 
 To push the products straight to Merchant Center instead of a file, use the method and format
 `google_merchant`; see [Google Merchant API](docs/agent-feeds.md#google-merchant-api).
@@ -990,8 +991,8 @@ for the protocol versions, the fields and how to send the files.
 ### BMEcat catalogs
 
 A delivery target of the format `bmecat_xml` writes a BMEcat 2005 catalog (`T_NEW_CATALOG`), one
-`ARTICLE` per exported record, and always writes the complete catalog like the other feeds (so it cannot
-be rolled back). Name the fields of the layout as BMEcat does: `supplier_aid` (up to 32 characters),
+`ARTICLE` per exported record, and always writes the complete catalog like the other feeds.
+Name the fields of the layout as BMEcat does: `supplier_aid` (up to 32 characters),
 `description_short` (up to 80), `description_long`, `ean`, `manufacturer_name`, `order_unit` (a UN/ECE
 unit code such as `C62` or `MTR`), `price_amount` and `price_currency` (or `price` as an amount and a
 currency), `keyword` and the others in `BMECAT_FEED_ATTRIBUTES`. Records that lack `supplier_aid`,

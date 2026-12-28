@@ -54,6 +54,12 @@ export const releases = {
   placeOutside: '{{count, num}} not published there',
   signOff: 'Has to be signed off by: {{role}}',
   noSignOff: 'Needs no sign-off',
+  rollback: 'Rollback',
+  rollbackTitle: 'Roll back {{release}}',
+  rollbackSource: 'Open {{release}}, which it undoes',
+  rollbackKeeps: 'its price and stock stay as they are',
+  rollbackLeftOut: 'Left out: {{reason}}',
+  rollbackBlocked: 'What cannot be rolled back is left as it is. The rest goes back.',
   excludedProducts: 'Excluded products',
   incomplete: 'Give a name, choose at least one target, and finish the criteria.'
 };

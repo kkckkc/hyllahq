@@ -57,6 +57,12 @@ export const releases: Translation<typeof en.releases> = {
   placeOutside: '{{count, num}} publiceras inte där',
   signOff: 'Måste godkännas av: {{role}}',
   noSignOff: 'Behöver inget godkännande',
+  rollback: 'Återställning',
+  rollbackTitle: 'Återställ {{release}}',
+  rollbackSource: 'Öppna {{release}}, som den ångrar',
+  rollbackKeeps: 'pris och lager lämnas som de är',
+  rollbackLeftOut: 'Utelämnas: {{reason}}',
+  rollbackBlocked: 'Det som inte kan återställas lämnas som det är. Resten går tillbaka.',
   excludedProducts: 'Utelämnade produkter',
   incomplete: 'Ange ett namn, välj minst ett mål och gör klart kriterierna.'
 };

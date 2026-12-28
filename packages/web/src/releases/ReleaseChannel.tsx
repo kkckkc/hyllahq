@@ -14,7 +14,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import styles from '../channels/ChannelsPage.module.css';
 import { channelsQuery } from '../channels/channelQueries';
@@ -97,8 +97,7 @@ export const ReleaseChannel = ({
   label,
   state,
   error,
-  comparable,
-  children
+  comparable
 }: {
   release: Release & { publication: Publication };
   label: string;
@@ -108,7 +107,6 @@ export const ReleaseChannel = ({
   error: string | null;
   /** Whether it can only be compared with the release before it, not with what each target held */
   comparable: boolean;
-  children?: ReactNode;
 }) => {
   const workspace = useWorkspaceId();
   const plan = release.publication;
@@ -205,7 +203,6 @@ export const ReleaseChannel = ({
       {showComparison && (
         <PublicationComparison channel={release.channel} id={release.id} revision={plan.revision} />
       )}
-      {children}
     </section>
   );
 };
