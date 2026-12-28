@@ -31,6 +31,7 @@ import { externalConnectors } from './externalConnectors';
 import { jobs } from './jobs';
 import { lib } from './lib';
 import { liveDeliveries } from './liveDeliveries';
+import { releases } from './releases';
 import { locales } from './locales';
 import { members } from './members';
 import { modelProposals } from './modelProposals';
@@ -90,6 +91,7 @@ export const sv = {
   jobs,
   lib,
   liveDeliveries,
+  releases,
   locales,
   members,
   modelProposals,

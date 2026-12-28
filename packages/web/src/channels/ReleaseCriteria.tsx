@@ -1,22 +1,24 @@
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
-import type { Release, ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
+import type { ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import type { OwnScope } from '../criteria/conditionRows';
 import { CriteriaField } from '../criteria/CriteriaField';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
-import type { EditedCriteria } from '../criteria/useCriteria';
+import { type EditedCriteria, NO_CRITERIA } from '../criteria/useCriteria';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { withoutPlace } from '../liveDeliveries/liveDeliveryText';
+import { releaseCriteriaQuery, usePlaceLabel } from '../releases/releaseQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
-import { PAGE, Pagination } from './Pagination';
+import { Pagination } from './Pagination';
 
 const asksReady = ({ conditions }: RecordFilter) =>
   conditions.some(condition => condition.field === 'readiness');
@@ -88,40 +90,10 @@ const Matches = ({ preview }: { preview: ReturnType<typeof useReleasePreview> })
     </p>
   );
 
-/** The criteria of a release that is there already, which can be edited in place. */
-export const EditableReleaseCriteria = ({
-  entityTypeId,
-  criteria,
-  view,
-  own,
-  note
-}: {
-  entityTypeId: string;
-  criteria: EditedCriteria;
-  /** What holds beside the criteria */
-  note?: string | null;
-  /** The name of the saved view that is followed until they are edited */
-  view?: string | null | undefined;
-  own: OwnScope;
-}) => {
-  const preview = useReleasePreview({
-    ...own,
-    selection: { entity_type_id: entityTypeId, record_filter: criteria.counted },
-    enabled: criteria.draft !== null
-  });
-  return (
-    <>
-      <CriteriaField entityTypeId={entityTypeId} criteria={criteria} view={view} own={own} />
-      {note && <p className={styles.muted}>{note}</p>}
-      {criteria.draft !== null && <Matches preview={preview} />}
-    </>
-  );
-};
-
 /** Which records a new release holds: the ticked ones, or those that criteria match. */
 export const ReleaseRecordsFields = ({
-  channel,
-  locale,
+  place,
+  own,
   entityTypeId,
   criteria,
   counted,
@@ -132,8 +104,10 @@ export const ReleaseRecordsFields = ({
   deliver,
   onChange
 }: {
-  channel: string;
-  locale: string;
+  /** The channel and locale of a snapshot; null when they follow from the targets */
+  place: OwnScope | null;
+  /** Completes conditions that need a channel and locale */
+  own: OwnScope;
   entityTypeId: string;
   criteria: EditedCriteria;
   /** What to count the matches of */
@@ -146,13 +120,14 @@ export const ReleaseRecordsFields = ({
   onChange: (choice: RecordsChoice) => void;
 }) => {
   const preview = useReleasePreview({
-    channel,
-    locale,
+    ...(place ?? own),
     selection: counted,
-    enabled: !choice.ticked
+    enabled: place !== null && !choice.ticked
   });
   // Also when it is a saved view that asks for it
-  const asked = preview.data && asksReady(preview.data.record_filter);
+  const asked = asksReady(
+    place === null ? criteria.filter : (preview.data?.record_filter ?? NO_CRITERIA)
+  );
   return (
     <>
       <Field>
@@ -209,11 +184,15 @@ export const ReleaseRecordsFields = ({
           <CriteriaField
             entityTypeId={entityTypeId}
             criteria={criteria}
-            shown={preview.data?.record_filter}
+            shown={place === null ? withoutPlace(criteria.filter) : preview.data?.record_filter}
             view={views.find(view => view.id === choice.viewId)?.name}
-            own={{ channel, locale }}
+            own={own}
           />
-          <Matches preview={preview} />
+          {place === null ? (
+            <p className={styles.muted}>{t('releases.countedPerTarget')}</p>
+          ) : (
+            <Matches preview={preview} />
+          )}
           <div>
             <Checkbox
               checked={deliver || asked || choice.ready}
@@ -236,38 +215,29 @@ export const ReleaseRecordsFields = ({
   );
 };
 
-export const releaseCriteriaQuery = (workspace: string, release: Release, offset = 0) => {
-  const { channel, id } = release;
-  return queryOptions({
-    queryKey: [
-      'release-criteria',
-      workspace,
-      channel,
-      id,
-      release.status,
-      release.publication?.revision,
-      offset
-    ],
-    queryFn: () => api.releases.criteria({ workspace, channel, id, offset, limit: PAGE })
-  });
-};
-
 /** What a release was made from: its criteria, or the records that were ticked. */
 export const ReleaseCriteriaPanel = ({
   release,
+  own,
   edited
 }: {
-  release: Release;
+  release: Parameters<typeof releaseCriteriaQuery>[1];
+  /** Completes conditions that need a channel and locale */
+  own?: OwnScope;
   /** Set while other criteria can still be chosen */
   edited?: EditedCriteria | undefined;
 }) => {
   const workspace = useWorkspaceId();
+  const placeLabel = usePlaceLabel();
   const [offset, setOffset] = useState(0);
   const criteria = useQuery({
     ...releaseCriteriaQuery(workspace, release, offset),
     placeholderData: keepPreviousData
   });
-  const made = criteria.data;
+  const made = criteria.data?.criteria;
+  const channels = criteria.data?.channels ?? [];
+  // Each channel then asks for its own completeness and readiness
+  const shown = (filter: RecordFilter) => (channels.length > 1 ? withoutPlace(filter) : filter);
   if (criteria.error) return <p role="alert">{errorMessage(criteria.error)}</p>;
   if (!made) return null;
   if (made.kind === 'selection') {
@@ -313,18 +283,24 @@ export const ReleaseCriteriaPanel = ({
         </p>
       )}
       {edited ? (
-        <EditableReleaseCriteria
-          entityTypeId={made.entity_type_id}
-          criteria={edited}
-          view={made.view?.name}
-          own={{ channel: release.channel, locale: release.locale }}
-          note={readyToo}
-        />
+        <>
+          <CriteriaField
+            entityTypeId={made.entity_type_id}
+            criteria={edited}
+            shown={shown(edited.filter)}
+            view={made.view?.name}
+            own={own}
+          />
+          {readyToo && <p className={styles.muted}>{readyToo}</p>}
+        </>
       ) : (
         made.record_filter && (
           <p>
             <CriteriaSummary
-              criteria={{ entity_type_id: made.entity_type_id, record_filter: made.record_filter }}
+              criteria={{
+                entity_type_id: made.entity_type_id,
+                record_filter: shown(made.record_filter)
+              }}
             />
             {readyToo && ` · ${readyToo}`}
           </p>
@@ -333,19 +309,17 @@ export const ReleaseCriteriaPanel = ({
       <p className={styles.muted}>
         {made.frozen ? t('channels.releaseCriteriaFrozen') : t('channels.releaseCriteriaLive')}
       </p>
-      {made.counts && !changed && (
-        <p>
-          {[
-            t('channels.releaseMatched', { count: made.counts.matched }),
-            ...(made.counts.ineligible > 0
-              ? [t('channels.releaseIneligible', { count: made.counts.ineligible })]
-              : []),
-            ...(made.counts.not_ready > 0
-              ? [t('channels.releaseNotReady', { count: made.counts.not_ready })]
-              : [])
-          ].join(' · ')}
-        </p>
-      )}
+      {!changed &&
+        channels.map(({ matched, ineligible, not_ready, ...place }) => (
+          <p key={`${place.channel} ${place.locale}`}>
+            {[
+              ...(channels.length > 1 ? [placeLabel(place)] : []),
+              t('channels.releaseMatched', { count: matched }),
+              ...(ineligible > 0 ? [t('channels.releaseIneligible', { count: ineligible })] : []),
+              ...(not_ready > 0 ? [t('channels.releaseNotReady', { count: not_ready })] : [])
+            ].join(' · ')}
+          </p>
+        ))}
     </section>
   );
 };

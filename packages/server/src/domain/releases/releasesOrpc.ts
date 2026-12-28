@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  type PublicationOptions,
-  type Release,
-  releasesContract
-} from '@hyllahq/api-types/releasesContract';
+import { type PublicationOptions, releasesContract } from '@hyllahq/api-types/releasesContract';
 import { inBothForms } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -13,93 +9,33 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { releaseTargetsProblem } from '../deliveries/deliveryFollows';
 import { enqueueJob } from '../jobs/enqueueJob';
-import type { PublicationData, PublicationUpdate, ReleaseSummary } from './db/releasesDatabase';
-import { mayApproveRelease, requireReleaseAccess } from './releaseAccess';
-import {
-  criteriaSearch,
-  currentCriteria,
-  followedView,
-  ReleaseCriteriaError
-} from './releaseCriteria';
-import { fingerprint } from './fingerprint';
-import { comparePublication, policyApplies, publicationOf } from './publicationPlan';
-import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
-import { TARGET_CHANGED } from './staleReleases';
-import { publicationTime, queuePublication } from './publicationJob';
-import { requireCriteria } from './requireCriteria';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { readTitles } from '../variants/variantTree';
+import type { PublicationData } from './db/releasesDatabase';
+import { fingerprint } from './fingerprint';
+import { comparePublication, policyApplies, publicationOf } from './publicationPlan';
+import { requireReleaseAccess } from './releaseAccess';
+import { criteriaOf, toApi } from './releaseApi';
+import {
+  approveRelease,
+  badRequest,
+  cancelRelease,
+  changeRelease,
+  checkRelease,
+  type Command,
+  confirmRelease,
+  conflict,
+  validateSchedule
+} from './releaseCommands';
+import { criteriaSearch } from './releaseCriteria';
 import { releaseJobType, releaseLocaleMatches } from './releaseJob';
+import { newPlan, saveRelease } from './releaseStore';
+import { requireCriteria } from './requireCriteria';
+import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
 
+type ReleaseInput = { workspace: string; channel: string; id: string; revision: number };
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(releasesContract).$context<Context>().use(enforceAccess);
-
-const statusOf = (row: ReleaseSummary): Release['status'] => {
-  const plan = publicationOf(row);
-  if (plan?.state === 'cancelled') return 'cancelled';
-  if (row.captured_at !== null) return 'ready';
-  if (plan !== null)
-    return plan.state === 'failed' || plan.state === 'blocked' ? 'failed' : 'queued';
-  if (row.job_status === 'running') return 'capturing';
-  if (row.job_status === 'queued' || row.job_status === 'cancelled') return row.job_status;
-  return 'failed';
-};
-
-const toApi = (row: ReleaseSummary): Release => {
-  const status = statusOf(row);
-  const plan = publicationOf(row);
-  return {
-    id: row.id,
-    channel: row.channel_code,
-    name: row.name,
-    locale: row.locale,
-    status,
-    created_by: row.created_by,
-    created_at: row.created_at.toISOString(),
-    captured_at: row.captured_at?.toISOString() ?? null,
-    selected_products: row.selected_products,
-    excluded_products: row.excluded_products,
-    records: row.records,
-    published_at: row.published_at?.toISOString() ?? null,
-    ...(row.rollback_source_id !== null && plan?.rollback
-      ? { rollback: { source_id: row.rollback_source_id, reason: plan.rollback.reason } }
-      : {}),
-    error: status === 'failed' ? (plan?.error ?? row.job_error ?? 'Release capture failed') : null,
-    ...(plan === null
-      ? {}
-      : {
-          publication: {
-            state: plan.state,
-            entity_type_id: plan.entity_type_id,
-            revision: row.publication_revision,
-            options: plan.options,
-            targets: plan.targets.map(
-              ({
-                version: _version,
-                entity_ids: _entities,
-                rejections: _rejections,
-                held_run: _run,
-                rollback: _rollback,
-                ...target
-              }) => target
-            ),
-            approval_role: plan.approval_role,
-            approval_label: plan.approval_label,
-            approved_by: plan.approved_by,
-            approved_name: plan.approved_name,
-            approved_at: plan.approved_at,
-            published_at: row.published_at?.toISOString() ?? null,
-            previous_release_id: plan.previous_release_id,
-            pending_reviews: plan.pending_reviews,
-            error: plan.error
-          }
-        })
-  };
-};
-
-const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
-const conflict = () =>
-  new ORPCError('CONFLICT', { message: 'The release changed. Refresh and try again.' });
 
 const rollbackSource = async (
   tx: DatabaseAdapter,
@@ -120,12 +56,6 @@ const rollbackSource = async (
   return row;
 };
 
-const validateSchedule = (options: PublicationOptions) => {
-  if (options.timing.mode === 'scheduled' && Date.parse(options.timing.at) <= Date.now()) {
-    throw badRequest('Choose a future publication time');
-  }
-};
-
 const requireTargets = async (
   db: DatabaseAdapter,
   workspace: string,
@@ -136,28 +66,21 @@ const requireTargets = async (
   if (problem !== null) throw badRequest(problem);
 };
 
-const change = (
-  context: Context,
-  input: { workspace: string; channel: string; id: string; revision: number },
-  apply: (
-    plan: PublicationData,
-    row: ReleaseSummary,
-    tx: DatabaseAdapter
-  ) => PublicationUpdate | Promise<PublicationUpdate>
+/** Changes a release by its only channel. One for several channels is changed as a whole. */
+const change = async (
+  { db, event }: Context,
+  { workspace, channel, id, revision }: ReleaseInput,
+  command: Command
 ) => {
-  requireReleaseAccess(context.event.context.access!);
-  const { workspace, channel, id, revision } = input;
-  return context.db.core.transaction(async tx => {
-    const row = found(await tx.releases.getSummary(workspace, channel, id), 'Release not found');
-    const plan = found(publicationOf(row), 'Release plan not found');
-    if (row.publication_revision !== revision) throw conflict();
-    const update = await apply(plan, row, tx);
-    if (!(await tx.releases.updatePublication(workspace, id, revision, update))) throw conflict();
-    if (update.due !== null) {
-      await queuePublication(tx, workspace, { channel, id, revision: revision + 1 }, update.due);
-    }
-    return toApi(found(await tx.releases.getSummary(workspace, channel, id), 'Release not found'));
-  });
+  requireReleaseAccess(event.context.access!);
+  const row = found(await db.releases.getSummary(workspace, channel, id), 'Release not found');
+  if (row.release_parts > 1) {
+    throw new ORPCError('CONFLICT', {
+      message: `This is one channel of a release for several. Use /workspaces/${workspace}/releases/${row.release_id}`
+    });
+  }
+  await changeRelease(db, { workspace, id: row.release_id, revision }, command);
+  return toApi(found(await db.releases.getSummary(workspace, channel, id), 'Release not found'));
 };
 
 const router = base.router({
@@ -195,41 +118,28 @@ const router = base.router({
                 now: createdAt
               }
             );
-        await tx.releases.create({
-          id,
+        const releaseId = randomUUID();
+        await tx.releases.createRelease({
+          id: releaseId,
           workspace_id: workspace,
-          channel_code: channel,
-          locale,
           name,
           selection,
           created_by: createdBy,
           token_id: tokenIdOf(event),
-          created_at: createdAt,
-          job_run_id: job?.id ?? null
+          created_at: createdAt
         });
+        const part = { id, channel_code: channel, locale, job_run_id: job?.id };
         if (publication) {
-          await tx.releases.updatePublication(workspace, id, 0, {
-            data: {
-              options: publication,
-              entity_type_id: selection.entity_type_id,
-              state: 'checking',
-              targets: [],
-              issues: [],
-              fingerprint: null,
-              product_ids: [],
-              approval_role: null,
-              approval_label: null,
-              approved_by: null,
-              approved_name: null,
-              approved_at: null,
-              previous_release_id: null,
-              pending_reviews: 0,
-              error: null
-            },
-            due: createdAt
-          });
-          await queuePublication(tx, workspace, { channel, id, revision: 1 }, createdAt);
-        }
+          await saveRelease(
+            tx,
+            { id: releaseId, workspace_id: workspace, revision: 0 },
+            {
+              due: createdAt,
+              added: [part],
+              parts: [{ id, update: { data: newPlan(publication, selection.entity_type_id) } }]
+            }
+          );
+        } else await tx.releases.addPart(workspace, releaseId, part);
         return toApi(
           found(await tx.releases.getSummary(workspace, channel, id), 'Release not found')
         );
@@ -263,97 +173,32 @@ const router = base.router({
     }),
     criteria: base.releases.criteria.handler(async ({ input, context }) => {
       requireReleaseAccess(context.event.context.access!);
-      const { db } = context;
-      const { workspace, channel, id, offset, limit } = input;
-      const row = found(await db.releases.getSummary(workspace, channel, id), 'Release not found');
-      const made = found(
-        await db.releases.getCriteria(workspace, channel, id),
+      const { workspace, channel, id, ...page } = input;
+      const row = found(
+        await context.db.releases.getSummary(workspace, channel, id),
         'Release not found'
       );
-      const { selection, resolved } = made;
-      const { entity_type_id } = selection;
-      if (selection.ids !== undefined) {
-        const ids = selection.ids.slice(offset, offset + limit);
-        return {
-          kind: 'selection' as const,
-          entity_type_id,
-          total: selection.ids.length,
-          ids,
-          titles: Object.fromEntries(ids.length === 0 ? [] : await readTitles(db, workspace, ids))
-        };
-      }
-      const asked = { ...made, workspace_id: workspace, locale: row.locale };
-      const view = await followedView(db, asked);
-      const at = found(await db.locales.getChannel(workspace, channel), 'Channel not found');
-      // A release captured before criteria were kept used its filter as given
-      const record_filter =
-        resolved?.record_filter ??
-        (row.captured_at !== null && selection.record_filter !== undefined
-          ? selection.record_filter
-          : await currentCriteria(db, asked, at)
-              .then(current => current.record_filter)
-              .catch(error => {
-                if (error instanceof ReleaseCriteriaError) return selection.record_filter ?? null;
-                throw error;
-              }));
-      const plan = publicationOf(row);
-      return {
-        kind: 'search' as const,
-        entity_type_id,
-        ...(record_filter === null
-          ? { record_filter, filter: null }
-          : inBothForms({ record_filter })),
-        ready:
-          plan !== null ||
-          selection.ready ||
-          (record_filter?.conditions.some(one => one.field === 'readiness') ?? false),
-        view:
-          selection.view_id === undefined
-            ? null
-            : { id: selection.view_id, name: resolved?.view_name ?? view?.name ?? null },
-        frozen: row.captured_at !== null || plan?.state === 'waiting_reviews',
-        counts:
-          resolved === null
-            ? null
-            : {
-                matched: resolved.matched,
-                ineligible: resolved.ineligible,
-                not_ready: resolved.not_ready
-              }
-      };
+      return criteriaOf(context.db, workspace, row, page);
     }),
-    check: base.releases.check.handler(({ input, context }) =>
-      change(context, input, async (plan, row, tx) => {
-        if (row.created_by !== context.event.context.user.id) throw new ORPCError('FORBIDDEN');
-        if (
-          row.captured_at !== null ||
-          !['checked', 'blocked', 'failed', 'waiting_reviews'].includes(plan.state)
-        ) {
-          throw conflict();
-        }
-        validateSchedule(input.options);
-        const { workspace, channel, selection } = input;
-        await requireTargets(tx, workspace, channel, input.options);
-        if (selection !== undefined) {
-          if (selection.entity_type_id !== plan.entity_type_id) {
-            throw badRequest('A release keeps its record type; make another one');
+    check: base.releases.check.handler(({ input, context }) => {
+      const { workspace, channel, options, selection } = input;
+      return change(
+        context,
+        input,
+        checkRelease(context.event, {
+          options,
+          selection,
+          plan: async ({ parts }, tx) => {
+            const { channel_code, locale } = parts[0]!.row;
+            await requireTargets(tx, workspace, channel, options);
+            if (selection !== undefined && selection.ids === undefined) {
+              await requireCriteria(tx, context.event, { workspace, channel, locale, selection });
+            }
+            return [{ channel_code, locale, options }];
           }
-          if (selection.ids === undefined) {
-            await requireCriteria(tx, context.event, {
-              workspace,
-              channel,
-              locale: row.locale,
-              selection
-            });
-          }
-        }
-        return {
-          data: { ...plan, options: input.options, state: 'checking', error: null },
-          due: new Date(),
-          selection
-        };
-      })
-    ),
+        })
+      );
+    }),
     issues: base.releases.issues.handler(async ({ input, context }) => {
       requireReleaseAccess(context.event.context.access!);
       const row = found(
@@ -373,57 +218,13 @@ const router = base.router({
       };
     }),
     confirm: base.releases.confirm.handler(({ input, context }) =>
-      change(context, input, (plan, row) => {
-        if (row.created_by !== context.event.context.user.id) throw new ORPCError('FORBIDDEN');
-        if (plan.state !== 'checked') throw conflict();
-        if (plan.error === TARGET_CHANGED) throw badRequest('Check the release again first');
-        if (
-          !plan.targets.some(target => target.records > 0) &&
-          plan.options.timing.mode !== 'after_reviews'
-        ) {
-          throw badRequest('No products can be sent');
-        }
-        validateSchedule(plan.options);
-        const state =
-          plan.options.timing.mode === 'after_reviews' ? 'waiting_reviews' : 'confirming';
-        return { data: { ...plan, state }, due: new Date() };
-      })
+      change(context, input, confirmRelease(context.event))
     ),
     approve: base.releases.approve.handler(({ input, context }) =>
-      change(context, input, async (plan, row, tx) => {
-        if (plan.state !== 'waiting_approval' || plan.approval_role === null) throw conflict();
-        const user = context.event.context.user.id;
-        if (
-          user === row.created_by ||
-          !(await mayApproveRelease(tx, input.workspace, user, plan.approval_role))
-        ) {
-          throw new ORPCError('FORBIDDEN', {
-            message: 'A different member with the designated role must sign off'
-          });
-        }
-        return {
-          data: {
-            ...plan,
-            state: 'scheduled',
-            approved_by: user,
-            approved_name:
-              context.event.context.user.display_name ?? context.event.context.user.username,
-            approved_at: new Date().toISOString()
-          },
-          due: publicationTime(plan)
-        };
-      })
+      change(context, input, approveRelease(context.event))
     ),
     cancel: base.releases.cancel.handler(({ input, context }) =>
-      change(context, input, plan => {
-        if (
-          plan.targets.some(target => target.run_id !== null) ||
-          ['published', 'partial', 'cancelled'].includes(plan.state)
-        ) {
-          throw conflict();
-        }
-        return { data: { ...plan, state: 'cancelled' }, due: null };
-      })
+      change(context, input, cancelRelease)
     ),
     compare: base.releases.compare.handler(async ({ input, context }) => {
       requireReleaseAccess(context.event.context.access!);
@@ -507,18 +308,15 @@ const router = base.router({
               ? null
               : ((await tx.workspaces.getRole(workspace, approval))?.label ?? null);
           const now = new Date();
-          await tx.releases.create({
-            id: creation.release_id,
+          const releaseId = randomUUID();
+          await tx.releases.createRelease({
+            id: releaseId,
             workspace_id: workspace,
-            channel_code: channel,
-            locale: source.locale,
             name: source.name,
             created_by: user,
             token_id: tokenIdOf(context.event),
             created_at: now,
-            job_run_id: null,
-            selection: { entity_type_id: selectionType, ids: productIds },
-            rollback_source_id: id
+            selection: { entity_type_id: selectionType, ids: productIds }
           });
           const data: PublicationData = {
             options: {
@@ -545,26 +343,30 @@ const router = base.router({
             error: null,
             rollback: { reason }
           };
-          await tx.releases.updatePublication(workspace, creation.release_id, 0, {
-            data,
-            due: approval === null ? now : null,
-            capture: {
-              captured_at: now,
-              selected_products: productIds.length,
-              excluded_products: 0,
-              records: targets.reduce((total, target) => total + target.records, 0),
-              snapshot: null,
-              versions: await restoredVersions(tx, plan.restored)
+          const capture = {
+            captured_at: now,
+            selected_products: productIds.length,
+            excluded_products: 0,
+            records: targets.reduce((total, target) => total + target.records, 0),
+            snapshot: null,
+            versions: await restoredVersions(tx, plan.restored)
+          };
+          await saveRelease(
+            tx,
+            { id: releaseId, workspace_id: workspace, revision: 0 },
+            {
+              due: approval === null ? now : null,
+              added: [
+                {
+                  id: creation.release_id,
+                  channel_code: channel,
+                  locale: source.locale,
+                  rollback_source_id: id
+                }
+              ],
+              parts: [{ id: creation.release_id, update: { data, capture } }]
             }
-          });
-          if (approval === null) {
-            await queuePublication(
-              tx,
-              workspace,
-              { channel, id: creation.release_id, revision: 1 },
-              now
-            );
-          }
+          );
           return toApi(
             found(
               await tx.releases.getSummary(workspace, channel, creation.release_id),

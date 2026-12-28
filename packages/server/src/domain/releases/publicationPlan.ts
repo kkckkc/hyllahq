@@ -7,7 +7,6 @@ import {
   type ReleasePolicy
 } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
-import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
@@ -99,14 +98,17 @@ const planFingerprint = (targets: readonly PlannedTarget[], ...content: unknown[
     ...content
   ]);
 
+/**
+ * What a channel release holds and sends each target. All those of a release are built from the same
+ * read snapshot, and count as made `at` the same time.
+ */
 export const buildPublication = async (
-  tx: DatabaseAdapter,
+  db: DatabaseAdapter,
   request: ReleaseRequest,
   plan: PublicationData,
+  at: Date,
   signal: AbortSignal
 ) => {
-  const db = withCachedReads(tx, MODEL_READS);
-  const at = new Date();
   const access = await captureAccess(db, request, at);
   const { workspace_id: workspace, channel_code: code, locale, selection } = request;
   const channel = await db.locales.getChannel(workspace, code);
@@ -140,17 +142,6 @@ export const buildPublication = async (
       }
     }
     return found;
-  };
-  const policy = await db.releases.getPolicy(workspace);
-  const approvalFor = async (count: number) => {
-    const approval_role = policy !== null && policyApplies(policy, count) ? policy.role_id : null;
-    return {
-      approval_role,
-      approval_label:
-        approval_role === null
-          ? null
-          : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null)
-    };
   };
   const describe = async (id: string, target: DeliveryTargetDb | undefined) => {
     const known = target ?? (await db.deliveries.getTarget(workspace, code, id));
@@ -221,7 +212,7 @@ export const buildPublication = async (
         records: gone.size,
         snapshot: null
       },
-      ...(await approvalFor(removed.size)),
+      sent: removed,
       previous_release_id: null
     };
   }
@@ -252,13 +243,12 @@ export const buildPublication = async (
     ),
     row => row.entity_id
   );
-  const eligible = (entity: EntityDb) => {
-    const catalogs = (memberships.get(entity.id) ?? []).map(row => row.catalog_code);
-    return (
-      (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
-      authorize(access, 'data.view', { catalogs })
-    );
-  };
+  const catalogsOf = (entity: EntityDb) =>
+    (memberships.get(entity.id) ?? []).map(row => row.catalog_code);
+  const inCatalog = (entity: EntityDb) =>
+    channel.catalog_code === null || catalogsOf(entity).includes(channel.catalog_code);
+  /** Products with a record that only the catalog of the channel keeps out. */
+  const outsideCatalog = new Set<string>();
   const parents = new Set(entities.map(entity => entity.parent_id));
   const shaping = await loadExportShaping(db, channel, locale);
   const issues: PublicationIssue[] = [];
@@ -268,11 +258,15 @@ export const buildPublication = async (
   for (const entity of entities) {
     const { active, root, depth } = lineageOf(entity, byId);
     if (
-      !eligible(entity) ||
+      !authorize(access, 'data.view', { catalogs: catalogsOf(entity) }) ||
       !active ||
       !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))
     )
       continue;
+    if (!inCatalog(entity)) {
+      outsideCatalog.add(root);
+      continue;
+    }
     const group = exported.get(root) ?? [];
     group.push(entity);
     exported.set(root, group);
@@ -313,7 +307,13 @@ export const buildPublication = async (
         product_id: product,
         entity_id: product,
         target_id: null,
-        reason: { kind: excluded.has(product) ? 'excluded' : 'ineligible' }
+        reason: {
+          kind: excluded.has(product)
+            ? 'excluded'
+            : outsideCatalog.has(product)
+              ? 'outside_catalog'
+              : 'ineligible'
+        }
       });
       continue;
     }
@@ -402,8 +402,8 @@ export const buildPublication = async (
     });
   }
   const snapshot = rows.filter(row => sent.has(row.entity_id));
-  const sentProducts = new Set(snapshot.map(row => rootByEntity.get(row.entity_id)));
-  const filled = [...sentProducts].filter(id => id !== undefined && !selected.has(id)).length;
+  const sentProducts = new Set(snapshot.map(row => rootOf(row.entity_id)));
+  const filled = [...sentProducts].filter(id => !selected.has(id)).length;
   const criteria: ResolvedCriteria | undefined =
     resolved === null
       ? undefined
@@ -428,7 +428,8 @@ export const buildPublication = async (
       ),
       versions: snapshot.map(({ entity_id }) => ({ entity_id, sequence }))
     },
-    ...(await approvalFor(sentProducts.size)),
+    /** The products that count for sign-off. */
+    sent: sentProducts,
     previous_release_id: await db.releases.previousPublished(workspace, code, locale, request.id)
   };
 };

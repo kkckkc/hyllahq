@@ -260,11 +260,15 @@ describe('filters stored before there were conditions', () => {
       query: {}
     });
     const category = await createCategory(smart());
-    const release = await send('POST', `${base}/channels/web/releases`, {
-      name: 'Release',
-      locale: 'en',
-      selection: { entity_type_id: typeId, filter: {} }
-    });
+    const release = await send<{ id: string; release: { id: string } }>(
+      'POST',
+      `${base}/channels/web/releases`,
+      {
+        name: 'Release',
+        locale: 'en',
+        selection: { entity_type_id: typeId, filter: {} }
+      }
+    );
     const writes = { attribute_id: name, locales: ['*'], channels: ['*'] };
     const action = { kind: 'default', value: 'x' };
     const derived = await send('POST', `${base}/rules`, {
@@ -287,7 +291,7 @@ describe('filters stored before there were conditions', () => {
       raw.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(JSON.stringify(value), id);
     set('saved_view', 'query', query, view.id);
     set('category', 'rule', rule, category.id);
-    set('channel_release', 'selection', selection, release.id);
+    set('workspace_release', 'selection', selection, release.release.id);
     set(
       'channel_release',
       'resolved_criteria',
@@ -351,7 +355,6 @@ describe('filters stored before there were conditions', () => {
       runs: 'on_change',
       actions: [{ ...action, attribute_id: name }]
     });
-    // The two of the release are in one table
     expect(await convertStoredFilters(db)).toBe(6);
     expect(await convertStoredFilters(db)).toBe(0);
     expect(await read()).toEqual(old);
@@ -360,7 +363,9 @@ describe('filters stored before there were conditions', () => {
 
     const after = new Database((db as DatabaseAdapter & { serialize: () => Buffer }).serialize());
     const stored = after
-      .prepare('SELECT selection, resolved_criteria FROM channel_release')
+      .prepare(
+        'SELECT w.selection, r.resolved_criteria FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id'
+      )
       .get() as Record<string, string>;
     const scored = all(drafts, { field: 'completeness', channel: '', locale: '', min: 0 });
     expect(JSON.parse(stored['selection']!)).toEqual({

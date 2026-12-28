@@ -2,14 +2,17 @@ import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
 import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
+  type NewChannelRelease,
   type PublicationUpdate,
   type RecordSequence,
   type ReleaseCapture,
+  type ReleaseDb,
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
   releaseSummaryColumns,
+  releaseSummaryTables,
   type ReleaseReceipt,
   type RollbackRequest,
   type RollbackTargetState,
@@ -18,8 +21,7 @@ import {
   type UnsentPublication
 } from './releasesDatabase';
 
-const summaries = `SELECT ${releaseSummaryColumns}
-  FROM channel_release r LEFT JOIN job_run j ON j.id = r.job_run_id`;
+const summaries = `SELECT ${releaseSummaryColumns} FROM ${releaseSummaryTables}`;
 
 const toSummary = (row: Record<string, unknown>): ReleaseSummary => ({
   ...(row as unknown as ReleaseSummary),
@@ -32,7 +34,9 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
   async getEntityType(workspace: string, id: string) {
     return (
       this.get<{ entity_type_id: string }>(
-        "SELECT json_extract(selection, '$.entity_type_id') AS entity_type_id FROM channel_release WHERE workspace_id = ? AND id = ?",
+        `SELECT json_extract(w.selection, '$.entity_type_id') AS entity_type_id
+         FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+         WHERE r.workspace_id = ? AND r.id = ?`,
         [workspace, id]
       )?.entity_type_id ?? null
     );
@@ -167,41 +171,137 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     }
   }
 
-  async updatePublication(
+  async createRelease(release: Omit<ReleaseDb, 'number' | 'revision'>) {
+    this.run(
+      `INSERT INTO workspace_release (id, workspace_id, number, name, created_by, token_id,
+         created_at, selection)
+       SELECT ?, ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, ?, ?
+       FROM workspace_release WHERE workspace_id = ?`,
+      [
+        release.id,
+        release.workspace_id,
+        release.name,
+        release.created_by,
+        release.token_id,
+        release.created_at.toISOString(),
+        JSON.stringify(release.selection),
+        release.workspace_id
+      ]
+    );
+    return this.get<{ number: number }>('SELECT number FROM workspace_release WHERE id = ?', [
+      release.id
+    ])!.number;
+  }
+
+  async addPart(workspace: string, release: string, part: NewChannelRelease) {
+    this.run(
+      `INSERT INTO channel_release (id, workspace_release_id, workspace_id, channel_code, locale,
+         name, created_by, token_id, created_at, job_run_id, rollback_source_id)
+       SELECT ?, id, workspace_id, ?, ?, name, created_by, token_id, created_at, ?, ?
+       FROM workspace_release WHERE workspace_id = ? AND id = ?`,
+      [
+        part.id,
+        part.channel_code,
+        part.locale,
+        part.job_run_id ?? null,
+        part.rollback_source_id ?? null,
+        workspace,
+        release
+      ]
+    );
+  }
+
+  async removePart(workspace: string, id: string) {
+    this.run('DELETE FROM channel_release WHERE workspace_id = ? AND id = ?', [workspace, id]);
+  }
+
+  async getRelease(workspace: string, id: string) {
+    return this.get(
+      `SELECT id, workspace_id, number, name, created_by, token_id, created_at, selection, revision
+       FROM workspace_release WHERE workspace_id = ? AND id = ?`,
+      [workspace, id],
+      (row): ReleaseDb => ({
+        ...(row as unknown as ReleaseDb),
+        created_at: new Date(row['created_at'] as string),
+        selection: readReleaseSelection(JSON.parse(row['selection'] as string))
+      })
+    );
+  }
+
+  async listReleases(workspace: string, { offset, limit }: { offset: number; limit: number }) {
+    return this.all(
+      `SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
+       FROM workspace_release w WHERE workspace_id = ?
+         AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id)
+       ORDER BY number DESC LIMIT ? OFFSET ?`,
+      [workspace, limit, offset],
+      (row): Omit<ReleaseDb, 'selection'> => ({
+        ...(row as unknown as ReleaseDb),
+        created_at: new Date(row['created_at'] as string)
+      })
+    );
+  }
+
+  async listParts(workspace: string, releases: readonly string[]) {
+    return this.all(
+      `${summaries} WHERE r.workspace_id = ?
+         AND r.workspace_release_id IN (SELECT value FROM json_each(?))
+       ORDER BY r.channel_code, r.locale, r.id`,
+      [workspace, JSON.stringify(releases)],
+      toSummary
+    );
+  }
+
+  async updateRelease(
     workspace: string,
     id: string,
     revision: number,
-    update: PublicationUpdate
+    { due, selection }: { due: Date | null; selection?: ReleaseRequest['selection'] }
   ) {
-    const { data, due, capture, criteria, selection, reset } = update;
-    const chosen = selection ? JSON.stringify(selection) : null;
     const updated =
       this.run(
-        `UPDATE channel_release SET publication = ?, publication_revision = publication_revision + 1,
-        publication_due = ?, captured_at = COALESCE(?, captured_at),
-        selected_products = COALESCE(?, selected_products), excluded_products = COALESCE(?, excluded_products),
-        records = COALESCE(?, records), snapshot = COALESCE(?, snapshot), snapshot_roots = COALESCE(?, snapshot_roots),
-        resolved_criteria = COALESCE(?, CASE WHEN ? IS NULL THEN resolved_criteria END),
-        selection = COALESCE(?, selection)
-       WHERE workspace_id = ? AND id = ? AND publication_revision = ?`,
+        `UPDATE workspace_release SET revision = revision + 1, due = ?,
+           selection = COALESCE(?, selection)
+         WHERE workspace_id = ? AND id = ? AND revision = ?`,
         [
-          JSON.stringify(data),
           due?.toISOString() ?? null,
-          capture?.captured_at.toISOString() ?? null,
-          capture?.selected_products ?? null,
-          capture?.excluded_products ?? null,
-          capture?.records ?? null,
-          capture?.snapshot ?? null,
-          capture?.roots ? JSON.stringify(capture.roots) : null,
-          criteria ? JSON.stringify(criteria) : null,
-          chosen,
-          chosen,
+          selection ? JSON.stringify(selection) : null,
           workspace,
           id,
           revision
         ]
       ).changes === 1;
-    if (updated && reset) {
+    if (updated && selection) {
+      this.run(
+        'UPDATE channel_release SET resolved_criteria = NULL WHERE workspace_release_id = ?',
+        [id]
+      );
+    }
+    return updated;
+  }
+
+  async updatePart(workspace: string, id: string, update: PublicationUpdate) {
+    const { data, capture, criteria, reset } = update;
+    this.run(
+      `UPDATE channel_release SET publication = ?, captured_at = COALESCE(?, captured_at),
+        selected_products = COALESCE(?, selected_products), excluded_products = COALESCE(?, excluded_products),
+        records = COALESCE(?, records), snapshot = COALESCE(?, snapshot), snapshot_roots = COALESCE(?, snapshot_roots),
+        resolved_criteria = COALESCE(?, resolved_criteria)
+       WHERE workspace_id = ? AND id = ?`,
+      [
+        JSON.stringify(data),
+        capture?.captured_at.toISOString() ?? null,
+        capture?.selected_products ?? null,
+        capture?.excluded_products ?? null,
+        capture?.records ?? null,
+        capture?.snapshot ?? null,
+        capture?.roots ? JSON.stringify(capture.roots) : null,
+        criteria ? JSON.stringify(criteria) : null,
+        workspace,
+        id
+      ]
+    );
+    if (reset) {
       this.run(
         `UPDATE channel_release SET captured_at = NULL, selected_products = NULL,
           excluded_products = NULL, records = NULL, snapshot = NULL, snapshot_roots = NULL
@@ -210,32 +310,28 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
       );
       this.run('DELETE FROM release_record WHERE release_id = ?', [id]);
     }
-    if (updated) this.storeRecords(workspace, id, capture);
-    return updated;
+    this.storeRecords(workspace, id, capture);
   }
 
-  async duePublications(at: Date, limit: number) {
-    return this.all<{ workspace_id: string; channel_code: string; id: string }>(
-      `SELECT workspace_id, channel_code, id FROM channel_release WHERE publication_due <= ?
-       ORDER BY publication_due, id LIMIT ?`,
+  async dueReleases(at: Date, limit: number) {
+    return this.all(
+      'SELECT workspace_id, id FROM workspace_release WHERE due <= ? ORDER BY due, id LIMIT ?',
       [at.toISOString(), limit],
-      row => ({
-        workspace_id: row['workspace_id'] as string,
-        channel_code: row['channel_code'] as string,
-        id: row['id'] as string
-      })
+      row => ({ workspace_id: row['workspace_id'] as string, id: row['id'] as string })
     );
   }
 
   async unsentPublications(workspace: string, channel: string) {
     return this.all<UnsentPublication>(
-      `SELECT id, name, json_extract(publication, '$.options.targets') AS targets
+      `SELECT id, workspace_release_id AS release_id, name,
+         json_extract(publication, '$.options.targets') AS targets
        FROM channel_release WHERE workspace_id = ? AND channel_code = ?
          AND json_extract(publication, '$.state') IN (SELECT value FROM json_each(?))
        ORDER BY created_at, id`,
       [workspace, channel, JSON.stringify(UNSENT_STATES)],
       row => ({
         id: row['id'] as string,
+        release_id: row['release_id'] as string,
         name: row['name'] as string,
         targets: JSON.parse(row['targets'] as string) as string[]
       })
@@ -287,32 +383,13 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     ]);
   }
 
-  async create(release: ReleaseRequest) {
-    this.run(
-      `INSERT INTO channel_release (id, workspace_id, channel_code, locale, name, created_by,
-        token_id, created_at, job_run_id, selection, rollback_source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        release.id,
-        release.workspace_id,
-        release.channel_code,
-        release.locale,
-        release.name,
-        release.created_by,
-        release.token_id,
-        release.created_at.toISOString(),
-        release.job_run_id,
-        JSON.stringify(release.selection),
-        release.rollback_source_id ?? null
-      ]
-    );
-  }
-
   async getRequest(workspace: string, id: string) {
     return this.get(
-      `SELECT id, workspace_id, channel_code, locale, name, created_by, token_id, created_at,
-          job_run_id, selection
-       FROM channel_release WHERE workspace_id = ? AND id = ?
-         AND (job_run_id IS NOT NULL OR publication IS NOT NULL)`,
+      `SELECT r.id, w.id AS release_id, r.workspace_id, r.channel_code, r.locale, r.name,
+          r.created_by, r.token_id, r.created_at, r.job_run_id, w.selection
+       FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+       WHERE r.workspace_id = ? AND r.id = ?
+         AND (r.job_run_id IS NOT NULL OR r.publication IS NOT NULL)`,
       [workspace, id],
       (row): ReleaseRequest => ({
         ...(row as unknown as ReleaseRequest),
@@ -324,8 +401,9 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
 
   async getCriteria(workspace: string, channel: string, id: string) {
     return this.get(
-      `SELECT selection, created_by, resolved_criteria FROM channel_release
-       WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
+      `SELECT w.selection, r.created_by, r.resolved_criteria
+       FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+       WHERE r.workspace_id = ? AND r.channel_code = ? AND r.id = ?`,
       [workspace, channel, id],
       row => ({
         selection: readReleaseSelection(JSON.parse(row['selection'] as string)),

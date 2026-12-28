@@ -1487,7 +1487,8 @@
       their mapped axes.
 
     - @id:hh.integration.channel-releases
-      Administrators with workspace-wide record access can create a release for one channel and locale from what the
+      A channel release is what a release (see `hh.integration.workspace-releases`) froze for one channel and locale.
+      Administrators with workspace-wide record access can create a release from what the
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
       criteria in words and how many records match now, and the criteria can be edited there; of a saved view a copy
       is edited, and the view is otherwise followed. They can also be edited on a release that is not yet captured,
@@ -1502,6 +1503,16 @@
       at a set time or after pending product reviews finish. A pre-check shows channel and target blockers, and
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
       Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
+      A snapshot without a delivery plan is still made for one channel and locale.
+
+    - @id:hh.integration.workspace-releases
+      A release belongs to the workspace, has a number (r1, r2, …), and goes to delivery targets of one or more
+      channels with one selection, one time and one sign-off. Its channels and locales follow from the targets, and
+      all of them are frozen at the same moment, when it is confirmed or when the reviews it waits for finish. A
+      product that is not in the catalog of a channel, or is blocked there, is left out of that channel only and
+      reported. When some targets fail the release shows as partly delivered, and what was frozen can be sent to
+      them again, unless they were sent something else since. A new release can be made from an existing one, with
+      its products or criteria, targets and settings.
 
     - @id:hh.integration.release-changes
       A release updates its own products on each target and leaves the rest of what the target holds, also in feeds
@@ -1509,7 +1520,7 @@
       and whether everything in it is sent or only what changed for each target, so a target that missed a release
       catches up. A target that holds nothing yet can be sent all the channel publishes. Before confirming they see
       per target how many records are sent, unchanged, taken off and held afterwards. When another release reaches a
-      target first, a waiting release has to be checked, confirmed and signed off again, and its creator is told in
+      target first, a waiting release has to be checked for all its channels, confirmed and signed off again, and its creator is told in
       their inbox. Image links in what was released keep working when the images are rendered again.
 
     - @id:hh.integration.live-deliveries
@@ -1528,7 +1539,8 @@
 
     - @id:hh.integration.release-signoff
       A workspace policy can require another member with a designated role to approve the frozen export and its
-      delivery plan, for every release or above a product count. The release records who approved it and when. Members
+      delivery plan, for every release or above a product count, in which a product that goes to several channels counts
+      once. One sign-off covers all channels of a release, and is needed again before it is sent to a failed target that was edited. The release records who approved it and when. Members
       who may approve are told in their inbox when a release waits for them.
 
     - @id:hh.integration.release-rollback [partial]

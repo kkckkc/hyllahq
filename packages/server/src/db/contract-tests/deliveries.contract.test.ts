@@ -5,7 +5,11 @@ import type {
   DeliveryRunDb,
   DeliveryTargetDb
 } from '../../domain/deliveries/db/deliveriesDatabase';
-import type { ResolvedCriteria } from '../../domain/releases/db/releasesDatabase';
+import type {
+  PublicationUpdate,
+  ResolvedCriteria
+} from '../../domain/releases/db/releasesDatabase';
+import { saveRelease } from '../../domain/releases/releaseStore';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
@@ -168,18 +172,32 @@ for (const { driver, create, skip } of databases) {
 
     it('tracks a publication revision and its due time independently of job retention', async () => {
       const id = randomUUID();
-      await db.releases.create({
-        id,
+      const releaseId = randomUUID();
+      await db.releases.createRelease({
+        id: releaseId,
         workspace_id: 'default',
-        channel_code: 'web',
-        locale: '',
         name: 'Planned release',
         created_at: now,
         created_by: userId,
         token_id: null,
-        job_run_id: null,
         selection: { entity_type_id: 'product', ids: ['one'] }
       });
+      await db.releases.addPart('default', releaseId, { id, channel_code: 'web', locale: '' });
+      const update = (
+        revision: number,
+        {
+          due,
+          selection,
+          ...change
+        }: PublicationUpdate & Parameters<DatabaseAdapter['releases']['updateRelease']>[3]
+      ) =>
+        db.core.transaction(tx =>
+          saveRelease(
+            tx,
+            { id: releaseId, workspace_id: 'default', revision },
+            { due, selection, parts: [{ id, update: change }] }
+          )
+        );
       const data = {
         state: 'checking' as const,
         entity_type_id: 'product',
@@ -197,10 +215,8 @@ for (const { driver, create, skip } of databases) {
         pending_reviews: 0,
         error: null
       };
-      expect(await db.releases.updatePublication('default', id, 0, { data, due: later })).toBe(
-        true
-      );
-      expect(await db.releases.updatePublication('default', id, 0, { data, due: now })).toBe(false);
+      expect(await update(0, { data, due: later })).toBe(true);
+      expect(await update(0, { data, due: now })).toBe(false);
       expect(await db.releases.unsentPublications('default', 'web')).toEqual([]);
       const criteria: ResolvedCriteria = {
         record_filter: { match: 'all', conditions: [] },
@@ -209,9 +225,9 @@ for (const { driver, create, skip } of databases) {
         ineligible: 1,
         not_ready: 0
       };
-      expect(await db.releases.duePublications(now, 10)).toEqual([]);
-      expect(await db.releases.duePublications(later, 10)).toEqual([
-        { workspace_id: 'default', channel_code: 'web', id }
+      expect(await db.releases.dueReleases(now, 10)).toEqual([]);
+      expect(await db.releases.dueReleases(later, 10)).toEqual([
+        { workspace_id: 'default', id: releaseId }
       ]);
       const capture = {
         captured_at: later,
@@ -224,12 +240,10 @@ for (const { driver, create, skip } of databases) {
           { entity_id: 'two', sequence: null }
         ]
       };
-      expect(
-        await db.releases.updatePublication('default', id, 0, { data, due: null, capture })
-      ).toBe(false);
+      expect(await update(0, { data, due: null, capture })).toBe(false);
       expect(await db.releases.listRecords(id)).toEqual([]);
       expect(
-        await db.releases.updatePublication('default', id, 1, {
+        await update(1, {
           data,
           due: null,
           capture,
@@ -238,9 +252,9 @@ for (const { driver, create, skip } of databases) {
       ).toBe(true);
       // An update that resolves nothing keeps what is stored
       const scheduled = { ...data, state: 'scheduled' as const };
-      await db.releases.updatePublication('default', id, 2, { data: scheduled, due: null });
+      await update(2, { data: scheduled, due: null });
       expect(await db.releases.unsentPublications('default', 'web')).toEqual([
-        { id, name: expect.any(String), targets: ['target'] }
+        { id, release_id: releaseId, name: expect.any(String), targets: ['target'] }
       ]);
       expect(await db.releases.unsentPublications('default', 'print')).toEqual([]);
       expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
@@ -248,7 +262,7 @@ for (const { driver, create, skip } of databases) {
       });
       // Other records make what was resolved before say nothing
       const selection = { entity_type_id: 'product', ids: ['two'] };
-      await db.releases.updatePublication('default', id, 3, { data, due: null, selection });
+      await update(3, { data, due: null, selection });
       expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
         selection,
         resolved: null
@@ -256,20 +270,20 @@ for (const { driver, create, skip } of databases) {
       expect(
         await db.releases.list('default', 'web', { ready: true, offset: 0, limit: 10 })
       ).toEqual([]);
-      expect(await db.releases.duePublications(later, 10)).toEqual([]);
+      expect(await db.releases.dueReleases(later, 10)).toEqual([]);
       expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBeNull();
       expect(await db.releases.listRecords(id)).toEqual(capture.versions);
       expect(await db.releases.releasesOf('default', ['one'])).toEqual([]);
       expect(await db.releases.waitingSnapshots('default', 'web')).toEqual(['[]']);
       // It is captured again when it is next confirmed
-      await db.releases.updatePublication('default', id, 4, { data, due: null, reset: true });
+      await update(4, { data, due: null, reset: true });
       expect(await db.releases.getSummary('default', 'web', id)).toMatchObject({
         captured_at: null,
         records: null
       });
       expect(await db.releases.listRecords(id)).toEqual([]);
       expect(await db.releases.waitingSnapshots('default', 'web')).toEqual([]);
-      await db.releases.updatePublication('default', id, 5, { data, due: null, capture });
+      await update(5, { data, due: null, capture });
       await db.releases.markPublished(id, later);
       expect(await db.releases.releasesOf('default', ['one', 'other'])).toEqual([
         {
@@ -308,17 +322,21 @@ for (const { driver, create, skip } of databases) {
         dedupe_key: null
       });
       const id = randomUUID();
-      await db.releases.create({
-        id,
+      const releaseId = randomUUID();
+      await db.releases.createRelease({
+        id: releaseId,
         workspace_id: 'default',
-        channel_code: 'web',
-        locale: '',
         name: 'Release',
         created_at: now,
         created_by: userId,
         token_id: null,
-        job_run_id: jobId,
         selection: { entity_type_id: 'product', ids: ['one'] }
+      });
+      await db.releases.addPart('default', releaseId, {
+        id,
+        channel_code: 'web',
+        locale: '',
+        job_run_id: jobId
       });
       expect(await db.releases.getRequest('default', id)).toMatchObject({
         selection: { ids: ['one'] }

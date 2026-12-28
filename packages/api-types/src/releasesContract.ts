@@ -150,7 +150,7 @@ export const releasePolicySchema = z
   .nullable();
 export type ReleasePolicy = z.infer<typeof releasePolicySchema>;
 
-const publicationStateSchema = z.enum([
+export const publicationStateSchema = z.enum([
   'checking',
   'checked',
   'confirming',
@@ -218,6 +218,9 @@ export const publicationIssueSchema = z.object({
   target_id: z.string().nullable(),
   reason: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('ineligible') }),
+    z
+      .object({ kind: z.literal('outside_catalog') })
+      .describe('The product is not in the catalog of the channel'),
     z.object({ kind: z.literal('excluded') }),
     z.object({ kind: z.literal('readiness'), issue: readinessIssueSchema }),
     z.object({ kind: z.literal('validation'), rejection: deliveryRejectionSchema })
@@ -277,6 +280,15 @@ export type RollbackPreview = z.infer<typeof rollbackPreviewSchema>;
 
 export const releaseSchema = z.object({
   id: z.string(),
+  release: z
+    .object({
+      id: z.string(),
+      number: z.number().int(),
+      parts: z.number().int().describe('For how many channels and locales it was made')
+    })
+    .describe(
+      'The release this belongs to. One for several channels is changed as a whole, under /workspaces/{workspace}/releases'
+    ),
   channel: z.string(),
   name: z.string(),
   locale: z.string(),

@@ -807,14 +807,14 @@ reason `processing`.
 Products reach a channel in two ways: **live deliveries** keep a target up to date, and **releases** send a
 frozen, approved set at a chosen time.
 
-| Concept                | Answers                                                         | Belongs to  | State                                       |
-| ---------------------- | --------------------------------------------------------------- | ----------- | ------------------------------------------- |
-| Delivery target        | Where products are sent, in which language and format           | One channel | Built                                       |
-| Channel release        | What was frozen for one channel and language                    | A release   | Built, on its own                           |
-| Delivery run           | One sending to one target, and how it went                      | One target  | Built                                       |
-| Price and stock update | The latest price and stock between other deliveries             | One target  | Built                                       |
-| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Built                                       |
-| Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Not built (#696); a release has one channel |
+| Concept                | Answers                                                         | Belongs to  | State |
+| ---------------------- | --------------------------------------------------------------- | ----------- | ----- |
+| Delivery target        | Where products are sent, in which language and format           | One channel | Built |
+| Channel release        | What was frozen for one channel and language                    | A release   | Built |
+| Delivery run           | One sending to one target, and how it went                      | One target  | Built |
+| Price and stock update | The latest price and stock between other deliveries             | One target  | Built |
+| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Built |
+| Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Built |
 
 - **A target follows one of them** (#694). `delivery_target.follows` is `live` or `releases`, and is fixed when
   the target is made: otherwise the next live delivery would overwrite what was released. A channel can have
@@ -835,13 +835,23 @@ frozen, approved set at a chosen time.
   records they already hold.
 - **What a target holds** is in `channel_listing`, with the release that put it there. An update of price or stock
   keeps that release.
+- **A release** (#696) is a `workspace_release`: its number, products or criteria, revision, and when its job is due.
+  It has one `channel_release` per channel and locale of its targets, with the plan, the frozen export and the
+  outcome for that place. Releases from before this, snapshots and rollbacks have a `workspace_release` with one
+  channel release, and the same id.
+- **One job moves all its channel releases together**, in one transaction. They are read in one snapshot of the
+  database, so what they froze is of the same moment. The state of the release follows from theirs.
+- **Changes are to the whole release**, guarded by its revision. The paths under a channel can only change a release
+  that has one channel release. A rollback is still made per channel (#700).
+- **A target that failed** can be sent what was frozen for it, unless `target_holding` says it was sent something
+  else since. If it was edited, a release that needed sign-off needs it once more.
 - **A release adds to what a target holds** (#698). Its unit is the product, with its exported variants. A feed is
   built from the rows in `channel_listing` and those of the release; JSON and CSV targets get the rows of the release
   alone. A release can also take its products off (`action`).
 - **Changed** is what differs in the row as the target receives it, after its layout and apart from the fields price
   and stock updates send. `channel_listing.layout` is the form a row was sent in; another form counts as a change.
 - **A release is planned against `target_holding`**, the last run that changed what the target was released. When
-  another release gets there first, one that waits goes back to `checked` with the error `target_changed`. Its
+  another release gets there first, one that waits goes back, with all its channels, to `checked` with the error `target_changed`. Its
   snapshot and sign-off are dropped, and it is captured again when confirmed.
 - **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links, so that links
   that were sent keep working. A daily job deletes the files retired over a week ago that neither a target nor a

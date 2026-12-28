@@ -33,6 +33,7 @@ import { changeRequestsContract } from './changeRequestsContract';
 import { conflictsContract } from './conflictsContract';
 import { recurringContract } from './recurringContract';
 import { liveDeliveriesContract } from './liveDeliveriesContract';
+import { workspaceReleasesContract } from './workspaceReleasesContract';
 import { releasesContract } from './releasesContract';
 import { deliveriesContract } from './deliveriesContract';
 import { historyContract } from './historyContract';
@@ -114,6 +115,7 @@ export const protectedContract = {
   ...deliveriesContract,
   ...releasesContract,
   ...liveDeliveriesContract,
+  ...workspaceReleasesContract,
   ...recurringContract,
   ...archiveContract,
   ...localesContract,

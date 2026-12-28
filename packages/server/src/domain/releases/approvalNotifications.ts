@@ -1,24 +1,26 @@
 import type { DatabaseAdapter } from '../../db/database';
 import type { NotificationParams } from '../notifications/notificationParams';
 import { tell } from '../notifications/tell';
-import type { PublicationData, ReleaseSummary } from './db/releasesDatabase';
 import { mayApproveRelease } from './releaseAccess';
+import type { PlannedRelease } from './releaseStore';
+import { channelLabels } from './staleReleases';
 
-/** Tells those who may sign off a release that it waits for them. */
+/** Tells those who may sign off a release, once for all its channels, that it waits for them. */
 export const notifyApprovers = async (
   db: DatabaseAdapter,
-  workspace: string,
-  release: ReleaseSummary,
-  plan: PublicationData
+  { release, parts }: PlannedRelease,
+  revision: number
 ) => {
-  const role = plan.approval_role;
-  if (role === null) return;
-  const channel = await db.locales.getChannel(workspace, release.channel_code);
+  const waiting = parts.filter(({ plan }) => plan.state === 'waiting_approval');
+  const [first] = waiting;
+  const role = first?.plan.approval_role ?? null;
+  if (first === undefined || role === null) return;
+  const { workspace_id: workspace } = release;
   const params: Extract<NotificationParams, { type: 'release.approval' }> = {
     type: 'release.approval',
     release: release.name,
-    channel: channel?.label ?? release.channel_code,
-    products: plan.product_ids.length
+    channel: await channelLabels(db, workspace, waiting),
+    products: new Set(waiting.flatMap(({ plan }) => plan.product_ids)).size
   };
   const members = new Set(
     (await db.workspaces.listMemberGrants(workspace))
@@ -33,9 +35,9 @@ export const notifyApprovers = async (
       workspace,
       user,
       params,
-      key: `release.approval:${release.id}:${release.publication_revision}`,
-      channel: release.channel_code,
-      release: release.id
+      key: `release.approval:${release.id}:${revision}`,
+      channel: first.row.channel_code,
+      release: first.row.id
     });
   }
 };
