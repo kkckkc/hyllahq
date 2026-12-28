@@ -9,7 +9,8 @@ import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { loadLineage } from '../listings/listingService';
 import type { PlannedTarget, RecordSequence, ReleaseSummary } from './db/releasesDatabase';
-import { describeTarget, fingerprint, publicationOf, targetVersion } from './publicationPlan';
+import { fingerprint } from './fingerprint';
+import { describeTarget, publicationOf, targetVersion } from './publicationPlan';
 import { rollbackDestination } from './rollbackHistory';
 
 type PreviewRow = RollbackPreview['rows'][number];
@@ -100,6 +101,11 @@ export const buildRollback = async (
       records: 0,
       status: 'pending',
       run_id: null,
+      complete: false,
+      first: null,
+      unchanged: null,
+      removed: null,
+      held_after: null,
       version: target === null ? null : targetVersion(target),
       entity_ids: [],
       rejections: []

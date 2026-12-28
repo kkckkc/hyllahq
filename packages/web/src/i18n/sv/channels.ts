@@ -72,6 +72,29 @@ export const channels: Translation<typeof en.channels> = {
   publicationTarget_queued: 'Köad',
   publicationTarget_succeeded: 'Skickad',
   publicationTarget_failed: 'Otillgänglig eller misslyckad',
+  publicationTarget_unchanged: 'Inget har ändrats',
+  publicationAction: 'Vad utgåvan gör',
+  publicationAction_send: 'Skickar produkterna',
+  publicationAction_remove: 'Tar bort produkterna från målen',
+  publicationSend: 'Produkter att skicka',
+  publicationSend_everything: 'Allt i utgåvan',
+  publicationSend_changes: 'Bara produkter som har ändrats för målet',
+  publicationAlwaysComplete: 'Får alltid en komplett fil, med allt som redan finns där.',
+  publicationFill: 'Skicka allt som kanalen publicerar till nya mål',
+  publicationFillText:
+    'Gäller mål som inte har några produkter än. Övriga får bara utgåvans produkter.',
+  publicationFirstEverything:
+    '{{target}} har inga produkter än och får därför allt som kanalen publicerar.',
+  publicationFirstSelection:
+    '{{target}} har inga produkter än och får bara produkterna i den här utgåvan.',
+  publicationRemoves: 'Den här utgåvan tar bort sina produkter från målen.',
+  publicationSent: 'Skickas',
+  publicationUnchanged: 'Oförändrade',
+  publicationRemoved: 'Tas bort',
+  publicationHeldAfter: 'Finns efteråt',
+  publicationComplete: 'komplett fil',
+  publicationTargetChanged:
+    'Något annat skickades till ett mål efter att utgåvan bekräftades. Kontrollera den igen och bekräfta sedan.',
   publicationExclude: 'Undanta produkt',
   publicationConfirm: 'Bekräfta publicering',
   publicationApprove: 'Godkänn publicering',
@@ -509,8 +532,8 @@ export const channels: Translation<typeof en.channels> = {
   followsFixed: 'Det går inte att ändra senare. Skapa ett nytt mål om det ska ändras.',
   followsOnlyLive:
     'Formatet skickar ändringar av aktuella data och kan därför inte ta emot utgåvor.',
-  followsFeedWarning:
-    'Varje utgåva ersätter hela filen, så produkter som inte ingår tas bort från flödet.',
+  followsFeedText:
+    'Varje utgåva uppdaterar sina produkter i filen och lämnar övriga som de publicerades.',
   followsUndecidedText:
     'Målet får båda, så nästa leverans av aktuella data ersätter det en utgåva skickade. Välj en av dem. Valet är slutgiltigt.',
   followsNextLive:

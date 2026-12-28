@@ -9,7 +9,8 @@ import type {
   GdsnResponseDb,
   AmazonItemDb,
   AmazonProductTypeDb,
-  MerchantItemDb
+  MerchantItemDb,
+  TargetHoldingDb
 } from './deliveriesDatabase';
 
 const date = (value: unknown) => (value == null ? null : new Date(value as string));
@@ -321,6 +322,21 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
        ON CONFLICT (target_id) DO UPDATE SET layout = excluded.layout,
          position = excluded.position`,
       [target_id, layout, position]
+    );
+  }
+
+  async getHolding(targetId: string) {
+    return this.get<TargetHoldingDb>('SELECT * FROM target_holding WHERE target_id = ?', [
+      targetId
+    ]);
+  }
+
+  async saveHolding({ target_id, run_id, locale }: TargetHoldingDb) {
+    this.run(
+      `INSERT INTO target_holding (target_id, run_id, locale) VALUES (?, ?, ?)
+       ON CONFLICT (target_id) DO UPDATE SET run_id = excluded.run_id,
+         locale = excluded.locale`,
+      [target_id, run_id, locale]
     );
   }
 

@@ -4,7 +4,8 @@ import type {
   AssetRenditionDb,
   ChannelAssetConfigDb,
   ChannelAssetRuleDb,
-  ChannelRenditionDb
+  ChannelRenditionDb,
+  RetiredRenditionDb
 } from './assetDeliveryDatabase';
 
 const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ');
@@ -12,6 +13,11 @@ const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ');
 const mapRendition = (row: Record<string, unknown>): AssetRenditionDb => ({
   ...(row as unknown as AssetRenditionDb),
   created_at: new Date(row['created_at'] as string)
+});
+
+const mapRetired = (row: Record<string, unknown>): RetiredRenditionDb => ({
+  ...mapRendition(row),
+  retired_at: new Date(row['retired_at'] as string)
 });
 
 export class SqliteAssetDeliveryDatabase
@@ -192,8 +198,14 @@ export class SqliteAssetDeliveryDatabase
 
   async getRenditionByFile(workspaceId: string, fileKey: string) {
     return this.get(
-      'SELECT * FROM asset_rendition WHERE workspace_id = ? AND file_key = ?',
-      [workspaceId, fileKey],
+      `SELECT workspace_id, asset_id, channel_code, rendition_code, file_key,
+         content_type, width, height, size, source_sha256, spec, created_at
+       FROM asset_rendition WHERE workspace_id = ? AND file_key = ?
+       UNION ALL
+       SELECT workspace_id, asset_id, channel_code, rendition_code, file_key,
+         content_type, width, height, size, source_sha256, spec, created_at
+       FROM asset_rendition_retired WHERE workspace_id = ? AND file_key = ?`,
+      [workspaceId, fileKey, workspaceId, fileKey],
       mapRendition
     );
   }
@@ -233,6 +245,65 @@ export class SqliteAssetDeliveryDatabase
         [workspaceId, assetId, channel, code]
       ).changes === 1
     );
+  }
+
+  async retireRendition(r: AssetRenditionDb, at: Date) {
+    this.run(
+      `INSERT INTO asset_rendition_retired (workspace_id, asset_id, channel_code, rendition_code,
+         file_key, content_type, width, height, size, source_sha256, spec, created_at, retired_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (file_key) DO UPDATE SET asset_id = excluded.asset_id`,
+      [
+        r.workspace_id,
+        r.asset_id,
+        r.channel_code,
+        r.rendition_code,
+        r.file_key,
+        r.content_type,
+        r.width,
+        r.height,
+        r.size,
+        r.source_sha256,
+        r.spec,
+        r.created_at.toISOString(),
+        at.toISOString()
+      ]
+    );
+  }
+
+  async listRetiredRenditions(
+    workspaceId: string,
+    { assetIds, channel }: { assetIds?: readonly string[]; channel?: string }
+  ) {
+    return this.all(
+      `SELECT * FROM asset_rendition_retired WHERE workspace_id = ?
+         AND (? IS NULL OR asset_id IN (SELECT value FROM json_each(?)))
+         AND (? IS NULL OR channel_code = ?) ORDER BY retired_at, file_key`,
+      [
+        workspaceId,
+        assetIds === undefined ? null : 1,
+        JSON.stringify(assetIds ?? []),
+        channel ?? null,
+        channel ?? null
+      ],
+      mapRetired
+    );
+  }
+
+  async listRetiredBefore(before: Date) {
+    return this.all(
+      `SELECT * FROM asset_rendition_retired WHERE retired_at < ?
+       ORDER BY workspace_id, channel_code, file_key`,
+      [before.toISOString()],
+      mapRetired
+    );
+  }
+
+  async deleteRetiredRendition(workspaceId: string, fileKey: string) {
+    this.run('DELETE FROM asset_rendition_retired WHERE workspace_id = ? AND file_key = ?', [
+      workspaceId,
+      fileKey
+    ]);
   }
 
   async listImageAssetIds(workspaceId: string) {

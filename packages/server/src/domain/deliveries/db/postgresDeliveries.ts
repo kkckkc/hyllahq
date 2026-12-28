@@ -11,7 +11,8 @@ import type {
   AmazonItemDb,
   AmazonProductTypeDb,
   MerchantItemDb,
-  LatestDeliveryDb
+  LatestDeliveryDb,
+  TargetHoldingDb
 } from './deliveriesDatabase';
 
 export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements DeliveriesDatabase {
@@ -216,6 +217,22 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       VALUES (${target_id}, ${layout}, ${position})
       ON CONFLICT (target_id) DO UPDATE SET layout = excluded.layout,
         position = excluded.position
+    `.catch(normalizePostgresError);
+  }
+
+  async getHolding(targetId: string) {
+    const [row] = await this.sql<TargetHoldingDb[]>`
+      SELECT * FROM target_holding WHERE target_id = ${targetId}
+    `.catch(normalizePostgresError);
+    return row ?? null;
+  }
+
+  async saveHolding({ target_id, run_id, locale }: TargetHoldingDb) {
+    await this.sql`
+      INSERT INTO target_holding (target_id, run_id, locale)
+      VALUES (${target_id}, ${run_id}, ${locale})
+      ON CONFLICT (target_id) DO UPDATE SET run_id = excluded.run_id,
+        locale = excluded.locale
     `.catch(normalizePostgresError);
   }
 

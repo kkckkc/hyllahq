@@ -27,11 +27,14 @@ export type ListingDb = {
    * as it is; null when it is not known or it was sent with a release.
    */
   history_sequence: number | null;
+  /** Of the target and the form it was sent in; null when it is not known. */
+  layout: string | null;
   listed_at: Date;
   delisted_at: Date | null;
 };
 
-export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'history_sequence'>;
+export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'history_sequence'> &
+  Partial<Pick<ListingDb, 'layout'>>;
 
 /** No method opens a transaction. */
 export type ListingsDatabase = {
@@ -52,9 +55,11 @@ export type ListingsDatabase = {
    * delivery, and the rest as matching; null has everything match.
    */
   markUnmatched(targetId: string, matchingRoots: readonly string[] | null): Promise<void>;
+  /** Has the next delisting take the records off the target. */
+  markForRemoval(targetId: string, entityIds: readonly string[]): Promise<void>;
   /**
    * What the target holds of records that are now archived, below an archived one, gone, out of the
-   * catalog of the channel or marked as no longer matching.
+   * catalog of the channel or marked to be taken off.
    */
   pending(workspaceId: string, targetId: string): Promise<ListingDb[]>;
   /** Every listing, delisted or not, of records that are, or are variants of, one of the ids. */

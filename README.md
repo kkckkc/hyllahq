@@ -792,7 +792,13 @@ A delivery target follows either live data or releases (`follows`), so that a li
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it
 is `live` unless `releases` is given. Only a target that follows live data can belong to a live delivery. GDSN, Amazon and
 Merchant Center targets always follow live data. Price and stock updates, and taking off archived records,
-apply to both kinds. Existing targets that have had both, or neither, are listed on the Channels page until
+apply to both kinds.
+
+A release sends its products or takes them off its targets, and leaves the rest of what each target holds. It
+sends everything in it, or only the products that changed in what the target receives; complete files (Google
+Shopping, OpenAI and BMEcat) always hold everything. A target that holds nothing yet can be sent all the
+channel publishes. When another release reaches a target first, a release that waits has to be checked and
+confirmed again. Existing targets that have had both, or neither, are listed on the Channels page until
 an administrator chooses. See [docs/data-model.md](docs/data-model.md#deliveries-and-releases-701).
 
 ### Price and stock updates
@@ -897,9 +903,11 @@ values, too long texts, unknown `availability` or `condition`, or a price that i
 one currency. `brand`, `gtin` and `mpn` are not checked, as Google's demand for them depends on the
 product.
 
-The file replaces the whole feed, so a release of some products removes the others from Google, and
-a feed target cannot be rolled back. A release froze its image links, so those of images rendered
-again since no longer work.
+Google replaces its products with those in the file, so the file is always complete. A release updates
+its own products in it and leaves the others as they were released before; products come out when a
+release takes them off, or when they are archived. A feed target cannot be rolled back. The image links
+of a release keep working when the images are rendered again: the earlier files are kept while a target
+or a waiting release links to them.
 
 To push the products straight to Merchant Center instead of a file, use the method and format
 `google_merchant`; see [Google Merchant API](docs/agent-feeds.md#google-merchant-api).
@@ -971,7 +979,7 @@ for the protocol versions, the fields and how to send the files.
 ### BMEcat catalogs
 
 A delivery target of the format `bmecat_xml` writes a BMEcat 2005 catalog (`T_NEW_CATALOG`), one
-`ARTICLE` per exported record, and replaces the whole file each time like the other feeds (so it cannot
+`ARTICLE` per exported record, and always writes the complete catalog like the other feeds (so it cannot
 be rolled back). Name the fields of the layout as BMEcat does: `supplier_aid` (up to 32 characters),
 `description_short` (up to 80), `description_long`, `ean`, `manufacturer_name`, `order_unit` (a UN/ECE
 unit code such as `C62` or `MTR`), `price_amount` and `price_currency` (or `price` as an amount and a

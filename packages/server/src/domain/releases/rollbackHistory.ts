@@ -6,7 +6,8 @@ import type { DeliveryRunDb, DeliveryTargetDb } from '../deliveries/db/deliverie
 import { PermanentJobError } from '../jobs/jobRetry';
 import type { ExportedEntity } from '../variants/flattenExport';
 import type { ReleaseReceipt, RollbackTargetState } from './db/releasesDatabase';
-import { fingerprint, targetVersion } from './publicationPlan';
+import { fingerprint } from './fingerprint';
+import { targetVersion } from './publicationPlan';
 
 export const rollbackDestination = (target: DeliveryTargetDb) =>
   fingerprint([target.method, target.locale, target.config]);

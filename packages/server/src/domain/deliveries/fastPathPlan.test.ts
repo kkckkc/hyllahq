@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fingerprint } from '../releases/publicationPlan';
+import { fingerprint } from '../releases/fingerprint';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPathPlan';
 

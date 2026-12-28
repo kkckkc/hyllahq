@@ -9,6 +9,9 @@ import {
   type SentRow
 } from './listingsDatabase';
 
+/** How many records are written at a time. */
+const RECORD_BATCH = 500;
+
 type ListingRow = Omit<ListingDb, 'row'> & { sent_row: string };
 
 const toListing = ({ sent_row, ...row }: ListingRow): ListingDb => ({
@@ -19,6 +22,7 @@ const toListing = ({ sent_row, ...row }: ListingRow): ListingDb => ({
   run_id: row.run_id,
   release_id: row.release_id,
   history_sequence: row.history_sequence,
+  layout: row.layout,
   listed_at: row.listed_at,
   delisted_at: row.delisted_at
 });
@@ -32,17 +36,25 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     releaseId: string | null,
     at: Date
   ) {
-    for (const row of rows) {
+    for (let start = 0; start < rows.length; start += RECORD_BATCH) {
+      const batch = rows.slice(start, start + RECORD_BATCH).map(row => ({
+        entity_id: row.entity_id,
+        root_id: row.root_id,
+        sent_row: JSON.stringify(row.row),
+        history_sequence: row.history_sequence,
+        layout: row.layout ?? null
+      }));
       await this.sql`
         INSERT INTO channel_listing (workspace_id, target_id, entity_id, root_id, sent_row, run_id,
-          release_id, history_sequence, listed_at, delisted_at)
-        VALUES (${workspaceId}, ${targetId}, ${row.entity_id}, ${row.root_id},
-          ${JSON.stringify(row.row)}, ${runId}, ${releaseId}, ${row.history_sequence},
-          ${at}, NULL)
+          release_id, history_sequence, layout, listed_at, delisted_at)
+        SELECT ${workspaceId}, ${targetId}, v.entity_id, v.root_id, v.sent_row, ${runId},
+          ${releaseId}, v.history_sequence, v.layout, ${at}, NULL
+        FROM json_to_recordset(${JSON.stringify(batch)}::text::json)
+          AS v(entity_id TEXT, root_id TEXT, sent_row TEXT, history_sequence INTEGER, layout TEXT)
         ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
           sent_row = excluded.sent_row, run_id = excluded.run_id,
           release_id = excluded.release_id, history_sequence = excluded.history_sequence,
-          listed_at = excluded.listed_at, delisted_at = NULL, unmatched = FALSE
+          layout = excluded.layout, listed_at = excluded.listed_at, delisted_at = NULL, unmatched = FALSE
       `.catch(normalizePostgresError);
     }
   }
@@ -73,6 +85,14 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     await this.sql`
       UPDATE channel_listing SET unmatched = NOT (root_id = ANY(${[...matchingRoots]}::text[]))
       WHERE target_id = ${targetId} AND delisted_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+
+  async markForRemoval(targetId: string, entityIds: readonly string[]) {
+    await this.sql`
+      UPDATE channel_listing SET unmatched = TRUE
+      WHERE target_id = ${targetId} AND delisted_at IS NULL
+        AND entity_id = ANY(${[...entityIds]}::text[])
     `.catch(normalizePostgresError);
   }
 

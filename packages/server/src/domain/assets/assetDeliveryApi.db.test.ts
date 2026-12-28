@@ -344,6 +344,21 @@ describe('public image links', () => {
     expect((await app.request(path)).status).toBe(404);
   });
 
+  it('keep serving the earlier image once it is rendered again, until the asset goes', async () => {
+    const { asset, path } = await rendered(true);
+    const smaller = { ...WEB, max_width: 100, max_height: 100 };
+    await putConfig('web', { renditions: [smaller] as never, public_images: true });
+    await renderAll();
+    const [current] = await db.assetDelivery.listRenditions('default', { assetIds: [asset.id] });
+    expect(publicImagePath('default', current!)).not.toBe(path);
+    expect((await app.request(path)).status).toBe(200);
+
+    const [retired] = await db.assetDelivery.listRetiredRenditions('default', {});
+    expect((await call('DELETE', `${base}/assets/${asset.id}`)).status).toBe(200);
+    expect((await app.request(path)).status).toBe(404);
+    expect(await storage.exists('default', RENDITION_SCOPE, retired!.file_key)).toBe(false);
+  });
+
   it('are off unless turned on', async () => {
     const { path } = await rendered(false);
     expect((await app.request(path)).status).toBe(404);

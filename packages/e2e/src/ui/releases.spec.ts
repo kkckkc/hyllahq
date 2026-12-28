@@ -320,7 +320,7 @@ test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
     .selectOption({ label: 'Google Shopping (XML)' });
   await expect(editor.getByText('Google replaces its products')).toBeVisible();
   await editor.getByRole('radio', { name: /^Releases/ }).check();
-  await expect(editor.getByText('Each release replaces the whole file')).toBeVisible();
+  await expect(editor.getByText('Each release updates its products in the file')).toBeVisible();
   await editor.getByRole('radio', { name: /^Live data/ }).check();
   await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeHidden();
   await editor.getByRole('button', { name: 'Save' }).click();
@@ -499,4 +499,106 @@ test('lets an administrator choose for a target that takes both', async ({ page 
   await expect(
     events.getByRole('button', { name: new RegExp(`delivery target.*${name}`) })
   ).toBeVisible();
+});
+
+test('adds a release to a feed, and takes its products off again', async ({ page }) => {
+  test.slow();
+  const api = '/api/workspaces/default/channels/web';
+  const name = `Released feed ${Date.now()}`;
+  const text = (column: string, value: string) => ({
+    name: column,
+    source: { type: 'text', value }
+  });
+  const created = await page.request.post(`${api}/deliveries`, {
+    data: {
+      name,
+      method: 'file',
+      format: 'openai_jsonl',
+      locale: 'en',
+      follows: 'releases',
+      output_template: [
+        { name: 'title', source: { type: 'entity_id' } },
+        text('description', 'A product'),
+        text('url', 'https://shop.example/p'),
+        text('image_url', 'https://shop.example/p.jpg'),
+        text('brand', 'Acme'),
+        text('seller_name', 'Acme Store'),
+        text('availability', 'in_stock'),
+        text('price', '12.00 USD'),
+        text('target_countries', 'US'),
+        text('store_country', 'US')
+      ]
+    }
+  });
+  expect(created.ok()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('tab', { name: /^Active/ }).click();
+  const boxes = page.getByRole('checkbox', { name: /^Select (?!all)/ });
+  await expect(boxes.nth(1)).toBeVisible();
+
+  const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const feedRow = history.getByRole('row').filter({ hasText: name });
+  const release = async (index: number, action?: string) => {
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('tab', { name: /^Active/ }).click();
+    await boxes.nth(index).check();
+    await page.getByRole('button', { name: 'Release' }).click();
+    await page.getByRole('menuitem', { name: 'Create release' }).click();
+    const creation = page.getByRole('dialog', { name: 'Create release' });
+    await creation.getByRole('radio', { name: /Only the 1 selected record/ }).check();
+    await creation.getByRole('textbox', { name: 'Name' }).fill(`${name} ${index} ${action ?? ''}`);
+    await creation.getByRole('combobox', { name: 'Channel' }).click();
+    await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+    await creation.getByRole('combobox', { name: 'Locale' }).click();
+    await page.getByRole('option', { name: /^(English|en)$/ }).click();
+    if (action !== undefined) {
+      await creation.getByRole('combobox', { name: 'What the release does' }).click();
+      await page.getByRole('option', { name: action }).click();
+      await expect(creation.getByRole('combobox', { name: 'Products to send' })).toHaveCount(0);
+    }
+    await creation.getByRole('checkbox', { name }).check();
+    await creation.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(history.getByText('Checking products', { exact: true })).toBeVisible();
+    await runJobs();
+    await expect(history.getByText('Ready to confirm', { exact: true })).toBeVisible(SLOW);
+    // Records sent, unchanged, taken off and held afterwards
+    const counts = (await feedRow.getByRole('cell').allTextContents()).slice(1, 5).map(Number);
+    await history.getByRole('button', { name: 'Confirm publication' }).click();
+    await expect
+      .poll(async () => {
+        await runJobs();
+        return feedRow.getByText('Sent', { exact: false }).count();
+      }, SLOW)
+      .toBe(1);
+    const runs = (await (await page.request.get(`${api}/deliveries/${id}/runs`)).json()) as {
+      id: string;
+      status: string;
+    }[];
+    expect(runs[0]?.status).toBe('succeeded');
+    const file = await page.request.get(`${api}/deliveries/${id}/runs/${runs[0]!.id}/file`);
+    const lines = (await file.text()).split('\n').filter(line => line !== '');
+    return { counts, lines };
+  };
+
+  const first = await release(0);
+  expect(first.counts).toEqual([first.lines.length, 0, 0, first.lines.length]);
+  const second = await release(1);
+  const added = second.lines.length - first.lines.length;
+  expect(added).toBeGreaterThan(0);
+  expect(second.counts).toEqual([added, 0, 0, second.lines.length]);
+  expect(second.lines).toEqual(expect.arrayContaining(first.lines));
+
+  const removed = await release(1, 'Take the products off the targets');
+  expect(removed.counts).toEqual([0, 0, added, first.lines.length]);
+  expect(removed.lines.sort()).toEqual(first.lines.sort());
 });

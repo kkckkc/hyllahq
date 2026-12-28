@@ -1,7 +1,11 @@
 import { authorize } from '@hyllahq/api-types/permissions';
-import { createHash } from 'node:crypto';
+import { fingerprint, stableJson } from './fingerprint';
 import { setImmediate } from 'node:timers/promises';
-import type { PublicationIssue, ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import {
+  type PublicationIssue,
+  publicationOptionFields,
+  type ReleasePolicy
+} from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import { resolveSelection } from '../bulkActions/selection';
@@ -13,6 +17,7 @@ import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { readinessOf } from '../readiness/readinessService';
 import {
+  channelEntities,
   type ExportedEntity,
   exportEntityValues,
   exportExtras,
@@ -22,21 +27,13 @@ import {
 import { captureAccess } from './releaseAccess';
 import { resolveCriteria } from './releaseCriteria';
 import { lineageOf, releaseLocaleMatches } from './releaseJob';
+import { type HeldState, heldState, planRemoval, planTarget } from './targetPlan';
 import type {
   PlannedTarget,
   PublicationData,
   ReleaseRequest,
   ResolvedCriteria
 } from './db/releasesDatabase';
-
-const stableJson = (value: unknown) =>
-  JSON.stringify(value, (_key, item: unknown) => {
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) return item;
-    return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)));
-  });
-
-export const fingerprint = (value: unknown) =>
-  createHash('sha256').update(stableJson(value)).digest('hex');
 
 export const targetVersion = (target: DeliveryTargetDb) =>
   fingerprint([
@@ -76,8 +73,31 @@ export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTar
 export const policyApplies = (policy: ReleasePolicy, products: number) =>
   policy !== null && (policy.above_products === null || products > policy.above_products);
 
-export const publicationOf = (row: { publication: string | null }) =>
-  row.publication === null ? null : (JSON.parse(row.publication) as PublicationData);
+const planDefaults = {
+  complete: null,
+  first: null,
+  unchanged: null,
+  removed: null,
+  held_after: null
+};
+
+/** The plan of a release, with the defaults of what older plans do not hold. */
+export const publicationOf = (row: { publication: string | null }): PublicationData | null => {
+  if (row.publication === null) return null;
+  const plan = JSON.parse(row.publication) as PublicationData;
+  return {
+    ...plan,
+    options: publicationOptionFields.parse(plan.options),
+    targets: plan.targets.map(target => ({ ...planDefaults, ...target }))
+  };
+};
+
+/** Of a plan, apart from how many records a target ends up with, which archiving one changes too. */
+const planFingerprint = (targets: readonly PlannedTarget[], ...content: unknown[]) =>
+  fingerprint([
+    targets.map(({ held_after: _after, removed: _removed, ...target }) => target),
+    ...content
+  ]);
 
 export const buildPublication = async (
   tx: DatabaseAdapter,
@@ -109,10 +129,121 @@ export const buildPublication = async (
       })));
   const excluded = new Set(plan.options.exclusions);
   const selected = new Set(products.filter(id => !excluded.has(id)));
-  const entities = await db.entities.listEntities(workspace, {
-    entity_type_id: selection.entity_type_id,
-    root_ids: [...selected]
-  });
+
+  /** The targets that can be sent the release, and what each holds. */
+  const readTargets = async () => {
+    const found = new Map<string, { target: DeliveryTargetDb; state: HeldState }>();
+    for (const id of new Set(plan.options.targets)) {
+      const target = await db.deliveries.getTarget(workspace, code, id);
+      if (target?.enabled && target.locale === locale && releaseProblem(target) === null) {
+        found.set(id, { target, state: await heldState(db, target) });
+      }
+    }
+    return found;
+  };
+  const policy = await db.releases.getPolicy(workspace);
+  const approvalFor = async (count: number) => {
+    const approval_role = policy !== null && policyApplies(policy, count) ? policy.role_id : null;
+    return {
+      approval_role,
+      approval_label:
+        approval_role === null
+          ? null
+          : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null)
+    };
+  };
+  const describe = async (id: string, target: DeliveryTargetDb | undefined) => {
+    const known = target ?? (await db.deliveries.getTarget(workspace, code, id));
+    return {
+      id,
+      name: known?.name ?? plan.targets.find(item => item.id === id)?.name ?? id,
+      destination: known === null ? '' : describeTarget(known),
+      format: known?.format ?? ('json' as const),
+      run_id: null,
+      version: target === undefined ? null : targetVersion(target)
+    };
+  };
+  const targetIds = [...new Set(plan.options.targets)].sort();
+  const unavailable = {
+    ...planDefaults,
+    records: 0,
+    status: 'failed' as const,
+    entity_ids: [],
+    rejections: []
+  };
+
+  if (plan.options.action === 'remove') {
+    const available = await readTargets();
+    const targets: PlannedTarget[] = [];
+    const removed = new Set<string>();
+    const gone = new Set<string>();
+    for (const id of targetIds) {
+      const found = available.get(id);
+      const described = await describe(id, found?.target);
+      if (found === undefined) {
+        targets.push({ ...described, ...unavailable });
+        continue;
+      }
+      const { products: held, ...planned } = planRemoval(found.target, found.state, selected);
+      for (const product of held) removed.add(product);
+      for (const entity of planned.entity_ids) gone.add(entity);
+      targets.push({
+        ...described,
+        ...planned,
+        records: planned.removed,
+        status: planned.removed > 0 ? 'pending' : 'unchanged',
+        rejections: []
+      });
+    }
+    const issues: PublicationIssue[] = products
+      .filter(id => excluded.has(id))
+      .map(id => ({
+        product_id: id,
+        entity_id: id,
+        target_id: null,
+        reason: { kind: 'excluded' }
+      }));
+    return {
+      pending: 0,
+      products,
+      fill: [],
+      criteria:
+        resolved === null
+          ? undefined
+          : { ...resolved.criteria, matched: products.length, ineligible: 0, not_ready: 0 },
+      targets,
+      issues,
+      fingerprint: planFingerprint(targets, products),
+      capture: {
+        captured_at: at,
+        selected_products: products.length,
+        excluded_products: products.length - removed.size,
+        records: gone.size,
+        snapshot: null
+      },
+      ...(await approvalFor(removed.size)),
+      previous_release_id: null
+    };
+  }
+
+  /** The other products of the channel, when a target that holds nothing is to be sent them all. */
+  const otherProducts = async () => {
+    if (plan.options.first_release !== 'everything') return [];
+    const targets = [...(await readTargets()).values()];
+    if (!targets.some(({ state }) => state.held.length === 0)) return [];
+    const known = new Set(products);
+    return (await channelEntities(db, channel, access))
+      .filter(entity => entity.parent_id === null && !known.has(entity.id))
+      .map(entity => entity.id);
+  };
+  const fill = settled ? (plan.fill_ids ?? []) : await otherProducts();
+  const entities = [
+    ...(await db.entities.listEntities(workspace, {
+      entity_type_id: selection.entity_type_id,
+      root_ids: [...selected]
+    })),
+    ...(fill.length === 0 ? [] : await db.entities.listEntities(workspace, { root_ids: fill }))
+  ];
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const memberships = Map.groupBy(
     await db.catalogs.listEffectiveForEntities(
@@ -163,17 +294,20 @@ export const buildPublication = async (
           ['', ...shaping.locales]
         )
       : 0;
-  if (pending > 0 && plan.state === 'waiting_reviews') return { pending } as const;
+  if (pending > 0 && plan.state === 'waiting_reviews') return { pending, capture: undefined };
 
   const completeness = await loadCompletenessContext(db, workspace);
   const rows: ExportedEntity[] = [];
   let ineligible = 0;
   let not_ready = 0;
-  for (const [index, product] of products.entries()) {
+  for (const [index, product] of [...products, ...fill].entries()) {
     if (index % 25 === 0) await setImmediate();
     signal.throwIfAborted();
     const group = exported.get(product);
-    if (!group || !selected.has(product)) {
+    const chosen = index < products.length;
+    // Nobody asked for it by name, so there is nothing to explain
+    if (!chosen && !group) continue;
+    if (!group || (chosen && !selected.has(product))) {
       if (!excluded.has(product)) ineligible += 1;
       issues.push({
         product_id: product,
@@ -201,7 +335,7 @@ export const buildPublication = async (
       }
     }
     if (readiness?.status === 'blocked') {
-      not_ready += 1;
+      if (chosen) not_ready += 1;
       continue;
     }
     const shaped: ExportedEntity[] = [];
@@ -215,7 +349,7 @@ export const buildPublication = async (
     }
     // A check on values the user cannot read is not among the issues, but holds the product back
     if (shaped.some(row => row.failed_checks)) {
-      not_ready += 1;
+      if (chosen) not_ready += 1;
       issues.push({
         product_id: product,
         entity_id: product,
@@ -228,48 +362,48 @@ export const buildPublication = async (
   }
   rows.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 
+  const available = await readTargets();
+  const rootOf = (id: string) => rootByEntity.get(id)!;
+  const selectedRows = rows.filter(row => selected.has(rootOf(row.entity_id)));
   const targets: PlannedTarget[] = [];
   const sent = new Set<string>();
-  for (const id of [...new Set(plan.options.targets)].sort()) {
-    const target = await db.deliveries.getTarget(workspace, code, id);
-    const available =
-      target?.enabled && target.locale === locale && releaseProblem(target) === null;
-    const validation = available ? checkDelivery(rows, target) : null;
-    const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
-    const accepted = available
-      ? rows.filter(row => !rejected.has(rootByEntity.get(row.entity_id)))
-      : [];
-    for (const rejection of validation?.rejections ?? []) {
+  for (const id of targetIds) {
+    const found = available.get(id);
+    const described = await describe(id, found?.target);
+    if (found === undefined) {
+      targets.push({ ...described, ...unavailable });
+      continue;
+    }
+    const { target, state } = found;
+    const candidates =
+      plan.options.first_release === 'everything' && state.held.length === 0 ? rows : selectedRows;
+    const { rejections } = checkDelivery(candidates, target);
+    const rejected = new Set(rejections.map(row => rootOf(row.entity_id)));
+    const accepted = candidates.filter(row => !rejected.has(rootOf(row.entity_id)));
+    const { duplicates, ...planned } = planTarget(target, state, accepted, rootOf, plan.options);
+    const heldRoots = new Map(state.held.map(listing => [listing.entity_id, listing.root_id]));
+    for (const rejection of [...rejections, ...duplicates]) {
+      const { entity_id } = rejection;
       issues.push({
-        product_id: rootByEntity.get(rejection.entity_id)!,
-        entity_id: rejection.entity_id,
+        product_id: rootByEntity.get(entity_id) ?? heldRoots.get(entity_id) ?? entity_id,
+        entity_id,
         target_id: id,
         reason: { kind: 'validation', rejection }
       });
     }
     for (const row of accepted) sent.add(row.entity_id);
     targets.push({
-      id,
-      name: target?.name ?? plan.targets.find(item => item.id === id)?.name ?? id,
-      destination: target === null ? '' : describeTarget(target),
-      format: target?.format ?? 'json',
-      records: accepted.length,
-      status: !available ? 'failed' : accepted.length > 0 ? 'pending' : 'skipped',
-      run_id: null,
-      version: available ? targetVersion(target) : null,
-      entity_ids: accepted.map(row => row.entity_id),
-      rejections: validation?.rejections ?? []
+      ...described,
+      ...planned,
+      records: planned.entity_ids.length,
+      status:
+        planned.entity_ids.length > 0 ? 'pending' : accepted.length > 0 ? 'unchanged' : 'skipped',
+      rejections
     });
   }
   const snapshot = rows.filter(row => sent.has(row.entity_id));
   const sentProducts = new Set(snapshot.map(row => rootByEntity.get(row.entity_id)));
-  const policy = await db.releases.getPolicy(workspace);
-  const approval_role =
-    policy !== null && policyApplies(policy, sentProducts.size) ? policy.role_id : null;
-  const approval_label =
-    approval_role === null
-      ? null
-      : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null);
+  const filled = [...sentProducts].filter(id => id !== undefined && !selected.has(id)).length;
   const criteria: ResolvedCriteria | undefined =
     resolved === null
       ? undefined
@@ -278,14 +412,15 @@ export const buildPublication = async (
   return {
     pending,
     products,
+    fill,
     criteria,
     targets,
     issues,
-    fingerprint: fingerprint([products, targets, issues, snapshot]),
+    fingerprint: planFingerprint(targets, products, issues, snapshot),
     capture: {
       captured_at: at,
-      selected_products: products.length,
-      excluded_products: products.length - sentProducts.size,
+      selected_products: products.length + filled,
+      excluded_products: products.length + filled - sentProducts.size,
       records: snapshot.length,
       snapshot: JSON.stringify(snapshot),
       roots: Object.fromEntries(
@@ -293,8 +428,7 @@ export const buildPublication = async (
       ),
       versions: snapshot.map(({ entity_id }) => ({ entity_id, sequence }))
     },
-    approval_role,
-    approval_label,
+    ...(await approvalFor(sentProducts.size)),
     previous_release_id: await db.releases.previousPublished(workspace, code, locale, request.id)
   };
 };

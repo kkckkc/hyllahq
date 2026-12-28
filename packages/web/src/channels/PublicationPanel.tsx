@@ -1,8 +1,10 @@
 import { assetIssueTitle } from '../catalog/assetIssueTitle';
+import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import type {
   Publication,
   PublicationIssue,
   PublicationOptions,
+  PublicationTarget,
   Release
 } from '@hyllahq/api-types/releasesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -49,11 +51,14 @@ export const PublicationTargetsField = ({
   channel,
   locale,
   selected,
+  changesOnly = false,
   onChange
 }: {
   channel: string;
   locale: string;
   selected: readonly string[];
+  /** Whether only what changed is sent, which not every target can take */
+  changesOnly?: boolean;
   onChange: (targets: string[]) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -87,6 +92,9 @@ export const PublicationTargetsField = ({
                   {target.name}
                 </Checkbox>
                 {problem !== null && <FieldDescription>{problem}</FieldDescription>}
+                {problem === null && changesOnly && isFeedFormat(target.format) && (
+                  <FieldDescription>{t('channels.publicationAlwaysComplete')}</FieldDescription>
+                )}
               </Field>
             );
           })}
@@ -107,8 +115,62 @@ export const PublicationOptionsFields = ({
   options: PublicationOptions;
   onChange: (options: PublicationOptions) => void;
 }) => {
+  const sends = options.action === 'send';
   return (
     <>
+      <Field>
+        <FieldLabel>{t('channels.publicationAction')}</FieldLabel>
+        <ChoiceSelect
+          label={t('channels.publicationAction')}
+          value={options.action}
+          items={[
+            { value: 'send', label: t('channels.publicationAction_send') },
+            { value: 'remove', label: t('channels.publicationAction_remove') }
+          ]}
+          onChange={value =>
+            onChange(
+              value === 'send'
+                ? { ...options, action: 'send' }
+                : {
+                    ...options,
+                    action: 'remove',
+                    // Products are taken off whatever reviews they wait for
+                    timing:
+                      options.timing.mode === 'after_reviews' ? { mode: 'now' } : options.timing
+                  }
+            )
+          }
+        />
+      </Field>
+      {sends && (
+        <>
+          <Field>
+            <FieldLabel>{t('channels.publicationSend')}</FieldLabel>
+            <ChoiceSelect
+              label={t('channels.publicationSend')}
+              value={options.send}
+              items={[
+                { value: 'everything', label: t('channels.publicationSend_everything') },
+                { value: 'changes', label: t('channels.publicationSend_changes') }
+              ]}
+              onChange={value =>
+                onChange({ ...options, send: value === 'changes' ? 'changes' : 'everything' })
+              }
+            />
+          </Field>
+          <Field>
+            <Checkbox
+              checked={options.first_release === 'everything'}
+              onCheckedChange={fill =>
+                onChange({ ...options, first_release: fill ? 'everything' : 'selection' })
+              }
+            >
+              {t('channels.publicationFill')}
+            </Checkbox>
+            <FieldDescription>{t('channels.publicationFillText')}</FieldDescription>
+          </Field>
+        </>
+      )}
       <Field>
         <FieldLabel>{t('channels.publicationTiming')}</FieldLabel>
         <ChoiceSelect
@@ -117,7 +179,9 @@ export const PublicationOptionsFields = ({
           items={[
             { value: 'now', label: t('channels.publicationNow') },
             { value: 'scheduled', label: t('channels.publicationAt') },
-            { value: 'after_reviews', label: t('channels.publicationAfterReviews') }
+            ...(sends
+              ? [{ value: 'after_reviews', label: t('channels.publicationAfterReviews') }]
+              : [])
           ]}
           onChange={mode => {
             const timing =
@@ -153,6 +217,7 @@ export const PublicationOptionsFields = ({
         channel={channel}
         locale={locale}
         selected={options.targets}
+        changesOnly={sends && options.send === 'changes'}
         onChange={targets => onChange({ ...options, targets })}
       />
     </>
@@ -243,6 +308,27 @@ const PublicationComparison = ({
     </>
   );
 };
+
+/** A count of the plan; nothing for plans from before it was counted. */
+const count = (value: number | null) => (value === null ? '–' : format().number(value));
+
+/** What a target that holds nothing yet is about to be sent. */
+const FirstReleaseNote = ({
+  target,
+  options
+}: {
+  target: PublicationTarget;
+  options: PublicationOptions;
+}) => (
+  <p>
+    {t(
+      options.first_release === 'everything'
+        ? 'channels.publicationFirstEverything'
+        : 'channels.publicationFirstSelection',
+      { target: target.name }
+    )}
+  </p>
+);
 
 export const PublicationPanel = ({
   release
@@ -343,12 +429,27 @@ export const PublicationPanel = ({
       {!release.rollback && (
         <ReleaseCriteriaPanel release={release} edited={editable ? criteria : undefined} />
       )}
+      {plan.options.action === 'remove' && <p>{t('channels.publicationRemoves')}</p>}
+      {plan.state === 'checked' &&
+        plan.options.action === 'send' &&
+        plan.targets
+          .filter(target => target.first && target.status === 'pending')
+          .map(target => (
+            <FirstReleaseNote key={target.id} target={target} options={plan.options} />
+          ))}
       {plan.targets.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t('channels.publicationTargets')}</TableHead>
-              <TableHead>{t('channels.deliveryRecords')}</TableHead>
+              <TableHead>{t('channels.publicationSent')}</TableHead>
+              {!release.rollback && (
+                <>
+                  <TableHead>{t('channels.publicationUnchanged')}</TableHead>
+                  <TableHead>{t('channels.publicationRemoved')}</TableHead>
+                  <TableHead>{t('channels.publicationHeldAfter')}</TableHead>
+                </>
+              )}
               <TableHead>{t('common.status')}</TableHead>
             </TableRow>
           </TableHeader>
@@ -358,8 +459,20 @@ export const PublicationPanel = ({
                 <TableCell>
                   {target.name} · {target.format.toUpperCase()}{' '}
                   {target.destination === 'file' ? '' : target.destination}
+                  {target.complete && (
+                    <span className={styles.muted}> · {t('channels.publicationComplete')}</span>
+                  )}
                 </TableCell>
-                <TableCell>{format().number(target.records)}</TableCell>
+                <TableCell>
+                  {format().number(plan.options.action === 'remove' ? 0 : target.records)}
+                </TableCell>
+                {!release.rollback && (
+                  <>
+                    <TableCell>{count(target.unchanged)}</TableCell>
+                    <TableCell>{count(target.removed)}</TableCell>
+                    <TableCell>{count(target.held_after)}</TableCell>
+                  </>
+                )}
                 <TableCell>
                   {t(`channels.publicationTarget_${target.status}`)}
                   {target.status === 'succeeded' &&
@@ -455,7 +568,10 @@ export const PublicationPanel = ({
       {editable && plan.state === 'checked' && (
         <Button
           disabled={
-            action.isPending || changed || (!ready && plan.options.timing.mode !== 'after_reviews')
+            action.isPending ||
+            changed ||
+            plan.error === 'target_changed' ||
+            (!ready && plan.options.timing.mode !== 'after_reviews')
           }
           onClick={() => action.mutate('confirm')}
         >
@@ -478,7 +594,7 @@ export const PublicationPanel = ({
             {t('channels.publicationCancel')}
           </Button>
         )}
-      {release.captured_at !== null && !release.rollback && (
+      {release.captured_at !== null && !release.rollback && plan.options.action === 'send' && (
         <Button variant="ghost" onClick={() => setShowComparison(!showComparison)}>
           {t('channels.publicationComparison')}
         </Button>

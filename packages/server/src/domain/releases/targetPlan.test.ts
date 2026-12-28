@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { layoutOf } from '../deliveries/fastPathPlan';
+import type { ExportedEntity } from '../variants/flattenExport';
+import { goneVariants, type HeldRow, mergeHeld, planRemoval, planTarget } from './targetPlan';
+
+const target = (more: Partial<DeliveryTargetDb> = {}) =>
+  ({
+    id: 'target',
+    method: 'file',
+    format: 'json',
+    locale: '',
+    config: {},
+    validation_rules: [],
+    output_template: null,
+    amazon: null,
+    fast_path: null,
+    ...more
+  }) as DeliveryTargetDb;
+
+const row = (entity_id: string, values: Record<string, unknown> = {}): ExportedEntity => ({
+  entity_id,
+  level: 1,
+  values
+});
+
+/** `a-1` is a variant of the product `a`. */
+const rootOf = (id: string) => id.split('-')[0]!;
+
+const held = (at: DeliveryTargetDb, ...rows: ExportedEntity[]) => ({
+  run: 'run',
+  held: rows.map(
+    (one): HeldRow => ({
+      entity_id: one.entity_id,
+      root_id: rootOf(one.entity_id),
+      row: one,
+      layout: layoutOf(at)
+    })
+  )
+});
+const changes = { send: 'changes' } as const;
+
+describe('planTarget', () => {
+  it('sends whole products of which something differs', () => {
+    const at = target();
+    const state = held(at, row('a-1', { n: 1 }), row('a-2', { n: 1 }), row('b', { n: 1 }));
+    const rows = [row('a-1', { n: 1 }), row('a-2', { n: 2 }), row('b', { n: 1 }), row('c')];
+    expect(planTarget(at, state, rows, rootOf, changes)).toMatchObject({
+      entity_ids: ['a-1', 'a-2', 'c'],
+      held_run: 'run',
+      unchanged: 1,
+      removed: 0,
+      held_after: 4,
+      first: false
+    });
+    expect(planTarget(at, state, rows, rootOf, { send: 'everything' })).toMatchObject({
+      entity_ids: ['a-1', 'a-2', 'b', 'c'],
+      unchanged: 1
+    });
+  });
+
+  it('only counts what the target receives', () => {
+    const at = target({
+      output_template: [{ name: 'Name', source: { type: 'field', field: 'name' } }]
+    });
+    const state = held(at, row('a', { name: 'Chair', note: 'old' }));
+    const plan = (values: Record<string, unknown>) =>
+      planTarget(at, state, [row('a', values)], rootOf, changes).entity_ids;
+    expect(plan({ name: 'Chair', note: 'new' })).toEqual([]);
+    expect(plan({ name: 'Stool', note: 'old' })).toEqual(['a']);
+  });
+
+  it('leaves price and stock to their own updates', () => {
+    const at = target({ fast_path: { fields: ['price'], key_fields: [] } });
+    const state = held(at, row('a', { name: 'Chair', price: 1 }));
+    const rows = [row('a', { name: 'Chair', price: 2 })];
+    expect(planTarget(at, state, rows, rootOf, changes).entity_ids).toEqual([]);
+  });
+
+  it('sends a product again without a variant that is gone', () => {
+    const at = target();
+    const state = held(at, row('a-1'), row('a-2'));
+    expect(planTarget(at, state, [row('a-1')], rootOf, changes)).toMatchObject({
+      entity_ids: ['a-1'],
+      removed: 1,
+      held_after: 1
+    });
+    expect(goneVariants(state.held, [row('a-1')], rootOf)).toEqual(['a-2']);
+  });
+
+  it('sends everything when the layout changed or is not known', () => {
+    const at = target({ format: 'csv' });
+    const rows = [row('a')];
+    expect(planTarget(at, held(target(), row('a')), rows, rootOf, changes).entity_ids).toEqual([
+      'a'
+    ]);
+    const unknown = held(at, row('a')).held.map(listing => ({ ...listing, layout: null }));
+    expect(planTarget(at, { run: null, held: unknown }, rows, rootOf, changes).entity_ids).toEqual([
+      'a'
+    ]);
+  });
+});
+
+describe('a complete file', () => {
+  const field = (name: string) => ({ name, source: { type: 'field' as const, field: name } });
+  const feed = target({ format: 'google_xml', output_template: [field('id')] });
+
+  it('keeps the rest and always goes out', () => {
+    const state = held(feed, row('a', { id: 1 }), row('b', { id: 2 }));
+    expect(planTarget(feed, state, [row('b', { id: 2 })], rootOf, changes)).toMatchObject({
+      entity_ids: ['b'],
+      complete: true,
+      unchanged: 1,
+      held_after: 2
+    });
+  });
+
+  it('leaves out what is held under the id of a released record', () => {
+    const { held: before } = held(feed, row('a', { id: 1 }), row('c', { id: 3 }));
+    const merged = mergeHeld(feed, before, [row('b', { id: 1 })], rootOf, true);
+    expect(merged.rows.map(one => one.entity_id)).toEqual(['b', 'c']);
+    expect(merged.duplicates).toMatchObject([{ entity_id: 'a', reason: { code: 'duplicate' } }]);
+  });
+
+  it('drops variants that are gone only when the rows are whole products', () => {
+    const { held: before } = held(feed, row('a-1', { id: 1 }), row('a-2', { id: 2 }));
+    const ids = (whole: boolean) =>
+      mergeHeld(feed, before, [row('a-1', { id: 1 })], rootOf, whole).rows.map(
+        one => one.entity_id
+      );
+    expect(ids(true)).toEqual(['a-1']);
+    expect(ids(false)).toEqual(['a-1', 'a-2']);
+  });
+});
+
+it('takes off what is held of the products', () => {
+  const at = target();
+  const state = held(at, row('a-1'), row('a-2'), row('b'));
+  expect(planRemoval(at, state, new Set(['a', 'z']))).toMatchObject({
+    entity_ids: ['a-1', 'a-2'],
+    removed: 2,
+    held_after: 1
+  });
+});

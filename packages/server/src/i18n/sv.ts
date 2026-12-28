@@ -53,6 +53,9 @@ export const sv: Translation<typeof en> = {
     releaseApproval: '”{{release}}” till {{channel}} väntar på ditt godkännande',
     releaseApprovalBody_one: 'En publicering av {{count, num}} produkt är redo att skickas.',
     releaseApprovalBody_other: 'En publicering av {{count, num}} produkter är redo att skickas.',
+    releaseRecheck: '”{{release}}” till {{channel}} måste bekräftas igen',
+    releaseRecheckBody:
+      'Något annat skickades till {{target}} först. Kontrollera produkterna igen och bekräfta för att skicka dem.',
     recurring_published: '”{{name}}” publicerades enligt schema',
     recurring_skipped: '”{{name}}” hoppades över den här gången',
     recurring_failed: 'Den återkommande ”{{name}}” misslyckades',

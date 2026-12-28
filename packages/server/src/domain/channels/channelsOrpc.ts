@@ -1,3 +1,4 @@
+import { renditionsWithFiles } from '../assets/retiredRenditions';
 import { markReadinessStale } from '../readiness/markStale';
 import { rebuildAllProjections } from '../values/valueService';
 import { refreshAllCompleteness } from '../completeness/completenessService';
@@ -364,12 +365,13 @@ const router = base.router({
         });
       }
       // Renditions are not tied to the channel in the database, so that their files can be found
-      const renditions = await context.db.assetDelivery.listRenditions(input.workspace, {
+      const renditions = await renditionsWithFiles(context.db, input.workspace, {
         channel: input.channel
       });
       await context.db.core.transaction(async tx => {
         await releaseAssetLinks(tx, input.workspace, context.event.context.user.id, input.channel);
         for (const rendition of renditions) {
+          await tx.assetDelivery.deleteRetiredRendition(input.workspace, rendition.file_key);
           await tx.assetDelivery.deleteRendition(
             input.workspace,
             rendition.asset_id,

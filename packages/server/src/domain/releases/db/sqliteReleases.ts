@@ -173,7 +173,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture, criteria, selection } = update;
+    const { data, due, capture, criteria, selection, reset } = update;
     const chosen = selection ? JSON.stringify(selection) : null;
     const updated =
       this.run(
@@ -201,6 +201,15 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           revision
         ]
       ).changes === 1;
+    if (updated && reset) {
+      this.run(
+        `UPDATE channel_release SET captured_at = NULL, selected_products = NULL,
+          excluded_products = NULL, records = NULL, snapshot = NULL, snapshot_roots = NULL
+         WHERE id = ?`,
+        [id]
+      );
+      this.run('DELETE FROM release_record WHERE release_id = ?', [id]);
+    }
     if (updated) this.storeRecords(workspace, id, capture);
     return updated;
   }
@@ -233,6 +242,16 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
+  async waitingSnapshots(workspace: string, channel: string) {
+    return this.all(
+      `SELECT snapshot FROM channel_release WHERE workspace_id = ? AND channel_code = ?
+         AND snapshot IS NOT NULL AND published_at IS NULL
+         AND COALESCE(json_extract(publication, '$.state'), '') <> 'cancelled'`,
+      [workspace, channel],
+      row => row['snapshot'] as string
+    );
+  }
+
   async getPolicy(workspace: string) {
     const row = this.get<{ policy: string }>(
       'SELECT policy FROM workspace_release_policy WHERE workspace_id = ?',
@@ -254,6 +273,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
       this.get<{ id: string }>(
         `SELECT id FROM channel_release WHERE workspace_id = ?
       AND channel_code = ? AND locale = ? AND id <> ? AND published_at IS NOT NULL AND rollback_source_id IS NULL
+        AND snapshot IS NOT NULL
       ORDER BY published_at DESC, id DESC LIMIT 1`,
         [workspace, channel, locale, id]
       )?.id ?? null

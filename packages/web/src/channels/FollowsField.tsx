@@ -77,7 +77,7 @@ export const FollowsField = ({
         ) : (
           <p>{t('channels.followsFixed')}</p>
         )}
-        {value === 'releases' && isFeedFormat(format) && <p>{t('channels.followsFeedWarning')}</p>}
+        {value === 'releases' && isFeedFormat(format) && <p>{t('channels.followsFeedText')}</p>}
       </div>
     </fieldset>
   );

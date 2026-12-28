@@ -75,6 +75,7 @@ export type NotificationParams =
   | { type: 'bulk.stopped'; label: BulkLabel | string }
   | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' }
   | { type: 'release.approval'; release: string; channel: string; products: number }
+  | { type: 'release.recheck'; release: string; channel: string; target: string }
   | {
       type: 'recurring.finished';
       name: string;
@@ -396,6 +397,14 @@ export const notificationText = (
           channel: params.channel
         }),
         body: t('notification.releaseApprovalBody', { count: params.products })
+      };
+    case 'release.recheck':
+      return {
+        title: t('notification.releaseRecheck', {
+          release: params.release,
+          channel: params.channel
+        }),
+        body: t('notification.releaseRecheckBody', { target: params.target })
       };
     case 'recurring.finished':
       return {

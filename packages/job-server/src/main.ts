@@ -16,6 +16,7 @@ import { plugins } from '@hyllahq/server/plugins/installed';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { assetPhashSchedule } from '@hyllahq/server/domain/assets/assetPhashJob';
 import { assetDamSyncSchedule } from '@hyllahq/server/domain/assets/damSyncJob';
+import { retiredRenditionsSchedule } from '@hyllahq/server/domain/assets/retiredRenditions';
 import { assetRightsSchedule } from '@hyllahq/server/domain/assets/assetRightsJob';
 import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
 import { createEmailJobs, createEmailSender } from '@hyllahq/server/domain/email/emailJobs';
@@ -103,6 +104,7 @@ const main = async () => {
   await ensureSystemSchedules(db, [
     ...maintenanceSchedules,
     assetRightsSchedule,
+    retiredRenditionsSchedule,
     assetPhashSchedule,
     assetDamSyncSchedule,
     viewWatchSchedule,

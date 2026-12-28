@@ -48,6 +48,9 @@ export type AssetRenditionDb = {
   created_at: Date;
 };
 
+/** A rendition that is no longer the one delivered, whose file is kept for links to it. */
+export type RetiredRenditionDb = AssetRenditionDb & { retired_at: Date };
+
 /**
  * Delivery of assets to channels: which channels a link is limited to, what each channel takes, and
  * the renditions made for it. Errors are DatabaseErrors: `foreign` for an unknown link, channel or
@@ -78,7 +81,7 @@ export type AssetDeliveryDatabase = {
     workspaceId: string,
     filter: { assetIds?: readonly string[]; channel?: string }
   ): Promise<AssetRenditionDb[]>;
-  /** The rendition whose file has the key, or null. */
+  /** The rendition whose file has the key, also a retired one, or null. */
   getRenditionByFile(workspaceId: string, fileKey: string): Promise<AssetRenditionDb | null>;
   /** Adds the rendition, or replaces what the channel has under its code. */
   upsertRendition(rendition: AssetRenditionDb): Promise<void>;
@@ -89,6 +92,17 @@ export type AssetDeliveryDatabase = {
     channel: string,
     renditionCode: string
   ): Promise<boolean>;
+
+  /** Keeps the rendition for links to its file; `upsertRendition` or `deleteRendition` replaces it. */
+  retireRendition(rendition: AssetRenditionDb, at: Date): Promise<void>;
+  /** Those of any of the assets, or of the channel. */
+  listRetiredRenditions(
+    workspaceId: string,
+    filter: { assetIds?: readonly string[]; channel?: string }
+  ): Promise<RetiredRenditionDb[]>;
+  /** Of every workspace. */
+  listRetiredBefore(before: Date): Promise<RetiredRenditionDb[]>;
+  deleteRetiredRendition(workspaceId: string, fileKey: string): Promise<void>;
 
   /** The images of the workspace. */
   listImageAssetIds(workspaceId: string): Promise<string[]>;
