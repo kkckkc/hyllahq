@@ -97,6 +97,13 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     return rows.map(row => JSON.parse(row.receipt) as ReleaseReceipt);
   }
 
+  async listReceiptsOfRuns(runs: readonly string[]) {
+    const rows = await this.sql<{ receipt: string }[]>`
+      SELECT receipt FROM release_delivery_receipt
+      WHERE run_id = ANY(${[...runs]}::text[]) ORDER BY run_id`;
+    return rows.map(row => JSON.parse(row.receipt) as ReleaseReceipt);
+  }
+
   async sentTargets(source: string) {
     const rows = await this.sql<{ target_id: string }[]>`
       SELECT target_id FROM delivery_run WHERE release_id = ${source} AND status = 'succeeded'

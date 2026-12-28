@@ -75,6 +75,14 @@ export const releaseChangesQuery = (
     placeholderData: keepPreviousData
   });
 
+/** What a rollback does on each of its targets. */
+export const rollbackDetailsQuery = (workspace: string, id: string, offset: number) =>
+  queryOptions({
+    queryKey: ['rollback-details', workspace, id, offset],
+    queryFn: () => api.workspaceReleases.rollback.details({ workspace, id, offset, limit: PAGE }),
+    placeholderData: keepPreviousData
+  });
+
 /** What a release would hold and hold back if it was made now; null asks nothing. */
 export const useReleaseForecast = (
   selection: ReleaseSelectionInput | null,

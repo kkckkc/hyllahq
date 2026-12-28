@@ -189,13 +189,8 @@ export const DeliveryTargetDialog = ({
   const offerFields = isAmazon ? offerFieldsOf(amazon) : undefined;
   const canFastPath = supportsFastPath(method, format) && offerFields?.length !== 0;
   const fastPath = fastPathWithin(chosenFastPath, offerFields);
-  // Neither a feed, a GDSN, an Amazon, a Merchant Center nor a fast path target can be rolled back
-  const noRollback =
-    isFeedFormat(format) ||
-    format === 'gdsn_xml' ||
-    isAmazon ||
-    isMerchant ||
-    (canFastPath && fastPath !== null);
+  // A feed always is, by sending it again; a GDSN, an Amazon and a Merchant Center target cannot be
+  const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || isMerchant;
   // The Amazon and the Merchant Center methods only go with their own formats
   const changeMethod = (next: DeliveryMethod) => {
     setMethod(next);
@@ -242,7 +237,7 @@ export const DeliveryTargetDialog = ({
         merchant: isMerchant ? merchantSettingsOf(merchant) : null,
         gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
         fast_path: canFastPath ? fastPath : null,
-        // Tracking is turned off when a target becomes one that cannot be rolled back
+        // Tracking is turned off when a target becomes one that has no such choice
         rollback: noRollback
           ? currentRollback === 'off'
             ? undefined
@@ -350,6 +345,9 @@ export const DeliveryTargetDialog = ({
                   <option value="empty">{t('channels.rollbackTrackingEmpty')}</option>
                 </select>
               </Field>
+            )}
+            {isFeedFormat(format) && follows === 'releases' && (
+              <p className={styles.muted}>{t('channels.rollbackAlways')}</p>
             )}
             {method === 'http' && (
               <TextField

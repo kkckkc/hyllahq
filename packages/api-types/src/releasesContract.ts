@@ -228,11 +228,11 @@ export const publicationIssueSchema = z.object({
 });
 export type PublicationIssue = z.infer<typeof publicationIssueSchema>;
 
-const rollbackSelection = z.object({
+export const rollbackSelectionSchema = z.object({
   target_ids: z.array(z.string()).min(1).max(100).optional(),
   product_ids: z.array(z.string()).min(1).max(20000).optional()
 });
-export type RollbackSelection = z.infer<typeof rollbackSelection>;
+export type RollbackSelection = z.infer<typeof rollbackSelectionSchema>;
 
 export const rollbackOperationSchema = z.object({
   product_id: z.string(),
@@ -245,6 +245,7 @@ export type RollbackOperation = z.infer<typeof rollbackOperationSchema>;
 
 const rollbackBlocker = z.enum([
   'history_unavailable',
+  'not_tracked',
   'target_unavailable',
   'newer_delivery',
   'validation_failed',
@@ -253,28 +254,38 @@ const rollbackBlocker = z.enum([
 ]);
 export type RollbackBlocker = z.infer<typeof rollbackBlocker>;
 
-const rollbackPreviewSchema = z.object({
+export const rollbackTargetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  restores: z.number().int(),
+  unpublishes: z.number().int(),
+  blockers: z.number().int().describe('Products that are left as they are on the target'),
+  keeps: z
+    .array(z.string())
+    .describe(
+      'Fields, such as price and stock, that records the target holds keep as they are; those it no longer holds come back with their old ones'
+    )
+});
+export type RollbackTarget = z.infer<typeof rollbackTargetSchema>;
+
+/** The rows of a page, whatever the channels, and what counts for all pages. */
+export const rollbackReportFields = z.object({
   fingerprint: z.string(),
   titles: z.record(z.string(), z.string().nullable()),
-  blockers: z.number().int(),
+  blockers: z.number().int().describe('What is left out of the rollback, over all pages'),
   total: z.number().int(),
-  targets: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      restores: z.number().int(),
-      unpublishes: z.number().int(),
-      blockers: z.number().int()
-    })
-  ),
   rows: z.array(
     z.object({
       target_id: z.string().nullable(),
       product_id: z.string().nullable(),
       operation: rollbackOperationSchema.nullable(),
-      blocker: rollbackBlocker.nullable()
+      blocker: rollbackBlocker.nullable().describe('Why it is left out; null for an operation')
     })
   )
+});
+
+const rollbackPreviewSchema = rollbackReportFields.extend({
+  targets: z.array(rollbackTargetSchema)
 });
 export type RollbackPreview = z.infer<typeof rollbackPreviewSchema>;
 
@@ -456,15 +467,20 @@ export const releasesContract = {
     rollback: {
       preview: oc
         .meta(access({ capability: 'schema.edit' }))
-        .route({ method: 'POST', path: `${path}/{id}/rollback/preview` })
-        .input(releaseParams.extend({ selection: rollbackSelection, ...pagination }))
+        .route({
+          method: 'POST',
+          path: `${path}/{id}/rollback/preview`,
+          description:
+            'For one channel release. All channels of a release are rolled back together under /workspaces/{workspace}/releases'
+        })
+        .input(releaseParams.extend({ selection: rollbackSelectionSchema, ...pagination }))
         .output(rollbackPreviewSchema),
       create: oc
         .meta(access({ capability: 'schema.edit' }))
         .route({ method: 'POST', path: `${path}/{id}/rollback`, successStatus: 202 })
         .input(
           releaseParams.extend({
-            selection: rollbackSelection,
+            selection: rollbackSelectionSchema,
             fingerprint: z.string().length(64),
             request_key: z.uuid(),
             reason: z.string().trim().min(1).max(1000)

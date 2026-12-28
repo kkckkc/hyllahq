@@ -82247,7 +82247,7 @@
     "/workspaces/{workspace}/channels/{channel}/releases/{id}/rollback/preview": {
       "post": {
         "operationId": "releases.rollback.preview",
-        "description": "Access: `schema.edit` in the workspace.",
+        "description": "For one channel release. All channels of a release are rolled back together under /workspaces/{workspace}/releases\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -82352,48 +82352,13 @@
                     "blockers": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "What is left out of the rollback, over all pages"
                     },
                     "total": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
-                    },
-                    "targets": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "restores": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "unpublishes": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "blockers": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "restores",
-                          "unpublishes",
-                          "blockers"
-                        ]
-                      }
                     },
                     "rows": {
                       "type": "array",
@@ -82483,6 +82448,7 @@
                               {
                                 "enum": [
                                   "history_unavailable",
+                                  "not_tracked",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
@@ -82494,7 +82460,8 @@
                               {
                                 "type": "null"
                               }
-                            ]
+                            ],
+                            "description": "Why it is left out; null for an operation"
                           }
                         },
                         "required": [
@@ -82504,6 +82471,51 @@
                           "blocker"
                         ]
                       }
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "restores": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unpublishes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "blockers": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Products that are left as they are on the target"
+                          },
+                          "keeps": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Fields, such as price and stock, that records the target holds keep as they are; those it no longer holds come back with their old ones"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "restores",
+                          "unpublishes",
+                          "blockers",
+                          "keeps"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -82511,8 +82523,8 @@
                     "titles",
                     "blockers",
                     "total",
-                    "targets",
-                    "rows"
+                    "rows",
+                    "targets"
                   ]
                 }
               }
@@ -83210,48 +83222,13 @@
                     "blockers": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "What is left out of the rollback, over all pages"
                     },
                     "total": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
-                    },
-                    "targets": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "restores": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "unpublishes": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "blockers": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "restores",
-                          "unpublishes",
-                          "blockers"
-                        ]
-                      }
                     },
                     "rows": {
                       "type": "array",
@@ -83341,6 +83318,7 @@
                               {
                                 "enum": [
                                   "history_unavailable",
+                                  "not_tracked",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
@@ -83352,7 +83330,8 @@
                               {
                                 "type": "null"
                               }
-                            ]
+                            ],
+                            "description": "Why it is left out; null for an operation"
                           }
                         },
                         "required": [
@@ -83362,6 +83341,51 @@
                           "blocker"
                         ]
                       }
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "restores": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unpublishes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "blockers": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Products that are left as they are on the target"
+                          },
+                          "keeps": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Fields, such as price and stock, that records the target holds keep as they are; those it no longer holds come back with their old ones"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "restores",
+                          "unpublishes",
+                          "blockers",
+                          "keeps"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -83369,8 +83393,8 @@
                     "titles",
                     "blockers",
                     "total",
-                    "targets",
-                    "rows"
+                    "rows",
+                    "targets"
                   ]
                 }
               }
@@ -88643,6 +88667,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -89181,6 +89234,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -89503,6 +89557,35 @@
                       },
                       "rollback": {
                         "type": "boolean"
+                      },
+                      "rollback_of": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "reason"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The release that a rollback undoes, and why"
                       },
                       "channels": {
                         "type": "array",
@@ -90042,6 +90125,7 @@
                       "approved_at",
                       "published_at",
                       "rollback",
+                      "rollback_of",
                       "channels"
                     ]
                   }
@@ -90339,6 +90423,35 @@
                     },
                     "rollback": {
                       "type": "boolean"
+                    },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
                     },
                     "channels": {
                       "type": "array",
@@ -90878,6 +90991,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -92635,6 +92749,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -93173,6 +93316,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -94974,6 +95118,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -95512,6 +95685,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -95829,6 +96003,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -96367,6 +96570,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -96684,6 +96888,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -97222,6 +97455,7 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
                     "channels"
                   ]
                 }
@@ -97548,6 +97782,35 @@
                     "rollback": {
                       "type": "boolean"
                     },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -98086,6 +98349,1540 @@
                     "approved_at",
                     "published_at",
                     "rollback",
+                    "rollback_of",
+                    "channels"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/releases/{id}/rollback/preview": {
+      "post": {
+        "operationId": "workspaceReleases.rollback.preview",
+        "description": "What a rollback of a published release restores and unpublishes on each target, and what it leaves out and why. Without target or product IDs it is of the whole release. Saves nothing.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "target_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "product_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 50
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "selection"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "titles": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "blockers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "What is left out of the rollback, over all pages"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "product_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "product_id": {
+                                    "type": "string"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "enum": [
+                                      "restore",
+                                      "unpublish"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "values": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "product_id",
+                                  "entity_id",
+                                  "operation",
+                                  "level",
+                                  "values"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blocker": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "history_unavailable",
+                                  "not_tracked",
+                                  "target_unavailable",
+                                  "newer_delivery",
+                                  "validation_failed",
+                                  "unknown_product",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it is left out; null for an operation"
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "product_id",
+                          "operation",
+                          "blocker"
+                        ]
+                      }
+                    },
+                    "approval": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The role that has to sign it off, by the policy of the workspace"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "targets": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "restores": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "unpublishes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "blockers": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Products that are left as they are on the target"
+                                },
+                                "keeps": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Fields, such as price and stock, that records the target holds keep as they are; those it no longer holds come back with their old ones"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "restores",
+                                "unpublishes",
+                                "blockers",
+                                "keeps"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "targets"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "titles",
+                    "blockers",
+                    "total",
+                    "rows",
+                    "approval",
+                    "channels"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/releases/{id}/rollback": {
+      "post": {
+        "operationId": "workspaceReleases.rollback.create",
+        "description": "Makes one release that undoes it on all chosen targets. What the preview tells is blocked is left out. The same request key gives the same rollback.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "target_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "product_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "fingerprint": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64,
+                    "description": "Of the preview"
+                  },
+                  "request_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "selection",
+                  "fingerprint",
+                  "request_key",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Counts within the workspace; shown as r1, r2, …"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "created_by": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "checking",
+                            "checked",
+                            "confirming",
+                            "waiting_reviews",
+                            "waiting_approval",
+                            "scheduled",
+                            "publishing",
+                            "published",
+                            "partial",
+                            "blocked",
+                            "failed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of all its channels together; partial when some targets or channels were not sent it. Null for a snapshot without a delivery plan"
+                    },
+                    "entity_type_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "options": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "timing": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "now"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "scheduled"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode",
+                                    "at"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "after_reviews"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode"
+                                  ]
+                                }
+                              ]
+                            },
+                            "targets": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "exclusions": {
+                              "type": "array",
+                              "maxItems": 20000,
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": []
+                            },
+                            "action": {
+                              "enum": [
+                                "send",
+                                "remove"
+                              ],
+                              "type": "string",
+                              "default": "send",
+                              "description": "Whether the products are sent to the targets or taken off them"
+                            },
+                            "send": {
+                              "enum": [
+                                "everything",
+                                "changes"
+                              ],
+                              "type": "string",
+                              "default": "everything",
+                              "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                            },
+                            "first_release": {
+                              "enum": [
+                                "selection",
+                                "everything"
+                              ],
+                              "type": "string",
+                              "default": "selection",
+                              "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
+                            }
+                          },
+                          "required": [
+                            "timing",
+                            "targets"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "With the targets of all its channels"
+                    },
+                    "products": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Different products it was made for, as last resolved"
+                    },
+                    "blocked_products": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Different products that are held back from one or more of its channels or targets"
+                    },
+                    "changed_products": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Different products of which some target gets something else than it held; null when that was not recorded"
+                    },
+                    "approval_role": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approval_label": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approved_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approved_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approved_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the first target was sent it"
+                    },
+                    "rollback": {
+                      "type": "boolean"
+                    },
+                    "rollback_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The release that a rollback undoes, and why"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "release": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "parts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "For how many channels and locales it was made"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "parts"
+                            ],
+                            "description": "The release this belongs to. One for several channels is changed as a whole, under /workspaces/{workspace}/releases"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "capturing",
+                              "ready",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "captured_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "selected_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excluded_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "records": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "published_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rollback": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "reason"
+                            ]
+                          },
+                          "publication": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "checking",
+                                  "checked",
+                                  "confirming",
+                                  "waiting_reviews",
+                                  "waiting_approval",
+                                  "scheduled",
+                                  "publishing",
+                                  "published",
+                                  "partial",
+                                  "blocked",
+                                  "failed",
+                                  "cancelled"
+                                ],
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "options": {
+                                "type": "object",
+                                "properties": {
+                                  "timing": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "now"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "scheduled"
+                                          },
+                                          "at": {
+                                            "type": "string",
+                                            "format": "date-time"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode",
+                                          "at"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "after_reviews"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "targets": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "exclusions": {
+                                    "type": "array",
+                                    "maxItems": 20000,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "default": []
+                                  },
+                                  "action": {
+                                    "enum": [
+                                      "send",
+                                      "remove"
+                                    ],
+                                    "type": "string",
+                                    "default": "send",
+                                    "description": "Whether the products are sent to the targets or taken off them"
+                                  },
+                                  "send": {
+                                    "enum": [
+                                      "everything",
+                                      "changes"
+                                    ],
+                                    "type": "string",
+                                    "default": "everything",
+                                    "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                                  },
+                                  "first_release": {
+                                    "enum": [
+                                      "selection",
+                                      "everything"
+                                    ],
+                                    "type": "string",
+                                    "default": "selection",
+                                    "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
+                                  }
+                                },
+                                "required": [
+                                  "timing",
+                                  "targets"
+                                ]
+                              },
+                              "targets": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "destination": {
+                                      "type": "string"
+                                    },
+                                    "format": {
+                                      "enum": [
+                                        "json",
+                                        "csv",
+                                        "google_xml",
+                                        "openai_jsonl",
+                                        "bmecat_xml",
+                                        "gdsn_xml",
+                                        "amazon_listings",
+                                        "google_merchant"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "records": {
+                                      "type": "number"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "pending",
+                                        "skipped",
+                                        "unchanged",
+                                        "queued",
+                                        "succeeded",
+                                        "failed"
+                                      ],
+                                      "type": "string",
+                                      "description": "unchanged: the target already holds everything as it would be sent"
+                                    },
+                                    "run_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "complete": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It gets a complete file, with what it holds besides the release"
+                                    },
+                                    "first": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It holds nothing yet"
+                                    },
+                                    "unchanged": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records of the release that the target already holds as they are"
+                                    },
+                                    "removed": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the release takes off the target"
+                                    },
+                                    "held_after": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the target holds once the release is sent"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "destination",
+                                    "format",
+                                    "records",
+                                    "status",
+                                    "run_id",
+                                    "complete",
+                                    "first",
+                                    "unchanged",
+                                    "removed",
+                                    "held_after"
+                                  ]
+                                }
+                              },
+                              "approval_role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approval_label": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_by": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "published_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "previous_release_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "pending_reviews": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "entity_type_id",
+                              "revision",
+                              "options",
+                              "targets",
+                              "approval_role",
+                              "approval_label",
+                              "approved_by",
+                              "approved_name",
+                              "approved_at",
+                              "published_at",
+                              "previous_release_id",
+                              "pending_reviews",
+                              "error"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "release",
+                          "channel",
+                          "name",
+                          "locale",
+                          "status",
+                          "created_by",
+                          "created_at",
+                          "captured_at",
+                          "selected_products",
+                          "excluded_products",
+                          "records",
+                          "error",
+                          "published_at"
+                        ]
+                      },
+                      "description": "What it holds for each channel and locale, all frozen at the same moment"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "revision",
+                    "state",
+                    "entity_type_id",
+                    "options",
+                    "products",
+                    "blocked_products",
+                    "changed_products",
+                    "approval_role",
+                    "approval_label",
+                    "approved_by",
+                    "approved_name",
+                    "approved_at",
+                    "published_at",
+                    "rollback",
+                    "rollback_of",
+                    "channels"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "workspaceReleases.rollback.details",
+        "description": "What a rollback restores and unpublishes\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "titles": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "blockers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "What is left out of the rollback, over all pages"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "product_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "product_id": {
+                                    "type": "string"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "enum": [
+                                      "restore",
+                                      "unpublish"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "values": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "product_id",
+                                  "entity_id",
+                                  "operation",
+                                  "level",
+                                  "values"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blocker": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "history_unavailable",
+                                  "not_tracked",
+                                  "target_unavailable",
+                                  "newer_delivery",
+                                  "validation_failed",
+                                  "unknown_product",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it is left out; null for an operation"
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "product_id",
+                          "operation",
+                          "blocker"
+                        ]
+                      }
+                    },
+                    "approval": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The role that has to sign it off, by the policy of the workspace"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "targets": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "restores": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "unpublishes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "blockers": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Products that are left as they are on the target"
+                                },
+                                "keeps": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Fields, such as price and stock, that records the target holds keep as they are; those it no longer holds come back with their old ones"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "restores",
+                                "unpublishes",
+                                "blockers",
+                                "keeps"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "targets"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "titles",
+                    "blockers",
+                    "total",
+                    "rows",
+                    "approval",
                     "channels"
                   ]
                 }

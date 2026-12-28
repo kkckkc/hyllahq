@@ -1455,30 +1455,29 @@
       sent every 5 minutes between full deliveries over HTTP, S3 or SFTP. An update holds only the changed records the
       target already has, with their chosen fields and the fields that identify them. An Amazon target can have its
       price, stock or both patched on the listings in the same way. Updates start after a full
-      delivery, follow the target's rules for those fields, and show in its delivery history. A target with updates
-      cannot track rollbacks.
+      delivery, follow the target's rules for those fields, and show in its delivery history. A rollback leaves the
+      price and stock as they are.
 
     - @id:hh.integration.openai-feed
       A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the
       values named as OpenAI names them or from the target's layout. Variants are grouped and described by their
       variant options. Records that miss what the schema requires are held back and reported, also in a release's
-      pre-check. Every file is a full snapshot, in which a release updates its own products; it
-      cannot be rolled back, and a schedule can send it as often as
-      every 5 minutes.
+      pre-check. Every file is a full snapshot, in which a release updates its own products and a
+      rollback puts back what it held before. A schedule can send it as often as every 5 minutes.
 
     - @id:hh.integration.bmecat-export
       A delivery target can write a BMEcat 2005 catalog (XML), from the values named as BMEcat names them or laid out
       field by field. Records carry their ETIM class and the features of the class, with units and value codes, when
       an ETIM tree classifies the channel. Records that lack what BMEcat requires, such as an article number,
       description, order unit or price, or break its limits, are held back and reported, also in a release's
-      pre-check. Each file holds the whole catalog, in which a release updates its own products; a
-      catalog target cannot be rolled back. @status:partial
+      pre-check. Each file holds the whole catalog, in which a release updates its own products and a
+      rollback puts back what it held before. @status:partial
 
     - @id:hh.integration.shopping-feed
       A delivery target can write a Google Shopping product feed (XML), from the values named as Google names them or
       laid out column by column, with variants grouped and the record's images linked. Records that lack what Google
       requires or break its limits are held back and reported, also in a release's pre-check. Each file holds the whole
-      feed, in which a release updates its own products; a feed target cannot be rolled back. The feed also carries the attributes Google's Universal
+      feed, in which a release updates its own products and a rollback puts back what it held before. The feed also carries the attributes Google's Universal
       Commerce Protocol and conversational shopping read, such as checkout eligibility, variant options, questions
       and answers, related products and consumer notices.
 
@@ -1566,10 +1565,14 @@
       who may approve are told in their inbox when a release waits for them.
 
     - @id:hh.integration.release-rollback [partial]
-      Administrators can roll back a published release for one channel and locale. They choose the products and
-      delivery targets, preview the versions to restore or rows to unpublish, and record a reason. Rollback creates
-      a new release, follows the workspace sign-off policy and preserves prior releases and catalog drafts. Delivery
-      targets that follow releases opt in to rollback tracking, and channel watchers are told the outcome in their inbox.
+      Administrators can roll back a published release on all its channels at once, or on chosen channels, targets or
+      products. One preview shows per channel and target what is restored, what is unpublished, and what cannot be
+      rolled back and why; that is left as it is while the rest goes back. A rollback is one new release with one
+      reason and one sign-off, shown in the list of releases with the release it undoes, and leaves prior releases and
+      catalog drafts as they are. Feeds are sent again as they were, with nothing to set up; JSON and CSV targets opt
+      in to rollback tracking. Price and stock stay as the target holds them. A target that fails does not stop the
+      others and can be tried again. Those who watch any of the channels are told the outcome once in their inbox.
+      Releases that took products off cannot be rolled back.
 
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every

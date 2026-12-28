@@ -241,20 +241,25 @@ test('saves the file layout of a delivery target', async ({ page }) => {
   ).toBeGreaterThan(1);
 });
 
-test('previews an unpublish, records a reason and downloads the rollback', async ({ page }) => {
+test('rolls a release back on all its channels, with one reason', async ({ page }) => {
+  test.slow();
   const base = '/api/workspaces/default';
-  const channel = `${base}/channels/web`;
-  await page.goto('/default/channels/web');
-  const targetResponse = await page.request.post(`${channel}/deliveries`, {
-    data: {
-      name: 'Rollback file',
-      method: 'file',
-      locale: 'en',
-      follows: 'releases',
-      rollback: 'empty'
-    }
+  const stamp = Date.now();
+  const code = `resale_${stamp}`;
+  const post = async (path: string, data: unknown) =>
+    expect(await page.request.post(`${base}${path}`, { data })).toBeOK();
+  await page.goto('/');
+  await post('/channels', { code, label: `Resale ${stamp}`, locale_codes: ['en'] });
+  const [shop, resale] = [`Shop file ${stamp}`, `Resale file ${stamp}`];
+  const target = { method: 'file', locale: 'en', follows: 'releases' };
+  await post('/channels/web/deliveries', { ...target, name: shop, rollback: 'empty' });
+  await post(`/channels/${code}/deliveries`, { ...target, name: resale, rollback: 'empty' });
+  // One that is not tracked is left as it is
+  const untracked = `Untracked ${stamp}`;
+  const left = await page.request.post(`${base}/channels/${code}/deliveries`, {
+    data: { ...target, name: untracked }
   });
-  expect(targetResponse.ok()).toBe(true);
+  const { id: leftId } = (await left.json()) as { id: string };
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Product', exact: true })
@@ -263,39 +268,62 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   await page.getByRole('button', { name: 'Release' }).click();
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
-  await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
-  await creation.getByRole('checkbox', { name: /^Rollback file/ }).check();
+  const name = `Withdrawn ${stamp}`;
+  await creation.getByRole('textbox', { name: 'Name' }).fill(name);
+  for (const one of [shop, resale, untracked]) {
+    await creation.getByRole('checkbox', { name: one }).check();
+  }
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
-  const history = page.getByRole('main');
+  const main = page.getByRole('main');
   await runJobs();
-  await history.getByRole('button', { name: 'Confirm publication' }).click();
-  const rollback = history.getByRole('button', { name: 'Roll back release', exact: true });
+  await main.getByRole('button', { name: 'Confirm publication' }).click();
+  const rollback = main.getByRole('button', { name: 'Roll back release', exact: true });
   await expect
     .poll(async () => {
       await runJobs();
       return rollback.count();
-    })
+    }, SLOW)
     .toBe(1);
   await rollback.click();
-  const undo = page.getByRole('dialog', { name: 'Roll back release' });
-  await expect(undo.getByText('Unpublish', { exact: true })).toBeVisible();
+  const undo = page.getByRole('dialog', { name: /^Roll back r\d+/ });
+  await expect(undo.getByText('Unpublish', { exact: true })).toHaveCount(2);
+  await expect(undo.getByText('Left out: Rollback tracking is off for this target')).toBeVisible();
+  // A channel stands for all of its targets
+  const channel = undo.getByRole('checkbox', { name: new RegExp(`^Resale ${stamp}`) });
+  await undo.getByRole('checkbox', { name: untracked }).uncheck();
+  await expect(channel).toHaveAttribute('aria-checked', 'mixed');
+  await expect(undo.getByText(/^Left out/)).toHaveCount(0);
+  await channel.click();
+  await expect(undo.getByRole('checkbox', { name: untracked })).toBeChecked();
+
   const submit = undo.getByRole('button', { name: 'Submit rollback' });
   await expect(submit).toBeDisabled();
-  await undo
-    .getByRole('textbox', { name: 'Rollback reason' })
-    .fill('Withdraw the published product');
+  await undo.getByRole('textbox', { name: 'Rollback reason' }).fill('Withdraw the product');
   await submit.click();
-  await expect(history.getByText('Withdraw the published product', { exact: true })).toBeVisible();
-  const file = history.getByRole('button', { name: 'Download rollback file' });
+  await expect(
+    main.getByRole('heading', { name: new RegExp(`^r\\d+ · Rollback of r\\d+ · ${name}$`) })
+  ).toBeVisible();
+  await expect(main.getByText('Withdraw the product', { exact: true })).toBeVisible();
+  const files = main.getByRole('button', { name: 'Download rollback file' });
   await expect
     .poll(async () => {
       await runJobs();
-      return file.count();
-    })
-    .toBe(1);
+      return files.count();
+    }, SLOW)
+    .toBe(2);
   const download = page.waitForEvent('download');
-  await file.click();
+  await files.first().click();
   expect((await download).suggestedFilename()).toMatch(/^rollback-v1-.+\.json$/);
+
+  await main.getByRole('link', { name: /^Open r\d+, which it undoes$/ }).click();
+  await expect(main.getByRole('heading', { name: new RegExp(`^r\\d+ · ${name}$`) })).toBeVisible();
+  await page.goto('/default/releases');
+  const row = main.getByRole('row').filter({ hasText: 'Withdraw the product' });
+  await expect(row).toContainText(`Rollback of r`);
+  await expect(row).toContainText(`Resale ${stamp}`);
+
+  // It still holds the product, which other tests expect to be live in the web shop only
+  await expect(await page.request.delete(`${base}/channels/${code}/deliveries/${leftId}`)).toBeOK();
 });
 
 test('sets up a shopping feed and reports what it lacks', async ({ page }) => {

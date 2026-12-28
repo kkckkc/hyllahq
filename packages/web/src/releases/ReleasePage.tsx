@@ -39,6 +39,7 @@ import {
   timingLabel
 } from './releaseText';
 import { RollbackRelease } from './RollbackRelease';
+import { RollbackDetails } from './RollbackReport';
 
 type Planned = WorkspaceRelease & {
   state: NonNullable<WorkspaceRelease['state']>;
@@ -164,6 +165,7 @@ const PlannedRelease = ({ release }: { release: Planned }) => {
             {t('channels.publicationCancel')}
           </Button>
         )}
+        <RollbackRelease release={release} />
         {canEdit && !release.rollback && (
           <Button variant="ghost" onClick={() => setCopying(true)}>
             {t('releases.copy')}
@@ -247,11 +249,10 @@ const PlannedRelease = ({ release }: { release: Planned }) => {
             state={release.state}
             error={errors.own[index] ?? null}
             comparable={release.changed_products === null}
-          >
-            <RollbackRelease release={plan} />
-          </ReleaseChannel>
+          />
         ))}
       </section>
+      {release.rollback && <RollbackDetails release={release} />}
       {!release.rollback && (
         <>
           <ReleaseBlockers
@@ -308,7 +309,9 @@ const SnapshotRelease = ({ release, part }: { release: WorkspaceRelease; part: R
   const placeLabel = usePlaceLabel();
   return (
     <>
-      <ReleaseHeader release={release} />
+      <ReleaseHeader release={release}>
+        <RollbackRelease release={release} />
+      </ReleaseHeader>
       <section className={styles.panel} aria-label={placeLabel(part)}>
         <p>{[placeLabel(part), t('channels.releaseSnapshot')].join(' · ')}</p>
         {part.error && <p role="alert">{part.error}</p>}
@@ -325,7 +328,6 @@ const SnapshotRelease = ({ release, part }: { release: WorkspaceRelease; part: R
         {!part.rollback && (
           <ReleaseCriteriaPanel release={{ id: release.id, version: part.status }} />
         )}
-        <RollbackRelease release={part} />
       </section>
     </>
   );
