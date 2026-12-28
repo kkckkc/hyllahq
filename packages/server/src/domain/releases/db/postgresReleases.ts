@@ -13,7 +13,9 @@ import {
   type ReleaseReceipt,
   type RollbackRequest,
   type RollbackTargetState,
-  type ReleaseSummary
+  type ReleaseSummary,
+  UNSENT_STATES,
+  type UnsentPublication
 } from './releasesDatabase';
 
 export class PostgresReleasesDatabase extends PostgresDatabaseBase implements ReleasesDatabase {
@@ -158,6 +160,17 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       SELECT workspace_id, channel_code, id FROM channel_release WHERE publication_due <= ${at}
       ORDER BY publication_due, id LIMIT ${limit}
     `.catch(normalizePostgresError);
+  }
+
+  async unsentPublications(workspace: string, channel: string) {
+    return [
+      ...(await this.sql<UnsentPublication[]>`
+        SELECT id, name, publication::jsonb #> '{options,targets}' AS targets
+        FROM channel_release WHERE workspace_id = ${workspace} AND channel_code = ${channel}
+          AND publication::jsonb ->> 'state' = ANY(${[...UNSENT_STATES]})
+        ORDER BY created_at, id
+      `.catch(normalizePostgresError))
+    ];
   }
 
   async getPolicy(workspace: string) {

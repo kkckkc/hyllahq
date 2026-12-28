@@ -5,6 +5,7 @@ import type {
 } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { readTitles } from '../variants/variantTree';
+import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { loadLineage } from '../listings/listingService';
 import type { PlannedTarget, RecordSequence, ReleaseSummary } from './db/releasesDatabase';
@@ -85,7 +86,11 @@ export const buildRollback = async (
   for (const id of targetIds) {
     const target = await db.deliveries.getTarget(workspace, source.channel_code, id, lock);
     const state = await db.releases.getRollbackState(id);
-    const eligible = target?.enabled && target.locale === source.locale && sent.has(id);
+    const eligible =
+      target?.enabled &&
+      target.locale === source.locale &&
+      releaseProblem(target) === null &&
+      sent.has(id);
     const rowsForTarget = receipts.filter(item => item.target_id === id);
     const planned: PlannedTarget = {
       id,

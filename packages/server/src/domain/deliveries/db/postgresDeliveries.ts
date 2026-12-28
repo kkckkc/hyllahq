@@ -29,6 +29,15 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     ];
   }
 
+  async listUndecidedTargets(workspaceId: string) {
+    return [
+      ...(await this.sql<DeliveryTargetDb[]>`
+        SELECT * FROM delivery_target WHERE workspace_id = ${workspaceId} AND follows IS NULL
+        ORDER BY channel_code, name, id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
   async getTarget(workspaceId: string, channelCode: string, id: string, forUpdate = false) {
     const rows = await this.sql<DeliveryTargetDb[]>`
       SELECT * FROM delivery_target
@@ -50,7 +59,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
         created_at, updated_at, validation_rules, output_template, gdsn,
-        amazon, fast_path, merchant)
+        amazon, fast_path, merchant, follows)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
@@ -58,7 +67,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
         ${this.json(target.output_template)}, ${this.json(target.gdsn)},
         ${this.json(target.amazon)}, ${this.json(target.fast_path)},
-        ${this.json(target.merchant)})
+        ${this.json(target.merchant)}, ${target.follows})
     `.catch(normalizePostgresError);
   }
 
@@ -72,7 +81,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
         output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)},
         amazon = ${this.json(target.amazon)}, fast_path = ${this.json(target.fast_path)},
-        merchant = ${this.json(target.merchant)}
+        merchant = ${this.json(target.merchant)}, follows = ${target.follows}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);

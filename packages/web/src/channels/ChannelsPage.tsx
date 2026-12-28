@@ -10,6 +10,7 @@ import {
 import { Button } from '@hyllahq/components/Button';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
@@ -33,6 +34,7 @@ import {
   shareOf
 } from './channelOverview';
 import { channelsQuery } from './channelQueries';
+import { undecidedTargetsQuery } from './deliveryQueries';
 import { PassportTemplateDialog } from './PassportTemplateDialog';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 
@@ -55,6 +57,7 @@ export const ChannelsPage = () => {
   const trees = useQuery(categoryTreesQuery(workspace));
   const health = useQuery({ ...homeChannelsQuery(workspace), enabled: canView });
   const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
+  const undecided = useQuery({ ...undecidedTargetsQuery(workspace), enabled: canEdit });
   const [dialog, setDialog] = useState<Dialogs | null>(null);
   const [deleting, setDeleting] = useState<Catalog | null>(null);
   const close = () => setDialog(null);
@@ -71,6 +74,7 @@ export const ChannelsPage = () => {
     trees.error ??
     health.error ??
     sizes.error ??
+    undecided.error ??
     remove.error;
   const localeList = locales.data ?? [];
   const labelOf = (code: string) => localeList.find(locale => locale.code === code)?.label ?? code;
@@ -212,6 +216,28 @@ export const ChannelsPage = () => {
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {undecided.data && undecided.data.length > 0 && (
+        <section aria-labelledby="undecided-targets" className={styles.undecided}>
+          <h2 id="undecided-targets">{t('channels.undecidedTargets')}</h2>
+          <p>{t('channels.undecidedTargetsText')}</p>
+          <ul>
+            {undecided.data.map(target => (
+              <li key={target.id}>
+                <Link
+                  to="/$workspace/channels/$channel"
+                  params={{ workspace, channel: target.channel }}
+                  search={{}}
+                >
+                  {channels.data?.find(channel => channel.code === target.channel)?.label ??
+                    target.channel}
+                  {' · '}
+                  {target.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p className={styles.resolution}>
         {t('channels.valueResolves')}
         <span className={styles.step}>{t('catalog.sharedContent')}</span>

@@ -19,7 +19,6 @@ import { categoryTreesQuery } from '../categories/categoryQueries';
 import { validShare } from '../home/homeFormat';
 import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
-import { describeRecurrence } from '../jobs/jobFormat';
 import { ago } from '../lib/ago';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
@@ -29,7 +28,9 @@ import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
 import styles from './ChannelOverview.module.css';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
+import { describeTiming } from './channelOverview';
 import { channelsQuery } from './channelQueries';
+import { followsLabel } from './deliveryFollows';
 import { deliveriesQuery } from './deliveryQueries';
 import { DELIVERY_STATUS_LABELS, DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { PassportDialog } from './PassportDialog';
@@ -189,11 +190,11 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
                   <li key={target.id}>
                     <span>{target.name}</span>
                     <span>
-                      {!target.enabled
-                        ? t('channels.deliveryDisabled')
-                        : target.recurrence === null
-                          ? t('channels.deliveredByHand')
-                          : describeRecurrence(target.recurrence)}
+                      {followsLabel(target.follows)}
+                      {target.follows === null && ` · ${t('channels.followsNeedsChoice')}`}
+                    </span>
+                    <span>
+                      {target.enabled ? describeTiming(target) : t('channels.deliveryDisabled')}
                     </span>
                     <span>
                       {target.last_run === null

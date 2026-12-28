@@ -774,6 +774,13 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
+A delivery target follows either live data or releases (`follows`), so that a delivery on a schedule never
+replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it
+is `live` unless `releases` is given. Only a target that follows live data has a schedule. GDSN, Amazon and
+Merchant Center targets always follow live data. Price and stock updates, and taking off archived records,
+apply to both kinds. Existing targets that have had both, or neither, are listed on the Channels page until
+an administrator chooses. See [docs/data-model.md](docs/data-model.md#deliveries-and-releases-701).
+
 ### Price and stock updates
 
 A JSON or CSV delivery target that uses `http`, `s3` or `sftp` can have a `fast_path`, so that volatile

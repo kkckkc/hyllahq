@@ -24,6 +24,7 @@ import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import { takesLiveData } from './deliveryFollows';
 import {
   buildDeliveryFile,
   type FeedContext,
@@ -176,7 +177,8 @@ export const createDeliveryJob = (
           target.id,
           true
         );
-        if (!current?.enabled) return null;
+        // It may have come to follow releases after its schedule started this
+        if (!current?.enabled || !takesLiveData(current)) return null;
         // It is over soon, so the delivery waits for it and is not left out until its next time
         if (await tx.deliveries.hasActiveRun(target.id, true)) {
           throw new Error('An update of the fast path is underway');
@@ -205,7 +207,8 @@ export const createDeliveryJob = (
         await tx.deliveries.createRun(queued);
         return queued;
       });
-      if (run === null) return { skipped: 'The target is disabled or has a delivery underway' };
+      if (run === null)
+        return { skipped: 'The target is disabled, follows releases or has a delivery underway' };
     }
     const started: DeliveryRunDb = {
       ...run,

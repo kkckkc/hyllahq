@@ -76,6 +76,15 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     );
   }
 
+  async listUndecidedTargets(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM delivery_target WHERE workspace_id = ? AND follows IS NULL
+       ORDER BY channel_code, name, id`,
+      [workspaceId],
+      mapTarget
+    );
+  }
+
   async getTarget(workspaceId: string, channelCode: string, id: string) {
     return this.get(
       'SELECT * FROM delivery_target WHERE workspace_id = ? AND channel_code = ? AND id = ?',
@@ -92,8 +101,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant,
+         follows)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -116,7 +126,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.gdsn),
         json(target.amazon),
         json(target.fast_path),
-        json(target.merchant)
+        json(target.merchant),
+        target.follows
       ]
     );
   }
@@ -127,7 +138,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
            schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?,
-           gdsn = ?, amazon = ?, fast_path = ?, merchant = ?
+           gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -148,6 +159,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.amazon),
           json(target.fast_path),
           json(target.merchant),
+          target.follows,
           target.workspace_id,
           target.channel_code,
           target.id

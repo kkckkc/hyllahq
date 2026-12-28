@@ -32,6 +32,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { DeliverReleaseDialog, ReleaseHistoryLabel } from './ReleaseDialogs';
 import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
+import { followsLabel, releaseProblem } from './deliveryFollows';
 import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
 
@@ -164,7 +165,7 @@ export const DeliveryTargetsPanel = ({
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{t('channels.deliveriesFor', { channel: channel.label })}</DialogTitle>
           <DialogDescription>{t('channels.deliveriesDescription')}</DialogDescription>
@@ -192,6 +193,10 @@ export const DeliveryTargetsPanel = ({
                       {!target.enabled && (
                         <span className={styles.muted}> ({t('channels.deliveryDisabled')})</span>
                       )}
+                      <div className={styles.muted}>
+                        {followsLabel(target.follows)}
+                        {target.follows === null && ` · ${t('channels.followsNeedsChoice')}`}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {METHOD_LABELS[target.method]} · {target.format.toUpperCase()}
@@ -233,27 +238,27 @@ export const DeliveryTargetsPanel = ({
                         </Button>
                         {canEdit && (
                           <>
-                            <Button
-                              variant="ghost"
-                              tone="neutral"
-                              size="sm"
-                              disabled={run.isPending}
-                              onClick={() => run.mutate({ id: target.id })}
-                            >
-                              {t('channels.deliverNow')}
-                            </Button>
-                            {canReadReleases &&
-                              target.format !== 'gdsn_xml' &&
-                              target.format !== 'amazon_listings' && (
-                                <Button
-                                  variant="ghost"
-                                  tone="neutral"
-                                  size="sm"
-                                  onClick={() => setReleaseTarget(target)}
-                                >
-                                  {t('channels.deliverRelease')}
-                                </Button>
-                              )}
+                            {target.follows !== 'releases' && (
+                              <Button
+                                variant="ghost"
+                                tone="neutral"
+                                size="sm"
+                                disabled={run.isPending}
+                                onClick={() => run.mutate({ id: target.id })}
+                              >
+                                {t('channels.deliverNow')}
+                              </Button>
+                            )}
+                            {canReadReleases && releaseProblem(target) === null && (
+                              <Button
+                                variant="ghost"
+                                tone="neutral"
+                                size="sm"
+                                onClick={() => setReleaseTarget(target)}
+                              >
+                                {t('channels.deliverRelease')}
+                              </Button>
+                            )}
                             {target.format === 'gdsn_xml' && (
                               <label className={styles.inline}>
                                 {t('channels.gdsnUploadResponse')}

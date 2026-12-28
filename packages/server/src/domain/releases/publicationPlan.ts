@@ -7,6 +7,7 @@ import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
@@ -231,12 +232,8 @@ export const buildPublication = async (
   const sent = new Set<string>();
   for (const id of [...new Set(plan.options.targets)].sort()) {
     const target = await db.deliveries.getTarget(workspace, code, id);
-    // GDSN and Amazon targets send changes, which a release does not do
     const available =
-      target?.enabled &&
-      target.locale === locale &&
-      target.format !== 'gdsn_xml' &&
-      target.format !== 'amazon_listings';
+      target?.enabled && target.locale === locale && releaseProblem(target) === null;
     const validation = available ? checkDelivery(rows, target) : null;
     const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
     const accepted = available

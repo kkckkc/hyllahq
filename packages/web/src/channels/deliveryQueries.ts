@@ -10,6 +10,14 @@ export const deliveriesQuery = (workspace: string, channel: string) =>
     refetchInterval: 5000
   });
 
+/** The targets of every channel that wait for someone to choose what they follow. */
+export const undecidedTargetsQuery = (workspace: string) =>
+  queryOptions({
+    // Null where the others have a channel
+    queryKey: ['deliveries', workspace, null, 'undecided'],
+    queryFn: () => api.deliveries.undecided({ workspace })
+  });
+
 export const deliveryRunsQuery = (workspace: string, channel: string, id: string) =>
   queryOptions({
     queryKey: ['deliveries', workspace, channel, id, 'runs'],

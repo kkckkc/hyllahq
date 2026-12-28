@@ -38,19 +38,24 @@ export const currenciesOf = (channels: readonly Pick<Channel, 'currency_codes'>[
 export const shareOf = (records: number, total: number) =>
   total === 0 ? 0 : Math.min(100, (records / total) * 100);
 
+/** When a target is sent something: with releases, on a schedule or by hand. */
+export const describeTiming = ({
+  follows,
+  recurrence
+}: Pick<DeliveryTarget, 'follows' | 'recurrence'>) => {
+  if (follows === 'releases') return t('channels.deliveredByRelease');
+  return recurrence === null ? t('channels.deliveredByHand') : describeRecurrence(recurrence);
+};
+
 /** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
 export const describeTargets = (
-  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'recurrence'>[]
+  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'recurrence' | 'follows'>[]
 ) => {
   const first = targets.find(target => target.enabled) ?? targets[0];
   if (first === undefined) return t('channels.notDelivered');
   return [
     first.name,
-    !first.enabled
-      ? t('channels.deliveryDisabled')
-      : first.recurrence === null
-        ? t('channels.deliveredByHand')
-        : describeRecurrence(first.recurrence),
+    !first.enabled ? t('channels.deliveryDisabled') : describeTiming(first),
     ...(targets.length > 1 ? [t('channels.moreTargets', { count: targets.length - 1 })] : [])
   ].join(' · ');
 };

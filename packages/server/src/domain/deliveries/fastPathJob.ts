@@ -310,17 +310,15 @@ export const createFastPathJob = (
       { ...report, status: 'succeeded', records: accepted.length, bytes },
       async tx => {
         await tx.deliveries.replaceRejections(run.id, rejections);
-        await tx.listings.record(
-          workspaceId,
-          target.id,
-          accepted.map(entity => {
-            const { row, ...listing } = listed.get(entity.entity_id)!;
-            return { ...listing, row: withFastValues(row, entity, fastPath) };
-          }),
-          run.id,
-          null,
-          new Date()
-        );
+        // A record a release put there is still of that release
+        const updated = accepted.map(entity => {
+          const { row, ...listing } = listed.get(entity.entity_id)!;
+          return { ...listing, row: withFastValues(row, entity, fastPath) };
+        });
+        const at = new Date();
+        for (const [release, rows] of Map.groupBy(updated, listing => listing.release_id)) {
+          await tx.listings.record(workspaceId, target.id, rows, run.id, release, at);
+        }
       }
     );
     return { records: accepted.length, bytes };

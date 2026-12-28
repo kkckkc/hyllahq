@@ -67378,6 +67378,21 @@
                         "type": "string",
                         "description": "The locale of the values; empty for none"
                       },
+                      "follows": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "live",
+                              "releases"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
+                      },
                       "config": {
                         "type": "object",
                         "properties": {
@@ -68376,6 +68391,7 @@
                       "method",
                       "format",
                       "locale",
+                      "follows",
                       "config",
                       "validation_rules",
                       "output_template",
@@ -68462,6 +68478,15 @@
                     "type": "string",
                     "maxLength": 35,
                     "default": ""
+                  },
+                  "follows": {
+                    "enum": [
+                      "live",
+                      "releases"
+                    ],
+                    "type": "string",
+                    "default": "live",
+                    "description": "Cannot be changed later. Releases need a format that takes them, and no recurrence"
                   },
                   "config": {
                     "type": "object",
@@ -69218,6 +69243,21 @@
                       "type": "string",
                       "description": "The locale of the values; empty for none"
                     },
+                    "follows": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "live",
+                            "releases"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
+                    },
                     "config": {
                       "type": "object",
                       "properties": {
@@ -70216,6 +70256,7 @@
                     "method",
                     "format",
                     "locale",
+                    "follows",
                     "config",
                     "validation_rules",
                     "output_template",
@@ -70233,6 +70274,67 @@
                     "created_at",
                     "updated_at"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/undecided-deliveries": {
+      "get": {
+        "operationId": "deliveries.undecided",
+        "description": "The targets of every channel that take both live data and releases, until someone chooses which they follow\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "json",
+                          "csv",
+                          "google_xml",
+                          "openai_jsonl",
+                          "bmecat_xml",
+                          "gdsn_xml",
+                          "amazon_listings",
+                          "google_merchant"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "channel",
+                      "name",
+                      "format"
+                    ]
+                  }
                 }
               }
             }
@@ -70309,6 +70411,14 @@
                   "locale": {
                     "type": "string",
                     "maxLength": 35
+                  },
+                  "follows": {
+                    "enum": [
+                      "live",
+                      "releases"
+                    ],
+                    "type": "string",
+                    "description": "Only for a target that has none yet, and then for good. Releases remove the recurrence, and the target keeps what it holds until its first release"
                   },
                   "config": {
                     "type": "object",
@@ -71061,6 +71171,21 @@
                       "type": "string",
                       "description": "The locale of the values; empty for none"
                     },
+                    "follows": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "live",
+                            "releases"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
+                    },
                     "config": {
                       "type": "object",
                       "properties": {
@@ -72059,6 +72184,7 @@
                     "method",
                     "format",
                     "locale",
+                    "follows",
                     "config",
                     "validation_rules",
                     "output_template",
@@ -72136,7 +72262,7 @@
     "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run": {
       "post": {
         "operationId": "deliveries.run",
-        "description": "Queues a live delivery or sends a ready release of the target’s channel and locale. Returns the run, which is followed with runs.list\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. Returns the run, which is followed with runs.list\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -125221,6 +125347,7 @@
                 "glossary_term",
                 "workspace_publication",
                 "recurring_definition",
+                "delivery_target",
                 "change_policy",
                 "security"
               ],
@@ -125431,6 +125558,7 @@
                               "glossary_term",
                               "workspace_publication",
                               "recurring_definition",
+                              "delivery_target",
                               "change_policy",
                               "security"
                             ],
@@ -125642,6 +125770,7 @@
                 "glossary_term",
                 "workspace_publication",
                 "recurring_definition",
+                "delivery_target",
                 "change_policy",
                 "security"
               ],
@@ -125798,6 +125927,7 @@
                       "glossary_term",
                       "workspace_publication",
                       "recurring_definition",
+                      "delivery_target",
                       "change_policy",
                       "security"
                     ],

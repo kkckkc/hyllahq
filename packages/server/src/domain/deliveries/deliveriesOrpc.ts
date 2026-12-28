@@ -7,7 +7,8 @@ import {
   deliveriesContract,
   type FeedFormat,
   isFeedFormat,
-  supportsFastPath
+  supportsFastPath,
+  supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
 import { isGoogleFeedName } from '@hyllahq/api-types/googleFeed';
 import { isOpenAiFeedName } from '@hyllahq/api-types/openaiFeed';
@@ -15,10 +16,11 @@ import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit } from '../audit/auditService';
 import { decryptSecret, encryptSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { enqueueJob } from '../jobs/enqueueJob';
@@ -39,6 +41,7 @@ import {
   normalizeConfig
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
+import { plannedRelease, releaseProblem, takesLiveData } from './deliveryFollows';
 import { deliveryJobType } from './deliveryJob';
 import {
   fastPathScheduleName,
@@ -200,6 +203,7 @@ const toApiTargets = async (
         method: target.method,
         format: target.format,
         locale: target.locale,
+        follows: target.follows,
         config: target.config,
         validation_rules: target.validation_rules,
         output_template: target.output_template,
@@ -228,6 +232,7 @@ type TargetInput = Partial<
     | 'method'
     | 'format'
     | 'locale'
+    | 'follows'
     | 'config'
     | 'enabled'
     | 'recurrence'
@@ -361,6 +366,63 @@ const checkFastPath = ({
 };
 
 /**
+ * What the target follows, which is chosen once. Formats that cannot be sent releases leave a
+ * target that has not chosen yet with live data.
+ */
+const followsOf = (
+  existing: DeliveryTargetDb | null,
+  format: DeliveryTargetDb['format'],
+  input: TargetInput
+): DeliveryTargetDb['follows'] => {
+  const chosen = existing?.follows ?? null;
+  if (chosen !== null && input.follows != null && input.follows !== chosen) {
+    throw badRequest('What a target follows cannot be changed; make another target');
+  }
+  const follows = chosen ?? input.follows ?? (supportsReleases(format) ? null : 'live');
+  if (follows !== 'releases') return follows;
+  if (!supportsReleases(format)) {
+    throw badRequest('A target of this format sends changes of live data, not releases');
+  }
+  if (input.recurrence != null) {
+    throw badRequest('A target that follows releases cannot have a schedule');
+  }
+  return follows;
+};
+
+/**
+ * Checks and logs the choice of what a target follows. Nothing is sent: a target that follows
+ * releases keeps what it holds until the first one.
+ */
+const decideFollows = async (
+  tx: Context['db'],
+  event: AuthenticatedEvent,
+  existing: DeliveryTargetDb,
+  updated: DeliveryTargetDb
+) => {
+  if (existing.follows === updated.follows) return;
+  if (await tx.deliveries.hasActiveRun(existing.id)) {
+    throw new ORPCError('CONFLICT', { message: 'A delivery of this target is already underway' });
+  }
+  const planned = updated.follows === 'live' ? await plannedRelease(tx, existing) : null;
+  if (planned !== null) {
+    throw new ORPCError('CONFLICT', {
+      message: `The target cannot follow live data while ${planned} is to be sent to it`
+    });
+  }
+  const logged = ({ follows, recurrence }: DeliveryTargetDb) => ({ follows, recurrence });
+  await recordAudit(tx, auditContextOf(event, updated.workspace_id), [
+    {
+      kind: 'delivery_target',
+      targetId: updated.id,
+      label: updated.name,
+      action: 'update',
+      old: logged(existing),
+      new: logged(updated)
+    }
+  ]);
+};
+
+/**
  * The target to store: what is given, over what is stored, checked. The caller becomes its owner,
  * so deliveries hold what they can see and no more.
  */
@@ -465,6 +527,7 @@ const prepareTarget = async (
     await checkGdsn(context, workspace, channel, method, gdsn, outputTemplate);
   }
 
+  const follows = followsOf(existing, format, input);
   const now = new Date();
   const prepared: DeliveryTargetDb = {
     id: existing?.id ?? randomUUID(),
@@ -474,6 +537,7 @@ const prepareTarget = async (
     method,
     format,
     locale,
+    follows,
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
@@ -483,7 +547,12 @@ const prepareTarget = async (
     fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
-    recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
+    recurrence:
+      follows === 'releases'
+        ? null
+        : input.recurrence === undefined
+          ? (existing?.recurrence ?? null)
+          : input.recurrence,
     owner_user_id: context.event.context.user.id,
     reach: reachAtStart(access, 'export'),
     schedule_id: existing?.schedule_id ?? null,
@@ -528,6 +597,17 @@ const router = base.router({
         context,
         await context.db.deliveries.listTargets(input.workspace, input.channel)
       );
+    }),
+
+    undecided: base.deliveries.undecided.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const targets = await context.db.deliveries.listUndecidedTargets(input.workspace);
+      return targets.map(({ id, channel_code, name, format }) => ({
+        id,
+        channel: channel_code,
+        name,
+        format
+      }));
     }),
 
     create: base.deliveries.create.handler(async ({ input, context }) => {
@@ -576,6 +656,7 @@ const router = base.router({
             ? (await tx.releases.getRollbackState(id)) !== null
             : rollback !== 'off'
         );
+        await decideFollows(tx, context.event, existing, updated);
         const saved = await orNameTaken(tx.deliveries.updateTarget(updated), updated.name);
         if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
         await configureRollback(tx, updated, rollback);
@@ -629,16 +710,12 @@ const router = base.router({
             message: 'A delivery of this target is already underway'
           });
         }
+        if (release_id === undefined && !takesLiveData(target)) {
+          throw badRequest(`${target.name} follows releases and cannot be sent live data`);
+        }
         if (release_id !== undefined) {
-          if (target.format === 'gdsn_xml') {
-            throw badRequest('A GDSN target sends changes, not releases');
-          }
-          if (target.format === 'amazon_listings') {
-            throw badRequest('An Amazon target sends changes, not releases');
-          }
-          if (target.format === 'google_merchant') {
-            throw badRequest('A Merchant Center target sends changes, not releases');
-          }
+          const problem = releaseProblem(target);
+          if (problem !== null) throw badRequest(problem);
           requireReleaseAccess(context.event.context.access!);
           const release = found(
             await tx.releases.getSummary(workspace, channel, release_id),

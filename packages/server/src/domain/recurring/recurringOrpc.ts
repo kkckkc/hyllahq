@@ -14,6 +14,7 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { releaseProblem } from '../deliveries/deliveryFollows';
 import { setScheduleEnabled, triggerSchedule } from '../jobs/scheduling';
 import { followedView } from '../releases/releaseCriteria';
 import { requireCriteria } from '../releases/requireCriteria';
@@ -117,11 +118,9 @@ const subjectFrom = async (
       await db.deliveries.getTarget(workspace, channel, id),
       'Delivery target not found'
     );
-    if (
-      target.locale !== locale ||
-      target.format === 'gdsn_xml' ||
-      target.format === 'amazon_listings'
-    ) {
+    const problem = releaseProblem(target);
+    if (problem !== null) throw badRequest(problem);
+    if (target.locale !== locale) {
       throw badRequest(`${target.name} cannot be sent releases in this locale`);
     }
   }
