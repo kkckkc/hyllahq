@@ -2,6 +2,7 @@ import type { AmazonProductTypeMapping, AmazonSettings } from '@hyllahq/api-type
 import { findMarketplace } from '@hyllahq/api-types/amazon';
 import type { ColumnSource } from '@hyllahq/api-types/deliveryColumns';
 import type { ExportedEntity } from '../../variants/flattenExport';
+import type { DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { type SchemaNode, SELECTORS } from './amazonSchema';
 
 /** Our units, by the names Amazon gives them. */
@@ -262,3 +263,10 @@ export const channelFieldOf =
     );
     return column?.source.type === 'field' ? column.source.field : attribute;
   };
+
+/** The channel field behind an attribute of a listing of the product type. */
+export const amazonFieldOf = ({ amazon }: DeliveryTargetDb, productType: string) =>
+  channelFieldOf(
+    amazon!,
+    amazon!.product_types.find(entry => entry.product_type === productType)
+  );

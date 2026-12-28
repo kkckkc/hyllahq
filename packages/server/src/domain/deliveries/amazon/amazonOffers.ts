@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AmazonIssue, AmazonSettings } from '@hyllahq/api-types/amazon';
 import type { FastPath } from '@hyllahq/api-types/deliveriesContract';
 import type { DatabaseAdapter } from '../../../db/database';
-import type { SentRow } from '../../listings/db/listingsDatabase';
+import type { ListingDb, SentRow } from '../../listings/db/listingsDatabase';
 import type { ExportedEntity } from '../../variants/flattenExport';
 import type { AmazonItemDb, DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { withFastValues } from '../fastPathPlan';
@@ -11,6 +11,8 @@ import { buildOffer, OFFER_ATTRIBUTES } from './amazonItem';
 import { replaceAmazonRejections } from './amazonRejections';
 import type { ListingPatch, SpApiClient } from './spApiClient';
 
+type HeldListing = SentRow & Partial<Pick<ListingDb, 'release_id'>>;
+
 /** The price and stock to patch on a listing that Amazon has. */
 export type AmazonOffer = {
   entity: ExportedEntity;
@@ -18,7 +20,7 @@ export type AmazonOffer = {
   /** The attributes to patch. */
   attributes: Record<string, unknown>;
   /** What the target holds of the record once they are accepted. */
-  held: SentRow;
+  held: HeldListing;
   /** The hash of the whole offer Amazon then has, or `''` when a part of it is not known. */
   offerHash: string;
 };
@@ -30,7 +32,7 @@ export type AmazonOffer = {
  */
 export const planAmazonOffers = (
   exported: readonly ExportedEntity[],
-  listed: readonly SentRow[],
+  listed: readonly HeldListing[],
   items: readonly AmazonItemDb[],
   settings: AmazonSettings,
   { fields }: Pick<FastPath, 'fields'>
@@ -131,7 +133,9 @@ export const sendAmazonOffers = async (
         sent_at: at
       });
       if (accepted) {
-        await tx.listings.record(target.workspace_id, target.id, [held], runId, null, at);
+        // A record a release put there is still of that release
+        const release = held.release_id ?? null;
+        await tx.listings.record(target.workspace_id, target.id, [held], runId, release, at);
       }
     });
   }

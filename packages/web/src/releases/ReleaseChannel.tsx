@@ -170,6 +170,9 @@ export const ReleaseChannel = ({
                 )}
                 <TableCell>
                   {t(`channels.publicationTarget_${target.status}`)}
+                  {target.problem !== null && (
+                    <p className={styles.muted}>{t(`releases.problem_${target.problem}`)}</p>
+                  )}
                   {target.status === 'succeeded' &&
                     target.run_id &&
                     target.destination === 'file' && (

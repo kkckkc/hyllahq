@@ -9,6 +9,8 @@ import { PermanentJobError } from '../../jobs/jobRetry';
 import { evaluateSignalAlerts } from '../../signals/signalAlerts';
 import type { AmazonItemDb, DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { DeliveryError } from '../deliveryErrors';
+import { reportFindings } from '../deliveryReports';
+import { amazonFieldOf } from './amazonItem';
 import { replaceAmazonRejections } from './amazonRejections';
 import { createSpApiClient, type ListingState } from './spApiClient';
 
@@ -107,6 +109,27 @@ export const createAmazonStatusJob = (
       }
       throw error;
     }
+    await context.commitChunk(async tx => {
+      await reportFindings(
+        tx,
+        target,
+        (await tx.deliveries.listAmazonItems(target.id)).flatMap(
+          ({ entity_id, run_id, status, product_type, issues }) => {
+            // What was refused at once is in the report already
+            if (run_id === null || status === 'deleted' || status === 'invalid') return [];
+            const fieldOf = amazonFieldOf(target, product_type);
+            const found = issues
+              .filter(issue => issue.severity === 'ERROR')
+              .map(({ attributes: [attribute], message }) => ({
+                field: attribute === undefined ? 'listing' : fieldOf(attribute),
+                message
+              }));
+            return [{ entity_id, run_id, found }];
+          }
+        )
+      );
+      return { checkpoint: null, done: 0 };
+    });
     return { checked: items.length };
   }
 });

@@ -9,8 +9,8 @@ import type { ExportedEntity } from '../../variants/flattenExport';
 import type { DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { replaceItemRejections } from '../itemRejections';
 import { DeliveryError } from '../deliveryErrors';
-import { validateDelivery } from '../deliveryValidation';
-import { feedItem, validateFeed } from '../googleFeed';
+import { checkDelivery } from '../deliveryValidation';
+import { feedItem } from '../googleFeed';
 import type { MerchantClient, MerchantIssue, MerchantProductInput } from './merchantApiClient';
 import { merchantProduct } from './merchantProduct';
 
@@ -33,6 +33,72 @@ const rejectionsOf = (entityId: string, issues: readonly MerchantIssue[]): Deliv
     reason: { code: 'refused', message: message.slice(0, MAX_MESSAGE) }
   }));
 
+/** The offer ids that the target has other records under than those given. */
+export const takenOfferIds = async (
+  db: DatabaseAdapter,
+  target: DeliveryTargetDb,
+  entities: readonly ExportedEntity[]
+): Promise<ReadonlySet<string>> => {
+  const { content_language, feed_label } = settingsOf(target);
+  const own = new Set(entities.map(entity => entity.entity_id));
+  return new Set(
+    (await db.deliveries.listMerchantItems(target.id))
+      .filter(
+        item =>
+          !own.has(item.entity_id) &&
+          item.status !== 'deleted' &&
+          item.content_language === content_language &&
+          item.feed_label === feed_label
+      )
+      .map(item => item.offer_id)
+  );
+};
+
+/** The records whose offer id is not free. */
+export const rejectTakenOffers = (
+  target: DeliveryTargetDb,
+  entities: readonly ExportedEntity[],
+  taken: ReadonlySet<string>
+) =>
+  entities
+    .filter(entity => taken.has(String(feedItem(entity, target.output_template)['id'])))
+    .map(
+      ({ entity_id }): DeliveryRejection => ({
+        entity_id,
+        field: 'id',
+        reason: { code: 'duplicate' }
+      })
+    );
+
+/**
+ * The products of the records, and what keeps a record from being one: the rules of the target, and
+ * what Google requires of a product.
+ */
+export const buildMerchantProducts = (
+  target: DeliveryTargetDb,
+  entities: ExportedEntity[],
+  publicAppUrl: string | undefined
+) => {
+  const settings = settingsOf(target);
+  const { accepted, rejections } = checkDelivery(entities, target);
+  if (publicAppUrl === undefined && accepted.some(entity => entity.images !== undefined)) {
+    throw new DeliveryError(
+      'The installation cannot link to images: PUBLIC_APP_URL is not set',
+      true
+    );
+  }
+  return {
+    products: accepted.map(
+      (entity): MerchantListing => ({
+        entity,
+        product: merchantProduct(entity, target.output_template, settings, publicAppUrl ?? '')
+      })
+    ),
+    rejections,
+    rejectedRecords: new Set(rejections.map(item => item.entity_id)).size
+  };
+};
+
 /**
  * The products a target should hold now, and what keeps a record from being one: the rules of the
  * target, and what Google requires of a product.
@@ -52,31 +118,12 @@ export const prepareMerchantProducts = async ({
   publicAppUrl?: string | undefined;
   /** Only these products, when given. */
   rootIds?: readonly string[] | undefined;
-}) => {
-  const settings = settingsOf(target);
-  const exported = await exportChannel(db, channel, target.locale, access, rootIds);
-  const ruled = validateDelivery(exported, target.validation_rules);
-  const refused = validateFeed(ruled.accepted, target.output_template);
-  const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
-  const accepted = ruled.accepted.filter(entity => !refusedIds.has(entity.entity_id));
-  if (publicAppUrl === undefined && accepted.some(entity => entity.images !== undefined)) {
-    throw new DeliveryError(
-      'The installation cannot link to images: PUBLIC_APP_URL is not set',
-      true
-    );
-  }
-  const rejections = [...ruled.rejections, ...refused];
-  return {
-    products: accepted.map(
-      (entity): MerchantListing => ({
-        entity,
-        product: merchantProduct(entity, target.output_template, settings, publicAppUrl ?? '')
-      })
-    ),
-    rejections,
-    rejectedRecords: new Set(rejections.map(item => item.entity_id)).size
-  };
-};
+}) =>
+  buildMerchantProducts(
+    target,
+    await exportChannel(db, channel, target.locale, access, rootIds),
+    publicAppUrl
+  );
 
 /**
  * Puts the products in the data source, one request each. What Google refuses is reported for the
@@ -167,7 +214,7 @@ export const saveMerchantItems = async (
 };
 
 /** How long a product is left alone while it is the same: Google drops those that are not renewed. */
-const RENEW_AFTER_MS = 7 * 86_400_000;
+export const RENEW_AFTER_MS = 7 * 86_400_000;
 
 /** Whether a product was sent so long ago that all are to be sent again. */
 export const merchantItemsExpire = async (db: DatabaseAdapter, target: DeliveryTargetDb) =>

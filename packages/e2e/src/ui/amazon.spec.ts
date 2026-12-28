@@ -67,6 +67,7 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
     const creator = page.getByRole('dialog', { name: 'New delivery target' });
     await creator.getByRole('textbox', { name: 'Name', exact: true }).fill('Amazon DE');
     await creator.getByRole('combobox', { name: 'Format' }).selectOption('amazon_listings');
+    await creator.getByRole('radio', { name: /^Live data/ }).check();
     await creator.getByRole('textbox', { name: 'Locale' }).fill('en');
     await creator.getByRole('combobox', { name: 'Marketplace' }).selectOption({ label: 'Germany' });
     await creator.getByRole('textbox', { name: 'Seller id' }).fill('SELLER');

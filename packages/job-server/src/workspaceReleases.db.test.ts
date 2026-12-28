@@ -72,7 +72,7 @@ const runJobs = async (passes = 14) => {
   });
   const server = createJobServer({
     db,
-    definitions: [createReleaseJob(db), deliveries, createPublicationJob(db)],
+    definitions: [createReleaseJob(db), deliveries, createPublicationJob(db, config)],
     // Publications look at their deliveries again a little later
     now: () => new Date(Date.now() + 10_000),
     id: 'releases-worker',

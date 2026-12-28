@@ -12,6 +12,7 @@ import type { SystemSchedule } from '../jobs/scheduling';
 import { notifyApprovers } from './approvalNotifications';
 import type { PublicationData, PublicationUpdate } from './db/releasesDatabase';
 import { buildPublication, policyApplies, targetVersion } from './publicationPlan';
+import { type CheckEnvironment, loadReleaseSchemas } from './receiverCheck';
 import { captureAccess, mayApproveRelease } from './releaseAccess';
 import { ReleaseCriteriaError } from './releaseCriteria';
 import { isUnderway, releaseState, sendingState } from './releaseState';
@@ -84,23 +85,35 @@ const planOf = (plan: PublicationData, built: Built & { capture: object }): Publ
 /** Checks or freezes the channels of a release, all from what the database holds at one moment. */
 const prepare = async (
   db: DatabaseAdapter,
+  env: CheckEnvironment,
   { release, parts }: PlannedRelease,
   signal: AbortSignal
 ): Promise<Step> => {
   const preparing = parts.filter(({ plan }) => isPreparing(plan));
+  // Amazon cannot be asked while the database is read from one moment
+  const schemas = await loadReleaseSchemas(
+    db,
+    env,
+    release.workspace_id,
+    preparing
+      .filter(({ plan }) => plan.options.action === 'send')
+      .map(({ row, plan }) => ({ channel: row.channel_code, targets: plan.options.targets })),
+    signal
+  );
   const { built, approval } = await db.core.readSnapshot(async tx => {
     const reads = withCachedReads(tx, MODEL_READS);
     const at = new Date();
     const built = new Map<string, Built | ReleaseCriteriaError>();
     const sent = new Set<string>();
     for (const { row, plan } of preparing) {
-      const result = await buildPublication(reads, requestOf(release, row), plan, at, signal).catch(
-        (error: unknown) => {
-          // Whoever made the release can mend the view or the records, and check again
-          if (error instanceof ReleaseCriteriaError) return error;
-          throw error;
-        }
-      );
+      const result = await buildPublication(reads, requestOf(release, row), plan, at, signal, {
+        schemas,
+        publicAppUrl: env.publicAppUrl
+      }).catch((error: unknown) => {
+        // Whoever made the release can mend the view or the records, and check again
+        if (error instanceof ReleaseCriteriaError) return error;
+        throw error;
+      });
       built.set(row.id, result);
       if (result instanceof ReleaseCriteriaError) continue;
       // Nothing is frozen until the reviews of every channel are finished
@@ -379,7 +392,10 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
   return { due: goesOn ? new Date(Date.now() + 2_000) : null, parts: updates };
 };
 
-export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload> => ({
+export const createPublicationJob = (
+  db: DatabaseAdapter,
+  env: CheckEnvironment
+): JobDefinition<Payload> => ({
   ...publicationJob,
   handler: async context => {
     const { workspaceId: workspace, payload, signal } = context;
@@ -396,7 +412,7 @@ export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload
     const { id } = loaded.release;
     try {
       if (state === 'checking' || state === 'confirming' || state === 'waiting_reviews') {
-        const step = await prepare(db, loaded, signal);
+        const step = await prepare(db, env, loaded, signal);
         await context.commitChunk(async tx => {
           await ensureActive(tx);
           await captureAccess(tx, requestOf(loaded.release, loaded.parts[0]!.row), new Date());

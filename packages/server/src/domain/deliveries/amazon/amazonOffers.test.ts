@@ -32,6 +32,7 @@ const itemOf = (patch: Partial<AmazonItemDb> = {}): AmazonItemDb => ({
   status: 'live',
   issues: [],
   rejection_ids: [],
+  run_id: null,
   sent_at: new Date(),
   checked_at: null,
   ...patch

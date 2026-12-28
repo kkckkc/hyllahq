@@ -70,9 +70,12 @@ export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat)
 export const deliveryFollowsSchema = z.enum(['live', 'releases']);
 export type DeliveryFollows = z.infer<typeof deliveryFollowsSchema>;
 
-/** Whether a target can be sent releases. These formats send changes of live data instead. */
-export const supportsReleases = (format: DeliveryFormat) =>
-  format !== 'gdsn_xml' && format !== 'amazon_listings' && format !== 'google_merchant';
+/** Whether a target can be sent releases. A data pool is sent changes of live data instead. */
+export const supportsReleases = (format: DeliveryFormat) => format !== 'gdsn_xml';
+
+/** Whether a release can be rolled back on a target. */
+export const supportsRollback = (format: DeliveryFormat) =>
+  supportsReleases(format) && format !== 'amazon_listings' && format !== 'google_merchant';
 
 const fastPathFieldSchema = z.string().trim().min(1).max(100);
 

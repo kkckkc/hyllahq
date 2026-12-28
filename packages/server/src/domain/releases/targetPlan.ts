@@ -38,6 +38,10 @@ export const heldState = async (
   return { run, held: listed.filter(listing => !pending.has(listing.entity_id)) };
 };
 
+/** Whether records are put at the receiver one by one, with their images and groups. */
+const listsRecords = (format: DeliveryTargetDb['format']) =>
+  format === 'amazon_listings' || format === 'google_merchant';
+
 /**
  * What the target receives of a record, apart from the fields that updates of the fast path send:
  * those change between releases without a release being behind.
@@ -50,8 +54,13 @@ export const receivedRow = (
   const values = Object.fromEntries(
     Object.entries(row.values).filter(([field]) => !fast.has(field))
   );
-  if (isFeedFormat(target.format)) return { ...row, values };
-  const { group_id: _group, options: _options, images: _images, ...plain } = row;
+  const { parent, ...record } = row;
+  if (target.format === 'amazon_listings' && parent !== undefined) {
+    const kept = Object.entries(parent.values).filter(([field]) => !fast.has(field));
+    return { ...record, values, parent: { ...parent, values: Object.fromEntries(kept) } };
+  }
+  if (listsRecords(target.format) || isFeedFormat(target.format)) return { ...record, values };
+  const { group_id: _group, options: _options, images: _images, ...plain } = record;
   return target.output_template === null
     ? { ...plain, values }
     : applyTemplate(target.output_template, { ...plain, values }, target.format);
@@ -108,7 +117,8 @@ const changedRows = (
   target: DeliveryTargetDb,
   held: readonly HeldRow[],
   rows: readonly ExportedEntity[],
-  rootOf: RootOf
+  rootOf: RootOf,
+  outdated: ReadonlySet<string>
 ) => {
   const layout = layoutOf(target);
   const before = Map.groupBy(held, listing => listing.root_id);
@@ -122,6 +132,7 @@ const changedRows = (
         return (
           listing !== undefined &&
           listing.layout === layout &&
+          !outdated.has(row.entity_id) &&
           received(listing.row) === received(row)
         );
       });
@@ -132,7 +143,13 @@ const changedRows = (
 /** What the target receives of a record, by the name of each field. */
 const receivedFields = (target: DeliveryTargetDb, row: ExportedEntity): Record<string, unknown> => {
   const received = receivedRow(target, row);
-  if (target.output_template !== null && !isFeedFormat(target.format)) return received;
+  if (
+    target.output_template !== null &&
+    !isFeedFormat(target.format) &&
+    !listsRecords(target.format)
+  ) {
+    return received;
+  }
   const {
     entity_id: _id,
     level: _level,
@@ -150,7 +167,8 @@ const recordChanges = (
   held: readonly HeldRow[],
   sent: readonly ExportedEntity[],
   removed: readonly string[],
-  rootOf: RootOf
+  rootOf: RootOf,
+  outdated: ReadonlySet<string>
 ): RecordChange[] => {
   const layout = layoutOf(target);
   const before = new Map(held.map(listing => [listing.entity_id, listing]));
@@ -169,7 +187,7 @@ const recordChanges = (
       .filter(field => stableJson(old[field]) !== stableJson(next[field]))
       .sort()
       .map(field => ({ field, before: old[field] ?? null, after: next[field] ?? null }));
-    if (fields.length > 0 || listing.layout !== layout) {
+    if (fields.length > 0 || listing.layout !== layout || outdated.has(entity_id)) {
       changes.push({ ...change, kind: 'changed', fields });
     }
   }
@@ -191,10 +209,12 @@ export const planTarget = (
   { run, held }: HeldState,
   rows: readonly ExportedEntity[],
   rootOf: RootOf,
-  { send }: Pick<PublicationOptions, 'send'>
+  { send }: Pick<PublicationOptions, 'send'>,
+  /** Records that the settings of the target now make something else of */
+  outdated: ReadonlySet<string> = new Set()
 ) => {
   const complete = isFeedFormat(target.format);
-  const changed = changedRows(target, held, rows, rootOf);
+  const changed = changedRows(target, held, rows, rootOf, outdated);
   const sent = complete || send === 'everything' ? rows : changed;
   const merged = complete
     ? mergeHeld(target, held, rows, rootOf, true)
@@ -208,7 +228,7 @@ export const planTarget = (
   return {
     entity_ids: sent.map(row => row.entity_id),
     duplicates: merged.duplicates,
-    changes: recordChanges(target, held, sent, gone, rootOf),
+    changes: recordChanges(target, held, sent, gone, rootOf, outdated),
     held_run: run,
     complete,
     first: held.length === 0,

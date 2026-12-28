@@ -7,8 +7,8 @@ import {
   operationRow,
   recordRollbackDelivery
 } from '../releases/rollbackHistory';
-import { keptFields } from '../releases/keptFields';
-import { keepHeld } from '../releases/rollbackPlan';
+import { keepHeld, keptFields } from '../releases/keptFields';
+import { keepUpdates } from '../releases/receiverCheck';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   DELIVERY_JOB_TYPE,
@@ -44,19 +44,26 @@ import {
 } from './deliveryOutput';
 import { checkDelivery, type validateDelivery } from './deliveryValidation';
 import {
+  amazonSchemas,
+  buildAmazonListings,
   deleteAmazonListings,
+  frozenParent,
   prepareAmazonListings,
-  sendAmazonListings
+  sendAmazonListings,
+  takenSkus
 } from './amazon/amazonDelivery';
 import { createSpApiClient } from './amazon/spApiClient';
 import { createMerchantClient } from './merchant/merchantApiClient';
 import {
+  buildMerchantProducts,
   deleteMerchantProducts,
   markMerchantItemsDeleted,
   merchantItemsExpire,
   prepareMerchantProducts,
+  rejectTakenOffers,
   saveMerchantItems,
-  sendMerchantProducts
+  sendMerchantProducts,
+  takenOfferIds
 } from './merchant/merchantDelivery';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { storeDeliveryFile } from './senders/fileSender';
@@ -465,6 +472,8 @@ export const createDeliveryJob = (
         await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
         return { records: 0, bytes: 0 };
       }
+      if (target.format === 'amazon_listings') return sendAmazon(channel);
+      if (target.format === 'google_merchant') return sendMerchant(channel, leaving);
       if (!isFeedFormat(target.format)) {
         return send([await delistFile(leaving, target.format === 'csv' ? 'csv' : 'json')]);
       }
@@ -491,11 +500,15 @@ export const createDeliveryJob = (
       return { records, bytes: 0 };
     };
 
-    /** Lists on Amazon what changed, or deletes what was archived. */
-    const sendAmazon = async (channel: ChannelDb) => {
-      if (releaseId !== null) {
-        throw new PermanentJobError('An Amazon target sends changes, not releases');
-      }
+    /** Puts what the receiver refused at once in the report, besides what was held back. */
+    const report = (found: typeof rejections) => {
+      rejections = found;
+      rejectedRecords = new Set(found.map(item => item.entity_id)).size;
+      if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
+    };
+
+    /** Lists on Amazon what changed or a release froze, or deletes what is to go. */
+    const sendAmazon = async (channel: ChannelDb, frozen?: ExportedEntity[]) => {
       if (target.amazon === null) {
         throw new PermanentJobError('The target has no Amazon settings');
       }
@@ -510,49 +523,62 @@ export const createDeliveryJob = (
           await store(tx);
           return { checkpoint: context.checkpoint, done: 0 };
         });
-      if (started.delist) {
+      if (takesOff) {
         await deleteAmazonListings(db, target, client, new Set(delisted), commit);
         const records = delisted.length;
         await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
         return { records, bytes: 0 };
       }
-      position = await db.events.headSequence(target.workspace_id);
-      const prepared = await prepareAmazonListings({
-        db,
-        target,
-        channel,
-        access: owner!.access,
-        client,
-        publicAppUrl: env.publicAppUrl,
-        rootIds: matched
-      });
-      rejections = prepared.rejections;
-      rejectedRecords = prepared.rejectedRecords;
-      if (rejectedRecords > 0) {
-        validationReach = reachAtStart(owner!.access, 'export');
-        if (prepared.listings.length === 0) {
-          throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
-        }
+      // What a release holds is from before
+      if (frozen === undefined) position = await db.events.headSequence(target.workspace_id);
+      const prepared =
+        frozen === undefined
+          ? await prepareAmazonListings({
+              db,
+              target,
+              channel,
+              access: owner!.access,
+              client,
+              publicAppUrl: env.publicAppUrl,
+              rootIds: matched
+            })
+          : await buildAmazonListings({
+              target,
+              entities: frozen,
+              parentOf: frozenParent,
+              schemaOf: amazonSchemas(db, client, target),
+              publicAppUrl: env.publicAppUrl,
+              taken: await takenSkus(db, target, frozen)
+            });
+      report([...rejections, ...prepared.rejections]);
+      if (rejectedRecords > 0 && prepared.listings.length === 0) {
+        throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
       }
       if (matched !== undefined && prepared.listings.length === 0) return skip('no_matches');
-      const { held, records, bytes } = await sendAmazonListings(
+      const { held, records, bytes, ...sent } = await sendAmazonListings(
         db,
         target,
         client,
         prepared.listings,
-        commit
+        commit,
+        started
       );
+      report([...rejections, ...sent.rejections]);
+      if (frozen !== undefined && held.length === 0 && sent.rejections.length > 0) {
+        throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+      }
       delivered = held;
       const reason = bytes === 0 ? nothingSent() : null;
       await saveOutcome({ status: 'succeeded', reason, error: null, records, bytes });
       return { records, bytes };
     };
 
-    /** Puts what changed in Merchant Center, or takes what was archived out of it. */
-    const sendMerchant = async (channel: ChannelDb, archived: readonly ListingDb[] = []) => {
-      if (releaseId !== null) {
-        throw new PermanentJobError('A Merchant Center target sends changes, not releases');
-      }
+    /** Puts what changed or a release froze in Merchant Center, or takes what is to go out of it. */
+    const sendMerchant = async (
+      channel: ChannelDb,
+      leaving: readonly ListingDb[] = [],
+      frozen?: ExportedEntity[]
+    ) => {
       if (target.merchant === null) {
         throw new PermanentJobError('The target has no Merchant Center settings');
       }
@@ -567,27 +593,34 @@ export const createDeliveryJob = (
       // Keeps the lease of a long delivery
       const alive = () =>
         context.commitChunk(async () => ({ checkpoint: context.checkpoint, done: 0 }));
-      if (started.delist) {
-        await deleteMerchantProducts(target, client, archived, alive);
-        const records = archived.length;
-        const gone = new Set(archived.map(listing => listing.entity_id));
+      if (takesOff) {
+        await deleteMerchantProducts(target, client, leaving, alive);
+        const records = leaving.length;
+        const gone = new Set(leaving.map(listing => listing.entity_id));
         await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 }, undefined, tx =>
           markMerchantItemsDeleted(tx, target, gone)
         );
         return { records, bytes: 0 };
       }
-      position = await db.events.headSequence(target.workspace_id);
-      const prepared = await prepareMerchantProducts({
-        db,
-        target,
-        channel,
-        access: owner!.access,
-        publicAppUrl: env.publicAppUrl,
-        rootIds: matched
-      });
-      rejections = prepared.rejections;
-      rejectedRecords = prepared.rejectedRecords;
-      if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
+      if (frozen === undefined) position = await db.events.headSequence(target.workspace_id);
+      else {
+        const taken = rejectTakenOffers(target, frozen, await takenOfferIds(db, target, frozen));
+        const ids = new Set(taken.map(item => item.entity_id));
+        rejections = [...rejections, ...taken];
+        frozen = frozen.filter(entity => !ids.has(entity.entity_id));
+      }
+      const prepared =
+        frozen === undefined
+          ? await prepareMerchantProducts({
+              db,
+              target,
+              channel,
+              access: owner!.access,
+              publicAppUrl: env.publicAppUrl,
+              rootIds: matched
+            })
+          : buildMerchantProducts(target, frozen, env.publicAppUrl);
+      report([...rejections, ...prepared.rejections]);
       if (prepared.products.length === 0) {
         if (rejectedRecords > 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
         if (matched !== undefined) return skip('no_matches');
@@ -603,9 +636,7 @@ export const createDeliveryJob = (
         return skip('unchanged');
       context.signal.throwIfAborted();
       const sent = await sendMerchantProducts(client, prepared.products, alive);
-      rejections = [...prepared.rejections, ...sent.rejections];
-      rejectedRecords = new Set(rejections.map(item => item.entity_id)).size;
-      if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
+      report([...rejections, ...sent.rejections]);
       // Nothing was taken by Google, so there is nothing to call a delivery
       if (sent.records === 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
       delivered = sent.held.map(({ entity }) => entity);
@@ -665,8 +696,10 @@ export const createDeliveryJob = (
         matched = await liveMatches(db, live, channel, target.locale, context.signal);
         if (matched.length === 0) return await skip('no_matches');
       }
-      if (target.format === 'amazon_listings') return await sendAmazon(channel);
-      if (target.format === 'google_merchant') return await sendMerchant(channel);
+      if (releaseId === null) {
+        if (target.format === 'amazon_listings') return await sendAmazon(channel);
+        if (target.format === 'google_merchant') return await sendMerchant(channel);
+      }
       if (target.format === 'gdsn_xml') {
         if (releaseId !== null) {
           throw new PermanentJobError('A GDSN target sends changes, not releases');
@@ -844,6 +877,12 @@ export const createDeliveryJob = (
           } else if (wholeProducts) {
             gone = goneVariants(held, delivered, rootOf);
             removed = gone;
+          }
+          if (target.format === 'amazon_listings') {
+            return await sendAmazon(channel, keepUpdates(target, held, delivered));
+          }
+          if (target.format === 'google_merchant') {
+            return await sendMerchant(channel, [], delivered);
           }
         }
       }

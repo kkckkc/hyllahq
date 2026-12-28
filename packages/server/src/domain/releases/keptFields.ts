@@ -1,5 +1,8 @@
 import { type FeedFormat, isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { withFastValues } from '../deliveries/fastPathPlan';
+import type { ListingDb } from '../listings/db/listingsDatabase';
+import type { ExportedEntity } from '../variants/flattenExport';
 
 /** What each feed calls its price and availability. */
 const FEED_NAMES: Record<FeedFormat, readonly string[]> = {
@@ -34,3 +37,13 @@ export const keptFields = ({
   }
   return [...kept].sort();
 };
+
+/** The records as they are sent or restored: with what a target holds of the fields it keeps. */
+export const keepHeld =
+  (kept: readonly string[], held: ReadonlyMap<string, Pick<ListingDb, 'row'>>) =>
+  (row: ExportedEntity): ExportedEntity => {
+    const listing = held.get(row.entity_id);
+    return listing === undefined || kept.length === 0
+      ? row
+      : withFastValues(row, listing.row, { fields: [...kept] });
+  };

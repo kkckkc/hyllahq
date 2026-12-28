@@ -63,7 +63,9 @@ const toTemplateCsv = (
 
 /** The exported records without what only a feed reads. */
 const plain = (entities: readonly ExportedEntity[]) =>
-  entities.map(({ group_id: _group, options: _options, images: _images, ...entity }) => entity);
+  entities.map(
+    ({ group_id: _group, options: _options, images: _images, parent: _parent, ...entity }) => entity
+  );
 
 const contentOf = (
   entities: readonly ExportedEntity[],

@@ -155,7 +155,7 @@ const main = async () => {
       createReleaseJob(db),
       createPublicationCaptureJob(db),
       createPublicationApplyJob(db, storage),
-      createPublicationJob(db),
+      createPublicationJob(db, config),
       createPublicationSweep(db),
       createLiveDeliveryJob(db),
       createRecurringJob(db),

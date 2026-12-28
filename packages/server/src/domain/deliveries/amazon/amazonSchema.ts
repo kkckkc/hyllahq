@@ -27,6 +27,18 @@ const OWN_ATTRIBUTES =
 /** Say where a value applies, not what it is. */
 export const SELECTORS = ['marketplace_id', 'language_tag'];
 
+const scopeOf = ({ amazon }: DeliveryTargetDb) => `${amazon!.marketplace_id}:${amazon!.seller_id}`;
+
+/** The product type schema as it was last fetched, however old; null when it never was. */
+export const cachedProductType = async (
+  db: DatabaseAdapter,
+  target: DeliveryTargetDb,
+  productType: string
+) => {
+  const cached = await db.deliveries.getAmazonProductType(target.id, productType);
+  return cached?.scope === scopeOf(target) ? (cached.schema as SchemaNode) : null;
+};
+
 /** The product type schema of a target, fetched again once it is a day old. */
 export const loadProductType = async (
   db: DatabaseAdapter,
@@ -34,7 +46,7 @@ export const loadProductType = async (
   target: DeliveryTargetDb,
   productType: string
 ) => {
-  const scope = `${target.amazon!.marketplace_id}:${target.amazon!.seller_id}`;
+  const scope = scopeOf(target);
   const cached = await db.deliveries.getAmazonProductType(target.id, productType);
   if (cached?.scope === scope && Date.now() - cached.fetched_at.getTime() < MAX_AGE_MS) {
     return cached.schema as SchemaNode;

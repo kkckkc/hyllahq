@@ -78,7 +78,8 @@ export const validateDelivery = (
   return { accepted, rejections, rejectedRecords: entities.length - accepted.length };
 };
 
-const FEED_VALIDATORS: Record<FeedFormat, typeof validateFeed> = {
+const VALIDATORS: Record<FeedFormat | 'google_merchant', typeof validateFeed> = {
+  google_merchant: validateFeed,
   google_xml: validateFeed,
   openai_jsonl: validateOpenAiFeed,
   bmecat_xml: validateBmecatFeed
@@ -94,8 +95,8 @@ export const checkDelivery = (
   }
 ) => {
   const checked = validateDelivery(entities, target.validation_rules);
-  if (!isFeedFormat(target.format)) return checked;
-  const refused = FEED_VALIDATORS[target.format](entities, target.output_template);
+  if (!isFeedFormat(target.format) && target.format !== 'google_merchant') return checked;
+  const refused = VALIDATORS[target.format](entities, target.output_template);
   const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
   const accepted = checked.accepted.filter(entity => !refusedIds.has(entity.entity_id));
   return {

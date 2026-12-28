@@ -129,8 +129,12 @@ product is named by its `id`, so a layout must not change the `id` of a record t
 The attributes of the Shopping feed that the API has a place for are sent: text, repeated values
 such as `gtin` and `size`, prices, dates, `availability`, `condition`, `age_group`, `gender`, the
 custom labels and the images. The others, such as `shipping`, `tax` and the agent attributes, are
-left out. The mapping follows Google's reference and has not been run against Google. Releases and
-rollback are not supported.
+left out. The mapping follows Google's reference and has not been run against Google.
+
+A target can follow releases instead of live data. The pre-check holds back what lacks what Google requires, or
+has the `id` of another product of the target, and the frozen values are sent. Google drops products that
+are not sent again, so those of a release are sent again after a week, as they were frozen; this shows as a
+delivery of the release. What Google refuses or disapproves is listed on the release. Rollback is not supported.
 
 Google processes a product after taking it, which can take several minutes. Every 15 minutes the
 products of the account are read, and what Google disapproves of a delivered one, in any country or

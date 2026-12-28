@@ -78240,6 +78240,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -78254,7 +78268,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -78830,6 +78845,20 @@
                                     }
                                   ],
                                   "description": "Records the target holds once the release is sent"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "schema_unavailable"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                 }
                               },
                               "required": [
@@ -78844,7 +78873,8 @@
                                 "first",
                                 "unchanged",
                                 "removed",
-                                "held_after"
+                                "held_after",
+                                "problem"
                               ]
                             }
                           },
@@ -79385,6 +79415,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -79399,7 +79443,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -79936,6 +79981,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -79950,7 +80009,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -80452,6 +80512,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -80466,7 +80540,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -82195,6 +82270,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -82209,7 +82298,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -83449,6 +83539,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -83463,7 +83567,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -84023,6 +84128,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -84037,7 +84156,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -84597,6 +84717,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -84611,7 +84745,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -85090,6 +85225,7 @@
                                 "enum": [
                                   "history_unavailable",
                                   "not_tracked",
+                                  "not_supported",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
@@ -85634,6 +85770,20 @@
                                   }
                                 ],
                                 "description": "Records the target holds once the release is sent"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "schema_unavailable"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                               }
                             },
                             "required": [
@@ -85648,7 +85798,8 @@
                               "first",
                               "unchanged",
                               "removed",
-                              "held_after"
+                              "held_after",
+                              "problem"
                             ]
                           }
                         },
@@ -85960,6 +86111,7 @@
                                 "enum": [
                                   "history_unavailable",
                                   "not_tracked",
+                                  "not_supported",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
@@ -91719,6 +91871,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -91733,7 +91899,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -92610,6 +92777,20 @@
                                           }
                                         ],
                                         "description": "Records the target holds once the release is sent"
+                                      },
+                                      "problem": {
+                                        "anyOf": [
+                                          {
+                                            "enum": [
+                                              "schema_unavailable"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                       }
                                     },
                                     "required": [
@@ -92624,7 +92805,8 @@
                                       "first",
                                       "unchanged",
                                       "removed",
-                                      "held_after"
+                                      "held_after",
+                                      "problem"
                                     ]
                                   }
                                 },
@@ -93476,6 +93658,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -93490,7 +93686,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -94114,10 +94311,11 @@
             "schema": {
               "enum": [
                 "blocking",
-                "other"
+                "other",
+                "refused"
               ],
               "type": "string",
-              "description": "blocking holds the product back; other are warnings, and products left out by hand"
+              "description": "blocking holds the product back; other are warnings, and products left out by hand; refused is what the receivers refused or disapproved after the release was sent, which is only given when asked for"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -95801,6 +95999,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -95815,7 +96027,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -98170,6 +98383,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -98184,7 +98411,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -99055,6 +99283,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -99069,7 +99311,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -99940,6 +100183,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -99954,7 +100211,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -100834,6 +101092,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -100848,7 +101120,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -101205,6 +101478,7 @@
                                 "enum": [
                                   "history_unavailable",
                                   "not_tracked",
+                                  "not_supported",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
@@ -102073,6 +102347,20 @@
                                         }
                                       ],
                                       "description": "Records the target holds once the release is sent"
+                                    },
+                                    "problem": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "schema_unavailable"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
                                     }
                                   },
                                   "required": [
@@ -102087,7 +102375,8 @@
                                     "first",
                                     "unchanged",
                                     "removed",
-                                    "held_after"
+                                    "held_after",
+                                    "problem"
                                   ]
                                 }
                               },
@@ -102418,6 +102707,7 @@
                                 "enum": [
                                   "history_unavailable",
                                   "not_tracked",
+                                  "not_supported",
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",

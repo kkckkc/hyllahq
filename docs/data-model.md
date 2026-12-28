@@ -776,7 +776,8 @@ it, its variation theme and what fills its attributes.
   and the channel rejections they made. It has no key to the record, so a deleted record can still be
   delisted. The parent of a variant family is the item of its root. The fast path updates the hash of
   price and stock along with the row in `channel_listing`, and leaves the hash of the content alone, so
-  that a full delivery sends only what it did not.
+  that a full delivery sends only what it did not. `run_id` is the delivery or release that sent it last (#699), whose
+  report gets what Amazon finds later; it has no key, as the run may be purged.
 - `amazon_product_type (target_id, product_type)` caches the schemas, which differ by marketplace
   and seller.
 
@@ -830,7 +831,11 @@ frozen, approved set at a chosen time.
   `channel_listing` says it holds.
 - **What no longer matches** is marked `unmatched` in `channel_listing`, and taken off as archived records are, unless
   the live delivery leaves it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
-- **Only live data** goes to GDSN, Amazon and Merchant Center (until #699), which take changes one by one.
+- **Only live data** goes to GDSN, where publishing is an exchange of messages.
+- **Amazon and Merchant Center** (#699) are sent the rows of a release one by one. For an Amazon target the frozen
+  variants also hold their root (`parent`), which is listed too. What the receivers refuse is in the
+  `delivery_rejection` rows of the runs of the release. Merchant Center products are sent again after a week from the
+  rows in `channel_listing`, as a run of the release that put them there. There is no rollback on these targets.
 - **Price and stock updates and delistings** are not part of the choice: they go to both kinds of target, for the
   records they already hold.
 - **What a target holds** is in `channel_listing`, with the release that put it there. An update of price or stock
