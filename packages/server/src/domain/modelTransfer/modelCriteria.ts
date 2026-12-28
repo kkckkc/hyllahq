@@ -1,4 +1,8 @@
-import type { ModelCriteria, ModelDocument } from '@hyllahq/api-types/modelTransferContract';
+import type {
+  ModelCatalogCriterion,
+  ModelCriteria,
+  ModelDocument
+} from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import { itemKeys, keyed } from './diffModel';
@@ -7,7 +11,7 @@ import { itemKeys, keyed } from './diffModel';
 export const missingReferences = async (
   db: DatabaseAdapter,
   workspace: string,
-  { entity_type, record_filter }: ModelCriteria
+  { entity_type, record_filter }: ModelCriteria | ModelCatalogCriterion
 ) => {
   const type = await db.entities.getEntityTypeByCode(workspace, entity_type);
   if (!type) return [`Entity type '${entity_type}' was not found`];
@@ -25,7 +29,20 @@ export const missingReferences = async (
     // '' stands for no locale in particular
     if (code && !known[what].has(code)) missing.add(`${what} '${code}' was not found`);
   };
-  for (const condition of record_filter.conditions) {
+  const { conditions } = record_filter as ModelCatalogCriterion['record_filter'];
+  const trees = codes(await db.categories.listTrees(workspace));
+  for (const condition of conditions) {
+    if (condition.field === 'uncategorized' && !trees.has(condition.tree)) {
+      missing.add(`Category tree '${condition.tree}' was not found`);
+    }
+    if (condition.field === 'category') {
+      for (const { tree, code } of condition.values) {
+        const found = (await db.categories.listCategories(workspace, tree)).some(
+          category => category.code === code
+        );
+        if (!found) missing.add(`Category '${tree}/${code}' was not found`);
+      }
+    }
     if (condition.field === 'attribute') need('Attribute', condition.attribute);
     if (condition.field === 'family') for (const code of condition.values) need('Family', code);
     if (condition.field === 'catalog') for (const code of condition.values) need('Catalog', code);
@@ -50,15 +67,11 @@ export const leaveOutRecordCriteria = async (
   current: ModelDocument,
   incoming: ModelDocument
 ) => {
-  const mine = keyed(current, 'categories');
   const attributes = new Map([...keyed(current, 'attributes'), ...keyed(incoming, 'attributes')]);
-  const notes: string[] = [];
-  for (const category of incoming.categories ?? []) {
-    const { criteria } = category;
-    const key = itemKeys.categories(category);
-    if (!criteria || isDeepStrictEqual(criteria, mine.get(key)?.criteria)) continue;
+  const asksMissingRecords = async ({ record_filter }: ModelCriteria | ModelCatalogCriterion) => {
+    const { conditions } = record_filter as ModelCatalogCriterion['record_filter'];
     const ids = new Set(
-      criteria.record_filter.conditions.flatMap(condition => {
+      conditions.flatMap(condition => {
         if (condition.field !== 'attribute') return [];
         if (attributes.get(condition.attribute)?.type !== 'entity_reference') return [];
         const asked =
@@ -70,13 +83,33 @@ export const leaveOutRecordCriteria = async (
         return asked.filter(one => typeof one === 'string');
       })
     );
-    if (ids.size === 0) continue;
-    if ((await db.entities.getEntities(workspace, [...ids])).length === ids.size) continue;
+    return ids.size > 0 && (await db.entities.getEntities(workspace, [...ids])).length < ids.size;
+  };
+  const notes: string[] = [];
+  const mine = keyed(current, 'categories');
+  for (const category of incoming.categories ?? []) {
+    const { criteria } = category;
+    const key = itemKeys.categories(category);
+    if (!criteria || isDeepStrictEqual(criteria, mine.get(key)?.criteria)) continue;
+    if (!(await asksMissingRecords(criteria))) continue;
     delete category.criteria;
     notes.push(
       `The criteria of the category '${category.label}' (${key}) are not imported, as they ask ` +
         'for records that this workspace does not have. ' +
         (mine.has(key) ? 'It stays as it is here' : 'It becomes a manual category')
+    );
+  }
+  const myCatalogs = keyed(current, 'catalogs');
+  for (const catalog of incoming.catalogs ?? []) {
+    const { criteria, code } = catalog;
+    if (!criteria || isDeepStrictEqual(criteria, myCatalogs.get(code)?.criteria)) continue;
+    const missing = await Promise.all(criteria.map(asksMissingRecords));
+    if (!missing.includes(true)) continue;
+    delete catalog.criteria;
+    notes.push(
+      `The conditions of the catalog '${catalog.label}' (${code}) are not imported, as they ask ` +
+        'for records that this workspace does not have. ' +
+        (myCatalogs.has(code) ? 'It stays as it is here' : 'It becomes a catalog filled by hand')
     );
   }
   return notes;

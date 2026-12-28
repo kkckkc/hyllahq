@@ -1,13 +1,54 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
-import { entitySchema } from './entitiesContract';
+import { filterProblemSchema } from './categoriesContract';
+import { entitySchema, identifierSchema } from './entitiesContract';
+import { entityStatusSchema } from './recordBasics';
+import { type Condition, recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 
-export const catalogSchema = z.object({
+const catalogNameSchema = z.object({
   workspace: z.string(),
   code: z.string(),
   label: z.string()
 });
+
+/** What the conditions of a catalog cannot ask about: it depends on which catalogs a record is in. */
+export const NOT_IN_CATALOGS: readonly Condition['field'][] = ['readiness'];
+
+const catalogCriterionSchema = z.object({
+  entity_type_id: z.string().describe('The record type the conditions are about'),
+  record_filter: recordFilterSchema
+});
+
+/** The conditions a catalog follows for the records of one type. */
+export type CatalogCriterion = z.infer<typeof catalogCriterionSchema>;
+
+const criteriaInputSchema = z
+  .array(
+    catalogCriterionSchema.extend({
+      record_filter: recordFilterInputSchema.refine(
+        ({ conditions }) => conditions.every(({ field }) => !NOT_IN_CATALOGS.includes(field)),
+        { message: 'A catalog cannot ask about readiness' }
+      )
+    })
+  )
+  .min(1)
+  .refine(all => new Set(all.map(one => one.entity_type_id)).size === all.length, {
+    message: 'Give the conditions of a record type once'
+  });
+
+export const catalogSchema = catalogNameSchema.extend({
+  criteria: z
+    .array(catalogCriterionSchema)
+    .nullable()
+    .describe(
+      'The conditions that fill the catalog, for each record type that has any; records of other ' +
+        'types are added by hand. Null when all are'
+    )
+});
+
+/** The most exceptions that can be changed along with a catalog. */
+export const MAX_CATALOG_EXCEPTIONS = 100;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const catalogParams = workspaceParam.extend({ catalog: z.string() });
@@ -28,12 +69,73 @@ const entityParams = workspaceParam.extend({ id: z.string() });
  */
 export const assortmentModeSchema = z.enum(['inherit', 'include', 'exclude']);
 export type AssortmentMode = z.infer<typeof assortmentModeSchema>;
-export const assortmentSettingSchema = catalogSchema.extend({
-  mode: assortmentModeSchema,
+export const assortmentSettingSchema = catalogNameSchema.extend({
+  mode: assortmentModeSchema.describe(
+    'What is set on the record itself. A product that follows the conditions of the catalog has `inherit`'
+  ),
   inherited: z.boolean(),
   included: z.boolean(),
+  follows_rule: z
+    .boolean()
+    .describe('Whether the catalog has conditions for products of this type'),
+  by_rule: z
+    .boolean()
+    .describe(
+      'In the catalog because the record, or the one it inherits from, meets the conditions'
+    ),
   editable: z.boolean()
 });
+
+const exceptionsSchema = z
+  .array(z.object({ entity_id: z.string(), mode: assortmentModeSchema }))
+  .max(MAX_CATALOG_EXCEPTIONS)
+  .refine(all => new Set(all.map(one => one.entity_id)).size === all.length, {
+    message: 'Give a record once'
+  })
+  .describe(
+    'Products to always include, never include, or with `inherit` leave to the conditions again. ' +
+      'Others keep their setting. Takes the right to edit those records'
+  );
+export type CatalogExceptionInput = z.infer<typeof exceptionsSchema>[number];
+
+const catalogRecordSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable().describe('The title of the record; null when none'),
+  identifier: identifierSchema,
+  family_label: z.string()
+});
+
+export const catalogRulePreviewSchema = z.object({
+  total: z.number().int().describe('The matches of all conditions, without the exceptions'),
+  joins: z.number().int().describe('Products that saving would add to the catalog'),
+  leaves: z.number().int().describe('Products that saving would take out of the catalog'),
+  status_counts: z
+    .record(entityStatusSchema, z.number().int())
+    .describe('How many of the matches have each status; together the total'),
+  types: z
+    .array(
+      z.object({
+        entity_type_id: z.string(),
+        total: z.number().int(),
+        condition_counts: z
+          .array(z.number().int())
+          .describe('How many records each condition matches alone, in order')
+      })
+    )
+    .describe('The matches of each record type, in the order given'),
+  sample: z
+    .array(catalogRecordSchema)
+    .describe('The first matches, as far as the user may see them')
+});
+export type CatalogRulePreview = z.infer<typeof catalogRulePreviewSchema>;
+
+const catalogExceptionSchema = catalogRecordSchema
+  .omit({ family_label: true })
+  .extend({ entity_type_id: z.string(), mode: z.enum(['include', 'exclude']) });
+export type CatalogException = z.infer<typeof catalogExceptionSchema>;
+
+const catalogProblemSchema = filterProblemSchema.extend({ entity_type_id: z.string() });
+export type CatalogProblem = z.infer<typeof catalogProblemSchema>;
 
 export const catalogSizesSchema = z.object({
   records: z.number().int().describe('Records in the workspace that are not archived'),
@@ -69,16 +171,35 @@ export const catalogsContract = {
         path: '/workspaces/{workspace}/catalogs',
         successStatus: 201
       })
-      .input(workspaceParam.extend({ code: codeSchema, label }))
+      .input(
+        workspaceParam.extend({
+          code: codeSchema,
+          label,
+          criteria: criteriaInputSchema.nullable().default(null),
+          exceptions: exceptionsSchema.default([])
+        })
+      )
       .output(catalogSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/catalogs/{catalog}',
-        description: 'The code is fixed. Fields left out are kept'
+        description:
+          'The code is fixed. Fields left out are kept. Changed conditions move records in and out ' +
+          'at once. For a type that gets conditions they replace what was added by hand, but for ' +
+          'the exceptions given; for one that no longer has any the records stay'
       })
-      .input(catalogParams.extend({ label: label.optional() }))
+      .input(
+        catalogParams.extend({
+          label: label.optional(),
+          criteria: criteriaInputSchema
+            .nullable()
+            .optional()
+            .describe('The conditions of all record types that have any; null for none'),
+          exceptions: exceptionsSchema.default([])
+        })
+      )
       .output(catalogSchema),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))
@@ -98,7 +219,49 @@ export const catalogsContract = {
         description: 'The records in the catalog'
       })
       .input(catalogParams)
-      .output(z.array(entitySchema))
+      .output(z.array(entitySchema)),
+    previewRule: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/catalog-rule-preview',
+        description:
+          'How many records conditions match now, and how many products would join and leave the ' +
+          'catalog if they were saved. Counts only what the caller can view'
+      })
+      .input(
+        workspaceParam.extend({
+          catalog: z.string().optional().describe('Left out for a catalog that is not made yet'),
+          criteria: criteriaInputSchema,
+          exceptions: exceptionsSchema.default([])
+        })
+      )
+      .output(catalogRulePreviewSchema),
+    exceptions: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/catalogs/{catalog}/exceptions',
+        description:
+          'The products that are in the catalog, or kept out of it, whatever its conditions say'
+      })
+      .input(
+        catalogParams.extend({
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(z.object({ items: z.array(catalogExceptionSchema), total: z.number().int() })),
+    problems: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/catalogs/{catalog}/problems',
+        description:
+          'The conditions that cannot be used. Records of their type then stay as they are'
+      })
+      .input(catalogParams)
+      .output(z.array(catalogProblemSchema))
   },
   assortment: {
     list: oc
@@ -109,7 +272,7 @@ export const catalogsContract = {
         description: 'The effective catalogs a record is in, including inheritance and rollup'
       })
       .input(entityParams)
-      .output(z.array(catalogSchema)),
+      .output(z.array(catalogNameSchema)),
     settings: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/catalog-assortment' })
@@ -128,7 +291,7 @@ export const catalogsContract = {
         description: 'Sets explicit inclusion in a catalog; repeating the setting changes nothing'
       })
       .input(entityParams.extend({ catalog_code: codeSchema }))
-      .output(catalogSchema),
+      .output(catalogNameSchema),
     remove: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
@@ -140,5 +303,6 @@ export const catalogsContract = {
   }
 };
 
+export type CatalogName = z.infer<typeof catalogNameSchema>;
 export type Catalog = z.infer<typeof catalogSchema>;
 export type CatalogSizes = z.infer<typeof catalogSizesSchema>;

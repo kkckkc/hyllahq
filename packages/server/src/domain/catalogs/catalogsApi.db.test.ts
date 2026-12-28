@@ -277,7 +277,7 @@ describe('assortment', () => {
     expect((await call('POST', `${historyPath}/${sequence}/restore`)).status).toBe(200);
     expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([]);
     expect(await db.catalogs.listOverrides('default', [variant])).toEqual([
-      { entity_id: variant, catalog_code: 'sweden', included: false }
+      { entity_id: variant, catalog_code: 'sweden', included: false, by_rule: false }
     ]);
     await expect(
       db.core.transaction(async tx => {

@@ -72,7 +72,7 @@ describe('access rules on the contract', () => {
     // Not GET, since each call starts a job, but the job only reads what the caller can see
     const readOnlyJobs = ['transfers.exports.start', 'audit.exports.create'];
     // Not GET, since up to 500 ids or identifiers, or a set of criteria, do not fit in a URL; they only read
-    const readOnlyLookups = ['records.lookup', 'categories.previewRule'];
+    const readOnlyLookups = ['records.lookup', 'categories.previewRule', 'catalogs.previewRule'];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');
     // Reading one's own notifications marks them read; it changes no workspace data

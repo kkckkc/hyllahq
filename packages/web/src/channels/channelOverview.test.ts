@@ -9,7 +9,7 @@ import {
 } from './channelOverview';
 
 const channel = (code: string, catalog_code: string | null) => ({ code, catalog_code }) as Channel;
-const catalog = (code: string) => ({ workspace: 'default', code, label: code });
+const catalog = (code: string) => ({ workspace: 'default', code, label: code, criteria: null });
 
 describe('catalogSections', () => {
   it('lists the global section first and keeps catalogs without channels', () => {

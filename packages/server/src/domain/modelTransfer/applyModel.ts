@@ -14,7 +14,7 @@ import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { deferRefreshes, type Refresh } from '../../utils/deferredRefresh';
-import { reconcileCategory } from '../categories/smartCategories';
+import { reconcileAll } from '../categories/smartCategories';
 import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from '../entities/attributeSets';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
@@ -30,6 +30,7 @@ import {
   reconcile
 } from './diffModel';
 import {
+  catalogFilterFromCodes,
   filterFromCodes,
   filterOfOldItem,
   recordFilterFromCodes,
@@ -1033,6 +1034,7 @@ const planSteps = ({
     await api.families.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
   });
 
+  const mineCatalogs = keyed(current, 'catalogs');
   // After everything that criteria can refer to, also what is removed. The records follow once
   // the search index is rebuilt; see refresh
   upserts('categories', async ({ db, api }, item, key) => {
@@ -1058,6 +1060,35 @@ const planSteps = ({
           family: family => lookup.familyId(criteria.entity_type, family)
         })
       }
+    });
+  });
+  // After those of categories, as these can ask for categories
+  upserts('catalogs', async ({ db, api }, item) => {
+    const criteria = item.criteria ?? null;
+    if (isDeepStrictEqual(criteria, mineCatalogs.get(item.code)?.criteria ?? null)) return;
+    const absent = [];
+    for (const one of criteria ?? []) absent.push(...(await missingReferences(db, workspace, one)));
+    if (absent.length > 0) throw new Problem([...new Set(absent)].join('; '));
+    const lookup = createLookup(db, workspace);
+    await api.catalogs.update({
+      workspace,
+      catalog: item.code,
+      criteria:
+        criteria &&
+        (await Promise.all(
+          criteria.map(async ({ entity_type, record_filter }) => ({
+            entity_type_id: await lookup.typeId(entity_type),
+            record_filter: await catalogFilterFromCodes(record_filter, {
+              attribute: lookup.attributeId,
+              family: family => lookup.familyId(entity_type, family),
+              category: async ({ tree, code }) => {
+                const category = await findCategory(db, tree, code);
+                if (!category) throw missing('Category', `${tree}/${code}`);
+                return category.id;
+              }
+            })
+          }))
+        ))
     });
   });
 
@@ -1222,9 +1253,8 @@ const refresh = async (
     await markQualityStale(db, workspace);
   } else if (wanted.has('completeness')) await refreshAllCompleteness(db, workspace);
   if (wanted.has('smart_categories')) {
-    for (const category of await db.categories.listSmartCategories(workspace)) {
-      await reconcileCategory(db, workspace, category, actor);
-    }
+    // Already in the transaction of the import
+    await reconcileAll(db, workspace, actor, work => work(db));
   }
   // Also what asks for no rebuild, such as a category that a channel now requires
   await markReadinessStale(db, workspace);

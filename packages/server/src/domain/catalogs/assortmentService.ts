@@ -6,11 +6,14 @@ import { found } from '../../utils/orpcHelpers';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { ChangeSetHandle } from '../history/historyService';
 import { recordCatalogs, requireRecordRight, rootOf } from '../workspace/recordAccess';
+import { criterionFor, settleRecord } from './catalogRules';
 import type { CatalogDb } from './db/catalogsDatabase';
 
-export const toCatalog = ({ workspace_id, created_at: _created, ...catalog }: CatalogDb) => ({
-  ...catalog,
-  workspace: workspace_id
+/** What a record shows of a catalog it can be in. */
+const toCatalogName = ({ workspace_id, code, label }: CatalogDb) => ({
+  workspace: workspace_id,
+  code,
+  label
 });
 
 export type AssortmentContext = {
@@ -32,7 +35,10 @@ export const requireCatalogReach = (access: Access, catalog: string) => {
   }
 };
 
-/** Sets whether a record is in a catalog, in the transaction `tx`. */
+/**
+ * Sets whether a record is in a catalog, in the transaction `tx`. A product that the conditions of
+ * the catalog are about can be kept out of it, and with `inherit` follows them again at once.
+ */
 export const changeAssortment = async (
   tx: DatabaseAdapter,
   context: AssortmentContext,
@@ -55,16 +61,22 @@ export const changeAssortment = async (
     'Catalog not found'
   );
   const before = await tx.catalogs.listOverrides(workspace, [id]);
-  const old = before.find(row => row.catalog_code === code)?.included ?? null;
-  if (entity.parent_id === null && mode === 'inherit') {
+  const current = before.find(row => row.catalog_code === code);
+  const old = current === undefined || current.by_rule ? null : current.included;
+  const ruled = criterionFor(catalog, entity) !== undefined;
+  if (entity.parent_id === null && mode === 'inherit' && !ruled) {
     throw new ORPCError('BAD_REQUEST', { message: 'A root record has no parent to inherit from' });
   }
   const next =
-    mode === 'include' ? true : mode === 'exclude' && entity.parent_id !== null ? false : null;
-  if (options.requireExisting && entity.parent_id === null && old === null) {
+    mode === 'include'
+      ? true
+      : mode === 'exclude' && (entity.parent_id !== null || ruled)
+        ? false
+        : null;
+  if (options.requireExisting && entity.parent_id === null && current?.included !== true) {
     throw new ORPCError('NOT_FOUND', { message: 'The record is not in the catalog' });
   }
-  if (old === next) return catalog;
+  if (old === next && (next !== null || ruled || current === undefined)) return catalog;
   await tx.catalogs.setOverride(workspace, id, code, next);
   const after = await tx.catalogs.listOverrides(workspace, [id]);
   const { access: _access, ...audit } = context;
@@ -74,6 +86,7 @@ export const changeAssortment = async (
     overridesBefore: before,
     overridesAfter: after
   });
+  if (next === null) await settleRecord(tx, audit, entity, catalog);
   return catalog;
 };
 
@@ -101,26 +114,29 @@ export const assortmentSettings = async (
   const editable = authorize(access, 'data.edit', { catalogs: effective ?? [] });
   return catalogs.map(catalog => {
     const byId = new Map(
-      overrides
-        .filter(row => row.catalog_code === catalog.code)
-        .map(row => [row.entity_id, row.included])
+      overrides.filter(row => row.catalog_code === catalog.code).map(row => [row.entity_id, row])
     );
     const own = byId.get(entity.id);
-    const inherited =
-      chain
-        .slice(1)
-        .map(chainId => byId.get(chainId))
-        .find(value => value !== undefined) ?? false;
+    const above = chain
+      .slice(1)
+      .map(chainId => byId.get(chainId))
+      .find(row => row !== undefined);
+    const ruled = criterionFor(catalog, entity) !== undefined;
+    const included = effective?.includes(catalog.code) ?? false;
     return {
-      ...toCatalog(catalog),
+      ...toCatalogName(catalog),
       mode:
-        own === true
-          ? ('include' as const)
-          : own === false || entity.parent_id === null
-            ? ('exclude' as const)
-            : ('inherit' as const),
-      inherited,
-      included: effective?.includes(catalog.code) ?? false,
+        own !== undefined && !own.by_rule
+          ? own.included
+            ? ('include' as const)
+            : ('exclude' as const)
+          : ruled || entity.parent_id !== null
+            ? ('inherit' as const)
+            : ('exclude' as const),
+      inherited: above?.included ?? false,
+      follows_rule: ruled,
+      by_rule: included && ((own ?? above)?.by_rule ?? false),
+      included,
       editable: editable && (reach === 'all' || reach.includes(catalog.code))
     };
   });

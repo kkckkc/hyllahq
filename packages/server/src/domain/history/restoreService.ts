@@ -9,6 +9,8 @@ import {
   recordLinkChange
 } from '../assets/assetLinkHistory';
 import { assignCategory, removeCategory } from '../categories/classificationService';
+import { criterionFor, settleRecord } from '../catalogs/catalogRules';
+import type { CatalogDb } from '../catalogs/db/catalogsDatabase';
 import { changeOverride, settleMembership } from '../categories/smartCategories';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import {
@@ -341,6 +343,47 @@ const restoreOther = async (
 };
 
 /**
+ * What to set by hand to return the catalogs of a record to what they were, and the catalogs whose
+ * conditions then decide. Where conditions apply, a version is restored with what was set by hand;
+ * asking for one change of theirs back is a decision about the record, like setting it by hand.
+ */
+const planCatalogs = async (
+  tx: DatabaseAdapter,
+  entity: EntityDb,
+  changes: readonly Net[],
+  single: boolean
+) => {
+  const settings: { code: string; included: boolean | null }[] = [];
+  const settled: CatalogDb[] = [];
+  if (changes.length === 0) return { settings, settled };
+  const workspace = entity.workspace_id;
+  const current = new Map(
+    (await tx.catalogs.listOverrides(workspace, [entity.id])).map(row => [row.catalog_code, row])
+  );
+  for (const { target_key: code, old } of changes) {
+    const catalog = await tx.catalogs.getCatalog(workspace, code);
+    if (catalog === null) {
+      if (old !== null && old !== 'rule') {
+        throw new RestoreError(`Catalog '${code}' no longer exists`);
+      }
+      continue;
+    }
+    const row = current.get(code);
+    if (typeof old === 'boolean') settings.push({ code, included: old });
+    else if (criterionFor(catalog, entity) === undefined) {
+      // Filled by hand by now, where the records that conditions had placed count as added
+      settings.push({ code, included: old === 'rule' ? true : null });
+    } else if (single && old === null && row?.by_rule) settings.push({ code, included: false });
+    else if (single && old === 'rule' && row === undefined) settings.push({ code, included: true });
+    else {
+      if (row !== undefined && !row.by_rule) settings.push({ code, included: null });
+      settled.push(catalog);
+    }
+  }
+  return { settings, settled };
+};
+
+/**
  * Returns a record to its state as of a version by writing the difference as a new version. The
  * whole restore is one change set, labelled with the version it returns to. Returns the sequence
  * of the new version, or null when the record already is as it was. Run in a transaction.
@@ -420,20 +463,17 @@ export const restoreEntity = async (
   });
   const scoped = { ...context, changeSet };
 
-  const catalogChanges = net.filter(change => change.kind === 'catalog');
-  if (fields.length > 0 || catalogChanges.length > 0) {
+  const { settings, settled } = await planCatalogs(
+    tx,
+    entity,
+    net.filter(change => change.kind === 'catalog'),
+    target !== undefined
+  );
+  if (fields.length > 0 || settings.length > 0) {
     const before = await tx.catalogs.listOverrides(workspaceId, [entityId]);
-    for (const change of catalogChanges) {
-      if (change.old !== null && !(await tx.catalogs.getCatalog(workspaceId, change.target_key))) {
-        throw new RestoreError(`Catalog '${change.target_key}' no longer exists`);
-      }
-      await authorizeCatalog?.(change.target_key);
-      await tx.catalogs.setOverride(
-        workspaceId,
-        entityId,
-        change.target_key,
-        change.old === null ? null : change.old === true
-      );
+    for (const { code, included } of settings) {
+      await authorizeCatalog?.(code);
+      await tx.catalogs.setOverride(workspaceId, entityId, code, included);
     }
     const after = await tx.catalogs.listOverrides(workspaceId, [entityId]);
     if (fields.length > 0) {
@@ -461,6 +501,8 @@ export const restoreEntity = async (
       await restoreOther(tx, scoped, entityId, change, target !== undefined);
     }
   }
+  // Last, as conditions look at what was restored
+  for (const catalog of settled) await settleRecord(tx, scoped, updated, catalog);
   // What a channel is delivered counts towards its rules, for the record and below it
   if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
     await refreshCompletenessBelow(tx, workspaceId, [entityId]);

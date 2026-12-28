@@ -1,5 +1,7 @@
 import type { CategoryReason, SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { reconcileCatalog } from '../catalogs/catalogRules';
+import { listFilled } from '../filters/criteriaGraph';
 import { filterProblems, searchFilterOf } from '../filters/filterProblems';
 import { type ChangeSetHandle, openChangeSet, recordChanges } from '../history/historyService';
 import { isCategorizable } from './categorizable';
@@ -163,14 +165,28 @@ export const reconcileCategory = async (
   return { added: added.length, removed: removed.length };
 };
 
-/** Reconciles every smart category of the workspace, each in its own transaction. */
-export const reconcileWorkspace = async (db: DatabaseAdapter, workspace: string) => {
+/**
+ * Reconciles every catalog and category that conditions fill, each after those that its conditions
+ * ask for. `run` gives each what to write with.
+ */
+export const reconcileAll = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  actor: string | null,
+  run: <T>(work: (tx: DatabaseAdapter) => Promise<T>) => Promise<T>
+) => {
   let changed = 0;
-  for (const category of await db.categories.listSmartCategories(workspace)) {
-    const { added, removed } = await db.core.transaction(tx =>
-      reconcileCategory(tx, workspace, category, null)
+  for (const filled of await listFilled(db, workspace)) {
+    const { added, removed } = await run(tx =>
+      filled.kind === 'catalog'
+        ? reconcileCatalog(tx, workspace, filled.catalog, actor)
+        : reconcileCategory(tx, workspace, filled.category, actor)
     );
     changed += added + removed;
   }
   return changed;
 };
+
+/** `reconcileAll` with a transaction for each. */
+export const reconcileWorkspace = (db: DatabaseAdapter, workspace: string) =>
+  reconcileAll(db, workspace, null, work => db.core.transaction(work));

@@ -20,7 +20,8 @@ import {
   attributeConditionOf,
   codedConditionSchemas,
   familyConditionSchema,
-  MAX_FILTER_CONDITIONS
+  MAX_FILTER_CONDITIONS,
+  uncategorizedConditionSchema
 } from './recordFilter';
 import { checksOrActs, hasWholeActions } from './ruleActionConversion';
 import {
@@ -111,21 +112,40 @@ const ruleActionsOfKinds = <Default extends z.ZodRawShape, Other extends z.ZodRa
     })
   ]);
 
+const modelConditionSchema = z.union([
+  attributeConditionOf({ attribute: code }),
+  z.discriminatedUnion('field', [familyConditionSchema, ...codedConditionSchemas])
+]);
+
+const modelFilterOf = <Condition extends z.ZodType>(condition: Condition) =>
+  z.object({
+    match: z.enum(['all', 'any']),
+    conditions: z.array(condition).max(MAX_FILTER_CONDITIONS)
+  });
+
 const modelCriteriaSchema = z.object({
   entity_type: code,
   applies_to: z.enum(['records', 'variants']).optional().describe('`records` when left out'),
-  record_filter: z.object({
-    match: z.enum(['all', 'any']),
-    conditions: z
-      .array(
-        z.union([
-          attributeConditionOf({ attribute: code }),
-          z.discriminatedUnion('field', [familyConditionSchema, ...codedConditionSchemas])
-        ])
-      )
-      .max(MAX_FILTER_CONDITIONS)
-  })
+  record_filter: modelFilterOf(modelConditionSchema)
 });
+
+const modelCatalogCriterionSchema = z.object({
+  entity_type: code,
+  record_filter: modelFilterOf(
+    z.union([
+      modelConditionSchema,
+      z.object({
+        field: z.literal('category'),
+        op: z.enum(['any_of', 'none_of']),
+        values: z.array(z.object({ tree: code, code })).min(1)
+      }),
+      uncategorizedConditionSchema
+    ])
+  )
+});
+
+/** What a catalog follows for one record type, with codes in place of ids. */
+export type ModelCatalogCriterion = z.infer<typeof modelCatalogCriterionSchema>;
 
 /** What a smart category follows, with the codes of what it refers to in place of ids. */
 export type ModelCriteria = z.infer<typeof modelCriteriaSchema>;
@@ -133,7 +153,19 @@ export type ModelCategoryFilter = ModelCriteria['record_filter'];
 export type ModelCondition = ModelCategoryFilter['conditions'][number];
 
 export const modelSectionSchemas = {
-  catalogs: z.object({ code, label }),
+  catalogs: z.object({
+    code,
+    label,
+    criteria: z
+      .array(modelCatalogCriterionSchema)
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'The conditions that fill the catalog, by record type, with codes in place of ids; null ' +
+          'when it is filled by hand. Left as they are when left out'
+      )
+  }),
   locales: z.object({
     code,
     label,

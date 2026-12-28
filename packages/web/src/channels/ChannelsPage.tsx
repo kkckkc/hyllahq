@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { CatalogDialog } from '../catalogs/CatalogDialog';
+import { CatalogProblems } from '../catalogs/CatalogProblems';
 import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { homeChannelsQuery } from '../home/homeQueries';
@@ -119,6 +120,12 @@ export const ChannelsPage = () => {
                 </dd>
               </>
             )}
+            {catalog?.criteria && (
+              <>
+                <dt>{t('catalogs.filledBy')}</dt>
+                <dd>{t('catalogs.filledByConditions')}</dd>
+              </>
+            )}
             {list.length > 0 && (
               <>
                 <dt>{t('common.languages')}</dt>
@@ -137,6 +144,7 @@ export const ChannelsPage = () => {
               <span style={{ width: `${shareOf(records, total)}%` }} />
             </span>
           )}
+          {catalog?.criteria && <CatalogProblems catalog={catalog} />}
           {canEdit && catalog !== null && (
             <div className={styles.actions}>
               <Button
