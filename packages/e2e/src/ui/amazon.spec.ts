@@ -60,11 +60,8 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
   ]);
   let targetId: string | undefined;
   try {
-    await page.goto('/default/channels');
-    const deliveries = page
-      .getByRole('row')
-      .filter({ hasText: 'Web shop' })
-      .getByRole('button', { name: 'Deliveries' });
+    await page.goto('/default/channels/web');
+    const deliveries = page.getByRole('button', { name: 'Deliveries' });
     await deliveries.click();
     await page.getByRole('button', { name: 'New delivery target' }).click();
     const creator = page.getByRole('dialog', { name: 'New delivery target' });

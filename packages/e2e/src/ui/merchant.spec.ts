@@ -114,12 +114,8 @@ test('shows what Google disapproves after a delivery, until it clears', async ({
     targetId = id;
 
     const openTarget = async () => {
-      await page.goto('/default/channels');
-      await page
-        .getByRole('row')
-        .filter({ hasText: 'Web shop' })
-        .getByRole('button', { name: 'Deliveries' })
-        .click();
+      await page.goto('/default/channels/web');
+      await page.getByRole('button', { name: 'Deliveries' }).click();
       return page.getByRole('row').filter({ hasText: name });
     };
     await (await openTarget()).getByRole('button', { name: 'Deliver now' }).click();

@@ -29,7 +29,7 @@ export const catalog: Translation<typeof en.catalog> = {
   catalogContent: 'Katalog: {{catalog}}',
   allChannelsOfCatalog: '{{catalog}} (alla kanaler)',
   recordNotInCatalog: '{{catalog}} (posten är inte i katalogen)',
-  noCatalog: 'Ingen katalog',
+  globalCatalog: 'Global',
   sharedContent: 'Gemensamt',
   contentScope: 'Innehåll för',
   everyScope: 'Allt: gemensamt, kataloger och kanaler',

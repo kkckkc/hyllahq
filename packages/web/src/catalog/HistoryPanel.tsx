@@ -341,9 +341,9 @@ export const HistoryPanel = ({
                               {release.rollback ? t('catalog.rolledBack') : t('catalog.released')}
                             </span>
                             <Link
-                              to="/$workspace/channels"
-                              params={{ workspace }}
-                              search={{ channel: release.channel, release: release.id }}
+                              to="/$workspace/channels/$channel"
+                              params={{ workspace, channel: release.channel }}
+                              search={{ release: release.id }}
                             >
                               {release.name}
                             </Link>

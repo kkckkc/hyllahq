@@ -7,6 +7,7 @@ export const navigation = {
   expandSidebar: 'Expand sidebar',
   manage: 'Manage',
   keywordsInbox: 'notifications',
+  keywordsChannels: 'catalog assortment distribution',
   keywordsQuality: 'score spelling dictionary',
   keywordsTranslations: 'translate language locale outdated missing',
   keywordsImport: 'upload csv excel',

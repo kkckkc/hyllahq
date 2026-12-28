@@ -123,11 +123,8 @@ test('charts a signal over a period of choice', async ({ page }) => {
 });
 
 test('sets alerts on a drop from the previous value', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row', { name: /Web shop/ })
-    .getByRole('button', { name: 'Alerts', exact: true })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Alerts', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Alerts for Web shop' });
   const choice = (option: string) =>
     dialog.locator('select').filter({ has: page.locator(`option[value="${option}"]`) });

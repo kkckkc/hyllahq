@@ -35,7 +35,7 @@ import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
 import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
 
-const STATUS_LABELS = {
+export const DELIVERY_STATUS_LABELS = {
   get queued() {
     return t('channels.deliveryQueued');
   },
@@ -99,7 +99,7 @@ const RunsTable = ({
           <TableBody>
             {list.map(run => (
               <TableRow key={run.id}>
-                <TableCell>{STATUS_LABELS[run.status]}</TableCell>
+                <TableCell>{DELIVERY_STATUS_LABELS[run.status]}</TableCell>
                 <TableCell>
                   {run.delist && t('channels.delistRun')}
                   {run.fast_path && t('channels.fastPath')}
@@ -201,7 +201,7 @@ export const DeliveryTargetsPanel = ({
                         <span className={styles.muted}>{t('channels.neverDelivered')}</span>
                       ) : (
                         <>
-                          {STATUS_LABELS[target.last_run.status]}
+                          {DELIVERY_STATUS_LABELS[target.last_run.status]}
                           {target.last_run.error && (
                             <span className={styles.muted}> {runError(target.last_run.error)}</span>
                           )}
@@ -213,7 +213,7 @@ export const DeliveryTargetsPanel = ({
                           {target.last_fast_run === null
                             ? t('channels.fastPathNoneYet')
                             : [
-                                STATUS_LABELS[target.last_fast_run.status],
+                                DELIVERY_STATUS_LABELS[target.last_fast_run.status],
                                 runError(target.last_fast_run.error)
                               ]
                                 .filter(Boolean)

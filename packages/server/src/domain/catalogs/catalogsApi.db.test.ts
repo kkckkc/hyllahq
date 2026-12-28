@@ -337,6 +337,42 @@ describe('assortment', () => {
     ]);
   });
 
+  it('counts the records of each catalog that the caller can view', async () => {
+    await makeEntity({ catalog_codes: ['sweden'] });
+    await makeEntity({ catalog_codes: ['sweden', 'norway'] });
+    await makeEntity();
+    const sizes = async (cookie?: string) => {
+      const response = await call(
+        'GET',
+        '/workspaces/default/catalog-sizes',
+        undefined,
+        cookie ?? admin
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await sizes()).toEqual({
+      records: 3,
+      catalogs: [
+        { catalog: 'norway', records: 1 },
+        { catalog: 'sweden', records: 2 }
+      ]
+    });
+    await db.workspaces.setMemberGrants(
+      'default',
+      memberId,
+      [{ role_id: 'viewer', catalogs: ['norway'], locales: [], attribute_groups: [] }],
+      new Date()
+    );
+    expect(await sizes(member)).toEqual({
+      records: 1,
+      catalogs: [
+        { catalog: 'norway', records: 1 },
+        { catalog: 'sweden', records: 1 }
+      ]
+    });
+  });
+
   it('creates a record straight into catalogs, or not at all', async () => {
     const id = await makeEntity({
       catalog_codes: ['sweden', 'norway', 'sweden']

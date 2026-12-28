@@ -1,7 +1,6 @@
 export const routes = {
   hyllahq: 'HyllaHQ',
   main: 'Main',
-  distribution: 'Distribution',
   admin: 'Admin',
   switchWorkspaceCurrent: 'Switch workspace, current: {{name}}',
   yourWorkspaces: 'Your workspaces',

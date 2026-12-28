@@ -20,12 +20,7 @@ describe('navEntries', () => {
     expect(names(admin, 'top')).toEqual(['home', 'inbox']);
     expect(names(admin, 'inbox')).toEqual(['changes', 'conflicts', 'tasks']);
     expect(names(admin, 'products')).toEqual(['categories', 'assets']);
-    expect(names(admin, 'manage')).toEqual([
-      'group:model',
-      'group:distribution',
-      'group:quality',
-      'group:data'
-    ]);
+    expect(names(admin, 'manage')).toEqual(['group:model', 'group:quality', 'group:data']);
     expect(names(admin, 'system')).toEqual(['settings']);
   });
 
@@ -41,7 +36,6 @@ describe('navEntries', () => {
   it('still lists the groups with pages everyone sees while access loads', () => {
     expect(names({ access: undefined, user: undefined }, 'manage')).toEqual([
       'group:model',
-      'group:distribution',
       'group:quality',
       'group:data'
     ]);
@@ -58,10 +52,6 @@ describe('groupPages', () => {
       'rules',
       'suggest-model'
     ]);
-    expect(groupPages(admin, 'distribution').map(page => page.id)).toEqual([
-      'catalogs',
-      'channels'
-    ]);
     expect(groupPages(admin, 'quality').map(page => page.id)).toEqual([
       'completeness',
       'translations',
@@ -71,16 +61,21 @@ describe('groupPages', () => {
     expect(groupPages(admin, 'data').map(page => page.id)).toEqual([
       'import',
       'import-sources',
+      'channels',
       'jobs'
     ]);
   });
 
   it('skips the pages the user may not see', () => {
-    expect(groupPages(viewer, 'data').map(page => page.id)).toEqual(['import-sources', 'jobs']);
+    expect(groupPages(viewer, 'data').map(page => page.id)).toEqual([
+      'import-sources',
+      'channels',
+      'jobs'
+    ]);
   });
 
   it('keeps every page of a group in the section of the group', () => {
-    const sections = { model: 'manage', distribution: 'manage' } as const;
+    const sections = { model: 'manage', data: 'manage' } as const;
     for (const page of PAGES) {
       const group = groupOf(page);
       if (group && group in sections) {

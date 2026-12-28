@@ -4,7 +4,6 @@ import type { Translation } from '../translation';
 export const routes: Translation<typeof en.routes> = {
   hyllahq: 'HyllaHQ',
   main: 'Huvudmeny',
-  distribution: 'Distribution',
   admin: 'Admin',
   switchWorkspaceCurrent: 'Byt arbetsyta, nuvarande: {{name}}',
   yourWorkspaces: 'Dina arbetsytor',

@@ -1,5 +1,4 @@
-import { t } from '../i18n/i18n';
-import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import {
   AlertDialog,
   AlertDialogActions,
@@ -8,305 +7,252 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
-import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@hyllahq/components/Table';
-import { useNavigate } from '@tanstack/react-router';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { catalogsQuery } from '../catalogs/catalogQueries';
+import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
+import { CatalogDialog } from '../catalogs/CatalogDialog';
+import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
-import { useCan } from '../auth/workspaceAccess';
+import { homeChannelsQuery } from '../home/homeQueries';
+import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
-import { ChannelAssetsDialog } from './ChannelAssetsDialog';
-import { ChannelDialog } from './ChannelDialog';
-import { PassportDialog } from './PassportDialog';
-import { PassportTemplateDialog } from './PassportTemplateDialog';
-import { SignalAlertsDialog } from './SignalAlertsDialog';
-import { ReleasesDialog } from './ReleaseDialogs';
-import { ReleasePolicyDialog } from './ReleasePolicyDialog';
-import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
-import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
-import { channelsQuery } from './channelQueries';
-import styles from './ChannelsPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { ChannelCard } from './ChannelCard';
+import { ChannelDialog } from './ChannelDialog';
+import styles from './ChannelOverview.module.css';
+import {
+  type CatalogSection,
+  catalogSections,
+  currenciesOf,
+  localesOf,
+  shareOf
+} from './channelOverview';
+import { channelsQuery } from './channelQueries';
+import { PassportTemplateDialog } from './PassportTemplateDialog';
+import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 
-type Dialogs = { channel: Channel | null } | null;
+type Dialogs =
+  | { kind: 'catalog'; catalog: Catalog | null }
+  | { kind: 'channel'; catalogCode: string | null }
+  | { kind: 'passport' }
+  | { kind: 'policy' };
 
-export const ChannelsPage = ({
-  releaseLink
-}: {
-  releaseLink: { channel?: string; release?: string; recurring?: true };
-}) => {
-  const navigate = useNavigate({ from: '/$workspace/channels' });
+/** Every catalog with the channels that publish from it. */
+export const ChannelsPage = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
+  const canView = useCanSomewhere('data.view');
+  const canEdit = useCan('schema.edit');
+  const canManagePolicy = useCan('members.manage');
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const catalogs = useQuery(catalogsQuery(workspace));
   const trees = useQuery(categoryTreesQuery(workspace));
-  const [dialog, setDialog] = useState<Dialogs>(null);
-  const [deleting, setDeleting] = useState<Channel | null>(null);
-  const [assetsOf, setAssetsOf] = useState<Channel | null>(null);
-  const [deliveriesOf, setDeliveriesOf] = useState<Channel | null>(null);
-  const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
-  const [alertsOf, setAlertsOf] = useState<Channel | null>(null);
-  const [passportOf, setPassportOf] = useState<Channel | null>(null);
-  const [templateOpen, setTemplateOpen] = useState(false);
-  const canReadReleases = useCan('data.view');
-  const canEdit = useCan('schema.edit');
-  const canManagePolicy = useCan('members.manage');
-  const [policyOpen, setPolicyOpen] = useState(false);
+  const health = useQuery({ ...homeChannelsQuery(workspace), enabled: canView });
+  const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
+  const [dialog, setDialog] = useState<Dialogs | null>(null);
+  const [deleting, setDeleting] = useState<Catalog | null>(null);
+  const close = () => setDialog(null);
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.channels.delete({ workspace, channel: code }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] })
+    mutationFn: (code: string) => api.catalogs.delete({ workspace, catalog: code }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['catalogs'] })
   });
 
-  const failure = channels.error ?? locales.error ?? catalogs.error ?? trees.error ?? remove.error;
-  const channelList = channels.data ?? [];
-  const linkedChannel = channelList.find(channel => channel.code === releaseLink.channel);
-  const releaseChannel = releasesOf ?? linkedChannel;
+  const failure =
+    channels.error ??
+    locales.error ??
+    catalogs.error ??
+    trees.error ??
+    health.error ??
+    sizes.error ??
+    remove.error;
   const localeList = locales.data ?? [];
-  const catalogLabelOf = (code: string) =>
-    (catalogs.data ?? []).find(catalog => catalog.code === code)?.label ?? code;
-  const treeLabelOf = (code: string) =>
-    (trees.data ?? []).find(tree => tree.code === code)?.label ?? code;
   const labelOf = (code: string) => localeList.find(locale => locale.code === code)?.label ?? code;
+
+  const section = ({ catalog, channels: list }: CatalogSection) => {
+    const name = catalog?.label ?? t('catalog.globalCatalog');
+    const total = sizes.data?.records;
+    const records =
+      catalog === null
+        ? total
+        : sizes.data?.catalogs.find(size => size.catalog === catalog.code)?.records;
+    const localeCodes = localesOf(list);
+    const currencies = currenciesOf(list);
+    return (
+      <section
+        key={catalog === null ? 'global' : `catalog:${catalog.code}`}
+        aria-label={name}
+        className={styles.catalog}
+      >
+        <div className={styles.about}>
+          <div className={styles.name}>
+            <span
+              className={styles.badge}
+              data-global={catalog === null ? 'true' : undefined}
+              aria-hidden="true"
+            >
+              {catalog === null ? '★' : catalog.code.slice(0, 2)}
+            </span>
+            <h2>{name}</h2>
+          </div>
+          <dl className={styles.facts}>
+            {records !== undefined && total !== undefined && (
+              <>
+                <dt>{t('channels.assortment')}</dt>
+                <dd>
+                  {catalog === null
+                    ? t('channels.allRecords', { count: total })
+                    : t('channels.recordsOfTotal', {
+                        records: format().number(records),
+                        total: format().number(total)
+                      })}
+                </dd>
+              </>
+            )}
+            {list.length > 0 && (
+              <>
+                <dt>{t('common.languages')}</dt>
+                <dd>
+                  {localeCodes.length === 0
+                    ? t('common.none')
+                    : localeCodes.map(labelOf).join(', ')}
+                </dd>
+                <dt>{t('channels.currencies')}</dt>
+                <dd>{currencies === null ? t('channels.any') : currencies.join(', ')}</dd>
+              </>
+            )}
+          </dl>
+          {records !== undefined && total !== undefined && (
+            <span className={styles.bar} aria-hidden="true">
+              <span style={{ width: `${shareOf(records, total)}%` }} />
+            </span>
+          )}
+          {canEdit && catalog !== null && (
+            <div className={styles.actions}>
+              <Button
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                onClick={() => setDialog({ kind: 'catalog', catalog })}
+              >
+                {t('channels.editCatalog')}
+              </Button>
+              <Button
+                variant="ghost"
+                tone="danger"
+                size="sm"
+                onClick={() => {
+                  remove.reset();
+                  setDeleting(catalog);
+                }}
+              >
+                {t('channels.deleteCatalog')}
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className={styles.cards}>
+          {list.map(channel => (
+            <ChannelCard
+              key={channel.code}
+              channel={channel}
+              health={health.data?.find(row => row.channel === channel.code)}
+            />
+          ))}
+          {canEdit ? (
+            <button
+              type="button"
+              className={styles.add}
+              onClick={() => setDialog({ kind: 'channel', catalogCode: catalog?.code ?? null })}
+            >
+              {t('channels.addChannelTo', { catalog: name })}
+            </button>
+          ) : (
+            list.length === 0 && <p className={styles.note}>{t('channels.noChannelsHere')}</p>
+          )}
+        </div>
+      </section>
+    );
+  };
 
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.distribution')}
-        title={t('common.channels')}
-        subtitle={
-          channels.data ? t('channels.channels2', { count: channels.data.length }) : undefined
-        }
+        eyebrow={t('common.dataInOut')}
+        title={t('common.catalogsChannels')}
+        subtitle={<span className={styles.intro}>{t('channels.catalogsChannelsIntro')}</span>}
       >
         {canManagePolicy && (
-          <Button variant="ghost" onClick={() => setPolicyOpen(true)}>
+          <Button variant="ghost" onClick={() => setDialog({ kind: 'policy' })}>
             {t('channels.publicationPolicy')}
           </Button>
         )}
         {canEdit && (
           <>
-            <Button variant="ghost" onClick={() => setTemplateOpen(true)}>
+            <Button variant="ghost" onClick={() => setDialog({ kind: 'passport' })}>
               {t('channels.newBatteryPassport')}
             </Button>
-            <Button onClick={() => setDialog({ channel: null })}>{t('channels.newChannel')}</Button>
+            <Button
+              variant="outline"
+              tone="neutral"
+              onClick={() => setDialog({ kind: 'catalog', catalog: null })}
+            >
+              {t('catalogs.newCatalog')}
+            </Button>
+            <Button onClick={() => setDialog({ kind: 'channel', catalogCode: null })}>
+              {t('channels.newChannel')}
+            </Button>
           </>
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {channels.data?.length === 0 && (
-        <p className={styles.muted}>{t('channels.noChannelsYetAddThe')}</p>
+      <p className={styles.resolution}>
+        {t('channels.valueResolves')}
+        <span className={styles.step}>{t('catalog.sharedContent')}</span>
+        <span aria-hidden="true">→</span>
+        <span className={styles.step} data-scope="catalog">
+          {t('common.catalog')}
+        </span>
+        <span aria-hidden="true">→</span>
+        <span className={styles.step} data-scope="channel">
+          {t('common.channel')}
+        </span>
+        {t('channels.mostSpecificWins')}
+      </p>
+      {catalogs.data && channels.data && (
+        <div className={styles.catalogs}>
+          {catalogSections(catalogs.data, channels.data).map(section)}
+        </div>
       )}
-      {channelList.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('common.channel')}</TableHead>
-              <TableHead>{t('common.catalog')}</TableHead>
-              <TableHead>{t('common.locales')}</TableHead>
-              <TableHead>{t('common.categoryTrees')}</TableHead>
-              <TableHead>{t('channels.currencies')}</TableHead>
-              <TableHead>{t('channels.mappedFields')}</TableHead>
-              <TableHead>{t('channels.publishes')}</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {channelList.map(channel => (
-              <TableRow key={channel.code}>
-                <TableCell>
-                  {channel.label} <code className={styles.code}>{channel.code}</code>
-                </TableCell>
-                <TableCell>
-                  {channel.catalog_code === null ? (
-                    <span className={styles.muted}>{t('common.none')}</span>
-                  ) : (
-                    catalogLabelOf(channel.catalog_code)
-                  )}
-                </TableCell>
-                <TableCell>
-                  {channel.locale_codes.length === 0 ? (
-                    <span className={styles.muted}>{t('common.none')}</span>
-                  ) : (
-                    channel.locale_codes.map(labelOf).join(', ')
-                  )}
-                </TableCell>
-                <TableCell>
-                  {channel.category_trees.length === 0 ? (
-                    <span className={styles.muted}>{t('common.none')}</span>
-                  ) : (
-                    channel.category_trees
-                      .map(
-                        link => `${treeLabelOf(link.tree_code)} (${TREE_ROLE_LABELS[link.role]})`
-                      )
-                      .join(', ')
-                  )}
-                </TableCell>
-                <TableCell>
-                  {channel.currency_codes.length === 0 ? (
-                    <span className={styles.muted}>{t('channels.any')}</span>
-                  ) : (
-                    channel.currency_codes.join(', ')
-                  )}
-                </TableCell>
-                <TableCell>
-                  {channel.attribute_mappings.length + channel.templates.length === 0 ? (
-                    <span className={styles.muted}>{t('common.none')}</span>
-                  ) : (
-                    channel.attribute_mappings.length + channel.templates.length
-                  )}
-                </TableCell>
-                <TableCell>{describeLevel(channel.syndication_level)}</TableCell>
-                <TableCell>
-                  <span className={styles.actions}>
-                    <Button
-                      variant="ghost"
-                      tone="neutral"
-                      size="sm"
-                      onClick={() => setDeliveriesOf(channel)}
-                    >
-                      {t('channels.deliveries')}
-                    </Button>
-                    {canReadReleases && (
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setReleasesOf(channel)}
-                      >
-                        {t('channels.releases')}
-                      </Button>
-                    )}
-                    {canEdit && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          tone="neutral"
-                          size="sm"
-                          onClick={() => setDialog({ channel })}
-                        >
-                          {t('common.edit')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          tone="neutral"
-                          size="sm"
-                          onClick={() => setAssetsOf(channel)}
-                        >
-                          {t('common.assets')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          tone="neutral"
-                          size="sm"
-                          onClick={() => setPassportOf(channel)}
-                        >
-                          {t('channels.passport')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          tone="neutral"
-                          size="sm"
-                          onClick={() => setAlertsOf(channel)}
-                        >
-                          {t('signals.alertsAction')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          tone="danger"
-                          size="sm"
-                          onClick={() => {
-                            remove.reset();
-                            setDeleting(channel);
-                          }}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </>
-                    )}
-                  </span>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {dialog && (
+      {dialog?.kind === 'catalog' && <CatalogDialog catalog={dialog.catalog} onClose={close} />}
+      {dialog?.kind === 'channel' && (
         <ChannelDialog
-          key={dialog.channel?.code ?? 'new'}
-          channel={dialog.channel}
+          channel={null}
+          initialCatalog={dialog.catalogCode}
           locales={localeList}
           catalogs={catalogs.data ?? []}
           trees={trees.data ?? []}
-          onClose={() => setDialog(null)}
+          onClose={close}
         />
       )}
-      {templateOpen && (
+      {dialog?.kind === 'passport' && (
         <PassportTemplateDialog
           locales={localeList}
           catalogs={catalogs.data ?? []}
-          onClose={() => setTemplateOpen(false)}
+          onClose={close}
         />
       )}
-      {assetsOf && (
-        <ChannelAssetsDialog
-          key={assetsOf.code}
-          channel={assetsOf}
-          onClose={() => setAssetsOf(null)}
-        />
-      )}
-      {passportOf && (
-        <PassportDialog
-          key={passportOf.code}
-          channel={passportOf}
-          onClose={() => setPassportOf(null)}
-        />
-      )}
-      {alertsOf && (
-        <SignalAlertsDialog
-          key={alertsOf.code}
-          channel={alertsOf}
-          onClose={() => setAlertsOf(null)}
-        />
-      )}
-      {policyOpen && <ReleasePolicyDialog onClose={() => setPolicyOpen(false)} />}
-      {releaseChannel && canReadReleases && (
-        <ReleasesDialog
-          key={`${releaseChannel.code}:${releaseLink.release ?? ''}`}
-          channel={releaseChannel}
-          initialRelease={releaseLink.release}
-          initialRecurring={releaseLink.recurring}
-          onClose={() => {
-            setReleasesOf(null);
-            if (linkedChannel) void navigate({ search: {}, replace: true });
-          }}
-        />
-      )}
-      {deliveriesOf && (
-        <DeliveryTargetsPanel
-          key={deliveriesOf.code}
-          channel={deliveriesOf}
-          onClose={() => setDeliveriesOf(null)}
-        />
-      )}
+      {dialog?.kind === 'policy' && <ReleasePolicyDialog onClose={close} />}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('channels.aChannelThatARequirement')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('catalogs.aCatalogThatAChannel')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose

@@ -26,7 +26,7 @@ export const catalog = {
   catalogContent: 'Catalog: {{catalog}}',
   allChannelsOfCatalog: '{{catalog}} (all channels)',
   recordNotInCatalog: '{{catalog}} (record not in this catalog)',
-  noCatalog: 'No catalog',
+  globalCatalog: 'Global',
   sharedContent: 'Shared',
   contentScope: 'Content for',
   everyScope: 'Everything: shared, catalogs and channels',

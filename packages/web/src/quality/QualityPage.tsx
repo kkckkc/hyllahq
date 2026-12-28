@@ -114,7 +114,7 @@ export const QualityPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.distribution')}
+        eyebrow={t('navigation.dataQuality')}
         title={t('common.quality')}
         subtitle={t('quality.howWellTheRecordsMeet')}
       >

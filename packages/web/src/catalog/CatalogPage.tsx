@@ -709,7 +709,7 @@ export const CatalogPage = ({
                   <SelectGroup key={group.catalog?.code ?? ''}>
                     {(group.catalog !== null || groups.length > 1) && (
                       <SelectGroupLabel>
-                        {group.catalog?.label ?? t('catalog.noCatalog')}
+                        {group.catalog?.label ?? t('catalog.globalCatalog')}
                       </SelectGroupLabel>
                     )}
                     {group.channels.map(channel => (

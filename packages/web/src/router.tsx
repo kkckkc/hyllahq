@@ -5,11 +5,11 @@ import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/
 import { AccountPage } from './account/AccountPage';
 import { AssetLibraryPage } from './assets/AssetLibraryPage';
 import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
-import { CatalogsPage } from './catalogs/CatalogsPage';
 import { CompletenessPage } from './completeness/CompletenessPage';
 import { type TranslationsSearch, TranslationsPage } from './translations/TranslationsPage';
 import { AnomaliesPage } from './anomalies/AnomaliesPage';
 import { QualityPage } from './quality/QualityPage';
+import { ChannelPage, type ChannelSearch } from './channels/ChannelPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -765,23 +765,48 @@ const savedViewRoute = createRoute({
   component: () => <ViewRedirect viewId={savedViewRoute.useParams().viewId} />
 });
 
+// Catalogs were a page of their own; old links still work
 const catalogsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalogs',
-  component: CatalogsPage
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/$workspace/channels', params, replace: true });
+  }
+});
+
+const channelSearch = (search: Record<string, unknown>): ChannelSearch => ({
+  release: typeof search['release'] === 'string' ? search['release'] : undefined,
+  recurring: search['recurring'] === true ? true : undefined
 });
 
 const channelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels',
-  validateSearch: (
-    search: Record<string, unknown>
-  ): { channel?: string; release?: string; recurring?: true } => ({
-    channel: typeof search['channel'] === 'string' ? search['channel'] : undefined,
-    release: typeof search['release'] === 'string' ? search['release'] : undefined,
-    recurring: search['recurring'] === true ? true : undefined
+  validateSearch: (search: Record<string, unknown>): ChannelSearch & { channel?: string } => ({
+    ...channelSearch(search),
+    channel: typeof search['channel'] === 'string' ? search['channel'] : undefined
   }),
-  component: () => <ChannelsPage releaseLink={channelsRoute.useSearch()} />
+  // Links used to name the channel in the search
+  beforeLoad: ({ params, search: { channel, ...search } }) => {
+    if (channel !== undefined) {
+      throw redirect({
+        to: '/$workspace/channels/$channel',
+        params: { ...params, channel },
+        search,
+        replace: true
+      });
+    }
+  },
+  component: ChannelsPage
+});
+
+const channelRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'channels/$channel',
+  validateSearch: channelSearch,
+  component: () => (
+    <ChannelPage code={channelRoute.useParams().channel} search={channelRoute.useSearch()} />
+  )
 });
 
 const completenessRoute = createRoute({
@@ -999,6 +1024,7 @@ export const router = createRouter({
         savedViewRoute,
         catalogsRoute,
         channelsRoute,
+        channelRoute,
         completenessRoute,
         translationsRoute,
         qualityRoute,

@@ -44,8 +44,8 @@ export const ChannelHealth = () => {
             <li key={channel.channel}>
               <Link
                 className={`${styles.row} ${styles.healthRow}`}
-                to="/$workspace/channels"
-                params={{ workspace }}
+                to="/$workspace/channels/$channel"
+                params={{ workspace, channel: channel.channel }}
               >
                 <span className={styles.dot} data-tone={channelTone(channel)} aria-hidden="true" />
                 <span className={styles.strong}>

@@ -165,7 +165,7 @@ export const channels: Translation<typeof en.channels> = {
   newChannel: 'Ny kanal',
   aChannelIsAPlace:
     'En kanal är en plats som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog, med egna språk, valutor, fältnamn och egen syn på varianterna.',
-  nonePublishesTheWholeWorkspace: 'Ingen, publicerar hela arbetsytan',
+  nonePublishesTheWholeWorkspace: 'Global, hela arbetsytan',
   addLocalesFirst: 'Lägg till språk först',
   requiresCategory: 'Kräver en kategori',
   requiresCategoryHint:
@@ -181,10 +181,6 @@ export const channels: Translation<typeof en.channels> = {
   fieldNameInTheChannel: 'Fältnamn i kanalen',
   fieldName: 'Fältnamn',
   addMapping: 'Lägg till mappning',
-  channels2_one: '{{count, num}} kanal',
-  channels2_other: '{{count, num}} kanaler',
-  noChannelsYetAddThe:
-    'Inga kanaler ännu. Lägg till platserna som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog.',
   currencies: 'Valutor',
   mappedFields: 'Mappade fält',
   publishes: 'Publicerar',
@@ -481,5 +477,31 @@ export const channels: Translation<typeof en.channels> = {
   deliveryRefusedReason: 'Avvisad av Google: {{message}}',
   deliveryProcessingReason: 'Underkänd av Google: {{message}}',
   valueRulesElsewhere: 'Kontroller av en posts värden sätts under Regler.',
-  valueRulesShow: 'Öppna regler'
+  valueRulesShow: 'Öppna regler',
+  catalogsChannelsIntro:
+    'En katalog avgör vilka produkter som säljs någonstans, till exempel i ett land. En kanal i en katalog skickar katalogens produkter. Kanaler utan katalog är globala och publicerar från hela arbetsytan.',
+  valueResolves: 'Ett produktvärde hämtas från',
+  mostSpecificWins: '· det mest specifika värdet gäller.',
+  assortment: 'Sortiment',
+  allRecords_one: 'Alla {{count, num}} poster',
+  allRecords_other: 'Alla {{count, num}} poster',
+  recordsOfTotal: '{{records}} av {{total}} poster',
+  editCatalog: 'Redigera katalog',
+  deleteCatalog: 'Radera katalog',
+  addChannelTo: '+ Lägg till kanal i {{catalog}}',
+  noChannelsHere: 'Inga kanaler',
+  notDelivered: 'Inga leveransmål',
+  deliveredByHand: 'på begäran',
+  moreTargets_one: '{{count, num}} till',
+  moreTargets_other: '{{count, num}} till',
+  inScope: 'Omfattas',
+  inScopeHint: 'poängsatta poster som skickas till kanalen',
+  valid: 'Giltiga',
+  validHint_one: '{{count, num}} post komplett och godkänd',
+  validHint_other: '{{count, num}} poster kompletta och godkända',
+  rejected: 'Avvisade',
+  rejectedHint: 'poster med ett öppet avvisande',
+  deliveredAgo: '{{target}} · levererad {{when}}',
+  deliveryFailedAgo: '{{target}} · misslyckades {{when}}',
+  scope: 'Omfattning'
 };

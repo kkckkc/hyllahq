@@ -295,12 +295,8 @@ test('repeats a release on a schedule, and shows how its runs ended', async ({ p
 });
 
 test('configures a target rule and opens its rejection report', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Deliveries' })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Deliveries' }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Validated file');
@@ -322,12 +318,8 @@ test('configures a target rule and opens its rejection report', async ({ page })
 });
 
 test('saves the file layout of a delivery target', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Deliveries' })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Deliveries' }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Own layout');
@@ -354,7 +346,7 @@ test('saves the file layout of a delivery target', async ({ page }) => {
 test('previews an unpublish, records a reason and downloads the rollback', async ({ page }) => {
   const base = '/api/workspaces/default';
   const channel = `${base}/channels/web`;
-  await page.goto('/default/channels');
+  await page.goto('/default/channels/web');
   const targetResponse = await page.request.post(`${channel}/deliveries`, {
     data: { name: 'Rollback file', method: 'file', locale: 'en', rollback: 'empty' }
   });
@@ -406,12 +398,8 @@ test('previews an unpublish, records a reason and downloads the rollback', async
 });
 
 test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Deliveries' })
-    .click();
+  await page.goto('/default/channels/web');
+  await page.getByRole('button', { name: 'Deliveries' }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Google feed');

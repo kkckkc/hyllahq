@@ -699,10 +699,10 @@
       open or do.
     - @id:hh.search.sidebar
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
-      Distribution, Data quality, Data in & out and Settings. Entity types show their configured icons in the
+      Data quality, Data in & out and Settings. Entity types show their configured icons in the
       main sidebar and under Model. Related pages share one entry that opens the first page
-      of its group and folds out the others as a list below it: Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
-      channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and
+      of its group and folds out the others as a list below it: Model holds attributes, entity types, relation types and asset roles,
+      Data quality holds completeness and quality, and Data in & out holds import, import sources, catalogs & channels and
       jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
       folded in and out, and each browser remembers which; the entry holding the current page stays open.
       The whole sidebar can be collapsed to a narrow icon rail with a button at its foot or the `[` key: entries
@@ -1252,6 +1252,12 @@
     - @id:hh.catalogs.management
       Administrators can create and manage catalogs and assign channels and category trees to them.
       An assigned channel prevents catalog deletion, including when its assignment completes during the delete request.
+    - @id:hh.catalogs.overview
+      Catalogs and channels share one page. Each catalog shows how many of the workspace's records it holds and the
+      languages and currencies of its channels, beside a card for each channel with its records in scope, valid share, rejections, delivery
+      schedule and latest delivery. Channels in no catalog are listed under Global, which is the whole workspace. A
+      card opens the page of the channel, with the same figures, its delivery targets and scope, and its settings,
+      deliveries, releases, assets, passport and alerts. Counts cover only what the user may see.
 
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has

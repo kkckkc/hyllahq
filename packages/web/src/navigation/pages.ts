@@ -13,7 +13,7 @@ export type NavContext = {
  */
 export type PageSection = 'top' | 'inbox' | 'products' | 'manage' | 'system' | 'settings';
 
-export type NavGroupId = 'model' | 'distribution' | 'quality' | 'data';
+export type NavGroupId = 'model' | 'quality' | 'data';
 
 /** Pages that share one sidebar entry, which folds out to list them. */
 export const NAV_GROUPS = [
@@ -22,13 +22,6 @@ export const NAV_GROUPS = [
     section: 'manage',
     get label() {
       return t('common.model');
-    }
-  },
-  {
-    id: 'distribution',
-    section: 'manage',
-    get label() {
-      return t('routes.distribution');
     }
   },
   {
@@ -192,24 +185,6 @@ export const PAGES = [
     }
   },
   {
-    id: 'catalogs',
-    get label() {
-      return t('common.catalogs');
-    },
-    section: 'manage',
-    group: 'distribution',
-    to: '/$workspace/catalogs'
-  },
-  {
-    id: 'channels',
-    get label() {
-      return t('common.channels');
-    },
-    section: 'manage',
-    group: 'distribution',
-    to: '/$workspace/channels'
-  },
-  {
     id: 'completeness',
     get label() {
       return t('common.completeness');
@@ -276,6 +251,18 @@ export const PAGES = [
     section: 'manage',
     group: 'data',
     to: '/$workspace/import-sources'
+  },
+  {
+    id: 'channels',
+    get label() {
+      return t('common.catalogsChannels');
+    },
+    section: 'manage',
+    group: 'data',
+    to: '/$workspace/channels',
+    get keywords() {
+      return t('navigation.keywordsChannels');
+    }
   },
   {
     id: 'jobs',

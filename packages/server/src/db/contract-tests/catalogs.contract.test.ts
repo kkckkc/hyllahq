@@ -171,6 +171,12 @@ for (const { driver, create, skip } of databases) {
           [first, second].sort()
         );
 
+        expect(await db.catalogs.countRecords('default', [])).toBe(2);
+        expect(await db.catalogs.countRecords('default', [['sweden']])).toBe(2);
+        expect(await db.catalogs.countRecords('default', [['norway', 'sweden']])).toBe(2);
+        expect(await db.catalogs.countRecords('default', [['sweden'], ['norway']])).toBe(1);
+        expect(await db.catalogs.countRecords('default', [[]])).toBe(0);
+
         const byEntity = Map.groupBy(
           await db.catalogs.listForEntities('default', [first, second, randomUUID()]),
           row => row.entity_id
