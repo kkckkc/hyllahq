@@ -13,7 +13,7 @@ import { countMatches, reasonOf } from '../liveDeliveries/liveCriteria';
 import { readTitles } from '../variants/variantTree';
 import { publicationOf } from './publicationPlan';
 import { requireReleaseAccess } from './releaseAccess';
-import { criteriaOf, toReleaseApi } from './releaseApi';
+import { criteriaOf, isBlocking, toReleaseApi } from './releaseApi';
 import {
   approveRelease,
   badRequest,
@@ -26,6 +26,7 @@ import {
   validateSchedule
 } from './releaseCommands';
 import { type PartPlace, placeKey, planParts } from './releaseParts';
+import { forecastRelease } from './releaseForecast';
 import { newPlan, type PlannedRelease, saveRelease } from './releaseStore';
 import { requireCriteria } from './requireCriteria';
 
@@ -93,6 +94,20 @@ const readRelease = async (db: DatabaseAdapter, workspace: string, id: string) =
   return { release, rows };
 };
 
+const describe = async (
+  db: DatabaseAdapter,
+  release: Parameters<typeof toReleaseApi>[0],
+  rows: Parameters<typeof toReleaseApi>[1]
+) =>
+  toReleaseApi(release, rows, (await db.releases.countChanged([release.id])).get(release.id) ?? 0);
+
+/** Saved views are searched as whoever asks, which a token is not. */
+const refuseTokenViews = (event: AuthenticatedEvent, selection: ReleaseSelection) => {
+  if (selection.view_id !== undefined && tokenIdOf(event) !== null) {
+    throw badRequest('Saved views belong to people, so an API token cannot use them');
+  }
+};
+
 const change = async (
   { db, event }: Context,
   input: { workspace: string; id: string; revision: number },
@@ -101,7 +116,7 @@ const change = async (
   requireReleaseAccess(event.context.access!);
   await changeRelease(db, input, command);
   const { release, rows } = await readRelease(db, input.workspace, input.id);
-  return toReleaseApi(release, rows);
+  return describe(db, release, rows);
 };
 
 const router = base.router({
@@ -146,26 +161,24 @@ const router = base.router({
         );
       });
       const { release, rows } = await readRelease(db, workspace, id);
-      return toReleaseApi(release, rows);
+      return describe(db, release, rows);
     }),
     list: base.workspaceReleases.list.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
       const { workspace, ...page } = input;
       await requireWorkspace(db, workspace);
       const releases = await db.releases.listReleases(workspace, page);
-      const rows = Map.groupBy(
-        await db.releases.listParts(
-          workspace,
-          releases.map(release => release.id)
-        ),
-        row => row.release_id
+      const ids = releases.map(release => release.id);
+      const rows = Map.groupBy(await db.releases.listParts(workspace, ids), row => row.release_id);
+      const changed = await db.releases.countChanged(ids);
+      return releases.map(release =>
+        toReleaseApi(release, rows.get(release.id) ?? [], changed.get(release.id) ?? 0)
       );
-      return releases.map(release => toReleaseApi(release, rows.get(release.id) ?? []));
     }),
     get: base.workspaceReleases.get.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
       const { release, rows } = await readRelease(db, input.workspace, input.id);
-      return toReleaseApi(release, rows);
+      return describe(db, release, rows);
     }),
     criteria: base.workspaceReleases.criteria.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
@@ -190,14 +203,12 @@ const router = base.router({
     }),
     issues: base.workspaceReleases.issues.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
-      const { workspace, id, offset, limit } = input;
+      const { workspace, id, kind, offset, limit } = input;
       const { release, rows } = await readRelease(db, workspace, id);
       const issues = rows.flatMap(row =>
-        (publicationOf(row)?.issues ?? []).map(issue => ({
-          ...issue,
-          channel: row.channel_code,
-          locale: row.locale
-        }))
+        (publicationOf(row)?.issues ?? [])
+          .filter(issue => kind === undefined || isBlocking(issue) === (kind === 'blocking'))
+          .map(issue => ({ ...issue, channel: row.channel_code, locale: row.locale }))
       );
       const page = issues.slice(offset, offset + limit);
       const ids = [...new Set(page.flatMap(issue => [issue.product_id, issue.entity_id]))];
@@ -208,14 +219,55 @@ const router = base.router({
         titles: Object.fromEntries(ids.length === 0 ? [] : await readTitles(db, workspace, ids))
       };
     }),
+    changes: base.workspaceReleases.changes.handler(async ({ input, context: { db, event } }) => {
+      requireReleaseAccess(event.context.access!);
+      const { workspace, id, ...page } = input;
+      const { rows } = await readRelease(db, workspace, id);
+      const parts = new Map(rows.map(row => [row.id, { row, plan: publicationOf(row) }]));
+      const listed = await db.releases.listChanges(id, page);
+      const products = [...Map.groupBy(listed, change => change.product_id)].map(
+        ([product_id, changes]) => ({
+          product_id,
+          changes: changes.map(({ release_id, product_id: _product, ...change }) => {
+            const { row, plan } = parts.get(release_id)!;
+            const target = plan?.targets.find(one => one.id === change.target_id);
+            return {
+              ...change,
+              target: target?.name ?? change.target_id,
+              channel: row.channel_code,
+              locale: row.locale
+            };
+          })
+        })
+      );
+      const ids = [
+        ...new Set(listed.flatMap(({ product_id, entity_id }) => [product_id, entity_id]))
+      ];
+      return {
+        recorded: [...parts.values()].some(({ plan }) => plan?.compared === true),
+        total: (await db.releases.countChanged([id])).get(id) ?? 0,
+        products,
+        titles: Object.fromEntries(ids.length === 0 ? [] : await readTitles(db, workspace, ids))
+      };
+    }),
+    forecast: base.workspaceReleases.forecast.handler(async ({ input, context: { db, event } }) => {
+      const access = event.context.access!;
+      requireReleaseAccess(access);
+      const { workspace, targets, ...asked } = input;
+      refuseTokenViews(event, asked.selection);
+      return forecastRelease(db, access, {
+        ...asked,
+        workspace,
+        user: event.context.user.id,
+        targets: await loadTargets(db, workspace, targets)
+      });
+    }),
     preview: base.workspaceReleases.preview.handler(async ({ input, context: { db, event } }) => {
       const access = event.context.access!;
       requireReleaseAccess(access);
       const { workspace, selection } = input;
       if (selection.ids !== undefined) throw badRequest('Give a filter or a saved view');
-      if (selection.view_id !== undefined && tokenIdOf(event) !== null) {
-        throw badRequest('Saved views belong to people, so an API token cannot use them');
-      }
+      refuseTokenViews(event, selection);
       const targets = await loadTargets(db, workspace, input.targets);
       const results = new Map<string, Pick<LivePreview, 'matched' | 'problem'>>();
       for (const target of targets) {

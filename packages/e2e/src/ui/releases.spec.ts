@@ -57,7 +57,7 @@ test('creates a release from the catalog and downloads it through a delivery tar
   await creation.getByRole('checkbox', { name: 'Web file' }).check();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
 
-  const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const history = page.getByRole('main');
   await expect(history.getByText('Checking products', { exact: true })).toBeVisible();
   await runJobs();
   await expect(history.getByText('Ready to confirm', { exact: true })).toBeVisible();
@@ -98,14 +98,14 @@ test('creates a release from the search of the list and shows its criteria after
   await expect(creation.getByText(/records? match(es)? now/)).toBeVisible();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
 
-  const releases = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const releases = page.getByRole('main');
   const criteria = releases.getByRole('region', { name: 'Search criteria' });
   await expect(criteria.getByText(/status Active/)).toBeVisible();
   await runJobs();
   await expect(criteria.getByText(/products? matched/)).toBeVisible();
   await expect(criteria.getByText('The records are settled.', { exact: false })).toBeVisible();
-  await releases.getByRole('button', { name: 'Releases', exact: true }).click();
-  await releases.getByRole('button', { name: /· Active release$/ }).click();
+  await releases.getByRole('link', { name: 'Releases', exact: true }).click();
+  await releases.getByRole('link', { name: /· Active release$/ }).click();
   await expect(criteria).toBeVisible();
 });
 
@@ -150,7 +150,7 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
     await expect(creation.getByText(/The release follows the view/)).toBeVisible();
     return creation;
   };
-  const releases = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const releases = page.getByRole('main');
   const criteria = releases.getByRole('region', { name: 'Search criteria' });
 
   const creation = await create('Copied criteria');
@@ -266,7 +266,7 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
   await creation.getByRole('checkbox', { name: /^Rollback file/ }).check();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
-  const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const history = page.getByRole('main');
   await runJobs();
   await history.getByRole('button', { name: 'Confirm publication' }).click();
   const rollback = history.getByRole('button', { name: 'Roll back release', exact: true });
@@ -277,10 +277,11 @@ test('previews an unpublish, records a reason and downloads the rollback', async
     })
     .toBe(1);
   await rollback.click();
-  await expect(history.getByText('Unpublish', { exact: true })).toBeVisible();
-  const submit = history.getByRole('button', { name: 'Submit rollback' });
+  const undo = page.getByRole('dialog', { name: 'Roll back release' });
+  await expect(undo.getByText('Unpublish', { exact: true })).toBeVisible();
+  const submit = undo.getByRole('button', { name: 'Submit rollback' });
   await expect(submit).toBeDisabled();
-  await history
+  await undo
     .getByRole('textbox', { name: 'Rollback reason' })
     .fill('Withdraw the published product');
   await submit.click();
@@ -385,7 +386,8 @@ test('marks a release and what is live in the history of a record', async ({ pag
   await expect(page.getByText(/^Live · .*Web shop/).first()).toBeVisible();
 
   await page.getByRole('link', { name: releaseName }).click();
-  await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
+  await expect(page).toHaveURL(/\/default\/releases\/[^/]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(releaseName);
 });
 
 test('makes a target of each kind, and only offers a release the one that follows releases', async ({
@@ -524,7 +526,7 @@ test('adds a release to a feed, and takes its products off again', async ({ page
   const boxes = page.getByRole('checkbox', { name: /^Select (?!all)/ });
   await expect(boxes.nth(1)).toBeVisible();
 
-  const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const history = page.getByRole('main');
   const feedRow = history.getByRole('row').filter({ hasText: name });
   const release = async (index: number, action?: string) => {
     await page.goto('/');
@@ -621,7 +623,7 @@ test('goes to several channels, is sent again where it failed, and is made anew'
     .check();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
 
-  const releases = page.getByRole('dialog', { name: /^Releases for/ });
+  const releases = page.getByRole('main');
   const status = releases.getByRole('status').first();
   await expect(status).toHaveText('Checking products');
   await runJobs();
@@ -659,4 +661,136 @@ test('goes to several channels, is sent again where it failed, and is made anew'
     releases.getByRole('heading', { name: new RegExp(`^r\\d+ · Relaunch ${stamp}$`) })
   ).toBeVisible();
   await finish('Ready to confirm');
+});
+
+test('plans a release on its page, leaves out what is held back, and follows it there', async ({
+  page
+}) => {
+  test.slow();
+  const base = '/api/workspaces/default';
+  const stamp = Date.now();
+  const catalog = `outlet_${stamp}`;
+  const channel = `outlet_${stamp}`;
+  await page.goto('/');
+  const send = async (path: string, data: unknown) =>
+    await expect(await page.request.post(`${base}${path}`, { data })).toBeOK();
+  await send('/catalogs', { code: catalog, label: `Outlet ${stamp}` });
+  await send('/channels', {
+    code: channel,
+    label: `Outlet ${stamp}`,
+    catalog_code: catalog,
+    locale_codes: ['en']
+  });
+  const file = { method: 'file', locale: 'en', follows: 'releases' };
+  await send('/channels/web/deliveries', { ...file, name: `Page shop ${stamp}` });
+  await send(`/channels/${channel}/deliveries`, { ...file, name: `Page outlet ${stamp}` });
+
+  await page.goto('/default/releases');
+  await page.getByRole('button', { name: 'New release' }).click();
+  const form = page.getByRole('form', { name: 'New release' });
+  const preview = page.getByRole('region', { name: 'Preview' });
+  await expect(preview).toContainText('Choose at least one delivery target');
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill(`Planned ${stamp}`);
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await form.getByRole('checkbox', { name: `Page shop ${stamp}` }).check();
+  await form.getByRole('checkbox', { name: `Page outlet ${stamp}` }).check();
+  // Nothing is in the catalog of the outlet
+  await expect(preview.getByText(/not published there/)).toBeVisible();
+  const exclude = preview.getByRole('button', { name: /^Exclude / }).first();
+  const product = (await exclude.getAttribute('aria-label'))!.replace('Exclude ', '');
+  await exclude.click();
+  await expect(
+    preview.getByRole('button', { name: `Include ${product} again`, exact: true })
+  ).toBeVisible();
+  await form.getByRole('button', { name: 'Create release' }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Planned ${stamp}`);
+  const status = page.getByRole('main').getByRole('status').first();
+  await runJobs();
+  await expect(status).toHaveText('Ready to confirm', SLOW);
+  const blockers = page.getByRole('region', { name: 'Blockers' });
+  await expect(blockers.getByText(/Not in the catalog of the channel/).first()).toBeVisible();
+  const confirm = page.getByRole('button', { name: 'Confirm publication' });
+  await expect(confirm).toBeEnabled();
+  await blockers
+    .getByRole('button', { name: /^Exclude / })
+    .first()
+    .click();
+  await expect(confirm).toBeDisabled();
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(status).toHaveText('Checking products');
+  await runJobs();
+  await expect(status).toHaveText('Ready to confirm', SLOW);
+  await expect(page.getByRole('region', { name: 'Changes', exact: true })).toContainText('Added');
+  await confirm.click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return status.textContent();
+    }, SLOW)
+    .toMatch(/^(Published|Partly delivered)$/);
+
+  await page.goto('/default/channels/web');
+  await page
+    .getByRole('region', { name: 'Releases', exact: true })
+    .getByRole('link', { name: new RegExp(`Planned ${stamp}$`) })
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Planned ${stamp}`);
+});
+
+test('shows releases to a viewer without anything to change them', async ({ page, browser }) => {
+  const base = '/api/workspaces/default';
+  const stamp = Date.now();
+  const username = `release-viewer-${stamp}`;
+  const password = 'orange-kettle-42';
+  await page.goto('/');
+  const send = async (path: string, data: unknown) => {
+    const response = await page.request.post(path, { data });
+    await expect(response).toBeOK();
+    return response.json();
+  };
+  const target = await send(`${base}/channels/web/deliveries`, {
+    name: `Viewed ${stamp}`,
+    method: 'file',
+    locale: 'en',
+    follows: 'releases'
+  });
+  const types = await (await page.request.get(`${base}/entity-types`)).json();
+  const release = await send(`${base}/releases`, {
+    name: `Viewed ${stamp}`,
+    selection: {
+      entity_type_id: types.find((type: { label: string }) => type.label === 'Product').id,
+      record_filter: { match: 'all', conditions: [] }
+    },
+    options: { timing: { mode: 'now' }, targets: [target.id] }
+  });
+  await runJobs();
+  const user = await send('/api/users', { username, display_name: 'Release viewer', password });
+  await expect(
+    await page.request.put(`${base}/members/${user.id}`, { data: { roles: ['viewer'] } })
+  ).toBeOK();
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const viewer = await context.newPage();
+  await viewer.goto('/login');
+  await viewer.getByLabel('Username or email').fill(username);
+  await viewer.getByLabel('Password', { exact: true }).fill(password);
+  await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(viewer).toHaveURL(/\/default$/);
+  const menu = viewer.getByRole('navigation', { name: 'Main' });
+  await menu.getByRole('link', { name: 'Data in & out' }).click();
+  await menu.getByRole('link', { name: 'Releases', exact: true }).click();
+  await expect(viewer.getByRole('button', { name: 'New release' })).toHaveCount(0);
+  await viewer.getByRole('link', { name: new RegExp(`Viewed ${stamp}$`) }).click();
+  await expect(viewer.getByRole('heading', { level: 1 })).toContainText(`Viewed ${stamp}`);
+  await expect(viewer.getByRole('main').getByRole('status').first()).toHaveText('Ready to confirm');
+  await expect(viewer.getByRole('region', { name: 'Blockers' })).toBeVisible();
+  await expect(
+    viewer
+      .getByRole('main')
+      .getByRole('button', { name: /^(Confirm|Check again|Cancel release|Make a new|Exclude)/ })
+  ).toHaveCount(0);
+  expect(viewer.url()).toContain(release.id);
+  await context.close();
 });

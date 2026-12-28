@@ -364,8 +364,16 @@ record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categori
 the products or criteria from. The channels and locales follow from the targets, and are listed under `channels`.
 
 - `precheck`, `confirm`, `approve`, `cancel` and `retry` take the `revision` that was read; another one gives 409.
-- `GET …/{id}/precheck` lists what is left out, with its `channel` and `locale`. The reason `outside_catalog` is for
+- `GET` on the collection takes a `channel`, for only the releases that include it.
+- `POST …/preview/blockers` tells what a release would hold before it is made: the products, those that are not ready
+  or not in the catalog of a channel, and the role that has to sign it off. It goes by the latest known readiness
+  and saves nothing. The rules of the targets themselves are only checked by the pre-check.
+- `GET …/{id}/precheck` lists what is left out, with its `channel` and `locale`; `kind=blocking` gives only what is
+  held back, and `kind=other` the warnings and the products excluded by hand. The reason `outside_catalog` is for
   products that are not in the catalog of the channel.
+- `GET …/{id}/changes` gives, by product, what differs from what each target held when the release was last checked
+  or frozen. `recorded` is false for releases from before this was kept. `changed_products` of a release counts them,
+  and `blocked_products` those with something that holds them back.
 - `retry` sends targets that failed what was frozen for them: those in `targets`, or all that can be. A target that
   was sent something else since is refused (400).
 

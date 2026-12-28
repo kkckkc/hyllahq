@@ -850,6 +850,9 @@ frozen, approved set at a chosen time.
   alone. A release can also take its products off (`action`).
 - **Changed** is what differs in the row as the target receives it, after its layout and apart from the fields price
   and stock updates send. `channel_listing.layout` is the form a row was sent in; another form counts as a change.
+- **What a release changes on each target** (#697) is in `release_change`: the records that are added, changed or
+  removed there, with the fields that differ before and after. It is written at the check and again when the release
+  is frozen, as `channel_listing` is overwritten when it is sent.
 - **A release is planned against `target_holding`**, the last run that changed what the target was released. When
   another release gets there first, one that waits goes back, with all its channels, to `checked` with the error `target_changed`. Its
   snapshot and sign-off are dropped, and it is captured again when confirmed.

@@ -55,6 +55,6 @@ test('keeps links to the pages it replaced working', async ({ page }) => {
   await page.goto('/default/catalogs');
   await expect(page).toHaveURL(/\/default\/channels$/);
   await page.goto('/default/channels?channel=web&release=gone');
-  await expect(page).toHaveURL(/\/default\/channels\/web\?release=gone$/);
-  await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
+  await expect(page).toHaveURL(/\/default\/channels\/web$/);
+  await expect(page.getByRole('region', { name: 'Releases', exact: true })).toBeVisible();
 });

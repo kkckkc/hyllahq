@@ -7,6 +7,7 @@ import {
   publicationOptionFields,
   publicationOptionsSchema,
   publicationStateSchema,
+  releaseCriteriaErrors,
   releaseCriteriaSchema,
   releaseSchema,
   releaseSelectionSchema
@@ -31,6 +32,17 @@ export const workspaceReleaseSchema = z.object({
     .int()
     .nullable()
     .describe('Different products it was made for, as last resolved'),
+  blocked_products: z
+    .number()
+    .int()
+    .describe('Different products that are held back from one or more of its channels or targets'),
+  changed_products: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      'Different products of which some target gets something else than it held; null when that was not recorded'
+    ),
   approval_role: z.string().nullable(),
   approval_label: z.string().nullable(),
   approved_by: z.string().nullable(),
@@ -49,6 +61,56 @@ export const workspaceReleaseIssueSchema = publicationIssueSchema.extend({
   locale: z.string()
 });
 export type WorkspaceReleaseIssue = z.infer<typeof workspaceReleaseIssueSchema>;
+
+export const releaseIssueKindSchema = z
+  .enum(['blocking', 'other'])
+  .describe('blocking holds the product back; other are warnings, and products left out by hand');
+export type ReleaseIssueKind = z.infer<typeof releaseIssueKindSchema>;
+
+export const releaseChangeSchema = z.object({
+  target_id: z.string(),
+  target: z.string().describe('The name of the target'),
+  channel: z.string(),
+  locale: z.string(),
+  entity_id: z.string(),
+  kind: z.enum(['added', 'changed', 'removed']),
+  fields: z
+    .array(z.object({ field: z.string(), before: z.unknown(), after: z.unknown() }))
+    .describe(
+      'What differs in a changed record, without price and stock that updates of their own send. Empty when only the form it is sent in differs'
+    )
+});
+export type ReleaseChange = z.infer<typeof releaseChangeSchema>;
+
+const titles = z.record(z.string(), z.string().nullable());
+
+export const releaseForecastSchema = z.object({
+  products: z.number().int().describe('Different products that some channel would be sent'),
+  blocked: z.number().int().describe('Different products that some channel would hold back'),
+  approval: z
+    .object({ label: z.string() })
+    .nullable()
+    .describe('The role that would have to sign it off, by the policy of the workspace'),
+  places: z.array(
+    z.object({
+      channel: z.string(),
+      locale: z.string(),
+      matched: z.number().int().nullable().describe('Null when the criteria cannot be used there'),
+      blocked: z.number().int(),
+      outside: z.number().int().describe('Products that the channel does not publish'),
+      problem: z
+        .enum(releaseCriteriaErrors)
+        .nullable()
+        .describe('Why the criteria cannot be used there')
+    })
+  ),
+  total: z.number().int().describe('Products held back, counted once for each channel and locale'),
+  issues: z
+    .array(workspaceReleaseIssueSchema)
+    .describe('Why the products of this page are held back'),
+  titles
+});
+export type ReleaseForecast = z.infer<typeof releaseForecastSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const params = workspaceParam.extend({ id: z.string() });
@@ -95,7 +157,12 @@ export const workspaceReleasesContract = {
     list: oc
       .meta(reader)
       .route({ method: 'GET', path, description: 'Newest first' })
-      .input(workspaceParam.extend(page))
+      .input(
+        workspaceParam.extend({
+          channel: z.string().optional().describe('Only those that include the channel'),
+          ...page
+        })
+      )
       .output(z.array(workspaceReleaseSchema)),
     get: oc
       .meta(reader)
@@ -132,13 +199,34 @@ export const workspaceReleasesContract = {
         path: `${path}/{id}/precheck`,
         description: 'What is left out of the channels, and why'
       })
-      .input(params.extend(page))
+      .input(params.extend({ kind: releaseIssueKindSchema.optional(), ...page }))
       .output(
         z.object({
           revision: z.number().int(),
           total: z.number().int(),
           issues: z.array(workspaceReleaseIssueSchema),
-          titles: z.record(z.string(), z.string().nullable())
+          titles
+        })
+      ),
+    changes: oc
+      .meta(reader)
+      .route({
+        method: 'GET',
+        path: `${path}/{id}/changes`,
+        description:
+          'What each target gets that it did not hold before, by product. Compared when the release was last checked or frozen, so later deliveries do not change it.'
+      })
+      .input(params.extend(page))
+      .output(
+        z.object({
+          recorded: z
+            .boolean()
+            .describe('False for releases from before this was kept, snapshots and rollbacks'),
+          total: z.number().int().describe('Products'),
+          products: z.array(
+            z.object({ product_id: z.string(), changes: z.array(releaseChangeSchema) })
+          ),
+          titles
         })
       ),
     preview: oc
@@ -155,6 +243,24 @@ export const workspaceReleasesContract = {
         })
       )
       .output(z.array(livePreviewSchema)),
+    forecast: oc
+      .meta(publisher)
+      .route({
+        method: 'POST',
+        path: `${path}/preview/blockers`,
+        description:
+          'What a release would hold and what would be held back, going by what is stored of readiness, which can be a little behind. The rules of the targets are only checked once the release is made. Saves nothing.'
+      })
+      .input(
+        workspaceParam.extend({
+          selection: releaseSelectionSchema,
+          targets: z.array(z.string()).min(1).max(100),
+          exclusions: z.array(z.string()).max(20000).default([]),
+          action: publicationOptionFields.shape.action,
+          ...page
+        })
+      )
+      .output(releaseForecastSchema),
     check: oc
       .meta(publisher)
       .route({

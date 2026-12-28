@@ -1502,7 +1502,8 @@
       target's delivery history. A release can publish immediately,
       at a set time or after pending product reviews finish. A pre-check shows channel and target blockers, and
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
-      Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
+      Release details show deliveries. A release from before changes were kept per target (see
+      `hh.integration.releases-page`) can be compared with the previous published snapshot for the channel and locale.
       A snapshot without a delivery plan is still made for one channel and locale.
 
     - @id:hh.integration.workspace-releases
@@ -1513,6 +1514,16 @@
       reported. When some targets fail the release shows as partly delivered, and what was frozen can be sent to
       them again, unless they were sent something else since. A new release can be made from an existing one, with
       its products or criteria, targets and settings.
+
+    - @id:hh.integration.releases-page
+      The Releases page lists the releases of all channels, or of one, with number, name, status, time, products and
+      blocked products. A release has a page of its own with its products, the status per channel and target, what is
+      held back from any channel in one list, with the channel, a link to the record and a way to exclude the
+      product, and what changes compared with what each target held before, by product. Administrators can plan a
+      release there from criteria or a saved view, beside a preview of its products, channels, blockers and who has
+      to sign it off; the rules of the targets are checked once it is made. A channel's page lists the latest
+      releases that include it. Links in the inbox, delivery history and the history of records open the
+      release. Members with workspace-wide record access who may not publish see the pages without the actions.
 
     - @id:hh.integration.release-changes
       A release updates its own products on each target and leaves the rest of what the target holds, also in feeds

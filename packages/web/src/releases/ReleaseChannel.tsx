@@ -14,7 +14,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import styles from '../channels/ChannelsPage.module.css';
 import { useDeliveryMutations } from '../channels/deliveryQueries';
@@ -95,7 +95,9 @@ export const ReleaseChannel = ({
   release,
   label,
   state,
-  error
+  error,
+  comparable,
+  children
 }: {
   release: Release & { publication: Publication };
   label: string;
@@ -103,6 +105,9 @@ export const ReleaseChannel = ({
   state: Publication['state'] | null;
   /** Why this channel stopped, when that is not so for all of them */
   error: string | null;
+  /** Whether it can only be compared with the release before it, not with what each target held */
+  comparable: boolean;
+  children?: ReactNode;
 }) => {
   const workspace = useWorkspaceId();
   const plan = release.publication;
@@ -180,16 +185,20 @@ export const ReleaseChannel = ({
           </TableBody>
         </Table>
       )}
-      {release.captured_at !== null && !release.rollback && plan.options.action === 'send' && (
-        <div>
-          <Button variant="ghost" onClick={() => setShowComparison(!showComparison)}>
-            {t('channels.publicationComparison')}
-          </Button>
-        </div>
-      )}
+      {comparable &&
+        release.captured_at !== null &&
+        !release.rollback &&
+        plan.options.action === 'send' && (
+          <div>
+            <Button variant="ghost" onClick={() => setShowComparison(!showComparison)}>
+              {t('channels.publicationComparison')}
+            </Button>
+          </div>
+        )}
       {showComparison && (
         <PublicationComparison channel={release.channel} id={release.id} revision={plan.revision} />
       )}
+      {children}
     </section>
   );
 };

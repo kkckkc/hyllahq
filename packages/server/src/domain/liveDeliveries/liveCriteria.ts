@@ -36,7 +36,11 @@ export const reasonOf = (error: unknown): DeliveryReason | null => {
 };
 
 /** The records the channel is sent of each product. The criteria never add to them. */
-const exportedOf = async (db: DatabaseAdapter, channel: ChannelDb, products: readonly string[]) => {
+export const exportedOf = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  products: readonly string[]
+) => {
   if (products.length === 0) return new Map<string, string[]>();
   const entities = await channelEntities(db, channel, undefined, products);
   const exported = new Map<string, string[]>();

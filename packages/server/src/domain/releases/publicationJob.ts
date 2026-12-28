@@ -82,6 +82,7 @@ const planOf = (plan: PublicationData, built: Built & { capture: object }): Publ
   product_ids: built.products,
   fill_ids: built.fill,
   pending_reviews: built.pending,
+  compared: true,
   error: null
 });
 
@@ -146,7 +147,7 @@ const prepare = async (
     if (result instanceof ReleaseCriteriaError) {
       failed.push({
         id: part.row.id,
-        update: { data: { ...part.plan, state: 'failed', error: result.code } }
+        update: { data: { ...part.plan, state: 'failed', error: result.code }, changes: [] }
       });
     } else if (result.capture !== undefined) ready.push({ part, result });
   }
@@ -175,7 +176,8 @@ const prepare = async (
               state: 'checked' as const,
               error: changed ? 'stale_precheck' : null
             },
-            criteria: result.criteria
+            criteria: result.criteria,
+            changes: result.changes
           }
         }))
       ]
@@ -184,11 +186,11 @@ const prepare = async (
 
   const waiting = approval.approval_role !== null;
   const updates = ready.map(({ part: { row, plan }, result }): PartUpdate => {
-    const { criteria } = result;
+    const { criteria, changes } = result;
     if (!result.targets.some(target => target.status === 'pending')) {
       return {
         id: row.id,
-        update: { data: { ...planOf(plan, result), state: 'blocked' }, criteria }
+        update: { data: { ...planOf(plan, result), state: 'blocked' }, criteria, changes }
       };
     }
     return {
@@ -201,7 +203,8 @@ const prepare = async (
           state: waiting ? 'waiting_approval' : 'scheduled'
         },
         capture: result.capture,
-        criteria
+        criteria,
+        changes
       }
     };
   });

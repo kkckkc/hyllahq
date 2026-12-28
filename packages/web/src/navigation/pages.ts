@@ -279,6 +279,19 @@ export const PAGES = [
     }
   },
   {
+    id: 'releases',
+    get label() {
+      return t('channels.releases');
+    },
+    section: 'manage',
+    group: 'data',
+    to: '/$workspace/releases',
+    visible: ({ access }: NavContext) => access !== undefined && authorize(access, 'data.view'),
+    get keywords() {
+      return t('releases.keywords');
+    }
+  },
+  {
     id: 'jobs',
     get label() {
       return t('common.jobs');

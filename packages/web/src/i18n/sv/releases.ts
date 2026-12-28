@@ -4,13 +4,54 @@ import type { Translation } from '../translation';
 export const releases: Translation<typeof en.releases> = {
   countedPerTarget:
     'Hur många produkter som matchar visas vid varje mål nedan, med målets egen kanal och eget språk.',
-  partOf_one: 'En av {{count, num}} kanaler och språk',
-  partOf_other: 'En av {{count, num}} kanaler och språk',
   retry: 'Skicka igen till mål som misslyckades',
   copy: 'Skapa en ny utgåva från den här',
   copyTitle: 'Ny utgåva från {{release}}',
   copyText:
     'Tar med samma produkter eller kriterier. Produkterna kontrolleras igen, och inget skickas förrän du bekräftar.',
-  products_one: '{{count, num}} produkt',
-  products_other: '{{count, num}} produkter'
+  createdAt: 'Skapad {{date}}',
+  keywords: 'utgåva release publicera lansera schemalägga godkänna kanal',
+  subtitle:
+    'Frysta uppsättningar av produkter som skickas till mål i en eller flera kanaler vid en vald tid.',
+  new: 'Ny utgåva',
+  allChannels: 'Alla kanaler',
+  time: 'Tid',
+  blocked: 'Blockerade produkter',
+  changed: 'Ändrade produkter',
+  blockers: 'Hinder',
+  noBlockers: 'Inget hålls tillbaka.',
+  otherIssues_one: '{{count, num}} varning eller utelämnad produkt',
+  otherIssues_other: '{{count, num}} varningar och utelämnade produkter',
+  exclude: 'Utelämna',
+  excludeNamed: 'Utelämna {{product}}',
+  include: 'Ta med igen',
+  includeNamed: 'Ta med {{product}} igen',
+  openRecord: 'Öppna posten',
+  changesText:
+    'Jämfört med vad varje mål hade när utgåvan senast kontrollerades eller frystes. Pris och lager med egna uppdateringar räknas inte med.',
+  changesNotRecorded:
+    'Vad målen hade tidigare sparades inte för den här utgåvan. Där den är fryst kan varje kanal jämföras med utgåvan före.',
+  noChanges: 'Målen har redan allt som det skulle skickas.',
+  onlyForm: 'Bara formen den skickas i skiljer sig',
+  plan: 'Leveransplan',
+  unchecked: 'Du har gjort ändringar. Kontrollera utgåvan igen för att de ska gälla.',
+  noneInChannel: 'Ingen utgåva har omfattat kanalen än.',
+  showAll: 'Visa alla utgåvor',
+  newText:
+    'Produkterna kontrolleras när utgåvan har skapats, och inget skickas förrän du bekräftar.',
+  preview: 'Förhandsvisning',
+  previewWaits: 'Välj minst ett leveransmål för att se vad utgåvan skulle innehålla.',
+  previewText:
+    'Utgår från den senast kända beredskapen. Målens regler kontrolleras när utgåvan skapas.',
+  willSend: 'Produkter att skicka',
+  willRemove: 'Produkter att ta bort',
+  places: 'Kanaler',
+  placeMatched_one: '{{count, num}} produkt',
+  placeMatched_other: '{{count, num}} produkter',
+  placeBlocked: '{{count, num}} inte redo',
+  placeOutside: '{{count, num}} publiceras inte där',
+  signOff: 'Måste godkännas av: {{role}}',
+  noSignOff: 'Behöver inget godkännande',
+  excludedProducts: 'Utelämnade produkter',
+  incomplete: 'Ange ett namn, välj minst ett mål och gör klart kriterierna.'
 };

@@ -11,6 +11,7 @@ import {
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
+  type StoredChange,
   releaseSummaryColumns,
   releaseSummaryTables,
   type ReleaseReceipt,
@@ -228,17 +229,51 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
-  async listReleases(workspace: string, { offset, limit }: { offset: number; limit: number }) {
+  async listReleases(
+    workspace: string,
+    { offset, limit, channel }: { offset: number; limit: number; channel?: string }
+  ) {
     return this.all(
       `SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
        FROM workspace_release w WHERE workspace_id = ?
-         AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id)
+         AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id
+           AND r.channel_code = COALESCE(?, r.channel_code))
        ORDER BY number DESC LIMIT ? OFFSET ?`,
-      [workspace, limit, offset],
+      [workspace, channel ?? null, limit, offset],
       (row): Omit<ReleaseDb, 'selection'> => ({
         ...(row as unknown as ReleaseDb),
         created_at: new Date(row['created_at'] as string)
       })
+    );
+  }
+
+  async countChanged(releases: readonly string[]) {
+    return new Map(
+      this.all(
+        `SELECT r.workspace_release_id AS id, COUNT(DISTINCT c.product_id) AS products
+         FROM release_change c JOIN channel_release r ON r.id = c.release_id
+         WHERE r.workspace_release_id IN (SELECT value FROM json_each(?))
+         GROUP BY r.workspace_release_id`,
+        [JSON.stringify(releases)],
+        row => [row['id'] as string, row['products'] as number] as const
+      )
+    );
+  }
+
+  async listChanges(id: string, { offset, limit }: { offset: number; limit: number }) {
+    return this.all(
+      `WITH own AS (
+         SELECT c.*, r.channel_code, r.locale
+         FROM release_change c JOIN channel_release r ON r.id = c.release_id
+         WHERE r.workspace_release_id = ?
+       )
+       SELECT release_id, target_id, product_id, entity_id, kind, fields FROM own
+       WHERE product_id IN (
+         SELECT DISTINCT product_id FROM own ORDER BY product_id LIMIT ? OFFSET ?
+       )
+       ORDER BY product_id, channel_code, locale, target_id, entity_id`,
+      [id, limit, offset],
+      row => ({ ...row, fields: JSON.parse(row['fields'] as string) }) as unknown as StoredChange
     );
   }
 
@@ -281,7 +316,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
   }
 
   async updatePart(workspace: string, id: string, update: PublicationUpdate) {
-    const { data, capture, criteria, reset } = update;
+    const { data, capture, criteria, reset, changes } = update;
     this.run(
       `UPDATE channel_release SET publication = ?, captured_at = COALESCE(?, captured_at),
         selected_products = COALESCE(?, selected_products), excluded_products = COALESCE(?, excluded_products),
@@ -311,6 +346,16 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
       this.run('DELETE FROM release_record WHERE release_id = ?', [id]);
     }
     this.storeRecords(workspace, id, capture);
+    if (changes === undefined) return;
+    this.run('DELETE FROM release_change WHERE release_id = ?', [id]);
+    this.run(
+      `INSERT INTO release_change (release_id, target_id, product_id, entity_id, kind, fields)
+       SELECT ?, json_extract(value, '$.target_id'), json_extract(value, '$.product_id'),
+         json_extract(value, '$.entity_id'), json_extract(value, '$.kind'),
+         json_extract(value, '$.fields')
+       FROM json_each(?)`,
+      [id, JSON.stringify(changes)]
+    );
   }
 
   async dueReleases(at: Date, limit: number) {

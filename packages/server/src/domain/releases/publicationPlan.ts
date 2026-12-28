@@ -30,6 +30,7 @@ import { type HeldState, heldState, planRemoval, planTarget } from './targetPlan
 import type {
   PlannedTarget,
   PublicationData,
+  RecordChange,
   ReleaseRequest,
   ResolvedCriteria
 } from './db/releasesDatabase';
@@ -154,6 +155,7 @@ export const buildPublication = async (
       version: target === undefined ? null : targetVersion(target)
     };
   };
+  const changes: RecordChange[] = [];
   const targetIds = [...new Set(plan.options.targets)].sort();
   const unavailable = {
     ...planDefaults,
@@ -175,7 +177,12 @@ export const buildPublication = async (
         targets.push({ ...described, ...unavailable });
         continue;
       }
-      const { products: held, ...planned } = planRemoval(found.target, found.state, selected);
+      const {
+        products: held,
+        changes: taken,
+        ...planned
+      } = planRemoval(found.target, found.state, selected);
+      changes.push(...taken);
       for (const product of held) removed.add(product);
       for (const entity of planned.entity_ids) gone.add(entity);
       targets.push({
@@ -203,6 +210,7 @@ export const buildPublication = async (
           ? undefined
           : { ...resolved.criteria, matched: products.length, ineligible: 0, not_ready: 0 },
       targets,
+      changes,
       issues,
       fingerprint: planFingerprint(targets, products),
       capture: {
@@ -380,7 +388,12 @@ export const buildPublication = async (
     const { rejections } = checkDelivery(candidates, target);
     const rejected = new Set(rejections.map(row => rootOf(row.entity_id)));
     const accepted = candidates.filter(row => !rejected.has(rootOf(row.entity_id)));
-    const { duplicates, ...planned } = planTarget(target, state, accepted, rootOf, plan.options);
+    const {
+      duplicates,
+      changes: made,
+      ...planned
+    } = planTarget(target, state, accepted, rootOf, plan.options);
+    changes.push(...made);
     const heldRoots = new Map(state.held.map(listing => [listing.entity_id, listing.root_id]));
     for (const rejection of [...rejections, ...duplicates]) {
       const { entity_id } = rejection;
@@ -415,6 +428,7 @@ export const buildPublication = async (
     fill,
     criteria,
     targets,
+    changes,
     issues,
     fingerprint: planFingerprint(targets, products, issues, snapshot),
     capture: {

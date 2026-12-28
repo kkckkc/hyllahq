@@ -23,6 +23,7 @@ import { ago } from '../lib/ago';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { ChannelLiveDeliveries } from '../liveDeliveries/ChannelLiveDeliveries';
+import { ChannelReleases } from '../releases/ChannelReleases';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
@@ -36,23 +37,16 @@ import { deliveryStatus } from './deliveryRunText';
 import { deliveriesQuery } from './deliveryQueries';
 import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { PassportDialog } from './PassportDialog';
-import { ReleasesDialog } from './ReleaseDialogs';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 
-type DialogName = 'edit' | 'deliveries' | 'releases' | 'assets' | 'passport' | 'alerts' | 'delete';
-
-/** What a link to the page opens: a release. */
-export type ChannelSearch = { release?: string };
+type DialogName = 'edit' | 'deliveries' | 'assets' | 'passport' | 'alerts' | 'delete';
 
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
-export const ChannelPage = ({ code, search }: { code: string; search: ChannelSearch }) => {
+export const ChannelPage = ({ code }: { code: string }) => {
   const channels = useQuery(channelsQuery(useWorkspaceId()));
   const channel = channels.data?.find(candidate => candidate.code === code);
   if (channel) {
-    // A link to another release opens it afresh
-    return (
-      <ChannelDetail key={`${code}:${search.release ?? ''}`} channel={channel} search={search} />
-    );
+    return <ChannelDetail key={code} channel={channel} />;
   }
   return (
     <div className={styles.page}>
@@ -62,15 +56,14 @@ export const ChannelPage = ({ code, search }: { code: string; search: ChannelSea
   );
 };
 
-const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelSearch }) => {
+const ChannelDetail = ({ channel }: { channel: Channel }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const canView = useCanSomewhere('data.view');
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
-  const linked = search.release !== undefined;
-  const [dialog, setDialog] = useState<DialogName | null>(linked ? 'releases' : null);
+  const [dialog, setDialog] = useState<DialogName | null>(null);
   const close = () => setDialog(null);
 
   const locales = useQuery(localesQuery(workspace));
@@ -135,7 +128,6 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
         {canEdit && action('alerts', t('signals.alertsAction'))}
         {canEdit && action('passport', t('channels.passport'))}
         {canEdit && action('assets', t('common.assets'))}
-        {canReadReleases && action('releases', t('channels.releases'))}
         {canView && action('deliveries', t('channels.deliveries'))}
         {canEdit && <Button onClick={() => setDialog('edit')}>{t('common.edit')}</Button>}
       </PageHeader>
@@ -211,6 +203,7 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
           </section>
         )}
         {canEdit && canReadReleases && <ChannelLiveDeliveries channel={channel.code} />}
+        {canReadReleases && <ChannelReleases channel={channel.code} />}
         <section aria-labelledby="channel-scope" className={styles.panel}>
           <h2 id="channel-scope">{t('channels.scope')}</h2>
           <dl className={styles.facts}>
@@ -259,23 +252,6 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
       {dialog === 'passport' && <PassportDialog channel={channel} onClose={close} />}
       {dialog === 'alerts' && <SignalAlertsDialog channel={channel} onClose={close} />}
       {dialog === 'deliveries' && <DeliveryTargetsPanel channel={channel} onClose={close} />}
-      {dialog === 'releases' && canReadReleases && (
-        <ReleasesDialog
-          channel={channel}
-          initialRelease={search.release}
-          onClose={() => {
-            close();
-            if (linked) {
-              void navigate({
-                to: '/$workspace/channels/$channel',
-                params: { workspace, channel: channel.code },
-                search: {},
-                replace: true
-              });
-            }
-          }}
-        />
-      )}
       <AlertDialog open={dialog === 'delete'} onOpenChange={open => !open && close()}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: channel.label })}</AlertDialogTitle>

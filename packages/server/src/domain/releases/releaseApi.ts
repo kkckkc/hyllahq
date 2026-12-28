@@ -1,4 +1,5 @@
 import type {
+  PublicationIssue,
   PublicationOptions,
   Release,
   ReleaseCriteria
@@ -141,10 +142,16 @@ export const criteriaOf = async (
   };
 };
 
+/** Whether the issue holds its product back, rather than warns about it or tells it was left out. */
+export const isBlocking = ({ reason }: PublicationIssue) =>
+  reason.kind === 'readiness' ? reason.issue.severity === 'blocking' : reason.kind !== 'excluded';
+
 /** A release with all its channels. */
 export const toReleaseApi = (
   release: Omit<ReleaseDb, 'selection'>,
-  rows: readonly ReleaseSummary[]
+  rows: readonly ReleaseSummary[],
+  /** How many products it changes on some target */
+  changed: number
 ): WorkspaceRelease => {
   const plans = rows.flatMap(row => {
     const plan = publicationOf(row);
@@ -172,6 +179,10 @@ export const toReleaseApi = (
     entity_type_id: first?.entity_type_id ?? null,
     options,
     products: products > 0 ? products : (rows[0]?.selected_products ?? null),
+    blocked_products: new Set(
+      plans.flatMap(plan => plan.issues.filter(isBlocking).map(issue => issue.product_id))
+    ).size,
+    changed_products: plans.some(plan => plan.compared) ? changed : null,
     approval_role: signed?.approval_role ?? null,
     approval_label: signed?.approval_label ?? null,
     approved_by: signed?.approved_by ?? null,

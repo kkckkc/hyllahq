@@ -800,7 +800,8 @@ sends its products or takes them off its targets, and leaves the rest of what ea
 sends everything in it, or only the products that changed in what the target receives; complete files (Google
 Shopping, OpenAI and BMEcat) always hold everything. A target that holds nothing yet can be sent all the
 channel publishes. When another release reaches a target first, a release that waits has to be checked and
-confirmed again. Existing targets that have had both, or neither, are listed on the Channels page until
+confirmed again. The Releases page lists the releases of all channels; each shows what is held back and what changes
+on every target, and a new one is previewed before it is made. Existing targets that have had both, or neither, are listed on the Channels page until
 an administrator chooses. See [docs/data-model.md](docs/data-model.md#deliveries-and-releases-701).
 
 ### Price and stock updates

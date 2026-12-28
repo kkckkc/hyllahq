@@ -1,0 +1,77 @@
+import type {
+  ReleaseIssueKind,
+  WorkspaceRelease
+} from '@hyllahq/api-types/workspaceReleasesContract';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { Pagination } from '../channels/Pagination';
+import { t } from '../i18n/i18n';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { IssueList } from './IssueList';
+import styles from './Releases.module.css';
+import { releaseIssuesQuery } from './releaseQueries';
+
+type Shown = {
+  release: WorkspaceRelease & { entity_type_id: string };
+  exclusions: readonly string[];
+  onExclude?: ((product: string, title: string, excluded: boolean) => void) | undefined;
+};
+
+const useIssues = ({ id, revision }: WorkspaceRelease, kind: ReleaseIssueKind) => {
+  const [page, setPage] = useState({ revision, offset: 0 });
+  // Checked again, the list starts over
+  const offset = page.revision === revision ? page.offset : 0;
+  const issues = useQuery(releaseIssuesQuery(useWorkspaceId(), id, revision, kind, offset));
+  return { issues, offset, setOffset: (next: number) => setPage({ revision, offset: next }) };
+};
+
+const IssuePage = ({
+  release,
+  exclusions,
+  onExclude,
+  issues: { issues, offset, setOffset }
+}: Shown & { issues: ReturnType<typeof useIssues> }) => {
+  const names = new Map(
+    release.channels.flatMap(({ publication }) =>
+      (publication?.targets ?? []).map(target => [target.id, target.name] as const)
+    )
+  );
+  if (!issues.data) return null;
+  return (
+    <>
+      <IssueList
+        issues={issues.data.issues}
+        titles={issues.data.titles}
+        entityTypeId={release.entity_type_id}
+        targetName={id => names.get(id)}
+        exclusions={exclusions}
+        onExclude={onExclude}
+      />
+      <Pagination offset={offset} total={issues.data.total} onChange={setOffset} />
+    </>
+  );
+};
+
+/** What is held back from any channel of a release, and apart from that what else there is to know. */
+export const ReleaseBlockers = (shown: Shown) => {
+  const blocking = useIssues(shown.release, 'blocking');
+  const other = useIssues(shown.release, 'other');
+  const error = blocking.issues.error ?? other.issues.error;
+  return (
+    <section aria-labelledby="release-blockers" className={styles.panel}>
+      <h2 id="release-blockers">{t('releases.blockers')}</h2>
+      {error && <p role="alert">{errorMessage(error)}</p>}
+      {blocking.issues.data?.total === 0 && (
+        <p className={styles.muted}>{t('releases.noBlockers')}</p>
+      )}
+      <IssuePage {...shown} issues={blocking} />
+      {(other.issues.data?.total ?? 0) > 0 && (
+        <details>
+          <summary>{t('releases.otherIssues', { count: other.issues.data!.total })}</summary>
+          <IssuePage {...shown} issues={other} />
+        </details>
+      )}
+    </section>
+  );
+};
