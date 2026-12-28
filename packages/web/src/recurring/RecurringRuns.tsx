@@ -28,15 +28,7 @@ export const runResult = ({ status, reason }: Pick<RecurringRun, 'status' | 'rea
 const count = (value: number | null) => (value === null ? '–' : format().number(value));
 
 /** What came of each run, newest first. */
-export const RecurringRuns = ({
-  id,
-  name,
-  onOpenRelease
-}: {
-  id: string;
-  name: string;
-  onOpenRelease?: (release: string) => void;
-}) => {
+export const RecurringRuns = ({ id, name }: { id: string; name: string }) => {
   const workspace = useWorkspaceId();
   const runs = useInfiniteQuery({
     queryKey: [...recurringKey(workspace), 'runs', id],
@@ -60,7 +52,6 @@ export const RecurringRuns = ({
             <TableHead>{t('common.when')}</TableHead>
             <TableHead>{t('recurring.result')}</TableHead>
             <TableHead>{t('recurring.sent')}</TableHead>
-            <TableHead>{t('recurring.heldBack')}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -70,14 +61,8 @@ export const RecurringRuns = ({
               <TableCell>{format().dateTime(run.created_at)}</TableCell>
               <TableCell>{runResult(run)}</TableCell>
               <TableCell>{count(run.sent)}</TableCell>
-              <TableCell>{count(run.held_back)}</TableCell>
               <TableCell>
                 {run.version !== null && t('recurring.version', { number: run.version })}
-                {run.release_id !== null && onOpenRelease && (
-                  <Button size="sm" variant="ghost" onClick={() => onOpenRelease(run.release_id!)}>
-                    {t('recurring.openRelease')}
-                  </Button>
-                )}
               </TableCell>
             </TableRow>
           ))}

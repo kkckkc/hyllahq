@@ -7,7 +7,7 @@ import type {
   DeliveryValidationRule,
   DeliveryRunStatus,
   DeliveryTemplateColumn,
-  DeliveryRecurrence,
+  DeliveryReason,
   FastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
@@ -46,13 +46,10 @@ export type DeliveryTargetDb = {
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
-  recurrence: DeliveryRecurrence | null;
   /** The user whose access deliveries use: the one who saved the target last. */
   owner_user_id: string;
   /** What deliveries may reach, as it was when the owner saved the target. */
   reach: StoredGrant[] | null;
-  /** The `job_schedule` that delivers it, while it has a recurrence and is enabled. */
-  schedule_id: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -70,7 +67,14 @@ export type DeliveryRunDb = {
   fast_path: boolean;
   /** The version history position it was built from; null when it is not known or of a release. */
   history_sequence: number | null;
-  status: DeliveryRunStatus;
+  /** One that was skipped has succeeded, with the reason. */
+  status: Exclude<DeliveryRunStatus, 'skipped'>;
+  /** Why it was skipped, or why the criteria of its live delivery could not be used. */
+  reason: DeliveryReason | null;
+  /** The run of the live delivery that started it. */
+  live_run_id: string | null;
+  /** Of what the target was sent, to tell whether anything changed since. */
+  content_hash: string | null;
   records: number;
   rejected_records: number;
   /** Effective data-view grants when the report was produced. */
@@ -208,11 +212,16 @@ export type DeliveriesDatabase = {
   listRejections(runId: string, limit: number, offset: number): Promise<DeliveryRejection[]>;
   /** Newest first. */
   listRuns(targetId: string, limit: number): Promise<DeliveryRunDb[]>;
-  /** The latest run of the target that is, or is not, of the fast path. */
+  /**
+   * The latest run of the target that is, or is not, of the fast path, leaving out those skipped
+   * as another was underway.
+   */
   latestRun(targetId: string, fastPath: boolean): Promise<DeliveryRunDb | null>;
-  /** The latest finished run of each channel, across its targets, leaving out the fast path. */
+  /** The latest full delivery before the run that tells what the target was sent. */
+  comparableRun(targetId: string, runId: string): Promise<DeliveryRunDb | null>;
+  /** The latest finished run of each channel that sent something, leaving out the fast path. */
   latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]>;
-  /** Whether a delivery of the target is queued or running; with `fastPath`, one of the fast path. */
+  /** Whether a delivery of the target is queued or running; with `fastPath`, one that is or is not of it. */
   hasActiveRun(targetId: string, fastPath?: boolean): Promise<boolean>;
   getBaseline(targetId: string): Promise<DeliveryBaselineDb | null>;
   saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;

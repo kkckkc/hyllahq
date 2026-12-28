@@ -162,14 +162,27 @@ export const conditionWords = (
       const { min, max } = condition;
       const scope = placeOf(condition, names);
       return [
-        min === undefined ? [] : t('conditions.completenessMinFor', { min, scope }),
-        max === undefined ? [] : t('conditions.completenessFor', { max, scope })
+        min === undefined
+          ? []
+          : scope === ''
+            ? t('conditions.completenessMin', { min })
+            : t('conditions.completenessMinFor', { min, scope }),
+        max === undefined
+          ? []
+          : scope === ''
+            ? t('conditions.completenessMax', { max })
+            : t('conditions.completenessFor', { max, scope })
       ]
         .flat()
         .join(', ');
     }
     case 'readiness': {
       const scope = placeOf(condition, names);
+      if (scope === '') {
+        return t(
+          condition.value === 'ready' ? 'conditions.readyAnywhere' : 'conditions.notReadyAnywhere'
+        );
+      }
       return condition.value === 'ready'
         ? t('conditions.ready', { scope })
         : t('conditions.notReady', { scope });

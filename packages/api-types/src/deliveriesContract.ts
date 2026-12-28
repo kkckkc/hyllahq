@@ -8,6 +8,7 @@ import {
   amazonSettingsSchema
 } from './amazon';
 import { columnSourceSchema } from './deliveryColumns';
+import { recurringRecurrenceSchema } from './recurringContract';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
 import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMerchant';
 
@@ -102,31 +103,35 @@ export type FastPath = z.infer<typeof fastPathSchema>;
 /** The job that fetches the responses of a data pool from the SFTP server of a target. */
 export const GDSN_RESPONSE_JOB_TYPE = 'delivery.gdsn-responses';
 
-export const DELIVERY_RUN_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
+export const DELIVERY_RUN_STATUSES = [
+  'queued',
+  'running',
+  'succeeded',
+  'skipped',
+  'failed'
+] as const;
 export const deliveryRunStatusSchema = z.enum(DELIVERY_RUN_STATUSES);
 export type DeliveryRunStatus = z.infer<typeof deliveryRunStatusSchema>;
 
 export const DELIVERY_TRIGGERS = ['manual', 'schedule'] as const;
 export const deliveryTriggerSchema = z.enum(DELIVERY_TRIGGERS);
 
-/** The shortest time between scheduled deliveries. */
-export const MIN_DELIVERY_INTERVAL_MINUTES = 5;
-
-const timeUtc = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time as HH:mm, in UTC');
-
-export const deliveryRecurrenceSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('interval'),
-    minutes: z.number().int().min(MIN_DELIVERY_INTERVAL_MINUTES).max(525_600)
-  }),
-  z.object({ type: z.literal('daily'), timeUtc }),
-  z.object({
-    type: z.literal('weekly'),
-    weekdayUtc: z.number().int().min(0).max(6).describe('0 is Sunday'),
-    timeUtc
-  })
+/** Why a run of a live delivery sent a target nothing. */
+export const DELIVERY_SKIP_REASONS = ['no_matches', 'unchanged', 'in_progress'] as const;
+export type DeliverySkipReason = (typeof DELIVERY_SKIP_REASONS)[number];
+/** Why the criteria of a live delivery could not be used for a target. */
+export const DELIVERY_CRITERIA_REASONS = [
+  'view_unavailable',
+  'broken_criteria',
+  'not_scored',
+  'not_ready',
+  'owner_access'
+] as const;
+export const deliveryReasonSchema = z.enum([
+  ...DELIVERY_SKIP_REASONS,
+  ...DELIVERY_CRITERIA_REASONS
 ]);
-export type DeliveryRecurrence = z.infer<typeof deliveryRecurrenceSchema>;
+export type DeliveryReason = z.infer<typeof deliveryReasonSchema>;
 
 /**
  * Where a delivery goes, without its credentials. Which fields are used depends on the method:
@@ -267,6 +272,9 @@ export const deliveryRunSchema = z.object({
   can_download: z
     .boolean()
     .describe('The caller may download the file: they can see all the data it holds'),
+  reason: deliveryReasonSchema
+    .nullable()
+    .describe('Why it was skipped, or why the criteria of its live delivery could not be used'),
   error: z.string().nullable(),
   created_at: z.string(),
   started_at: z.string().nullable(),
@@ -309,8 +317,18 @@ export const deliveryTargetSchema = z.object({
     .describe(
       'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned'
     ),
-  enabled: z.boolean().describe('A disabled target is not delivered on its schedule'),
-  recurrence: deliveryRecurrenceSchema.nullable().describe('Null for manual deliveries only'),
+  enabled: z.boolean().describe('A disabled target is left out of its live delivery'),
+  live_delivery: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      recurrence: recurringRecurrenceSchema,
+      paused: z.boolean()
+    })
+    .nullable()
+    .describe(
+      'The live delivery that keeps it up to date, whose criteria hold for every delivery of live data to it; null when it is only delivered by hand'
+    ),
   owner: z.string().describe('The user whose access a delivery uses: who saved the target last'),
   last_run: deliveryRunSchema
     .nullable()
@@ -321,6 +339,12 @@ export const deliveryTargetSchema = z.object({
 });
 export type DeliveryTarget = z.infer<typeof deliveryTargetSchema>;
 
+/** Refused instead of ignored, so that nobody believes that a schedule was saved. */
+const noRecurrence = z
+  .null({ error: 'A target has no schedule of its own; add it to a live delivery' })
+  .optional()
+  .meta({ deprecated: true });
+
 const workspaceParam = z.object({ workspace: z.string() });
 const channelParams = workspaceParam.extend({ channel: z.string() });
 const targetParams = channelParams.extend({ id: z.string() });
@@ -330,7 +354,7 @@ const secret = z.string().min(1).max(20_000);
 
 /**
  * Delivery targets send what a channel exports to a file, a URL, an S3 bucket or an SFTP server, on
- * demand or on a schedule. A delivery holds what the user who saved the target could see.
+ * demand or by a live delivery. A delivery holds what the user who saved the target could see.
  */
 export const deliveriesContract = {
   deliveries: {
@@ -371,9 +395,7 @@ export const deliveriesContract = {
           locale: locale.default(''),
           follows: deliveryFollowsSchema
             .default('live')
-            .describe(
-              'Cannot be changed later. Releases need a format that takes them, and no recurrence'
-            ),
+            .describe('Cannot be changed later. Releases need a format that takes them'),
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
@@ -387,7 +409,7 @@ export const deliveriesContract = {
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
-          recurrence: deliveryRecurrenceSchema.nullable().default(null)
+          recurrence: noRecurrence
         })
       )
       .output(deliveryTargetSchema),
@@ -408,7 +430,7 @@ export const deliveriesContract = {
           follows: deliveryFollowsSchema
             .optional()
             .describe(
-              'Only for a target that has none yet, and then for good. Releases remove the recurrence, and the target keeps what it holds until its first release'
+              'Only for a target that has none yet, and then for good. The target keeps what it holds until its first release'
             ),
           config: deliveryConfigSchema.optional(),
           validation_rules: validationRulesSchema
@@ -428,7 +450,7 @@ export const deliveriesContract = {
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),
-          recurrence: deliveryRecurrenceSchema.nullable().optional()
+          recurrence: noRecurrence
         })
       )
       .output(deliveryTargetSchema),
@@ -446,7 +468,7 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
         description:
-          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. Returns the run, which is followed with runs.list'
+          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of its live delivery hold here too. Returns the run, which is followed with runs.list'
       })
       .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),

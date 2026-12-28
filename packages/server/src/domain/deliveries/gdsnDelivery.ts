@@ -128,7 +128,8 @@ export const prepareGdsnSend = async (
   db: DatabaseAdapter,
   target: DeliveryTargetDb,
   channel: ChannelDb,
-  access: Access
+  access: Access,
+  rootIds?: readonly string[]
 ) => {
   const settings = settingsOf(target);
   const locales = [
@@ -139,7 +140,7 @@ export const prepareGdsnSend = async (
   ];
   const exports: { locale: string; entities: ExportedEntity[] }[] = [];
   for (const locale of locales) {
-    exports.push({ locale, entities: await exportChannel(db, channel, locale, access) });
+    exports.push({ locale, entities: await exportChannel(db, channel, locale, access, rootIds) });
   }
   const entities = exports[0]!.entities;
   const items = buildGdsnItems(

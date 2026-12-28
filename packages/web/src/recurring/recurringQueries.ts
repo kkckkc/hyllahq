@@ -5,10 +5,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 export const recurringKey = (workspace: string) => ['recurring', workspace];
 
-export const recurringQuery = (
-  workspace: string,
-  filter: { channel?: string; publication_id?: string }
-) =>
+export const recurringQuery = (workspace: string, filter: { publication_id?: string }) =>
   queryOptions({
     queryKey: [...recurringKey(workspace), 'list', filter],
     queryFn: () => api.recurring.list({ workspace, ...filter }),

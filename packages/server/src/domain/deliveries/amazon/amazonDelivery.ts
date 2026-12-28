@@ -76,7 +76,8 @@ export const prepareAmazonListings = async ({
   channel,
   access,
   client,
-  publicAppUrl
+  publicAppUrl,
+  rootIds
 }: {
   db: DatabaseAdapter;
   target: DeliveryTargetDb;
@@ -84,9 +85,11 @@ export const prepareAmazonListings = async ({
   access: Access;
   client: SpApiClient;
   publicAppUrl?: string | undefined;
+  /** Only these products, when given. */
+  rootIds?: readonly string[] | undefined;
 }) => {
   const settings = settingsOf(target);
-  const exported = await exportChannel(db, channel, target.locale, access);
+  const exported = await exportChannel(db, channel, target.locale, access, rootIds);
   const ruled = validateDelivery(exported, target.validation_rules);
   const rejections: DeliveryRejection[] = [...ruled.rejections];
   const shaping = await loadExportShaping(db, channel, target.locale);

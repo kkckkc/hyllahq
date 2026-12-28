@@ -314,7 +314,6 @@ export const CatalogPage = ({
   const [taskSelection, setTaskSelection] = useState<TaskSelectionInput>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [initialRelease, setInitialRelease] = useState<string>();
-  const [initialRecurring, setInitialRecurring] = useState(false);
   const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -1268,13 +1267,6 @@ export const CatalogPage = ({
           openView={view && matchesView(search, view) ? view.id : undefined}
           onCreated={(channel, release) => {
             setInitialRelease(release.id);
-            setInitialRecurring(false);
-            setReleaseOpen(false);
-            setReleaseChannel(channel);
-          }}
-          onRepeated={channel => {
-            setInitialRelease(undefined);
-            setInitialRecurring(true);
             setReleaseOpen(false);
             setReleaseChannel(channel);
           }}
@@ -1295,7 +1287,6 @@ export const CatalogPage = ({
         <ReleasesDialog
           channel={releaseChannel}
           initialRelease={initialRelease}
-          initialRecurring={initialRecurring}
           onClose={() => setReleaseChannel(null)}
         />
       )}

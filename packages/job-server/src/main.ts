@@ -38,6 +38,7 @@ import {
   createMemoryBackfillJob,
   memoryBackfillSchedule
 } from '@hyllahq/server/domain/translationMemory/backfillJob';
+import { createLiveDeliveryJob } from '@hyllahq/server/domain/liveDeliveries/liveDeliveryJob';
 import { createRecurringJob } from '@hyllahq/server/domain/recurring/recurringJob';
 import {
   createPublicationJob,
@@ -154,6 +155,7 @@ const main = async () => {
       createPublicationApplyJob(db, storage),
       createPublicationJob(db),
       createPublicationSweep(db),
+      createLiveDeliveryJob(db),
       createRecurringJob(db),
       ...createEmailJobs(db, emailSender),
       createNotificationDeliveryJob(db, emailSender, external),

@@ -1,8 +1,6 @@
 import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
-  DELIVERY_ALL_REJECTED_MESSAGE,
-  type DeliveryRun,
   type DeliveryTarget,
   deliveriesContract,
   type FeedFormat,
@@ -24,12 +22,12 @@ import { recordAudit } from '../audit/auditService';
 import { decryptSecret, encryptSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { enqueueJob } from '../jobs/enqueueJob';
-import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
-import { canReadReleases, requireReleaseAccess } from '../releases/releaseAccess';
+import { reachAtStart } from '../transfers/runAuthority';
+import { requireReleaseAccess } from '../releases/releaseAccess';
 import { policyApplies } from '../releases/publicationPlan';
 import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
-import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { isBmecatFeedName } from '@hyllahq/api-types/bmecatFeed';
 import { isGdsnName } from '@hyllahq/api-types/gdsn';
 import type { ChannelDb } from '../locales/db/localesDatabase';
@@ -50,10 +48,13 @@ import {
   syncAmazonStatusSchedule,
   merchantStatusScheduleName,
   syncMerchantStatusSchedule,
-  syncDeliverySchedule,
   syncFastPathSchedule,
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
+import { canReadRejections, toApiRun } from './deliveryRunApi';
+import { newDeliveryRun } from './newDeliveryRun';
+import { liveScheduleName } from '../liveDeliveries/liveDeliverySchedule';
+import type { RecurringRecurrence } from '@hyllahq/api-types/recurringContract';
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
 import { amazonStatusOf } from './amazon/amazonStatus';
 import { merchantStatusOf } from './merchant/merchantStatus';
@@ -137,48 +138,20 @@ const requireTarget = async (context: Context, workspace: string, channel: strin
   );
 };
 
-const canReadRejections = (context: Context, run: DeliveryRunDb) => {
-  const access = context.event.context.access!;
-  return run.release_id !== null
-    ? canReadReleases(access)
-    : coversRun(access, requiredReach({ reach: run.validation_reach }), 'data.view');
+const liveDeliveryOf = async (
+  db: Context['db'],
+  targetId: string
+): Promise<DeliveryTarget['live_delivery']> => {
+  const live = await db.liveDeliveries.getDeliveryOfTarget(targetId);
+  const schedule = live && (await db.jobs.getScheduleByName(liveScheduleName(live.id)));
+  if (!live || !schedule) return null;
+  return {
+    id: live.id,
+    name: live.name,
+    recurrence: schedule.recurrence as RecurringRecurrence,
+    paused: !schedule.enabled
+  };
 };
-
-const rejectedCount = (context: Context, run: DeliveryRunDb) => {
-  if (run.finished_at === null || run.rejected_records === 0) return 0;
-  return canReadRejections(context, run) ? run.rejected_records : null;
-};
-
-const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb): DeliveryRun => ({
-  id: run.id,
-  target_id: run.target_id,
-  release_id: canReadReleases(context.event.context.access!) ? run.release_id : null,
-  status: run.status,
-  trigger: run.trigger_kind,
-  delist: run.delist,
-  fast_path: run.fast_path,
-  records: run.records,
-  rejected_records: rejectedCount(context, run),
-  bytes: run.bytes,
-  file_id: run.file_id,
-  // What the file holds is what the owner could see, so a download needs all of that
-  can_download:
-    run.file_id !== null &&
-    (run.release_id !== null
-      ? canReadReleases(context.event.context.access!)
-      : coversRun(
-          context.event.context.access!,
-          requiredReach({ reach: target.reach }),
-          'data.view'
-        )),
-  error:
-    run.error === DELIVERY_ALL_REJECTED_MESSAGE && !canReadRejections(context, run)
-      ? 'The delivery failed'
-      : run.error,
-  created_at: run.created_at.toISOString(),
-  started_at: run.started_at?.toISOString() ?? null,
-  finished_at: run.finished_at?.toISOString() ?? null
-});
 
 const toApiTargets = async (
   context: Context,
@@ -214,10 +187,12 @@ const toApiTargets = async (
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
-        recurrence: target.recurrence,
+        live_delivery: await liveDeliveryOf(context.db, target.id),
         owner: owners.get(target.owner_user_id) ?? target.owner_user_id,
-        last_run: lastRun ? toApiRun(context, target, lastRun) : null,
-        last_fast_run: lastFastRun ? toApiRun(context, target, lastFastRun) : null,
+        last_run: lastRun ? toApiRun(context.event.context.access!, target, lastRun) : null,
+        last_fast_run: lastFastRun
+          ? toApiRun(context.event.context.access!, target, lastFastRun)
+          : null,
         created_at: target.created_at.toISOString(),
         updated_at: target.updated_at.toISOString()
       };
@@ -235,7 +210,6 @@ type TargetInput = Partial<
     | 'follows'
     | 'config'
     | 'enabled'
-    | 'recurrence'
     | 'validation_rules'
     | 'output_template'
     | 'gdsn'
@@ -383,9 +357,6 @@ const followsOf = (
   if (!supportsReleases(format)) {
     throw badRequest('A target of this format sends changes of live data, not releases');
   }
-  if (input.recurrence != null) {
-    throw badRequest('A target that follows releases cannot have a schedule');
-  }
   return follows;
 };
 
@@ -409,7 +380,7 @@ const decideFollows = async (
       message: `The target cannot follow live data while ${planned} is to be sent to it`
     });
   }
-  const logged = ({ follows, recurrence }: DeliveryTargetDb) => ({ follows, recurrence });
+  const logged = ({ follows }: DeliveryTargetDb) => ({ follows });
   await recordAudit(tx, auditContextOf(event, updated.workspace_id), [
     {
       kind: 'delivery_target',
@@ -547,15 +518,8 @@ const prepareTarget = async (
     fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
-    recurrence:
-      follows === 'releases'
-        ? null
-        : input.recurrence === undefined
-          ? (existing?.recurrence ?? null)
-          : input.recurrence,
     owner_user_id: context.event.context.user.id,
     reach: reachAtStart(access, 'export'),
-    schedule_id: existing?.schedule_id ?? null,
     created_at: existing?.created_at ?? now,
     updated_at: now
   };
@@ -576,17 +540,12 @@ const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => 
   }
 };
 
-/** Brings the schedule of the target up to date, once it is saved. */
-const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
+/** Brings the schedules of the target up to date, once it is saved. */
+const syncSchedules = async (context: Context, target: DeliveryTargetDb) => {
   await syncGdsnResponseSchedule(context.db, target);
   await syncAmazonStatusSchedule(context.db, target);
   await syncMerchantStatusSchedule(context.db, target);
   await syncFastPathSchedule(context.db, target);
-  const scheduleId = await syncDeliverySchedule(context.db, target);
-  if (scheduleId === target.schedule_id) return target;
-  const synced = { ...target, schedule_id: scheduleId };
-  await context.db.deliveries.updateTarget(synced);
-  return synced;
 };
 
 const router = base.router({
@@ -623,7 +582,8 @@ const router = base.router({
         }),
         target.name
       );
-      const [created] = await toApiTargets(context, [await syncSchedule(context, target)]);
+      await syncSchedules(context, target);
+      const [created] = await toApiTargets(context, [target]);
       return created!;
     }),
 
@@ -665,14 +625,15 @@ const router = base.router({
         if (baseline !== null) await tx.deliveries.saveBaseline({ ...baseline, position: null });
         return updated;
       });
-      const [updated] = await toApiTargets(context, [await syncSchedule(context, target)]);
+      await syncSchedules(context, target);
+      const [updated] = await toApiTargets(context, [target]);
       return updated!;
     }),
 
     delete: base.deliveries.delete.handler(async ({ input, context }) => {
       const { workspace, channel, id } = input;
       await context.db.core.transaction(async tx => {
-        const target = found(
+        found(
           await tx.deliveries.getTarget(workspace, channel, id, true),
           'Delivery target not found'
         );
@@ -685,7 +646,6 @@ const router = base.router({
           });
         }
         await tx.deliveries.deleteTarget(workspace, channel, id);
-        if (target.schedule_id !== null) await tx.jobs.deleteSchedule(target.schedule_id);
         const responses = await tx.jobs.getScheduleByName(gdsnResponseScheduleName(id));
         if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
         const statuses = await tx.jobs.getScheduleByName(amazonStatusScheduleName(id));
@@ -752,28 +712,14 @@ const router = base.router({
           { target_id: target.id, release_id },
           { workspaceId: input.workspace, createdBy: context.event.context.user.id }
         );
-        const created: DeliveryRunDb = {
-          id: randomUUID(),
+        const created = newDeliveryRun({
           target_id: target.id,
           release_id: release_id ?? null,
           job_run_id: queued.id,
-          trigger_kind: 'manual',
-          delist: false,
-          fast_path: false,
-          history_sequence: null,
-          status: 'queued',
-          records: 0,
-          rejected_records: 0,
-          validation_reach: null,
-          bytes: 0,
-          file_id: null,
-          error: null,
-          created_at: new Date(),
-          started_at: null,
-          finished_at: null
-        };
+          trigger_kind: 'manual'
+        });
         await tx.deliveries.createRun(created);
-        return toApiRun(context, target, created);
+        return toApiRun(context.event.context.access!, target, created);
       });
     }),
 
@@ -832,7 +778,7 @@ const router = base.router({
       list: base.deliveries.runs.list.handler(async ({ input, context }) => {
         const target = await requireTarget(context, input.workspace, input.channel, input.id);
         return (await context.db.deliveries.listRuns(target.id, input.limit)).map(run =>
-          toApiRun(context, target, run)
+          toApiRun(context.event.context.access!, target, run)
         );
       }),
 
@@ -846,7 +792,7 @@ const router = base.router({
         if (run.finished_at === null || run.rejected_records === 0) {
           return { items: [], next_offset: null };
         }
-        if (!canReadRejections(context, run)) {
+        if (!canReadRejections(context.event.context.access!, run)) {
           throw new ORPCError('FORBIDDEN', {
             message: 'You cannot see all the data in this report'
           });
@@ -867,7 +813,7 @@ const router = base.router({
         if (run.file_id === null) {
           throw new ORPCError('NOT_FOUND', { message: 'The delivery has no file' });
         }
-        if (!toApiRun(context, target, run).can_download) {
+        if (!toApiRun(context.event.context.access!, target, run).can_download) {
           throw new ORPCError('FORBIDDEN', {
             message: 'You cannot see all the data in this file'
           });

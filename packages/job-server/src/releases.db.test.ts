@@ -498,19 +498,18 @@ it('holds back invalid live variants and validates frozen release values', async
   });
 });
 
-it('replaces the first attempt report when a scheduled delivery retries', async () => {
+it('replaces the first attempt report when a delivery retries', async () => {
   const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'Scheduled webhook',
+    name: 'Webhook',
     method: 'http',
     config: { url: 'https://example.com/receive' },
     secret: 'delivery-signing-secret',
     locale: 'en',
-    recurrence: { type: 'interval', minutes: 5 },
     validation_rules: [{ field: attribute, required: true }]
   });
   const delivery = `${channel}/deliveries/${target.id}`;
-  const schedule = await db.jobs.getScheduleByName(`delivery:${target.id}`);
-  const start = schedule!.next_occurrence_at;
+  await post(`${delivery}/run`, {});
+  const start = new Date();
   const sent: string[][] = [];
   const job = createDeliveryJob(db, config, {
     ...defaultSenders,
@@ -522,7 +521,7 @@ it('replaces the first attempt report when a scheduled delivery retries', async 
   });
   await runJobs(createReleaseJob(db), job, () => start);
   const [first] = await json<DeliveryRun[]>(call('GET', `${delivery}/runs`));
-  expect(first).toMatchObject({ trigger: 'schedule', status: 'queued' });
+  expect(first).toMatchObject({ trigger: 'manual', status: 'queued' });
   expect(sent[0]).not.toContain(draft);
 
   await json(
@@ -1493,7 +1492,7 @@ it("does not follow another member's private view", async () => {
   await runJobs();
   expect(await releaseOf(release.id)).toMatchObject({
     status: 'failed',
-    error: 'The saved view of the release is gone or no longer shared'
+    error: 'The saved view is gone or no longer shared'
   });
   expect(
     (
@@ -1612,7 +1611,7 @@ it('refuses criteria that ask for records that are not ready', async () => {
     selection: { entity_type_id: typeId, filter }
   });
   expect(response.status).toBe(400);
-  expect(await response.text()).toContain('only holds ready records');
+  expect(await response.text()).toContain('can only ask for ready records');
 });
 
 it('shows a release made from a selection with its ids', async () => {

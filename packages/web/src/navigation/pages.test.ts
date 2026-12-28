@@ -62,6 +62,7 @@ describe('groupPages', () => {
       'import',
       'import-sources',
       'channels',
+      'live-deliveries',
       'jobs'
     ]);
   });

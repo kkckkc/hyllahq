@@ -459,7 +459,7 @@ only a view saved before that rule may still hold one, and watching it reads eve
 
 Everything that selects records does so with a record filter: `match` (`all` or `any`) and
 `conditions` (`api-types/src/recordFilter.ts`; the [API](api.md#record-filters) has the format). Saved views,
-smart categories, releases, recurring definitions and workspace publications store it as JSON.
+smart categories, releases, live deliveries and workspace publications store it as JSON.
 
 - **One engine.** `searchFilterOf` looks up what a filter refers to, and the entities repository compiles
   each condition by itself and joins them. Record type, level, ids and what the user may read stay
@@ -807,20 +807,29 @@ reason `processing`.
 Products reach a channel in two ways: **live deliveries** keep a target up to date, and **releases** send a
 frozen, approved set at a chosen time.
 
-| Concept                | Answers                                                         | Belongs to  | State                                              |
-| ---------------------- | --------------------------------------------------------------- | ----------- | -------------------------------------------------- |
-| Delivery target        | Where products are sent, in which language and format           | One channel | Built                                              |
-| Channel release        | What was frozen for one channel and language                    | A release   | Built, on its own                                  |
-| Delivery run           | One sending to one target, and how it went                      | One target  | Built                                              |
-| Price and stock update | The latest price and stock between other deliveries             | One target  | Built                                              |
-| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Not built (#695); each target has its own schedule |
-| Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Not built (#696); a release has one channel        |
+| Concept                | Answers                                                         | Belongs to  | State                                       |
+| ---------------------- | --------------------------------------------------------------- | ----------- | ------------------------------------------- |
+| Delivery target        | Where products are sent, in which language and format           | One channel | Built                                       |
+| Channel release        | What was frozen for one channel and language                    | A release   | Built, on its own                           |
+| Delivery run           | One sending to one target, and how it went                      | One target  | Built                                       |
+| Price and stock update | The latest price and stock between other deliveries             | One target  | Built                                       |
+| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Built                                       |
+| Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Not built (#696); a release has one channel |
 
 - **A target follows one of them** (#694). `delivery_target.follows` is `live` or `releases`, and is fixed when
   the target is made: otherwise the next live delivery would overwrite what was released. A channel can have
   targets of both kinds.
 - **Undecided targets.** `follows` is null for a target from before this rule that has had both, or neither. It
   gets both until an administrator chooses, once. The choice sends nothing and is in the audit log.
+- **A live delivery** (#695) is a `live_delivery` with its targets, of any channel, in `live_delivery_target`. A target
+  belongs to at most one, and has to follow live data. One without a live delivery is only delivered to by hand.
+- **Its criteria only narrow** what the channel of each target publishes, also when the target is delivered to by
+  hand. Completeness and readiness are those of each target's own channel and locale.
+- **Each run** is a `live_delivery_run` that starts one `delivery_run` per target, so a target that fails does not
+  stop the others. A target that already holds the same is skipped: `delivery_run.content_hash` is compared, and what
+  `channel_listing` says it holds.
+- **What no longer matches** is marked `unmatched` in `channel_listing`, and taken off as archived records are, unless
+  the live delivery leaves it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
 - **Only live data** goes to GDSN, Amazon and Merchant Center (until #699), which take changes one by one.
 - **Price and stock updates and delistings** are not part of the choice: they go to both kinds of target, for the
   records they already hold.

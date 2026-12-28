@@ -1,6 +1,5 @@
 import type { AuditEntry } from '../../api-types/src/auditContract';
 import type { DeliveryRun, DeliveryTarget } from '../../api-types/src/deliveriesContract';
-import type { RecurringDefinition } from '../../api-types/src/recurringContract';
 import type { Release, RollbackPreview } from '../../api-types/src/releasesContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
@@ -11,7 +10,6 @@ import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTest
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
-import { triggerSchedule } from '@hyllahq/server/domain/jobs/scheduling';
 import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -110,18 +108,6 @@ const planned = (targets: DeliveryTarget[], timing: Record<string, unknown> = { 
   publication: { timing, targets: targets.map(target => target.id) }
 });
 
-const recurring = (targets: DeliveryTarget[]) => ({
-  subject: {
-    kind: 'release',
-    channel: 'web',
-    name: 'Weekly',
-    locale: '',
-    selection: { entity_type_id: typeId, record_filter: { match: 'all', conditions: [] } },
-    targets: targets.map(target => target.id)
-  },
-  recurrence: daily
-});
-
 beforeEach(async () => {
   db = await createTestDatabase();
   const password = 'correct horse';
@@ -167,7 +153,6 @@ it('keeps live data and releases apart on one channel', async () => {
   expect(await refusal(call('POST', `${channel}/releases`, planned([released, live])))).toEqual(
     cannot
   );
-  expect(await refusal(call('POST', `${base}/recurring`, recurring([live])))).toEqual(cannot);
 
   const plan = await post<Release>(`${channel}/releases`, planned([released]));
   await runJobs();
@@ -202,17 +187,18 @@ it('settles what a target follows when it is made', async () => {
   expect((await patch(released, { follows: 'live' })).status).toBe(400);
   expect((await patch(released, { recurrence: daily })).status).toBe(400);
   expect((await patch(released, { format: 'gdsn_xml' })).status).toBe(400);
-  expect(
-    await json(patch(released, { follows: 'releases', name: 'Store', recurrence: null }))
-  ).toMatchObject({ name: 'Store', follows: 'releases' });
-  const live = await newTarget('Feed', { recurrence: daily });
+  expect(await json(patch(released, { follows: 'releases', name: 'Store' }))).toMatchObject({
+    name: 'Store',
+    follows: 'releases'
+  });
+  const live = await newTarget('Feed');
   expect((await patch(live, { follows: 'releases' })).status).toBe(400);
   expect(
     (
       await call('POST', `${channel}/deliveries`, {
         name: 'Both',
         method: 'file',
-        follows: 'releases',
+        // A target no longer has a schedule of its own, which must not go unnoticed
         recurrence: daily
       })
     ).status
@@ -221,14 +207,11 @@ it('settles what a target follows when it is made', async () => {
 });
 
 it('lets an undecided target take both until it follows releases', async () => {
-  const target = await undecidedTarget('Both', { recurrence: daily });
+  const target = await undecidedTarget('Both');
   expect(await undecided()).toEqual([
     { id: target.id, channel: 'web', name: 'Both', format: 'json' }
   ]);
-  expect(await json(patch(target, { name: 'Shop' }))).toMatchObject({
-    follows: null,
-    recurrence: daily
-  });
+  expect(await json(patch(target, { name: 'Shop' }))).toMatchObject({ follows: null });
   const release = await newRelease();
   await post(`${pathOf(target)}/run`);
   expect((await patch(target, { follows: 'releases' })).status).toBe(409);
@@ -237,18 +220,13 @@ it('lets an undecided target take both until it follows releases', async () => {
   await runJobs();
   expect((await runsOf(target)).map(run => run.status)).toEqual(['succeeded', 'succeeded']);
 
-  // The schedule started a delivery that had not begun when the choice was made
-  const schedule = await db.jobs.getScheduleByName(`delivery:${target.id}`);
-  await triggerSchedule(db, schedule!.id);
   const held = await db.listings.listed(target.id);
   expect(await json(patch(target, { follows: 'releases' }))).toMatchObject({
-    follows: 'releases',
-    recurrence: null
+    follows: 'releases'
   });
   await runJobs();
   expect(await runsOf(target)).toHaveLength(2);
   expect(await db.listings.listed(target.id)).toEqual(held);
-  expect(await db.jobs.getScheduleByName(`delivery:${target.id}`)).toBeNull();
   expect(await undecided()).toEqual([]);
 
   const log = await json<{ items: AuditEntry[] }>(
@@ -259,8 +237,8 @@ it('lets an undecided target take both until it follows releases', async () => {
       target_id: target.id,
       target_label: 'Shop',
       action: 'update',
-      old_value: { follows: null, recurrence: daily },
-      new_value: { follows: 'releases', recurrence: null }
+      old_value: { follows: null },
+      new_value: { follows: 'releases' }
     }
   ]);
 });
@@ -284,12 +262,6 @@ it('keeps a target from following live data while releases are planned for it', 
   const confirmed = await json<Release>(call('GET', pathOfPlan));
   await post(`${pathOfPlan}/cancel`, { revision: confirmed.publication!.revision });
 
-  const repeated = await post<RecurringDefinition>(`${base}/recurring`, recurring([target]));
-  expect(await refusal(patch(target, { follows: 'live' }))).toEqual([
-    409,
-    'The target cannot follow live data while the recurring release Weekly is to be sent to it'
-  ]);
-  await json(call('DELETE', `${base}/recurring/${repeated.id}`));
   expect(await json(patch(target, { follows: 'live' }))).toMatchObject({ follows: 'live' });
 });
 

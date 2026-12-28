@@ -2,7 +2,7 @@ import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { t } from '../i18n/i18n';
-import { describeRecurrence } from '../jobs/jobFormat';
+import { recurrenceText } from '../recurring/recurrenceText';
 
 export type CatalogSection = {
   /** Null for the channels in no catalog, which publish from the whole workspace. */
@@ -38,18 +38,21 @@ export const currenciesOf = (channels: readonly Pick<Channel, 'currency_codes'>[
 export const shareOf = (records: number, total: number) =>
   total === 0 ? 0 : Math.min(100, (records / total) * 100);
 
-/** When a target is sent something: with releases, on a schedule or by hand. */
+/** When a target is sent something: with releases, by its live delivery or by hand. */
 export const describeTiming = ({
   follows,
-  recurrence
-}: Pick<DeliveryTarget, 'follows' | 'recurrence'>) => {
+  live_delivery
+}: Pick<DeliveryTarget, 'follows' | 'live_delivery'>) => {
   if (follows === 'releases') return t('channels.deliveredByRelease');
-  return recurrence === null ? t('channels.deliveredByHand') : describeRecurrence(recurrence);
+  if (live_delivery === null) return t('channels.deliveredByHand');
+  return live_delivery.paused
+    ? t('channels.deliveryPaused')
+    : recurrenceText(live_delivery.recurrence);
 };
 
 /** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
 export const describeTargets = (
-  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'recurrence' | 'follows'>[]
+  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'live_delivery' | 'follows'>[]
 ) => {
   const first = targets.find(target => target.enabled) ?? targets[0];
   if (first === undefined) return t('channels.notDelivered');

@@ -22,6 +22,7 @@ import { format, t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
+import { ChannelLiveDeliveries } from '../liveDeliveries/ChannelLiveDeliveries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
@@ -31,16 +32,17 @@ import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { describeTiming } from './channelOverview';
 import { channelsQuery } from './channelQueries';
 import { followsLabel } from './deliveryFollows';
+import { deliveryStatus } from './deliveryRunText';
 import { deliveriesQuery } from './deliveryQueries';
-import { DELIVERY_STATUS_LABELS, DeliveryTargetsPanel } from './DeliveryTargetsPanel';
+import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { PassportDialog } from './PassportDialog';
 import { ReleasesDialog } from './ReleaseDialogs';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 
 type DialogName = 'edit' | 'deliveries' | 'releases' | 'assets' | 'passport' | 'alerts' | 'delete';
 
-/** What a link to the page opens: a release, or what is released on a schedule. */
-export type ChannelSearch = { release?: string; recurring?: true };
+/** What a link to the page opens: a release. */
+export type ChannelSearch = { release?: string };
 
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
 export const ChannelPage = ({ code, search }: { code: string; search: ChannelSearch }) => {
@@ -49,11 +51,7 @@ export const ChannelPage = ({ code, search }: { code: string; search: ChannelSea
   if (channel) {
     // A link to another release opens it afresh
     return (
-      <ChannelDetail
-        key={`${code}:${search.release ?? ''}:${search.recurring ?? ''}`}
-        channel={channel}
-        search={search}
-      />
+      <ChannelDetail key={`${code}:${search.release ?? ''}`} channel={channel} search={search} />
     );
   }
   return (
@@ -71,7 +69,7 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
   const canView = useCanSomewhere('data.view');
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
-  const linked = search.release !== undefined || search.recurring === true;
+  const linked = search.release !== undefined;
   const [dialog, setDialog] = useState<DialogName | null>(linked ? 'releases' : null);
   const close = () => setDialog(null);
 
@@ -200,7 +198,7 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
                       {target.last_run === null
                         ? t('channels.neverDelivered')
                         : [
-                            DELIVERY_STATUS_LABELS[target.last_run.status],
+                            deliveryStatus(target.last_run),
                             ...(target.last_run.finished_at === null
                               ? []
                               : [ago(target.last_run.finished_at)])
@@ -212,6 +210,7 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
             )}
           </section>
         )}
+        {canEdit && canReadReleases && <ChannelLiveDeliveries channel={channel.code} />}
         <section aria-labelledby="channel-scope" className={styles.panel}>
           <h2 id="channel-scope">{t('channels.scope')}</h2>
           <dl className={styles.facts}>
@@ -264,7 +263,6 @@ const ChannelDetail = ({ channel, search }: { channel: Channel; search: ChannelS
         <ReleasesDialog
           channel={channel}
           initialRelease={search.release}
-          initialRecurring={search.recurring}
           onClose={() => {
             close();
             if (linked) {

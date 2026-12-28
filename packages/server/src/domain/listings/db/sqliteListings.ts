@@ -38,7 +38,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
          ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
            sent_row = excluded.sent_row, run_id = excluded.run_id,
            release_id = excluded.release_id, history_sequence = excluded.history_sequence,
-           listed_at = excluded.listed_at, delisted_at = NULL`,
+           listed_at = excluded.listed_at, delisted_at = NULL, unmatched = 0`,
         [
           workspaceId,
           targetId,
@@ -72,6 +72,20 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     );
   }
 
+  async markUnmatched(targetId: string, matchingRoots: readonly string[] | null) {
+    if (matchingRoots === null) {
+      this.run('UPDATE channel_listing SET unmatched = 0 WHERE target_id = ? AND unmatched = 1', [
+        targetId
+      ]);
+      return;
+    }
+    this.run(
+      `UPDATE channel_listing SET unmatched = root_id NOT IN (SELECT value FROM json_each(?))
+       WHERE target_id = ? AND delisted_at IS NULL`,
+      [JSON.stringify(matchingRoots), targetId]
+    );
+  }
+
   async pending(workspaceId: string, targetId: string) {
     return this.all(
       `WITH RECURSIVE archived (id) AS (
@@ -80,7 +94,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
        )
        SELECT l.* FROM channel_listing l
        WHERE l.workspace_id = ? AND l.target_id = ? AND l.delisted_at IS NULL
-         AND (l.entity_id IN (SELECT id FROM archived)
+         AND (l.unmatched = 1 OR l.entity_id IN (SELECT id FROM archived)
            OR NOT EXISTS (SELECT 1 FROM entity e WHERE e.workspace_id = l.workspace_id AND e.id = l.entity_id)
           OR EXISTS (
             SELECT 1 FROM delivery_target t JOIN channel c ON c.workspace_id = t.workspace_id AND c.code = t.channel_code

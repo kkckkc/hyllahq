@@ -57,13 +57,13 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
   async createTarget(target: DeliveryTargetDb) {
     await this.sql`
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
-        config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
+        config, secret_encrypted, enabled, owner_user_id, reach,
         created_at, updated_at, validation_rules, output_template, gdsn,
         amazon, fast_path, merchant, follows)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
-        ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
-        ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
+        ${target.secret_encrypted}, ${target.enabled},
+        ${target.owner_user_id}, ${this.json(target.reach)},
         ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
         ${this.json(target.output_template)}, ${this.json(target.gdsn)},
         ${this.json(target.amazon)}, ${this.json(target.fast_path)},
@@ -76,8 +76,8 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       UPDATE delivery_target SET name = ${target.name}, method = ${target.method},
         format = ${target.format}, locale = ${target.locale}, config = ${this.json(target.config)},
         secret_encrypted = ${target.secret_encrypted}, enabled = ${target.enabled},
-        recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
-        reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
+        owner_user_id = ${target.owner_user_id},
+        reach = ${this.json(target.reach)},
         updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
         output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)},
         amazon = ${this.json(target.amazon)}, fast_path = ${this.json(target.fast_path)},
@@ -100,11 +100,12 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-        delist, fast_path, history_sequence)
+        delist, fast_path, history_sequence, live_run_id, reason, content_hash)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
         ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
-        ${run.delist}, ${run.fast_path}, ${run.history_sequence})
+        ${run.delist}, ${run.fast_path}, ${run.history_sequence}, ${run.live_run_id}, ${run.reason},
+        ${run.content_hash})
     `.catch(normalizePostgresError);
   }
 
@@ -128,7 +129,8 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         bytes = ${run.bytes}, file_id = ${run.file_id}, error = ${run.error},
         started_at = ${run.started_at}, finished_at = ${run.finished_at}, rejected_records = ${run.rejected_records},
         validation_reach = ${this.json(run.validation_reach)},
-        history_sequence = ${run.history_sequence}
+        history_sequence = ${run.history_sequence}, reason = ${run.reason},
+        content_hash = ${run.content_hash}
       WHERE id = ${run.id}
     `.catch(normalizePostgresError);
   }
@@ -166,6 +168,17 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
   async latestRun(targetId: string, fastPath: boolean) {
     const rows = await this.sql<DeliveryRunDb[]>`
       SELECT * FROM delivery_run WHERE target_id = ${targetId} AND fast_path = ${fastPath}
+        AND reason IS DISTINCT FROM 'in_progress'
+      ORDER BY created_at DESC, id DESC LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async comparableRun(targetId: string, runId: string) {
+    const rows = await this.sql<DeliveryRunDb[]>`
+      SELECT * FROM delivery_run WHERE target_id = ${targetId} AND id <> ${runId}
+        AND NOT fast_path AND NOT delist
+        AND (reason IS NULL OR reason NOT IN ('in_progress', 'no_matches'))
       ORDER BY created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
@@ -176,7 +189,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       SELECT DISTINCT ON (t.channel_code) r.*, t.channel_code, t.name AS target_name
       FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
       WHERE t.workspace_id = ${workspaceId} AND r.finished_at IS NOT NULL
-        AND NOT r.fast_path
+        AND NOT r.fast_path AND (r.status = 'failed' OR r.reason IS NULL)
       ORDER BY t.channel_code, r.finished_at DESC, r.id DESC
     `.catch(normalizePostgresError);
     return rows.map(({ channel_code, target_name, ...run }) => ({
@@ -206,13 +219,13 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     `.catch(normalizePostgresError);
   }
 
-  async hasActiveRun(targetId: string, fastPath = false) {
+  async hasActiveRun(targetId: string, fastPath?: boolean) {
     // A run whose job run was cancelled or lost stays unfinished, but is not active
     const rows = await this.sql`
       SELECT 1 FROM delivery_run r LEFT JOIN job_run j ON j.id = r.job_run_id
       WHERE r.target_id = ${targetId} AND r.status IN ('queued', 'running')
         AND (r.job_run_id IS NULL OR j.status IN ('queued', 'running'))
-        ${fastPath ? this.sql`AND r.fast_path` : this.sql``}
+        ${fastPath === undefined ? this.sql`` : this.sql`AND r.fast_path = ${fastPath}`}
       LIMIT 1
     `.catch(normalizePostgresError);
     return rows.length > 0;

@@ -54,11 +54,14 @@ describe('shareOf', () => {
 });
 
 describe('describeTargets', () => {
-  const target = (name: string, enabled = true, minutes?: number) => ({
+  const target = (name: string, enabled = true, minutes?: number, paused = false) => ({
     name,
     follows: 'live' as const,
     enabled,
-    recurrence: minutes === undefined ? null : { type: 'interval' as const, minutes }
+    live_delivery:
+      minutes === undefined
+        ? null
+        : { id: 'live', name: 'Feeds', recurrence: { type: 'interval' as const, minutes }, paused }
   });
 
   it('names the first enabled target, how often it is sent and how many more there are', () => {
@@ -67,6 +70,7 @@ describe('describeTargets', () => {
     expect(describeTargets([target('Old', false), target('File')])).toBe(
       'File · on demand · 1 more'
     );
+    expect(describeTargets([target('Feed', true, 240, true)])).toBe('Feed · paused');
     expect(describeTargets([target('Old', false, 60)])).toBe('Old · disabled');
     expect(describeTargets([{ ...target('Shop'), follows: 'releases' }])).toBe(
       'Shop · with each release'

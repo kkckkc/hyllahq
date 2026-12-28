@@ -18,6 +18,8 @@ export const NOTIFICATION_KINDS = [
   'release.approval',
   'recurring.finished',
   'recurring.failed',
+  'live.finished',
+  'live.failed',
   'comment.mention',
   'comment.reply',
   'job.failed',
@@ -71,6 +73,8 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'release.approval': 'review_assigned',
   'recurring.finished': 'recurring_runs',
   'recurring.failed': 'job_failed',
+  'live.finished': 'recurring_runs',
+  'live.failed': 'job_failed',
   'security.alert': 'security_alerts',
   'audit.export_ready': 'job_finished',
   'taxonomy.new_version': 'taxonomy_updates'
@@ -129,6 +133,7 @@ export const notificationSchema = z.object({
     .nullable()
     .describe('The comment thread it is about, while the reader can see it'),
   tree_code: z.string().nullable().describe('The imported taxonomy it is about'),
+  live_delivery_id: z.string().nullable().describe('The live delivery it is about'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

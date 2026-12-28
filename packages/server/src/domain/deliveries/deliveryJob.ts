@@ -1,11 +1,11 @@
 import type { PlannedTarget } from '../releases/db/releasesDatabase';
 import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
 import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHistory';
-import { randomUUID } from 'node:crypto';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   DELIVERY_JOB_TYPE,
   type DeliveryFormat,
+  type DeliverySkipReason,
   isFeedFormat,
   supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
@@ -22,9 +22,11 @@ import { canReadReleases, captureAccess, mayApproveRelease } from '../releases/r
 import { policyApplies, publicationOf, targetVersion } from '../releases/publicationPlan';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
+import { liveMatches, reasonOf } from '../liveDeliveries/liveCriteria';
+import { settleLiveRun } from '../liveDeliveries/liveRun';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
-import { takesLiveData } from './deliveryFollows';
+import { newDeliveryRun } from './newDeliveryRun';
 import {
   buildDeliveryFile,
   type FeedContext,
@@ -43,6 +45,7 @@ import { createMerchantClient } from './merchant/merchantApiClient';
 import {
   deleteMerchantProducts,
   markMerchantItemsDeleted,
+  merchantItemsExpire,
   prepareMerchantProducts,
   saveMerchantItems,
   sendMerchantProducts
@@ -61,6 +64,7 @@ import {
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
 import { layoutOf } from './fastPathPlan';
+import { holdsAll, sentFingerprint } from './unchanged';
 
 export const deliveryPayloadSchema = z.object({
   target_id: z.string(),
@@ -68,14 +72,15 @@ export const deliveryPayloadSchema = z.object({
 });
 export type DeliveryPayload = z.infer<typeof deliveryPayloadSchema>;
 
-/** What starts a delivery: scheduled runs and one-off runs both carry the id of the target. */
+/** What delivers to a target. Its delivery run is made together with the job run. */
 export const deliveryJobType = {
   type: DELIVERY_JOB_TYPE,
   payloadSchema: deliveryPayloadSchema
 };
 
 /**
- * Queues a delivery that takes the archived records off the target, when it holds any. A target
+ * Queues a delivery that takes the records off the target that are archived or no longer match the
+ * criteria of its live delivery, when it holds any. A target
  * with a delivery underway gets it once that one succeeds.
  */
 export const queueDelistRun = async (
@@ -91,36 +96,16 @@ export const queueDelistRun = async (
     { target_id: target.id },
     { workspaceId: target.workspace_id, createdBy }
   );
-  const run: DeliveryRunDb = {
-    id: randomUUID(),
+  const run = newDeliveryRun({
     target_id: target.id,
-    release_id: null,
     job_run_id: job.id,
     trigger_kind: 'manual',
-    delist: true,
-    fast_path: false,
-    history_sequence: null,
-    status: 'queued',
-    records: 0,
-    rejected_records: 0,
-    validation_reach: null,
-    bytes: 0,
-    file_id: null,
-    error: null,
-    created_at: new Date(),
-    started_at: null,
-    finished_at: null
-  };
+    delist: true
+  });
   await tx.deliveries.createRun(run);
   return run;
 };
 
-/**
- * Delivers what a channel exports to the target: keeps it as a file, or sends it to the URL, the
- * bucket or the server. It holds what the owner of the target can see within the reach stored with
- * it, and stops for good when the owner is no longer active. A run started by a schedule has no
- * delivery run yet; this makes one.
- */
 /** The ETIM feature each attribute made for an ETIM class fills, by the id of the attribute. */
 const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
   new Map(
@@ -140,6 +125,12 @@ const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
     })
   );
 
+/**
+ * Delivers what a channel exports to the target: keeps it as a file, or sends it to the URL, the
+ * bucket or the server. It holds what the owner of the target can see within the reach stored with
+ * it, narrowed by the criteria of the live delivery the target is in, and stops for good when the
+ * owner is no longer active.
+ */
 export const createDeliveryJob = (
   db: DatabaseAdapter,
   env: DeliveryEnvironment,
@@ -163,57 +154,22 @@ export const createDeliveryJob = (
     const target = await db.deliveries.getTargetById(context.payload.target_id);
     if (target === null) throw new PermanentJobError('The delivery target is gone');
 
-    let run = await db.deliveries.getRunByJobRun(context.runId);
+    const run = await db.deliveries.getRunByJobRun(context.runId);
     const releaseId = context.payload.release_id ?? null;
     if (releaseId !== (run?.release_id ?? null)) {
       throw new PermanentJobError('The delivery no longer has its selected release');
     }
     if (run?.status === 'succeeded') return { records: run.records, bytes: run.bytes };
-    if (run === null) {
-      run = await db.core.transaction(async tx => {
-        const current = await tx.deliveries.getTarget(
-          target.workspace_id,
-          target.channel_code,
-          target.id,
-          true
-        );
-        // It may have come to follow releases after its schedule started this
-        if (!current?.enabled || !takesLiveData(current)) return null;
-        // It is over soon, so the delivery waits for it and is not left out until its next time
-        if (await tx.deliveries.hasActiveRun(target.id, true)) {
-          throw new Error('An update of the fast path is underway');
-        }
-        if (await tx.deliveries.hasActiveRun(target.id)) return null;
-        const queued = {
-          id: randomUUID(),
-          target_id: target.id,
-          release_id: null,
-          job_run_id: context.runId,
-          trigger_kind: 'schedule',
-          delist: false,
-          fast_path: false,
-          history_sequence: null,
-          status: 'queued',
-          records: 0,
-          rejected_records: 0,
-          validation_reach: null,
-          bytes: 0,
-          file_id: null,
-          error: null,
-          created_at: new Date(),
-          started_at: null,
-          finished_at: null
-        } satisfies DeliveryRunDb;
-        await tx.deliveries.createRun(queued);
-        return queued;
-      });
-      if (run === null)
-        return { skipped: 'The target is disabled, follows releases or has a delivery underway' };
+    if (run === null) throw new PermanentJobError('The delivery is gone');
+    // It is over soon, and both would send what the other holds
+    if (await db.deliveries.hasActiveRun(target.id, true)) {
+      throw new Error('An update of the fast path is underway');
     }
     const started: DeliveryRunDb = {
       ...run,
       status: 'running',
       error: null,
+      reason: null,
       rejected_records: 0,
       validation_reach: null,
       started_at: new Date(),
@@ -230,15 +186,28 @@ export const createDeliveryJob = (
     // The change feed as it was before the export, so that changes made during it are found later,
     // and the version history position of what is sent
     let position: number | null = null;
+    /** The live delivery the target is in, whose criteria hold for all live data it is sent. */
+    const live =
+      releaseId === null && !run.delist
+        ? await db.liveDeliveries.getDeliveryOfTarget(target.id)
+        : null;
+    /** The products the criteria match; undefined when there are none, so that all are sent. */
+    let matched: string[] | undefined;
+    let contentHash: string | null = null;
+    /** Set when a delivery is skipped before anything was sent. */
+    let heldAsIs = false;
     const saveOutcome = async (
-      result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
+      result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'> &
+        Partial<Pick<DeliveryRunDb, 'reason'>>,
       store?: (tx: DatabaseAdapter) => Promise<string>,
       sent?: (tx: DatabaseAdapter) => Promise<void>
     ) => {
       await context.commitChunk(async tx => {
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
-        if (result.status === 'succeeded') {
+        const reason = result.reason ?? null;
+        // Nothing went to the target, so what it holds is as it was
+        if (result.status === 'succeeded' && !heldAsIs) {
           await sent?.(tx);
           const operations = started.delist
             ? delisted.map(entity_id => ({
@@ -278,23 +247,64 @@ export const createDeliveryJob = (
           }
           if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
         }
+        if (
+          result.status === 'succeeded' &&
+          releaseId === null &&
+          !started.delist &&
+          reason !== 'no_matches'
+        ) {
+          // Criteria that changed meanwhile are for the next delivery to go by
+          const current = await tx.liveDeliveries.getDeliveryOfTarget(target.id);
+          if (
+            current?.id === live?.id &&
+            current?.updated_at.getTime() === live?.updated_at.getTime()
+          ) {
+            await tx.listings.markUnmatched(
+              target.id,
+              live?.when_unmatched === 'remove' ? (matched ?? null) : null
+            );
+          }
+        }
         await tx.deliveries.replaceRejections(started.id, rejections);
         await tx.deliveries.updateRun({
           ...started,
           ...result,
+          reason,
+          content_hash: result.status === 'succeeded' ? contentHash : null,
           file_id: fileId,
           history_sequence: position,
           rejected_records: rejectedRecords,
           validation_reach: validationReach,
           finished_at: result.status === 'queued' ? null : finishedAt
         });
-        // What was archived since the last delivery follows it
+        // What was archived since the last delivery, or no longer matches, follows it
         if (result.status === 'succeeded') {
           await queueDelistRun(tx, target, target.owner_user_id);
         }
+        if (result.status !== 'queued') await settleLiveRun(tx, started.live_run_id);
         return { checkpoint: null, done: 0 };
       });
     };
+
+    /** Ends the run without sending anything. */
+    const skip = async (reason: DeliverySkipReason) => {
+      heldAsIs = true;
+      await saveOutcome({ status: 'succeeded', reason, error: null, records: 0, bytes: 0 });
+      return { skipped: reason };
+    };
+    /** Whether a run of the live delivery would send what the target was sent last, and holds. */
+    const isUnchanged = async () => {
+      if (started.live_run_id === null || live === null || live.run_unchanged) return false;
+      const previous = await db.deliveries.comparableRun(target.id, started.id);
+      return (
+        previous?.status === 'succeeded' &&
+        previous.content_hash === contentHash &&
+        holdsAll(await db.listings.listed(target.id), delivered)
+      );
+    };
+    /** Why a run of the live delivery that found no difference to send counts as skipped. */
+    const nothingSent = (): DeliverySkipReason | null =>
+      started.live_run_id === null || live?.run_unchanged ? null : 'unchanged';
 
     let owner: Awaited<ReturnType<typeof runAccess>> | undefined;
     const send = async (
@@ -344,7 +354,8 @@ export const createDeliveryJob = (
     /** Sends what a GDSN target has to send, which may be nothing. */
     const sendGdsn = async (gdsn: GdsnSend, records = gdsn.records) => {
       if (gdsn.files.length > 0) return send(gdsn.files, records, gdsn.record);
-      await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
+      const reason = started.delist ? null : nothingSent();
+      await saveOutcome({ status: 'succeeded', reason, error: null, records, bytes: 0 });
       return { records, bytes: 0 };
     };
 
@@ -380,7 +391,8 @@ export const createDeliveryJob = (
         channel,
         access: owner!.access,
         client,
-        publicAppUrl: env.publicAppUrl
+        publicAppUrl: env.publicAppUrl,
+        rootIds: matched
       });
       rejections = prepared.rejections;
       rejectedRecords = prepared.rejectedRecords;
@@ -390,6 +402,7 @@ export const createDeliveryJob = (
           throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
         }
       }
+      if (matched !== undefined && prepared.listings.length === 0) return skip('no_matches');
       const { held, records, bytes } = await sendAmazonListings(
         db,
         target,
@@ -398,7 +411,8 @@ export const createDeliveryJob = (
         commit
       );
       delivered = held;
-      await saveOutcome({ status: 'succeeded', error: null, records, bytes });
+      const reason = bytes === 0 ? nothingSent() : null;
+      await saveOutcome({ status: 'succeeded', reason, error: null, records, bytes });
       return { records, bytes };
     };
 
@@ -436,16 +450,25 @@ export const createDeliveryJob = (
         target,
         channel,
         access: owner!.access,
-        publicAppUrl: env.publicAppUrl
+        publicAppUrl: env.publicAppUrl,
+        rootIds: matched
       });
       rejections = prepared.rejections;
       rejectedRecords = prepared.rejectedRecords;
       if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
       if (prepared.products.length === 0) {
         if (rejectedRecords > 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+        if (matched !== undefined) return skip('no_matches');
         await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
         return { records: 0, bytes: 0 };
       }
+      contentHash = sentFingerprint(
+        target,
+        prepared.products.map(({ product }) => product)
+      );
+      delivered = prepared.products.map(({ entity }) => entity);
+      if ((await isUnchanged()) && !(await merchantItemsExpire(db, target)))
+        return skip('unchanged');
       context.signal.throwIfAborted();
       const sent = await sendMerchantProducts(client, prepared.products, alive);
       rejections = [...prepared.rejections, ...sent.rejections];
@@ -517,6 +540,10 @@ export const createDeliveryJob = (
         }
         return await send([file]);
       }
+      if (live !== null && live.selection !== null) {
+        matched = await liveMatches(db, live, channel, target.locale, context.signal);
+        if (matched.length === 0) return await skip('no_matches');
+      }
       if (target.format === 'amazon_listings') return await sendAmazon(channel);
       if (target.format === 'google_merchant') return await sendMerchant(channel);
       if (target.format === 'gdsn_xml') {
@@ -524,13 +551,14 @@ export const createDeliveryJob = (
           throw new PermanentJobError('A GDSN target sends changes, not releases');
         }
         position = await db.events.headSequence(workspaceId);
-        const gdsn = await prepareGdsnSend(db, target, channel, access);
+        const gdsn = await prepareGdsnSend(db, target, channel, access, matched);
         rejections = gdsn.rejections;
         rejectedRecords = gdsn.rejectedRecords;
         if (rejectedRecords > 0) {
           validationReach = reachAtStart(access, 'export');
           if (gdsn.accepted === 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
         }
+        if (matched !== undefined && gdsn.accepted === 0) return await skip('no_matches');
         delivered = gdsn.delivered;
         return await sendGdsn(gdsn.send);
       }
@@ -538,7 +566,8 @@ export const createDeliveryJob = (
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
         position = await db.events.headSequence(workspaceId);
-        entities = await exportChannel(db, channel, target.locale, access);
+        entities = await exportChannel(db, channel, target.locale, access, matched);
+        if (matched !== undefined && entities.length === 0) return await skip('no_matches');
       } else {
         if (!canReadReleases(access)) {
           throw new PermanentJobError(
@@ -614,6 +643,14 @@ export const createDeliveryJob = (
         const { isArchived } = await loadLineage(db, workspaceId);
         delivered = validation.accepted.filter(entity => !isArchived(entity.entity_id));
       }
+      const feed = await feedContext(target.format, workspaceId, channel.label, target.locale);
+      if (releaseId === null) {
+        contentHash = sentFingerprint(target, [
+          { ...feed, etim: [...(feed.etim ?? [])] },
+          delivered
+        ]);
+        if (await isUnchanged()) return await skip('unchanged');
+      }
       const file =
         rollback === undefined
           ? buildDeliveryFile(
@@ -622,7 +659,7 @@ export const createDeliveryJob = (
               channel.code,
               releaseId === null ? new Date() : started.created_at,
               target.output_template,
-              await feedContext(target.format, workspaceId, channel.label, target.locale)
+              feed
             )
           : buildRollbackFile(
               rollback.operations,
@@ -640,6 +677,7 @@ export const createDeliveryJob = (
       // A failure that may pass is queued again until the job gives up, which `onFailed` records
       await saveOutcome({
         status: permanent ? 'failed' : 'queued',
+        reason: reasonOf(error),
         error: message,
         records: 0,
         bytes: 0

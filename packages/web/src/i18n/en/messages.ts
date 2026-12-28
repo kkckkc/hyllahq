@@ -33,6 +33,7 @@ import { entities } from './entities';
 import { externalConnectors } from './externalConnectors';
 import { jobs } from './jobs';
 import { lib } from './lib';
+import { liveDeliveries } from './liveDeliveries';
 import { locales } from './locales';
 import { members } from './members';
 import { modelProposals } from './modelProposals';
@@ -87,6 +88,7 @@ export const en = {
   externalConnectors,
   jobs,
   lib,
+  liveDeliveries,
   locales,
   members,
   modelProposals,

@@ -1,7 +1,5 @@
-import type { DeliveryTarget } from '../../api-types/src/deliveriesContract';
 import type { Notification } from '../../api-types/src/notificationsContract';
 import type { RecurringDefinition, RecurringRun } from '../../api-types/src/recurringContract';
-import type { Release, ReleaseCriteria } from '../../api-types/src/releasesContract';
 import type {
   PublicationVersion,
   WorkspacePublication
@@ -14,9 +12,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
-import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createRecurringJob } from '@hyllahq/server/domain/recurring/recurringJob';
-import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
 import { createPublicationApplyJob } from '@hyllahq/server/domain/workspacePublications/applyPublicationJob';
 import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePublications/publicationCaptureJob';
 import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
@@ -26,7 +22,6 @@ import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAsse
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
 const base = '/workspaces/default';
-const channel = `${base}/channels/web`;
 const recurring = `${base}/recurring`;
 const password = 'correct horse';
 const storage = createMemoryStorage();
@@ -36,8 +31,7 @@ let admin: string;
 let typeId: string;
 let nameId: string;
 let shirt: string;
-let shoe: string;
-let target: DeliveryTarget;
+let publication: WorkspacePublication;
 
 const callAs = (cookie: string, method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -68,8 +62,6 @@ const poll = async () => {
     db,
     definitions: [
       createRecurringJob(db),
-      createPublicationJob(db),
-      createDeliveryJob(db, config),
       createPublicationCaptureJob(db),
       createPublicationApplyJob(db, storage)
     ],
@@ -88,9 +80,8 @@ const poll = async () => {
   await server.idle();
 };
 const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
-/** Until releases are sent: a release looks at its deliveries every other second. */
 const settle = async () => {
-  for (let round = 0; round < 7; round++) {
+  for (let round = 0; round < 3; round++) {
     await poll();
     pass(3_000);
   }
@@ -99,21 +90,21 @@ const settle = async () => {
 const setName = (entity: string, value: string) =>
   json(call('PUT', `${base}/entities/${entity}/values/${nameId}/en/*/*`, { value }));
 
-const bodyOf = (more: Record<string, unknown> = {}, subject: Record<string, unknown> = {}) => ({
-  subject: {
-    kind: 'release',
-    channel: 'web',
-    name: 'Daily',
-    locale: 'en',
-    selection: { entity_type_id: typeId, filter: {} },
-    targets: [target.id],
-    ...subject
-  },
+const bodyOf = (more: Record<string, unknown> = {}) => ({
+  subject: { kind: 'publication', publication_id: publication.id },
   recurrence: { type: 'daily', timeUtc: '04:00' },
   ...more
 });
-const create = (more?: Record<string, unknown>, subject?: Record<string, unknown>) =>
-  post<RecurringDefinition>(recurring, bodyOf(more, subject));
+const create = (more?: Record<string, unknown>) =>
+  post<RecurringDefinition>(recurring, bodyOf(more));
+/** Changes what is published. */
+const select = (selection: Record<string, unknown>) =>
+  json(
+    call('PUT', `${base}/publications/${publication.id}`, {
+      name: publication.name,
+      selections: [{ entity_type_id: typeId, ...selection }]
+    })
+  );
 const definitionOf = async (id: string) =>
   (await json<RecurringDefinition[]>(call('GET', recurring))).find(one => one.id === id)!;
 const runsOf = async (id: string) =>
@@ -150,16 +141,6 @@ const addUser = async (username: string, capabilities: string[]) => {
 };
 const PUBLISHER = ['workspace.view', 'data.view', 'schema.edit'];
 
-const requireSignOff = async () => {
-  const approver = await addUser('approver', ['workspace.view', 'data.view', 'data.approve']);
-  await json(
-    call('PUT', `${base}/release-policy`, {
-      policy: { role_id: approver.role, above_products: null }
-    })
-  );
-  return approver.cookie;
-};
-
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   // Intervals follow the clock, so a run could otherwise be due in the middle of a test
@@ -176,7 +157,6 @@ beforeEach(async () => {
   });
   admin = await login('admin');
   for (const code of ['en', 'sv']) await post(`${base}/locales`, { code, label: code });
-  await post(`${base}/channels`, { code: 'web', label: 'Web', locale_codes: ['en', 'sv'] });
   const group = await post(`${base}/attribute-groups`, { code: 'basic', label: 'Basic' });
   nameId = (
     await post(`${base}/attributes`, {
@@ -197,13 +177,12 @@ beforeEach(async () => {
     })
   ).id;
   shirt = (await post(`${base}/entities`, { entity_type_id: typeId, status: 'active' })).id;
-  shoe = (await post(`${base}/entities`, { entity_type_id: typeId, status: 'draft' })).id;
   await setName(shirt, 'Shirt');
-  target = await post<DeliveryTarget>(`${channel}/deliveries`, {
-    name: 'File',
-    method: 'file',
-    locale: 'en',
-    follows: 'releases'
+  await post('/workspaces', { id: 'shop', name: 'Shop' });
+  publication = await post<WorkspacePublication>(`${base}/publications`, {
+    target_workspace: 'shop',
+    name: 'Franchise',
+    selections: [{ entity_type_id: typeId, filter: {} }]
   });
 });
 
@@ -212,202 +191,43 @@ afterEach(async () => {
   await db.core.close();
 });
 
-it('publishes what matches when it is due, and skips it while nothing changes', async () => {
+it('publishes when it is due, tells its owner, and skips it while nothing changes', async () => {
   const made = await create({ recurrence: { type: 'interval', minutes: 5 } });
   expect(made).toMatchObject({ paused: false, latest_run: null, owner: { name: 'admin' } });
   pass(5 * 60_000);
   await settle();
-  const [first] = await runsOf(made.id);
-  expect(first).toMatchObject({
-    status: 'published',
-    reason: null,
-    matched: 2,
-    sent: 1,
-    held_back: 1
-  });
-  const release = await json<Release>(call('GET', `${channel}/releases/${first!.release_id}`));
-  expect(release).toMatchObject({ name: 'Daily', records: 1, publication: { state: 'published' } });
-  expect((await db.deliveries.listRuns(target.id, 10)).map(one => one.status)).toEqual([
-    'succeeded'
+  expect(await runsOf(made.id)).toMatchObject([
+    { status: 'published', reason: null, version: 1, matched: 1, sent: 1 }
   ]);
-
   expect(await run(made.id)).toMatchObject({ status: 'skipped', reason: 'unchanged' });
   await setName(shirt, 'Blue shirt');
-  expect(await run(made.id)).toMatchObject({ status: 'published' });
-  await json(call('PATCH', `${base}/entities/${shoe}`, { status: 'active' }));
-  expect(await run(made.id)).toMatchObject({ status: 'published', sent: 2, held_back: 0 });
+  expect(await run(made.id)).toMatchObject({ status: 'published', version: 2 });
   expect((await definitionOf(made.id)).latest_run).toMatchObject({ status: 'published' });
-
-  const told = (await inbox(admin)).map(item => item.title);
-  expect(told.filter(title => title === '“Daily” was published on schedule')).toHaveLength(3);
-  expect(told).toContain('“Daily” was skipped this time');
+  expect((await inbox(admin)).map(item => item.title).sort()).toEqual([
+    '“Franchise” was published on schedule',
+    '“Franchise” was published on schedule',
+    '“Franchise” was skipped this time'
+  ]);
   const schedules = await db.jobs.listSchedules();
   expect(schedules.map(one => one.name)).toEqual([`recurring:${made.id}`]);
 });
 
-it('publishes unchanged records when asked to, but nothing when nothing matches', async () => {
+it('publishes unchanged records when asked to', async () => {
   const made = await create({ run_unchanged: true });
-  expect(await run(made.id)).toMatchObject({ status: 'published' });
-  expect(await run(made.id)).toMatchObject({ status: 'published' });
-  const archived = bodyOf(
-    { run_unchanged: true },
-    { selection: { entity_type_id: typeId, filter: { q: 'nothing like this' } } }
-  );
-  await json(call('PUT', `${recurring}/${made.id}`, archived));
-  expect(await run(made.id)).toMatchObject({ status: 'skipped', reason: 'no_matches' });
-  const drafts = bodyOf({}, { selection: { entity_type_id: typeId, ids: [shoe] } });
-  await json(call('PUT', `${recurring}/${made.id}`, drafts));
-  expect(await run(made.id)).toMatchObject({
-    status: 'skipped',
-    reason: 'nothing_eligible',
-    matched: 1,
-    held_back: 1,
-    release_id: null
-  });
-  const [, , , first] = await runsOf(made.id);
-  const criteria = await json<ReleaseCriteria>(
-    call('GET', `${channel}/releases/${first!.release_id}/criteria`)
-  );
-  expect(criteria).toMatchObject({ kind: 'search', filter: {} });
-});
-
-it('tries again when a target failed, though nothing changed', async () => {
-  const made = await create();
-  const first = await run(made.id);
-  const release = (await db.releases.getSummary('default', 'web', first.release_id!))!;
-  const plan = JSON.parse(release.publication!);
-  plan.targets[0].status = 'failed';
-  await db.releases.updatePublication('default', release.id, release.publication_revision, {
-    data: { ...plan, state: 'partial' },
-    due: null
-  });
-  expect(await run(made.id)).toMatchObject({ status: 'published' });
-});
-
-it('makes nothing twice, and waits for what is being delivered', async () => {
-  const made = await create();
-  await post(`${recurring}/${made.id}/run`);
-  // Only the release is made: nothing delivers it yet
-  const work = async (runId: string) => {
-    await createRecurringJob(db).handler({
-      runId,
-      payload: { definition_id: made.id },
-      signal: new AbortController().signal,
-      checkpoint: null,
-      commitChunk: async (write: (tx: DatabaseAdapter) => Promise<unknown>) => {
-        await db.core.transaction(write);
-      }
-    } as unknown as Parameters<ReturnType<typeof createRecurringJob>['handler']>[0]);
-  };
-  const { items } = await db.jobs.listRuns({ limit: 1, offset: 0 });
-  await work(items[0]!.id);
-  await work(items[0]!.id);
-  expect(await runsOf(made.id)).toMatchObject([{ status: 'publishing' }]);
-  expect(await db.releases.list('default', 'web', { limit: 10, offset: 0 })).toHaveLength(1);
-  // Runs are listed by when they were made
-  pass(1_000);
-  await setName(shirt, 'Blue shirt');
-  await work('another');
-  expect((await runsOf(made.id))[0]).toMatchObject({ status: 'skipped', reason: 'in_progress' });
-});
-
-it('waits for sign-off, and replaces what waits when something changed', async () => {
-  const approver = await requireSignOff();
-  const made = await create();
-  const first = await run(made.id);
-  expect(first).toMatchObject({ status: 'waiting' });
-  expect((await inbox(approver)).map(item => [item.kind, item.release_id])).toEqual([
-    ['release.approval', first.release_id]
-  ]);
-  expect((await inbox(admin)).map(item => item.kind)).not.toContain('release.approval');
-
-  expect(await run(made.id)).toMatchObject({ status: 'skipped', reason: 'waiting_unchanged' });
-  expect(await inbox(approver)).toHaveLength(1);
-
-  await setName(shirt, 'Blue shirt');
-  const newer = await run(made.id);
-  expect(newer).toMatchObject({ status: 'waiting' });
-  expect((await runsOf(made.id)).map(one => one.status)).toEqual([
-    'waiting',
-    'skipped',
-    'replaced'
-  ]);
-  const old = await json<Release>(call('GET', `${channel}/releases/${first.release_id}`));
-  expect(old).toMatchObject({ status: 'cancelled', publication: { error: 'replaced' } });
-  expect(
-    (
-      await callAs(approver, 'POST', `${channel}/releases/${old.id}/approve`, {
-        revision: old.publication!.revision
-      })
-    ).status
-  ).toBe(409);
-
-  const waiting = await json<Release>(call('GET', `${channel}/releases/${newer.release_id}`));
-  await json(
-    callAs(approver, 'POST', `${channel}/releases/${waiting.id}/approve`, {
-      revision: waiting.publication!.revision
-    })
-  );
-  // Approved but not sent yet
-  await post(`${recurring}/${made.id}/run`);
-  await settle();
-  const states = (await runsOf(made.id)).map(one => [one.status, one.reason]);
-  expect(states[1]).toEqual(['published', null]);
-  expect(states[0]![0]).toBe('skipped');
-});
-
-it('withdraws what waits when there is nothing to publish any more', async () => {
-  await requireSignOff();
-  const made = await create();
-  await run(made.id);
-  await json(call('PATCH', `${base}/entities/${shirt}`, { status: 'draft' }));
-  expect(await run(made.id)).toMatchObject({ status: 'skipped', reason: 'nothing_eligible' });
-  expect((await runsOf(made.id))[1]).toMatchObject({ status: 'replaced' });
+  expect(await run(made.id)).toMatchObject({ status: 'published', version: 1 });
+  expect(await run(made.id)).toMatchObject({ status: 'published', version: 2 });
 });
 
 it('fails when a condition is about something that has gone', async () => {
   await post(`${base}/catalogs`, { code: 'season', label: 'Season' });
   const conditions = [{ field: 'catalog', op: 'none_of', values: ['season'] }];
-  const record_filter = { match: 'all', conditions };
-  const made = await create({}, { selection: { entity_type_id: typeId, record_filter } });
+  await select({ record_filter: { match: 'all', conditions } });
+  const made = await create();
   expect((await call('DELETE', `${base}/catalogs/season`)).ok).toBe(true);
   expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'broken_criteria' });
-});
-
-it('fails visibly when it cannot start, and keeps what waits', async () => {
-  const view = await post(`${base}/saved-views`, {
-    entity_type_id: typeId,
-    name: 'All',
-    visibility: 'private',
-    query: {},
-    columns: null
-  });
-  const made = await create({}, { selection: { entity_type_id: typeId, view_id: view.id } });
-  expect(made.criteria).toEqual({
-    record_filter: { match: 'all', conditions: [] },
-    filter: {},
-    view: 'All'
-  });
-  await json(call('DELETE', `${base}/saved-views/${view.id}`));
-  expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'view_unavailable' });
-
-  const other = await create();
-  await json(call('PATCH', `${channel}/deliveries/${target.id}`, { enabled: false }));
-  expect(await run(other.id)).toMatchObject({ status: 'failed', reason: 'no_targets' });
-  await json(call('PATCH', channel, { locale_codes: ['sv'] }));
-  expect(await run(other.id)).toMatchObject({ status: 'failed', reason: 'locale_gone' });
-
   const { items } = await db.jobs.listRuns({ status: 'failed', limit: 10, offset: 0 });
-  expect(items.map(item => item.error)).toEqual([
-    'The run failed: locale_gone',
-    'The run failed: no_targets',
-    'The run failed: view_unavailable'
-  ]);
-  expect((await inbox(admin)).map(item => item.kind)).toEqual([
-    'recurring.failed',
-    'recurring.failed',
-    'recurring.failed'
-  ]);
+  expect(items.map(item => item.error)).toEqual(['The run failed: broken_criteria']);
+  expect((await inbox(admin)).map(item => item.kind)).toEqual(['recurring.failed']);
 });
 
 it('records a run that was given up when the next one runs', async () => {
@@ -446,7 +266,7 @@ it('pauses when its owner loses access, until someone else takes it over', async
     next_run_at: null
   });
   expect((await inbox(workspaceAdmin.cookie)).map(item => item.title)).toEqual([
-    'The recurring “Daily” was paused'
+    'The recurring “Franchise” was paused'
   ]);
   const resumed = await json<RecurringDefinition>(
     callAs(workspaceAdmin.cookie, 'POST', `${recurring}/${made.id}/resume`)
@@ -466,12 +286,12 @@ it('is paused and resumed by hand, keeping its owner, and shows what the Jobs pa
   await json(call('PATCH', `/jobs/schedules/${schedule.id}`, { enabled: false }));
   expect(await definitionOf(made.id)).toMatchObject({ paused: true });
   const edited = await json<RecurringDefinition>(
-    callAs(other.cookie, 'PUT', `${recurring}/${made.id}`, bodyOf({}, { name: 'Nightly' }))
+    callAs(other.cookie, 'PUT', `${recurring}/${made.id}`, bodyOf({ run_unchanged: true }))
   );
   expect(edited).toMatchObject({
     paused: true,
     owner: { name: 'other' },
-    subject: { name: 'Nightly' }
+    run_unchanged: true
   });
 });
 
@@ -496,38 +316,19 @@ it('is refused to those who may not publish, and to tokens', async () => {
     body: JSON.stringify(bodyOf())
   });
   expect(response.status).toBe(403);
-  expect((await call('POST', recurring, bodyOf({}, { locale: 'sv' }))).status).toBe(400);
-  expect((await call('POST', recurring, bodyOf({}, { targets: ['none'] }))).status).toBe(404);
-  await post('/workspaces', { id: 'shop', name: 'Shop' });
+  const other = { subject: { kind: 'publication', publication_id: 'none' } };
+  expect((await call('POST', recurring, bodyOf(other))).status).toBe(404);
   expect((await call('POST', `/workspaces/shop/recurring/${made.id}/run`)).status).toBe(404);
 });
 
-it('takes its schedule with it when it or its channel is deleted', async () => {
+it('takes its schedule with it when it is deleted', async () => {
   const made = await create();
   await run(made.id);
   await json(call('DELETE', `${recurring}/${made.id}`));
   expect(await db.jobs.listSchedules()).toEqual([]);
-  expect(await db.releases.list('default', 'web', { limit: 10, offset: 0 })).toHaveLength(1);
-  await post(`${base}/channels`, { code: 'print', label: 'Print', locale_codes: ['en'] });
-  const print = await post<DeliveryTarget>(`${base}/channels/print/deliveries`, {
-    name: 'File',
-    method: 'file',
-    locale: 'en',
-    follows: 'releases'
-  });
-  await create({}, { channel: 'print', targets: [print.id] });
-  expect(await db.jobs.listSchedules()).toHaveLength(1);
-  await json(call('DELETE', `${base}/channels/print`));
-  expect(await db.jobs.listSchedules()).toEqual([]);
 });
 
 it('makes versions of a workspace publication, applied when that is automatic', async () => {
-  await post('/workspaces', { id: 'shop', name: 'Shop' });
-  const publication = await post<WorkspacePublication>(`${base}/publications`, {
-    target_workspace: 'shop',
-    name: 'Franchise',
-    selections: [{ entity_type_id: typeId, filter: {} }]
-  });
   const subject = { kind: 'publication', publication_id: publication.id };
   const recurrence = { type: 'weekdays', weekdaysUtc: [1, 3], timeUtc: '04:00' };
   const made = await post<RecurringDefinition>(recurring, { subject, recurrence });
