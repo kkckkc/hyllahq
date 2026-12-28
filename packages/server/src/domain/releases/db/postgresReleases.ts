@@ -2,14 +2,17 @@ import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
 import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
+  type NewChannelRelease,
   type PublicationUpdate,
   type RecordSequence,
   type ReleaseCapture,
+  type ReleaseDb,
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
   releaseSummaryColumns,
+  releaseSummaryTables,
   type ReleaseReceipt,
   type RollbackRequest,
   type RollbackTargetState,
@@ -21,8 +24,9 @@ import {
 export class PostgresReleasesDatabase extends PostgresDatabaseBase implements ReleasesDatabase {
   async getEntityType(workspace: string, id: string) {
     const [row] = await this.sql<{ entity_type_id: string }[]>`
-      SELECT selection::jsonb ->> 'entity_type_id' AS entity_type_id FROM channel_release
-      WHERE workspace_id = ${workspace} AND id = ${id}`;
+      SELECT w.selection::jsonb ->> 'entity_type_id' AS entity_type_id
+      FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+      WHERE r.workspace_id = ${workspace} AND r.id = ${id}`;
     return row?.entity_type_id ?? null;
   }
 
@@ -129,28 +133,100 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     }
   }
 
-  async updatePublication(
+  async createRelease(release: Omit<ReleaseDb, 'number' | 'revision'>) {
+    // Two at once would otherwise get the same number
+    const key = `release-number:${release.workspace_id}`;
+    await this.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.catch(
+      normalizePostgresError
+    );
+    const [row] = await this.sql<{ number: number }[]>`
+      INSERT INTO workspace_release (id, workspace_id, number, name, created_by, token_id,
+        created_at, selection)
+      SELECT ${release.id}, ${release.workspace_id}, COALESCE(MAX(number), 0) + 1, ${release.name},
+        ${release.created_by}, ${release.token_id}, ${release.created_at}::timestamptz,
+        ${JSON.stringify(release.selection)}
+      FROM workspace_release WHERE workspace_id = ${release.workspace_id}
+      RETURNING number
+    `.catch(normalizePostgresError);
+    return row!.number;
+  }
+
+  async addPart(workspace: string, release: string, part: NewChannelRelease) {
+    await this.sql`
+      INSERT INTO channel_release (id, workspace_release_id, workspace_id, channel_code, locale,
+        name, created_by, token_id, created_at, job_run_id, rollback_source_id)
+      SELECT ${part.id}, id, workspace_id, ${part.channel_code}, ${part.locale}, name, created_by,
+        token_id, created_at, ${part.job_run_id ?? null}, ${part.rollback_source_id ?? null}
+      FROM workspace_release WHERE workspace_id = ${workspace} AND id = ${release}
+    `.catch(normalizePostgresError);
+  }
+
+  async removePart(workspace: string, id: string) {
+    await this.sql`
+      DELETE FROM channel_release WHERE workspace_id = ${workspace} AND id = ${id}
+    `.catch(normalizePostgresError);
+  }
+
+  async getRelease(workspace: string, id: string) {
+    const [row] = await this.sql<(Omit<ReleaseDb, 'selection'> & { selection: string })[]>`
+      SELECT id, workspace_id, number, name, created_by, token_id, created_at, selection, revision
+      FROM workspace_release WHERE workspace_id = ${workspace} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return row === undefined
+      ? null
+      : { ...row, selection: readReleaseSelection(JSON.parse(row.selection)) };
+  }
+
+  async listReleases(workspace: string, { offset, limit }: { offset: number; limit: number }) {
+    return await this.sql<Omit<ReleaseDb, 'selection'>[]>`
+      SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
+      FROM workspace_release w WHERE workspace_id = ${workspace}
+        AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id)
+      ORDER BY number DESC LIMIT ${limit} OFFSET ${offset}
+    `.catch(normalizePostgresError);
+  }
+
+  async listParts(workspace: string, releases: readonly string[]) {
+    return await this.sql<ReleaseSummary[]>`
+      SELECT ${this.sql.unsafe(releaseSummaryColumns)} FROM ${this.sql.unsafe(releaseSummaryTables)}
+      WHERE r.workspace_id = ${workspace}
+        AND r.workspace_release_id = ANY(${[...releases]}::text[])
+      ORDER BY r.channel_code COLLATE "C", r.locale COLLATE "C", r.id
+    `.catch(normalizePostgresError);
+  }
+
+  async updateRelease(
     workspace: string,
     id: string,
     revision: number,
-    update: PublicationUpdate
+    { due, selection }: { due: Date | null; selection?: ReleaseRequest['selection'] }
   ) {
-    const { data, due, capture, criteria, selection, reset } = update;
-    const chosen = selection ? JSON.stringify(selection) : null;
     const result = await this.sql`
+      UPDATE workspace_release SET revision = revision + 1, due = ${due},
+        selection = COALESCE(${selection ? JSON.stringify(selection) : null}, selection)
+      WHERE workspace_id = ${workspace} AND id = ${id} AND revision = ${revision}
+    `.catch(normalizePostgresError);
+    if (result.count !== 1) return false;
+    if (selection) {
+      await this.sql`
+        UPDATE channel_release SET resolved_criteria = NULL WHERE workspace_release_id = ${id}
+      `.catch(normalizePostgresError);
+    }
+    return true;
+  }
+
+  async updatePart(workspace: string, id: string, update: PublicationUpdate) {
+    const { data, capture, criteria, reset } = update;
+    await this.sql`
       UPDATE channel_release SET publication = ${JSON.stringify(data)},
-        publication_revision = publication_revision + 1, publication_due = ${due},
         captured_at = COALESCE(${capture?.captured_at ?? null}, captured_at),
         selected_products = COALESCE(${capture?.selected_products ?? null}, selected_products),
         excluded_products = COALESCE(${capture?.excluded_products ?? null}, excluded_products),
         records = COALESCE(${capture?.records ?? null}, records), snapshot = COALESCE(${capture?.snapshot ?? null}, snapshot),
         snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots),
-        resolved_criteria = COALESCE(${criteria ? JSON.stringify(criteria) : null},
-          CASE WHEN ${chosen}::text IS NULL THEN resolved_criteria END),
-        selection = COALESCE(${chosen}, selection)
-      WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
+        resolved_criteria = COALESCE(${criteria ? JSON.stringify(criteria) : null}, resolved_criteria)
+      WHERE workspace_id = ${workspace} AND id = ${id}
     `.catch(normalizePostgresError);
-    if (result.count !== 1) return false;
     if (reset) {
       await this.sql`
         UPDATE channel_release SET captured_at = NULL, selected_products = NULL,
@@ -162,20 +238,20 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       );
     }
     await this.storeRecords(workspace, id, capture);
-    return true;
   }
 
-  async duePublications(at: Date, limit: number) {
-    return await this.sql<{ workspace_id: string; channel_code: string; id: string }[]>`
-      SELECT workspace_id, channel_code, id FROM channel_release WHERE publication_due <= ${at}
-      ORDER BY publication_due, id LIMIT ${limit}
+  async dueReleases(at: Date, limit: number) {
+    return await this.sql<{ workspace_id: string; id: string }[]>`
+      SELECT workspace_id, id FROM workspace_release WHERE due <= ${at}
+      ORDER BY due, id LIMIT ${limit}
     `.catch(normalizePostgresError);
   }
 
   async unsentPublications(workspace: string, channel: string) {
     return [
       ...(await this.sql<UnsentPublication[]>`
-        SELECT id, name, publication::jsonb #> '{options,targets}' AS targets
+        SELECT id, workspace_release_id AS release_id, name,
+          publication::jsonb #> '{options,targets}' AS targets
         FROM channel_release WHERE workspace_id = ${workspace} AND channel_code = ${channel}
           AND publication::jsonb ->> 'state' = ANY(${[...UNSENT_STATES]})
         ORDER BY created_at, id
@@ -223,22 +299,13 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     `.catch(normalizePostgresError);
   }
 
-  async create(release: ReleaseRequest) {
-    await this.sql`
-      INSERT INTO channel_release (id, workspace_id, channel_code, locale, name, created_by,
-        token_id, created_at, job_run_id, selection, rollback_source_id)
-      VALUES (${release.id}, ${release.workspace_id}, ${release.channel_code}, ${release.locale},
-        ${release.name}, ${release.created_by}, ${release.token_id}, ${release.created_at},
-        ${release.job_run_id}, ${JSON.stringify(release.selection)}, ${release.rollback_source_id ?? null})
-    `.catch(normalizePostgresError);
-  }
-
   async getRequest(workspace: string, id: string) {
     const [row] = await this.sql<(Omit<ReleaseRequest, 'selection'> & { selection: string })[]>`
-      SELECT id, workspace_id, channel_code, locale, name, created_by, token_id, created_at,
-        job_run_id, selection
-      FROM channel_release WHERE workspace_id = ${workspace} AND id = ${id}
-        AND (job_run_id IS NOT NULL OR publication IS NOT NULL)
+      SELECT r.id, w.id AS release_id, r.workspace_id, r.channel_code, r.locale, r.name,
+        r.created_by, r.token_id, r.created_at, r.job_run_id, w.selection
+      FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+      WHERE r.workspace_id = ${workspace} AND r.id = ${id}
+        AND (r.job_run_id IS NOT NULL OR r.publication IS NOT NULL)
     `.catch(normalizePostgresError);
     return row === undefined
       ? null
@@ -249,8 +316,9 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     const [row] = await this.sql<
       { selection: string; created_by: string; resolved_criteria: string | null }[]
     >`
-      SELECT selection, created_by, resolved_criteria FROM channel_release
-      WHERE workspace_id = ${workspace} AND channel_code = ${channel} AND id = ${id}
+      SELECT w.selection, r.created_by, r.resolved_criteria
+      FROM channel_release r JOIN workspace_release w ON w.id = r.workspace_release_id
+      WHERE r.workspace_id = ${workspace} AND r.channel_code = ${channel} AND r.id = ${id}
     `.catch(normalizePostgresError);
     return row === undefined
       ? null
@@ -264,7 +332,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   async getSummary(workspace: string, channel: string, id: string) {
     const [row] = await this.sql<ReleaseSummary[]>`
       SELECT ${this.sql.unsafe(releaseSummaryColumns)}
-      FROM channel_release r LEFT JOIN job_run j ON j.id = r.job_run_id
+      FROM ${this.sql.unsafe(releaseSummaryTables)}
       WHERE r.workspace_id = ${workspace} AND r.channel_code = ${channel} AND r.id = ${id}
     `.catch(normalizePostgresError);
     return row ?? null;
@@ -273,7 +341,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   async list(workspace: string, channel: string, filter: ReleaseFilter) {
     return await this.sql<ReleaseSummary[]>`
       SELECT ${this.sql.unsafe(releaseSummaryColumns)}
-      FROM channel_release r LEFT JOIN job_run j ON j.id = r.job_run_id
+      FROM ${this.sql.unsafe(releaseSummaryTables)}
       WHERE r.workspace_id = ${workspace} AND r.channel_code = ${channel}
         AND (${filter.locale ?? null}::text IS NULL OR r.locale = ${filter.locale ?? null})
         AND (NOT ${filter.ready ?? false}::boolean OR (r.captured_at IS NOT NULL AND r.publication IS NULL))

@@ -1,31 +1,34 @@
+import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import type { LivePreview } from '@hyllahq/api-types/liveDeliveriesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { useId } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { deliveryReason } from '../channels/deliveryRunText';
 import { t } from '../i18n/i18n';
-import styles from './LiveDeliveries.module.css';
-import type { useChannelTargets } from './liveDeliveryQueries';
-import { targetProblem } from './liveDeliveryText';
+import styles from '../liveDeliveries/LiveDeliveries.module.css';
+import type { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import { deliveryReason } from './deliveryRunText';
 
 const matchText = ({ matched, problem }: LivePreview) =>
   problem === null ? t('liveDeliveries.matches', { count: matched ?? 0 }) : deliveryReason(problem);
 
-/** The targets a live delivery sends to, under the channel each belongs to. */
-export const LiveDeliveryTargetsField = ({
-  id,
+/** Delivery targets to choose from, under the channel each belongs to. */
+export const ChannelTargetsField = ({
   available,
   selected,
   previews,
+  problemOf,
+  noteOf,
   missing,
   onChange
 }: {
-  /** The live delivery that is edited, if there is one */
-  id: string | undefined;
   available: ReturnType<typeof useChannelTargets>;
   selected: readonly string[];
   /** What the criteria match for each target; left out when it is sent everything */
   previews: readonly LivePreview[] | undefined;
+  /** Why a target cannot be chosen; null when it can */
+  problemOf: (target: DeliveryTarget) => string | null;
+  /** What else to know about a target */
+  noteOf: (target: DeliveryTarget) => string | null;
   /** Whether saving was tried without a target */
   missing: boolean;
   onChange: (targets: string[]) => void;
@@ -44,7 +47,8 @@ export const LiveDeliveryTargetsField = ({
           <legend>{channel.label}</legend>
           {targets.map(target => {
             const chosen = selected.includes(target.id);
-            const problem = targetProblem(target, id);
+            const problem = problemOf(target);
+            const note = noteOf(target);
             const preview = chosen ? previews?.find(one => one.target_id === target.id) : undefined;
             return (
               <div key={target.id} className={styles.target}>
@@ -61,7 +65,7 @@ export const LiveDeliveryTargetsField = ({
                   {[
                     target.name,
                     ...(target.locale === '' ? [] : [target.locale]),
-                    ...(target.enabled ? [] : [t('channels.deliveryDisabled')]),
+                    ...(note === null ? [] : [note]),
                     ...(problem === null ? [] : [problem])
                   ].join(' · ')}
                 </Checkbox>

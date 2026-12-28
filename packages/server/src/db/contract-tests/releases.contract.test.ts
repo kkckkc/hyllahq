@@ -1,0 +1,115 @@
+import { randomUUID } from 'node:crypto';
+import { publicationOptionFields } from '@hyllahq/api-types/releasesContract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { newPlan, saveRelease } from '../../domain/releases/releaseStore';
+import type { DatabaseAdapter } from '../database';
+import { databases } from './databases';
+
+const at = new Date('2026-01-01T12:00:00.000Z');
+const options = publicationOptionFields.parse({ timing: { mode: 'now' }, targets: ['target'] });
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`releases (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+
+    const newRelease = async (workspace_id = 'default') => {
+      const id = randomUUID();
+      const number = await db.core.transaction(tx =>
+        tx.releases.createRelease({
+          id,
+          workspace_id,
+          name: 'Launch',
+          created_by: 'anna',
+          token_id: null,
+          created_at: at,
+          selection: { entity_type_id: 'product', ids: ['one'] }
+        })
+      );
+      return { id, number };
+    };
+
+    const save = (id: string, revision: number, update: Parameters<typeof saveRelease>[2]) =>
+      db.core.transaction(tx => saveRelease(tx, { id, workspace_id: 'default', revision }, update));
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      for (const code of ['web', 'app']) {
+        await db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          locale_codes: [],
+          catalog_code: null,
+          category_trees: [],
+          syndication_level: null,
+          currency_codes: [],
+          attribute_mappings: [],
+          templates: [],
+          created_at: at
+        });
+      }
+    });
+
+    afterEach(() => dispose());
+
+    it('numbers the releases of a workspace, also those made at once', async () => {
+      const made = await Promise.all([newRelease(), newRelease(), newRelease()]);
+      expect(made.map(release => release.number).sort()).toEqual([1, 2, 3]);
+      // Without a channel there is nothing to show
+      expect(await db.releases.listReleases('default', { offset: 0, limit: 10 })).toEqual([]);
+      for (const { id } of made) {
+        await db.releases.addPart('default', id, {
+          id: randomUUID(),
+          channel_code: 'web',
+          locale: ''
+        });
+      }
+      const page = await db.releases.listReleases('default', { offset: 1, limit: 1 });
+      expect(page).toMatchObject([{ number: 2, name: 'Launch', revision: 0, created_at: at }]);
+    });
+
+    it('changes its parts together, and only from the latest revision', async () => {
+      const { id } = await newRelease();
+      const [web, app] = [randomUUID(), randomUUID()];
+      const data = newPlan(options, 'product');
+      const part = (one: string, state: typeof data.state) => ({
+        id: one,
+        update: { data: { ...data, state } }
+      });
+      const added = [
+        { id: web, channel_code: 'web', locale: '' },
+        { id: app, channel_code: 'app', locale: '' }
+      ];
+      expect(
+        await save(id, 0, { due: at, added, parts: [part(web, 'checking'), part(app, 'checking')] })
+      ).toBe(true);
+      expect(await db.releases.listParts('default', [id])).toMatchObject([
+        { id: app, release_id: id, release_number: 1, release_parts: 2, publication_revision: 1 },
+        { id: web, release_id: id, release_number: 1, release_parts: 2, publication_revision: 1 }
+      ]);
+      expect(await db.releases.dueReleases(at, 10)).toEqual([{ workspace_id: 'default', id }]);
+
+      expect(await save(id, 0, { due: null, parts: [part(web, 'cancelled')] })).toBe(false);
+      expect((await db.releases.getSummary('default', 'web', web))?.publication).toContain(
+        'checking'
+      );
+      const selection = { entity_type_id: 'product', ids: ['two'] };
+      expect(
+        await save(id, 1, { due: null, selection, removed: [app], parts: [part(web, 'scheduled')] })
+      ).toBe(true);
+      expect(await db.releases.getRelease('default', id)).toMatchObject({ revision: 2, selection });
+      expect(await db.releases.listParts('default', [id])).toMatchObject([
+        { id: web, release_parts: 1, publication_revision: 2 }
+      ]);
+      expect(await db.releases.getRequest('default', web)).toMatchObject({
+        release_id: id,
+        selection
+      });
+      expect(await db.releases.unsentPublications('default', 'web')).toEqual([
+        { id: web, release_id: id, name: 'Launch', targets: ['target'] }
+      ]);
+      expect(await db.releases.getRelease('other', id)).toBeNull();
+    });
+  });
+}

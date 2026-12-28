@@ -794,7 +794,9 @@ is `live` unless `releases` is given. Only a target that follows live data can b
 Merchant Center targets always follow live data. Price and stock updates, and taking off archived records,
 apply to both kinds.
 
-A release sends its products or takes them off its targets, and leaves the rest of what each target holds. It
+A release goes to targets of one or more channels, and is frozen for all of them at the same moment, with one
+sign-off. Targets that failed can be sent it again, and a new release can be made from an existing one. It
+sends its products or takes them off its targets, and leaves the rest of what each target holds. It
 sends everything in it, or only the products that changed in what the target receives; complete files (Google
 Shopping, OpenAI and BMEcat) always hold everything. A target that holds nothing yet can be sent all the
 channel publishes. When another release reaches a target first, a release that waits has to be checked and

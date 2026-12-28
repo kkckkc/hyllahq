@@ -33,6 +33,7 @@ import { createWorkspacePublicationsHandler } from './domain/workspacePublicatio
 import { createLiveDeliveriesHandler } from './domain/liveDeliveries/liveDeliveriesOrpc';
 import { createRecurringHandler } from './domain/recurring/recurringOrpc';
 import { createReleasesHandler } from './domain/releases/releasesOrpc';
+import { createWorkspaceReleasesHandler } from './domain/releases/workspaceReleasesOrpc';
 import { createDeliveriesHandler } from './domain/deliveries/deliveriesOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
@@ -226,6 +227,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createExternalConnectorsHandler(deps));
   app.use(createDeliveriesHandler(deps));
   app.use(createReleasesHandler(deps.db));
+  app.use(createWorkspaceReleasesHandler(deps.db));
   app.use(createLiveDeliveriesHandler(deps.db));
   app.use(createRecurringHandler(deps.db));
   app.use(createArchiveHandler(deps.db));

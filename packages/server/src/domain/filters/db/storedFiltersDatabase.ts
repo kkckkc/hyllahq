@@ -9,7 +9,7 @@ export const OLD_FORM = '%"filter":%';
 export const storedFilterColumns = {
   view: { table: 'saved_view', column: 'query', always: true, newForm: NEW_FORM },
   category: { table: 'category', column: 'rule', always: true, newForm: NEW_FORM },
-  release: { table: 'channel_release', column: 'selection', always: false, newForm: NEW_FORM },
+  release: { table: 'workspace_release', column: 'selection', always: false, newForm: NEW_FORM },
   resolved_release: {
     table: 'channel_release',
     column: 'resolved_criteria',

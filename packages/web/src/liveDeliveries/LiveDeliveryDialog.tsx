@@ -21,6 +21,7 @@ import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { savedViewsQuery } from '../catalog/views/savedViewQueries';
 import channelStyles from '../channels/ChannelsPage.module.css';
+import { ChannelTargetsField } from '../channels/ChannelTargetsField';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { CriteriaField } from '../criteria/CriteriaField';
 import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
@@ -31,8 +32,7 @@ import { draftOf, newRecurrence, recurrenceOf } from '../recurring/recurrenceTim
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './LiveDeliveries.module.css';
 import { useChannelTargets, useLivePreview, useSaveLiveDelivery } from './liveDeliveryQueries';
-import { withoutPlace } from './liveDeliveryText';
-import { LiveDeliveryTargetsField } from './LiveDeliveryTargetsField';
+import { targetProblem, withoutPlace } from './liveDeliveryText';
 
 /** A few ways to go, of which one is chosen, each explained. */
 const Modes = <Value extends string>({
@@ -192,8 +192,9 @@ export const LiveDeliveryDialog = ({
               />
             </Field>
             <div data-field="targets">
-              <LiveDeliveryTargetsField
-                id={delivery?.id}
+              <ChannelTargetsField
+                problemOf={target => targetProblem(target, delivery?.id)}
+                noteOf={target => (target.enabled ? null : t('channels.deliveryDisabled'))}
                 available={available}
                 selected={targets}
                 previews={products === 'criteria' ? preview.data : undefined}

@@ -32,12 +32,16 @@ import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
 import { localesQuery } from '../locales/localeQueries';
+import { optionsComplete, ReleaseOptionsFields } from '../releases/ReleaseOptionsFields';
+import { ReleasePanel } from '../releases/ReleasePanel';
+import { useCreateRelease, usePlaceLabel, useTargetMatches } from '../releases/releaseQueries';
+import { placeOfTargets, publicationStatus, releaseTitle } from '../releases/releaseText';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
-import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
-import { PublicationOptionsFields, PublicationPanel, publicationStatus } from './PublicationPanel';
+import { useDeliveryMutations } from './deliveryQueries';
 import {
   initialChoice,
   ReleaseCriteriaPanel,
@@ -86,61 +90,29 @@ const releaseStatus = (status: Release['status']) => {
 
 const localeLabel = (locale: string) => (locale === '' ? t('channels.releaseNoLocale') : locale);
 
-const timingLabel = ({ timing }: PublicationOptions) => {
-  switch (timing.mode) {
-    case 'now':
-      return t('channels.publicationNow');
-    case 'scheduled':
-      return t('channels.publicationPlannedFor', { date: format().dateTime(timing.at) });
-    case 'after_reviews':
-      return t('channels.publicationAfterReviews');
-  }
-};
-
-/** Where a release goes and when, and for a snapshot what came of it. */
-const ReleaseOverview = ({ channel, release }: { channel: Channel; release: Release }) => {
-  const workspace = useWorkspaceId();
-  const locales = useQuery(localesQuery(workspace));
-  const options = release.publication?.options;
-  const canEdit = useCan('schema.edit');
-  const planned = release.publication?.targets ?? [];
-  const targets = useQuery({
-    ...deliveriesQuery(workspace, channel.code),
-    enabled: canEdit && options !== undefined && planned.length === 0
-  });
-  const targetNames = options?.targets.map(
-    id =>
-      (planned.find(one => one.id === id) ?? targets.data?.find(one => one.id === id))?.name ?? id
-  );
+/** What came of a snapshot, which nothing was planned for. */
+const SnapshotOverview = ({ release }: { release: Release }) => {
+  const placeLabel = usePlaceLabel();
   return (
     <>
-      <p>
-        {[
-          channel.label,
-          locales.data?.find(one => one.code === release.locale)?.label ??
-            localeLabel(release.locale),
-          ...(options === undefined
-            ? [t('channels.releaseSnapshot')]
-            : [timingLabel(options), ...(targetNames ?? [])])
-        ].join(' · ')}
-      </p>
-      {!release.publication && (
-        <>
-          <h3>{release.name}</h3>
-          <p role="status">{releaseStatus(release.status)}</p>
-          {release.error && <p role="alert">{release.error}</p>}
-          {release.captured_at !== null && (
-            <p>
-              {t('channels.releaseCapturedAt')}: {format().dateTime(release.captured_at)}
-              {release.records !== null &&
-                ` · ${t('channels.deliveryRecords')}: ${format().number(release.records)}`}
-              {release.excluded_products !== null &&
-                release.excluded_products > 0 &&
-                ` · ${t('channels.releaseExcluded', { count: release.excluded_products })}`}
-            </p>
-          )}
-          {!release.rollback && <ReleaseCriteriaPanel release={release} />}
-        </>
+      <h3>
+        {releaseTitle({ ...release.release, name: release.name, rollback: release.rollback })}
+      </h3>
+      <p>{[placeLabel(release), t('channels.releaseSnapshot')].join(' · ')}</p>
+      <p role="status">{releaseStatus(release.status)}</p>
+      {release.error && <p role="alert">{release.error}</p>}
+      {release.captured_at !== null && (
+        <p>
+          {t('channels.releaseCapturedAt')}: {format().dateTime(release.captured_at)}
+          {release.records !== null &&
+            ` · ${t('channels.deliveryRecords')}: ${format().number(release.records)}`}
+          {release.excluded_products !== null &&
+            release.excluded_products > 0 &&
+            ` · ${t('channels.releaseExcluded', { count: release.excluded_products })}`}
+        </p>
+      )}
+      {!release.rollback && (
+        <ReleaseCriteriaPanel release={{ id: release.release.id, version: release.status }} />
       )}
     </>
   );
@@ -172,7 +144,10 @@ export const ReleasesDialog = ({
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const [detail, setDetail] = useState(initialRelease);
+  // A copy can go to other channels than this one
+  const [detail, setDetail] = useState(
+    initialRelease === undefined ? undefined : { channel: channel.code, id: initialRelease }
+  );
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const client = useQueryClient();
   const canEdit = useCan('schema.edit');
@@ -188,15 +163,16 @@ export const ReleasesDialog = ({
     mutationFn: (watching: boolean) => api.releases.rollback.setWatch({ ...watchArgs, watching }),
     onSuccess: data => client.setQueryData(watchKey, data)
   });
-  const openRelease = (id: string | undefined) => {
+  const openRelease = (id: string, from = channel.code) => {
     setRollbackOpen(false);
-    setDetail(id);
+    setDetail({ channel: from, id });
   };
   const selected = useQuery({
-    queryKey: ['releases', workspace, channel.code, detail],
-    queryFn: () => api.releases.get({ workspace, channel: channel.code, id: detail! }),
+    queryKey: ['releases', workspace, detail?.channel, detail?.id],
+    queryFn: () => api.releases.get({ workspace, ...detail! }),
     enabled: detail !== undefined,
-    refetchInterval: 1000
+    // Its channel can be left out of the release, which is then still shown
+    refetchInterval: query => (query.state.status === 'error' ? false : 1000)
   });
   const releases = useReleases(channel.code);
   const items = releases.data?.pages.flat() ?? [];
@@ -209,30 +185,43 @@ export const ReleasesDialog = ({
         <DialogBody className={styles.releases}>
           {detail !== undefined ? (
             <>
-              <Button variant="ghost" onClick={() => openRelease(undefined)}>
+              <Button variant="ghost" onClick={() => setDetail(undefined)}>
                 {t('channels.releases')}
               </Button>
-              {selected.error && <p role="alert">{errorMessage(selected.error)}</p>}
+              {selected.error && !selected.data && (
+                <p role="alert">{errorMessage(selected.error)}</p>
+              )}
               {rollbackOpen && selected.data ? (
                 <>
                   <Button variant="ghost" onClick={() => setRollbackOpen(false)}>
                     {t('common.cancel')}
                   </Button>
-                  <RollbackPanel release={selected.data} onCreated={openRelease} />
+                  <RollbackPanel
+                    release={selected.data}
+                    onCreated={id => openRelease(id, detail.channel)}
+                  />
                 </>
               ) : (
                 <>
-                  {selected.data && <ReleaseOverview channel={channel} release={selected.data} />}
+                  {selected.data && !selected.data.publication && (
+                    <SnapshotOverview release={selected.data} />
+                  )}
                   {selected.data?.publication && (
-                    <PublicationPanel
-                      key={detail}
-                      release={{ ...selected.data, publication: selected.data.publication }}
+                    <ReleasePanel
+                      key={selected.data.release.id}
+                      id={selected.data.release.id}
+                      onCopied={copy => {
+                        const part =
+                          copy.channels.find(one => one.channel === channel.code) ??
+                          copy.channels[0]!;
+                        openRelease(part.id, part.channel);
+                      }}
                     />
                   )}
                   {selected.data?.rollback && (
                     <RollbackDetails
                       release={{ ...selected.data, rollback: selected.data.rollback }}
-                      openSource={openRelease}
+                      openSource={id => openRelease(id, detail.channel)}
                     />
                   )}
                   {selected.data &&
@@ -279,10 +268,17 @@ export const ReleasesDialog = ({
                       <TableRow key={release.id}>
                         <TableCell>
                           <Button variant="ghost" onClick={() => openRelease(release.id)}>
-                            {release.rollback
-                              ? t('channels.rollbackName', { name: release.name })
-                              : release.name}
+                            {releaseTitle({
+                              ...release.release,
+                              name: release.name,
+                              rollback: release.rollback
+                            })}
                           </Button>
+                          {release.release.parts > 1 && (
+                            <p className={styles.muted}>
+                              {t('releases.partOf', { count: release.release.parts })}
+                            </p>
+                          )}
                         </TableCell>
                         <TableCell>{localeLabel(release.locale)}</TableCell>
                         <TableCell>
@@ -354,6 +350,7 @@ export const CreateReleaseDialog = ({
   views: readonly SavedView[];
   /** The saved view the list shows unchanged */
   openView: string | undefined;
+  /** Given the release as one of its channels has it */
   onCreated: (channel: Channel, release: Release) => void;
   onClose: () => void;
 }) => {
@@ -366,18 +363,6 @@ export const CreateReleaseDialog = ({
   const [locale, setLocale] = useState(channel?.locale_codes[0] ?? '');
   const [deliver, setDeliver] = useState(true);
   const [records, setRecords] = useState(() => initialChoice(filter, selectedIds.length, openView));
-  const view = views.find(one => one.id === records.viewId);
-  const criteria = useCriteria({
-    of: records.viewId,
-    filter: view?.record_filter ?? filter ?? NO_CRITERIA,
-    own: { channel: channelCode, locale }
-  });
-  // Once they are edited, the criteria are those of the release and no longer of the view
-  const selectionWith = (asked: RecordFilter) =>
-    criteria.draft === null
-      ? selectionFor(entityTypeId, records, selectedIds, filter, deliver)
-      : selectionFor(entityTypeId, { ...records, viewId: '' }, selectedIds, asked, deliver);
-  const selection = selectionWith(criteria.filter);
   const [options, setOptions] = useState<PublicationOptions>({
     timing: { mode: 'now' },
     targets: [],
@@ -386,30 +371,41 @@ export const CreateReleaseDialog = ({
     send: 'everything',
     first_release: 'selection'
   });
-  const create = useMutation({
-    mutationFn: ({
-      selectedChannel,
-      publication
-    }: {
-      selectedChannel: Channel;
-      publication?: PublicationOptions;
-    }) =>
-      api.releases.create({
-        workspace,
-        channel: selectedChannel.code,
-        name,
-        locale,
-        selection,
-        publication
-      }),
-    onSuccess: (release, { selectedChannel }) => {
+  const available = useChannelTargets();
+  // The conditions need some channel and locale to be complete; each target then has its own
+  const own = deliver
+    ? placeOfTargets(available, options.targets, { channel: channelCode, locale })
+    : { channel: channelCode, locale };
+  const view = views.find(one => one.id === records.viewId);
+  const criteria = useCriteria({
+    of: records.viewId,
+    filter: view?.record_filter ?? filter ?? NO_CRITERIA,
+    own
+  });
+  // Once they are edited, the criteria are those of the release and no longer of the view
+  const selectionWith = (asked: RecordFilter) =>
+    criteria.draft === null
+      ? selectionFor(entityTypeId, records, selectedIds, filter, deliver)
+      : selectionFor(entityTypeId, { ...records, viewId: '' }, selectedIds, asked, deliver);
+  const selection = selectionWith(criteria.filter);
+  const matches = useTargetMatches(
+    deliver && !records.ticked && !criteria.unfinished ? selectionWith(criteria.counted) : null,
+    options.targets
+  );
+  const snapshot = useMutation({
+    mutationFn: (selectedChannel: Channel) =>
+      api.releases.create({ workspace, channel: selectedChannel.code, name, locale, selection }),
+    onSuccess: (release, selectedChannel) => {
       void client.invalidateQueries({ queryKey: ['releases', workspace, selectedChannel.code] });
       onCreated(selectedChannel, release);
     }
   });
+  const planned = useCreateRelease();
+  const pending = snapshot.isPending || planned.isPending;
+  const failure = deliver ? (planned.error ?? matches.error) : snapshot.error;
 
   return (
-    <Dialog open onOpenChange={open => !open && !create.isPending && onClose()}>
+    <Dialog open onOpenChange={open => !open && !pending && onClose()}>
       <DialogContent className={styles.wide}>
         <DialogHeader>
           <DialogTitle>{t('channels.createRelease')}</DialogTitle>
@@ -418,15 +414,24 @@ export const CreateReleaseDialog = ({
         <DialogForm
           onSubmit={event => {
             event.preventDefault();
-            if (channel && (!deliver || options.targets.length > 0))
-              create.mutate({
-                selectedChannel: channel,
-                publication: deliver ? options : undefined
-              });
+            if (!deliver) {
+              if (channel) snapshot.mutate(channel);
+              return;
+            }
+            if (!optionsComplete(options)) return;
+            planned.mutate(
+              { name, options, selection },
+              {
+                onSuccess: ({ channels: [release] }) => {
+                  const at = channels.find(one => one.code === release?.channel);
+                  if (at && release) onCreated(at, release);
+                }
+              }
+            );
           }}
         >
           <DialogBody>
-            {create.error && <p role="alert">{errorMessage(create.error)}</p>}
+            {failure && <p role="alert">{errorMessage(failure)}</p>}
             {channels.length === 0 && <p>{t('channels.releaseNeedsChannel')}</p>}
             <Field>
               <FieldLabel>{t('common.name')}</FieldLabel>
@@ -437,52 +442,6 @@ export const CreateReleaseDialog = ({
                 onChange={event => setName(event.target.value)}
               />
             </Field>
-            <div className={styles.pair}>
-              <Field>
-                <FieldLabel>{t('common.channel')}</FieldLabel>
-                <ChoiceSelect
-                  label={t('common.channel')}
-                  value={channelCode}
-                  items={channels.map(item => ({ value: item.code, label: item.label }))}
-                  onChange={code => {
-                    setChannelCode(code);
-                    setOptions({ ...options, targets: [] });
-                    setLocale(channels.find(item => item.code === code)?.locale_codes[0] ?? '');
-                  }}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>{t('common.locale')}</FieldLabel>
-                <ChoiceSelect
-                  label={t('common.locale')}
-                  value={locale}
-                  items={[
-                    { value: '', label: localeLabel('') },
-                    ...(channel?.locale_codes ?? []).map(code => ({
-                      value: code,
-                      label: locales.data?.find(candidate => candidate.code === code)?.label ?? code
-                    }))
-                  ]}
-                  onChange={next => {
-                    setLocale(next);
-                    setOptions({ ...options, targets: [] });
-                  }}
-                />
-              </Field>
-            </div>
-            <ReleaseRecordsFields
-              channel={channelCode}
-              locale={locale}
-              entityTypeId={entityTypeId}
-              criteria={criteria}
-              counted={selectionWith(criteria.counted)}
-              choice={records}
-              tickedCount={selectedIds.length}
-              hasSearch={filter !== undefined}
-              views={views}
-              deliver={deliver}
-              onChange={setRecords}
-            />
             <Field>
               <FieldLabel render={<span />}>{t('channels.releaseWhat')}</FieldLabel>
               <fieldset aria-label={t('channels.releaseWhat')} className={styles.modes}>
@@ -508,17 +467,62 @@ export const CreateReleaseDialog = ({
                 ))}
               </fieldset>
             </Field>
+            {!deliver && (
+              <div className={styles.pair}>
+                <Field>
+                  <FieldLabel>{t('common.channel')}</FieldLabel>
+                  <ChoiceSelect
+                    label={t('common.channel')}
+                    value={channelCode}
+                    items={channels.map(item => ({ value: item.code, label: item.label }))}
+                    onChange={code => {
+                      setChannelCode(code);
+                      setLocale(channels.find(item => item.code === code)?.locale_codes[0] ?? '');
+                    }}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>{t('common.locale')}</FieldLabel>
+                  <ChoiceSelect
+                    label={t('common.locale')}
+                    value={locale}
+                    items={[
+                      { value: '', label: localeLabel('') },
+                      ...(channel?.locale_codes ?? []).map(code => ({
+                        value: code,
+                        label:
+                          locales.data?.find(candidate => candidate.code === code)?.label ?? code
+                      }))
+                    ]}
+                    onChange={setLocale}
+                  />
+                </Field>
+              </div>
+            )}
+            <ReleaseRecordsFields
+              place={deliver ? null : own}
+              own={own}
+              entityTypeId={entityTypeId}
+              criteria={criteria}
+              counted={selectionWith(criteria.counted)}
+              choice={records}
+              tickedCount={selectedIds.length}
+              hasSearch={filter !== undefined}
+              views={views}
+              deliver={deliver}
+              onChange={setRecords}
+            />
             {deliver && (
-              <PublicationOptionsFields
-                channel={channelCode}
-                locale={locale}
+              <ReleaseOptionsFields
+                available={available}
+                previews={records.ticked ? undefined : matches.data}
                 options={options}
                 onChange={setOptions}
               />
             )}
           </DialogBody>
           <DialogActions>
-            <DialogCancel onClick={onClose} disabled={create.isPending}>
+            <DialogCancel onClick={onClose} disabled={pending}>
               {t('common.cancel')}
             </DialogCancel>
             <DialogConfirm
@@ -527,8 +531,8 @@ export const CreateReleaseDialog = ({
                 !channel ||
                 name.trim() === '' ||
                 (!records.ticked && criteria.unfinished) ||
-                create.isPending ||
-                (deliver && options.targets.length === 0)
+                pending ||
+                (deliver && !optionsComplete(options))
               }
             >
               {t('common.create')}

@@ -357,6 +357,22 @@ record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categori
   read when the export starts, so later changes to it do not count.
 - A view must be your own or shared (404 otherwise). An API token cannot use one (400).
 
+## Releases to several channels
+
+`/workspaces/{workspace}/releases` holds releases that go to targets of any channels. `POST` takes a `name`, the
+`options` (timing, targets and the choices below) and either a `selection` or `copy_of`, the ID of a release to take
+the products or criteria from. The channels and locales follow from the targets, and are listed under `channels`.
+
+- `precheck`, `confirm`, `approve`, `cancel` and `retry` take the `revision` that was read; another one gives 409.
+- `GET …/{id}/precheck` lists what is left out, with its `channel` and `locale`. The reason `outside_catalog` is for
+  products that are not in the catalog of the channel.
+- `retry` sends targets that failed what was frozen for them: those in `targets`, or all that can be. A target that
+  was sent something else since is refused (400).
+
+A release under `…/channels/{channel}/releases` is the part for one channel and locale, and has its `release`: the
+`id`, the `number` and how many `parts` it has. These paths go on working for a release with one part. Changes to one
+with several give 409; use the path of the workspace for those.
+
 ## Changing the criteria of a release
 
 `POST …/channels/{channel}/releases/{id}/precheck` checks a planned release again. With a `selection`, in the

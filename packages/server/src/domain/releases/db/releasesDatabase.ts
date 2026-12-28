@@ -11,8 +11,34 @@ import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
+/** What the channel releases of a release share. */
+export type ReleaseDb = {
+  id: string;
+  workspace_id: string;
+  /** Counts within the workspace, from 1. */
+  number: number;
+  name: string;
+  created_by: string;
+  token_id: string | null;
+  created_at: Date;
+  selection: ReleaseSelection;
+  /** Changes with every change of the release or its parts. */
+  revision: number;
+};
+
+/** What is frozen of a release for one channel and locale. */
+export type NewChannelRelease = {
+  id: string;
+  channel_code: string;
+  locale: string;
+  job_run_id?: string;
+  rollback_source_id?: string;
+};
+
+/** A channel release with what it was asked for. */
 export type ReleaseRequest = {
   id: string;
+  release_id: string;
   workspace_id: string;
   channel_code: string;
   locale: string;
@@ -22,7 +48,6 @@ export type ReleaseRequest = {
   created_at: Date;
   job_run_id: string | null;
   selection: ReleaseSelection;
-  rollback_source_id?: string;
 };
 
 /** The search criteria of a release as they were when its products were resolved. */
@@ -54,14 +79,12 @@ export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'publis
   fill_ids?: string[];
   rollback?: { reason: string };
 };
+/** The change of one channel release. */
 export type PublicationUpdate = {
   data: PublicationData;
-  due: Date | null;
   capture?: ReleaseCapture;
   /** Drops what was captured, so that the release is frozen again when it is next confirmed. */
   reset?: boolean;
-  /** Other records to release, for which what was resolved before no longer counts. */
-  selection?: ReleaseSelection;
   /** Set when the products were resolved from criteria; what is stored is kept otherwise. */
   criteria?: ResolvedCriteria;
 };
@@ -93,8 +116,11 @@ export type ReleasedRecord = RecordSequence & {
 
 export type ReleaseSummary = Pick<
   ReleaseRequest,
-  'id' | 'channel_code' | 'locale' | 'name' | 'created_by' | 'created_at'
+  'id' | 'release_id' | 'channel_code' | 'locale' | 'name' | 'created_by' | 'created_at'
 > & {
+  release_number: number;
+  /** How many channel releases the release has, with this one. */
+  release_parts: number;
   captured_at: Date | null;
   selected_products: number | null;
   excluded_products: number | null;
@@ -102,6 +128,7 @@ export type ReleaseSummary = Pick<
   job_status: JobRunStatus | null;
   job_error: string | null;
   publication: string | null;
+  /** The revision of the release it belongs to. */
   publication_revision: number;
   published_at: Date | null;
   rollback_source_id: string | null;
@@ -148,7 +175,12 @@ export type RollbackRequest = {
   fingerprint: string;
 };
 
-export type UnsentPublication = { id: string; name: string; targets: string[] };
+export type UnsentPublication = {
+  id: string;
+  release_id: string;
+  name: string;
+  targets: string[];
+};
 
 /** The states between the confirmation of a release and its outcome. */
 export const UNSENT_STATES = [
@@ -178,16 +210,31 @@ export type ReleasesDatabase = {
   watchers(workspace: string, channel: string): Promise<string[]>;
   setWatch(workspace: string, channel: string, user: string, watch: boolean): Promise<void>;
 
-  updatePublication(
+  /** Makes a release without parts yet, and returns its number. To be used in a transaction. */
+  createRelease(release: Omit<ReleaseDb, 'number' | 'revision'>): Promise<number>;
+  addPart(workspace: string, release: string, part: NewChannelRelease): Promise<void>;
+  /** Removes a part of which nothing was sent. */
+  removePart(workspace: string, id: string): Promise<void>;
+  getRelease(workspace: string, id: string): Promise<ReleaseDb | null>;
+  /** Newest first, without those whose channels are all gone. */
+  listReleases(
+    workspace: string,
+    page: { offset: number; limit: number }
+  ): Promise<Omit<ReleaseDb, 'selection'>[]>;
+  /** The channel releases of releases, by channel and locale. */
+  listParts(workspace: string, releases: readonly string[]): Promise<ReleaseSummary[]>;
+  /**
+   * Moves a release to its next revision, unless it changed since. Its parts are changed with
+   * `updatePart` in the same transaction. Other products make what was resolved before not count.
+   */
+  updateRelease(
     workspace: string,
     id: string,
     revision: number,
-    update: PublicationUpdate
+    update: { due: Date | null; selection?: ReleaseSelection }
   ): Promise<boolean>;
-  duePublications(
-    at: Date,
-    limit: number
-  ): Promise<{ workspace_id: string; channel_code: string; id: string }[]>;
+  updatePart(workspace: string, id: string, update: PublicationUpdate): Promise<void>;
+  dueReleases(at: Date, limit: number): Promise<{ workspace_id: string; id: string }[]>;
   /** The releases of a channel that are confirmed and not sent yet, with the targets they go to. */
   unsentPublications(workspace: string, channel: string): Promise<UnsentPublication[]>;
   /** The snapshots of the channel that are captured and not sent yet. */
@@ -202,7 +249,6 @@ export type ReleasesDatabase = {
     id: string
   ): Promise<string | null>;
   markPublished(id: string, at: Date): Promise<void>;
-  create(release: ReleaseRequest): Promise<void>;
   getRequest(workspace: string, id: string): Promise<ReleaseRequest | null>;
   /** What the release was made from, also once its job has expired. */
   getCriteria(
@@ -229,5 +275,12 @@ export type ReleasesDatabase = {
 
 export const releaseSummaryColumns = `r.id, r.channel_code, r.locale, r.name, r.created_by,
   r.created_at, r.captured_at, r.selected_products, r.excluded_products, r.records,
-  r.publication, r.publication_revision, r.published_at, r.rollback_source_id,
+  r.publication, r.published_at, r.rollback_source_id, w.id AS release_id,
+  w.number AS release_number, w.revision AS publication_revision,
+  (SELECT CAST(COUNT(*) AS INTEGER) FROM channel_release p
+    WHERE p.workspace_release_id = w.id) AS release_parts,
   j.status AS job_status, j.error AS job_error`;
+
+export const releaseSummaryTables = `channel_release r
+  JOIN workspace_release w ON w.id = r.workspace_release_id
+  LEFT JOIN job_run j ON j.id = r.job_run_id`;

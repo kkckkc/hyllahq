@@ -31,12 +31,13 @@ export const liveDeliveryQuery = (workspace: string, id: string) =>
   });
 
 /** The delivery targets of every channel, by channel. */
-export const useChannelTargets = () => {
+export const useChannelTargets = (enabled = true) => {
   const workspace = useWorkspaceId();
-  const channels = useQuery(channelsQuery(workspace));
+  const channels = useQuery({ ...channelsQuery(workspace), enabled });
   const targets = useQueries({
     queries: (channels.data ?? []).map(({ code }) => ({
       ...deliveriesQuery(workspace, code),
+      enabled,
       refetchInterval: false as const
     }))
   });

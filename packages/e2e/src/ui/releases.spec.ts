@@ -54,10 +54,6 @@ test('creates a release from the catalog and downloads it through a delivery tar
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Trail release');
-  await creation.getByRole('combobox', { name: 'Channel' }).click();
-  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-  await creation.getByRole('combobox', { name: 'Locale' }).click();
-  await page.getByRole('option', { name: /^(English|en)$/ }).click();
   await creation.getByRole('checkbox', { name: 'Web file' }).check();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
 
@@ -95,9 +91,9 @@ test('creates a release from the search of the list and shows its criteria after
   ).toBeChecked();
   await expect(creation.getByRole('radio', { name: /Only the 1 selected record/ })).toBeVisible();
   await creation.getByRole('textbox', { name: 'Name' }).fill('Active release');
+  await creation.getByRole('radio', { name: /Snapshot only/ }).check();
   await creation.getByRole('combobox', { name: 'Channel' }).click();
   await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-  await creation.getByRole('radio', { name: /Snapshot only/ }).check();
   await expect(creation.getByText(/status Active/)).toBeVisible();
   await expect(creation.getByText(/records? match(es)? now/)).toBeVisible();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
@@ -109,7 +105,7 @@ test('creates a release from the search of the list and shows its criteria after
   await expect(criteria.getByText(/products? matched/)).toBeVisible();
   await expect(criteria.getByText('The records are settled.', { exact: false })).toBeVisible();
   await releases.getByRole('button', { name: 'Releases', exact: true }).click();
-  await releases.getByRole('button', { name: 'Active release' }).click();
+  await releases.getByRole('button', { name: /· Active release$/ }).click();
   await expect(criteria).toBeVisible();
 });
 
@@ -149,10 +145,6 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
     await page.getByRole('menuitem', { name: 'Create release' }).click();
     const creation = page.getByRole('dialog', { name: 'Create release' });
     await creation.getByRole('textbox', { name: 'Name' }).fill(name);
-    await creation.getByRole('combobox', { name: 'Channel' }).click();
-    await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-    await creation.getByRole('combobox', { name: 'Locale' }).click();
-    await page.getByRole('option', { name: /^(English|en)$/ }).click();
     await creation.getByRole('combobox', { name: 'Criteria from' }).click();
     await page.getByRole('option', { name: `Saved view: ${viewName}` }).click();
     await expect(creation.getByText(/The release follows the view/)).toBeVisible();
@@ -169,7 +161,7 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
   const submit = creation.getByRole('button', { name: 'Create', exact: true });
   await expect(submit).toBeDisabled();
   await text.getByRole('textbox').fill('nothing is called this');
-  await expect(creation.getByText('0 records match now')).toBeVisible();
+  await expect(creation.getByText('0 products match')).toBeVisible();
   await submit.click();
 
   await expect(criteria.getByText(/matching “nothing is called this”/)).toBeVisible();
@@ -181,7 +173,7 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
     .toBeGreaterThan(0);
   await criteria.getByRole('button', { name: 'Edit criteria' }).click();
   await criteria.getByRole('button', { name: /^Remove condition 2/ }).click();
-  await expect(criteria.getByText(/[1-9]\d* records? match(es)? now/)).toBeVisible();
+  await expect(releases.getByText(/^[1-9]\d* products? match(es)?$/)).toBeVisible();
   await releases.getByRole('button', { name: 'Check again' }).click();
   await expect(criteria.getByRole('button', { name: 'Undo changes' })).toBeHidden();
   const confirm = releases.getByRole('button', { name: 'Confirm publication' });
@@ -272,11 +264,7 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
-  await creation.getByRole('combobox', { name: 'Channel' }).click();
-  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-  await creation.getByRole('combobox', { name: 'Locale' }).click();
-  await page.getByRole('option', { name: /^(English|en)$/ }).click();
-  await creation.getByRole('checkbox', { name: 'Rollback file', exact: true }).check();
+  await creation.getByRole('checkbox', { name: /^Rollback file/ }).check();
   await creation.getByRole('button', { name: 'Create', exact: true }).click();
   const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
   await runJobs();
@@ -448,16 +436,10 @@ test('makes a target of each kind, and only offers a release the one that follow
   await page.getByRole('button', { name: 'Release' }).click();
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
-  await creation.getByRole('combobox', { name: 'Channel' }).click();
-  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-  await creation.getByRole('combobox', { name: 'Locale' }).click();
-  await page.getByRole('option', { name: /^(English|en)$/ }).click();
   await expect(creation.getByRole('checkbox', { name: released })).toBeEnabled();
   const refused = creation.getByRole('checkbox', { name: live });
   await expect(refused).toBeDisabled();
-  await expect(refused).toHaveAccessibleDescription(
-    'Follows live data, so it cannot be sent releases.'
-  );
+  await expect(refused).toHaveAccessibleName(/Follows live data, so it cannot be sent releases\./);
 });
 
 test('lets an administrator choose for a target that takes both', async ({ page }) => {
@@ -557,10 +539,6 @@ test('adds a release to a feed, and takes its products off again', async ({ page
     const creation = page.getByRole('dialog', { name: 'Create release' });
     await creation.getByRole('radio', { name: /Only the 1 selected record/ }).check();
     await creation.getByRole('textbox', { name: 'Name' }).fill(`${name} ${index} ${action ?? ''}`);
-    await creation.getByRole('combobox', { name: 'Channel' }).click();
-    await page.getByRole('option', { name: 'Web shop', exact: true }).click();
-    await creation.getByRole('combobox', { name: 'Locale' }).click();
-    await page.getByRole('option', { name: /^(English|en)$/ }).click();
     if (action !== undefined) {
       await creation.getByRole('combobox', { name: 'What the release does' }).click();
       await page.getByRole('option', { name: action }).click();
@@ -601,4 +579,84 @@ test('adds a release to a feed, and takes its products off again', async ({ page
   const removed = await release(1, 'Take the products off the targets');
   expect(removed.counts).toEqual([0, 0, added, first.lines.length]);
   expect(removed.lines.sort()).toEqual(first.lines.sort());
+});
+
+test('goes to several channels, is sent again where it failed, and is made anew', async ({
+  page
+}) => {
+  test.slow();
+  const base = '/api/workspaces/default';
+  const stamp = Date.now();
+  const send = async (method: 'post' | 'patch', path: string, data: unknown) => {
+    const response = await page.request[method](`${base}${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as { id: string };
+  };
+  const [shop, partner] = [`Shop ${stamp}`, `Partner ${stamp}`];
+  const code = `partner_${stamp}`;
+  await page.goto('/');
+  await send('post', '/channels', { code, label: `Partners ${stamp}`, locale_codes: ['en'] });
+  const file = { method: 'file', locale: 'en', follows: 'releases' };
+  await send('post', '/channels/web/deliveries', { ...file, name: shop });
+  const late = await send('post', `/channels/${code}/deliveries`, { ...file, name: partner });
+  const enable = (enabled: boolean) =>
+    send('patch', `/channels/${code}/deliveries/${late.id}`, { enabled });
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+  await page.getByRole('button', { name: 'Release' }).click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
+  const creation = page.getByRole('dialog', { name: 'Create release' });
+  await creation.getByRole('textbox', { name: 'Name' }).fill(`Launch ${stamp}`);
+  await creation
+    .getByRole('group', { name: 'Web shop' })
+    .getByRole('checkbox', { name: shop })
+    .check();
+  await creation
+    .getByRole('group', { name: `Partners ${stamp}` })
+    .getByRole('checkbox', { name: partner })
+    .check();
+  await creation.getByRole('button', { name: 'Create', exact: true }).click();
+
+  const releases = page.getByRole('dialog', { name: /^Releases for/ });
+  const status = releases.getByRole('status').first();
+  await expect(status).toHaveText('Checking products');
+  await runJobs();
+  await expect(status).toHaveText('Ready to confirm');
+  await expect(releases.getByRole('region', { name: 'Web shop' })).toContainText(shop);
+  const partners = releases.getByRole('region', { name: `Partners ${stamp}` });
+  await expect(partners).toContainText(partner);
+  await releases.getByRole('button', { name: 'Confirm publication' }).click();
+  await runJobs();
+  await expect(status).toHaveText('Queued for publication');
+
+  const finish = (state: string) =>
+    expect
+      .poll(async () => {
+        await runJobs();
+        return status.textContent();
+      }, SLOW)
+      .toBe(state);
+  await enable(false);
+  await finish('Partly delivered');
+  await expect(partners).toContainText('Unavailable or failed');
+  await enable(true);
+  await releases.getByRole('button', { name: 'Send failed targets again' }).click();
+  await finish('Published');
+  await expect(partners).toContainText('Sent');
+
+  await releases.getByRole('button', { name: 'Make a new release from this one' }).click();
+  const copying = page.getByRole('dialog', { name: /^New release from r\d+/ });
+  await expect(copying.getByRole('checkbox', { name: shop })).toBeChecked();
+  await expect(copying.getByRole('checkbox', { name: partner })).toBeChecked();
+  await copying.getByRole('textbox', { name: 'Name' }).fill(`Relaunch ${stamp}`);
+  await copying.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(copying).toBeHidden();
+  await expect(
+    releases.getByRole('heading', { name: new RegExp(`^r\\d+ · Relaunch ${stamp}$`) })
+  ).toBeVisible();
+  await finish('Ready to confirm');
 });
