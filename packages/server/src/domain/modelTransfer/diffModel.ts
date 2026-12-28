@@ -82,6 +82,8 @@ const requirementKey = (r: { channel: string; attribute: string }) => `${r.chann
 const assetRequirementKey = (r: { channel: string; role_code: string; kind: string }) =>
   `${r.channel}/${r.role_code}/${r.kind}`;
 
+const categoryRef = (ref: { tree: string; code: string }) => `${ref.tree}/${ref.code}`;
+
 type RuleFilterItem = NonNullable<ModelItem<'rules'>['record_filter']>;
 
 const withSortedFamilies = (filter: RuleFilterItem): RuleFilterItem => ({
@@ -93,6 +95,27 @@ const withSortedFamilies = (filter: RuleFilterItem): RuleFilterItem => ({
 
 /** Puts what is a set into one order, so that only real differences show. */
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
+  catalogs: item => ({
+    ...item,
+    ...(item.criteria && {
+      criteria: sortedBy(item.criteria, one => one.entity_type).map(
+        ({ entity_type, record_filter }) => ({
+          entity_type,
+          record_filter: {
+            ...record_filter,
+            conditions: record_filter.conditions.map(
+              condition =>
+                (condition.field === 'category'
+                  ? { ...condition, values: sortedBy(condition.values, categoryRef) }
+                  : 'values' in condition
+                    ? { ...condition, values: sorted(condition.values) }
+                    : condition) as typeof condition
+            )
+          }
+        })
+      )
+    })
+  }),
   attributes: item => {
     const parsed = parseAttributeConfig(item.type, item.config);
     return {
@@ -472,6 +495,27 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
   }
   if (result.quality_criteria) {
     result.quality_criteria = keepOfPluginTypes(current.quality_criteria, result.quality_criteria);
+  }
+
+  if (result.catalogs) {
+    const mineByCode = keyed(current, 'catalogs');
+    result.catalogs = result.catalogs.map(catalog => {
+      const mine = mineByCode.get(catalog.code);
+      // Documents exported before there were conditions leave those of the target alone
+      const criteria = catalog.criteria === undefined ? (mine?.criteria ?? null) : catalog.criteria;
+      if (mine && !mine.criteria && criteria) {
+        notes.set(
+          `catalogs/${catalog.code}`,
+          'Its products now follow the conditions; those added by hand that do not match leave it'
+        );
+      } else if (mine?.criteria && !criteria) {
+        notes.set(
+          `catalogs/${catalog.code}`,
+          'It is filled by hand from now on and keeps its records, but not what was never included'
+        );
+      }
+      return { ...catalog, criteria };
+    });
   }
 
   if (result.categories) {

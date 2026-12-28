@@ -181,6 +181,22 @@ const problemsWith = async (
 export const filterProblems = (db: DatabaseAdapter, workspace: string, filter: RecordFilter) =>
   problemsWith(db, workspace, referencesOf(db, workspace), filter);
 
+/** Refuses to save a filter with a condition that cannot be used. */
+export const requireWorkingFilter = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  filter: RecordFilter
+) => {
+  const [problem] = await filterProblems(db, workspace, filter);
+  if (problem === undefined) return;
+  throw new ORPCError('BAD_REQUEST', {
+    message:
+      problem.kind === 'missing'
+        ? `Condition ${problem.condition + 1} refers to something that does not exist`
+        : `Condition ${problem.condition + 1} tests its attribute in a way it cannot be tested`
+  });
+};
+
 const refuseUnsupported = (problems: readonly FilterProblem[]) => {
   const unsupported = problems.find(({ kind }) => kind === 'unsupported');
   if (unsupported === undefined) return;

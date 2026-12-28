@@ -1,8 +1,26 @@
 import { catalogsOfRecords, memberOfCatalogs } from './postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
+import type postgres from 'postgres';
+import type {
+  CatalogDb,
+  CatalogsDatabase,
+  CatalogSettingDb,
+  NewCatalogDb,
+  OverrideDb
+} from './catalogsDatabase';
 
 export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements CatalogsDatabase {
+  private json(criteria: CatalogDb['criteria']) {
+    return criteria === null ? null : this.sql.json(criteria as postgres.JSONValue);
+  }
+
+  /** What a catalog has because of its conditions: what they placed, and what is kept out of them. */
+  private ofConditions() {
+    return this.sql`(by_rule OR (NOT included AND EXISTS (SELECT 1 FROM catalog c
+      WHERE c.workspace_id = catalog_entity.workspace_id AND c.code = catalog_entity.catalog_code
+        AND c.criteria IS NOT NULL)))`;
+  }
+
   async listCatalogs(workspaceId: string) {
     return await this.sql<CatalogDb[]>`
       SELECT * FROM catalog WHERE workspace_id = ${workspaceId} ORDER BY code
@@ -24,13 +42,20 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     return rows[0] ?? null;
   }
 
-  async createCatalog(catalog: CatalogDb) {
-    await this.sql`INSERT INTO catalog ${this.sql(catalog)}`.catch(normalizePostgresError);
+  async createCatalog(catalog: NewCatalogDb) {
+    await this.sql`INSERT INTO catalog ${this.sql({
+      ...catalog,
+      criteria: this.json(catalog.criteria ?? null)
+    })}`.catch(normalizePostgresError);
   }
 
-  async updateCatalog(workspaceId: string, code: string, changes: Pick<CatalogDb, 'label'>) {
+  async updateCatalog(
+    workspaceId: string,
+    code: string,
+    changes: Pick<CatalogDb, 'label' | 'criteria'>
+  ) {
     const result = await this.sql`
-      UPDATE catalog SET label = ${changes.label}
+      UPDATE catalog SET label = ${changes.label}, criteria = ${this.json(changes.criteria)}
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -43,7 +68,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
       OR EXISTS (
         SELECT 1 FROM category_tree WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
       OR EXISTS (
-        SELECT 1 FROM catalog_entity WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
+        SELECT 1 FROM catalog_entity WHERE workspace_id = ${workspaceId} AND catalog_code = ${code}
+          AND NOT ${this.ofConditions()})
       OR EXISTS (
         SELECT 1 FROM member_grant_catalog
         WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
@@ -54,6 +80,10 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
   }
 
   async deleteCatalog(workspaceId: string, code: string) {
+    await this.sql`
+      DELETE FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND catalog_code = ${code} AND ${this.ofConditions()}
+    `.catch(normalizePostgresError);
     const result = await this.sql`
       DELETE FROM catalog WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
@@ -78,8 +108,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listOverrides(workspaceId: string, entityIds: readonly string[]) {
     return [
-      ...(await this.sql<{ entity_id: string; catalog_code: string; included: boolean }[]>`
-      SELECT entity_id, catalog_code, included FROM catalog_entity
+      ...(await this.sql<OverrideDb[]>`
+      SELECT entity_id, catalog_code, included, by_rule FROM catalog_entity
       WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
       ORDER BY entity_id, catalog_code
     `.catch(normalizePostgresError))
@@ -91,10 +121,67 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     const result = await this.sql`
       INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, included)
       VALUES (${workspaceId}, ${entityId}, ${code}, ${new Date()}, ${included})
-      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = excluded.included
-      WHERE catalog_entity.included <> excluded.included
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE
+      SET included = excluded.included, by_rule = FALSE
+      WHERE catalog_entity.included <> excluded.included OR catalog_entity.by_rule
     `.catch(normalizePostgresError);
     return result.count > 0;
+  }
+
+  async listRuleCatalogs(workspaceId: string) {
+    return await this.sql<CatalogDb[]>`
+      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} AND criteria IS NOT NULL
+      ORDER BY code
+    `.catch(normalizePostgresError);
+  }
+
+  async listRuleWorkspaceIds() {
+    const rows = await this.sql<{ workspace_id: string }[]>`
+      SELECT DISTINCT workspace_id FROM catalog WHERE criteria IS NOT NULL
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.workspace_id);
+  }
+
+  async listSettings(workspaceId: string, code: string) {
+    const rows = await this.sql<CatalogSettingDb[]>`
+      SELECT ce.entity_id, ce.included, ce.by_rule, e.entity_type_id,
+             e.parent_id IS NOT NULL AS variant
+      FROM catalog_entity ce
+      JOIN entity e ON e.workspace_id = ce.workspace_id AND e.id = ce.entity_id
+      WHERE ce.workspace_id = ${workspaceId} AND ce.catalog_code = ${code} ORDER BY ce.entity_id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async placeByRule(workspaceId: string, entityId: string, code: string, at: Date) {
+    const result = await this.sql`
+      INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, by_rule)
+      VALUES (${workspaceId}, ${entityId}, ${code}, ${at}, TRUE)
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING
+    `.catch(normalizePostgresError);
+    return result.count > 0;
+  }
+
+  async removeByRule(workspaceId: string, entityId: string, code: string) {
+    const result = await this.sql`
+      DELETE FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId} AND catalog_code = ${code}
+        AND by_rule
+    `.catch(normalizePostgresError);
+    return result.count > 0;
+  }
+
+  async markByRule(
+    workspaceId: string,
+    code: string,
+    entityIds: readonly string[],
+    byRule: boolean
+  ) {
+    await this.sql`
+      UPDATE catalog_entity SET by_rule = ${byRule}
+      WHERE workspace_id = ${workspaceId} AND catalog_code = ${code} AND included
+        AND entity_id = ANY(${[...entityIds]}::text[])
+    `.catch(normalizePostgresError);
   }
 
   async listForEntity(workspaceId: string, entityId: string) {
@@ -141,7 +228,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     const result = await this.sql`
       INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
       VALUES (${workspaceId}, ${code}, ${entityId}, ${createdAt})
-      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = TRUE WHERE NOT catalog_entity.included
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE
+      SET included = TRUE, by_rule = FALSE WHERE NOT catalog_entity.included OR catalog_entity.by_rule
     `.catch(normalizePostgresError);
     return result.count === 1;
   }

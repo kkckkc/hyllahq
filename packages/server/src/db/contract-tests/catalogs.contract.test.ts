@@ -20,6 +20,7 @@ const catalog = (code: string) => ({
   workspace_id: 'default',
   code,
   label: code,
+  criteria: null,
   created_at: now
 });
 
@@ -61,11 +62,14 @@ for (const { driver, create, skip } of databases) {
 
       expect(
         await db.catalogs.updateCatalog('default', 'sweden', {
-          label: 'Sverige'
+          label: 'Sverige',
+          criteria: null
         })
       ).toBe(true);
       expect((await db.catalogs.getCatalog('default', 'sweden'))?.label).toBe('Sverige');
-      expect(await db.catalogs.updateCatalog('default', 'finland', { label: 'x' })).toBe(false);
+      expect(
+        await db.catalogs.updateCatalog('default', 'finland', { label: 'x', criteria: null })
+      ).toBe(false);
     });
 
     it('rejects a duplicate code', async () => {
@@ -188,6 +192,48 @@ for (const { driver, create, skip } of databases) {
         expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(true);
         expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(false);
         expect(await db.catalogs.listEntityIds('default', 'norway')).toEqual([]);
+      });
+
+      it('keeps conditions, and what they place apart from what is set by hand', async () => {
+        const criteria = [
+          {
+            entity_type_id: 'product',
+            record_filter: { match: 'all' as const, conditions: [] }
+          }
+        ];
+        await db.catalogs.createCatalog({ ...catalog('sweden'), criteria });
+        await db.catalogs.createCatalog(catalog('norway'));
+        expect(await db.catalogs.listRuleCatalogs('default')).toEqual([
+          { ...catalog('sweden'), criteria }
+        ]);
+        expect(await db.catalogs.listRuleWorkspaceIds()).toEqual(['default']);
+
+        const [a, b] = [await makeEntity(), await makeEntity()].toSorted() as [string, string];
+        const place = (id: string) => db.catalogs.placeByRule('default', id, 'sweden', now);
+        const settings = async () =>
+          (await db.catalogs.listSettings('default', 'sweden')).map(row => [
+            row.entity_id,
+            row.included,
+            row.by_rule
+          ]);
+        expect([await place(a), await place(a), await place(b)]).toEqual([true, false, true]);
+        expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
+        expect(await db.catalogs.addToCatalog('default', a, 'sweden', now)).toBe(true);
+        expect(await db.catalogs.setOverride('default', b, 'sweden', false)).toBe(true);
+        expect(await db.catalogs.removeByRule('default', a, 'sweden')).toBe(false);
+        expect(await place(b)).toBe(false);
+        expect(await settings()).toEqual([
+          [a, true, false],
+          [b, false, false]
+        ]);
+        expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(true);
+
+        await db.catalogs.markByRule('default', 'sweden', [a, b], true);
+        expect(await settings()).toEqual([
+          [a, true, true],
+          [b, false, false]
+        ]);
+        expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(true);
       });
 
       it('inherits the closest override and rolls memberships up from sellable leaves', async () => {

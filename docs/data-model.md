@@ -459,7 +459,7 @@ only a view saved before that rule may still hold one, and watching it reads eve
 
 Everything that selects records does so with a record filter: `match` (`all` or `any`) and
 `conditions` (`api-types/src/recordFilter.ts`; the [API](api.md#record-filters) has the format). Saved views,
-smart categories, releases, live deliveries and workspace publications store it as JSON.
+smart categories, catalogs, releases, live deliveries and workspace publications store it as JSON.
 
 - **One engine.** `searchFilterOf` looks up what a filter refers to, and the entities repository compiles
   each condition by itself and joins them. Record type, level, ids and what the user may read stay
@@ -467,7 +467,7 @@ smart categories, releases, live deliveries and workspace publications store it 
   `server/src/domain/filters/conditionCases.ts`, which the tests run on both databases.
 - **Negatives** are the complement of the positive condition, among records where the user can read the
   attribute.
-- **Deleted references** never let more records in. `filterProblems` finds them; smart categories
+- **Deleted references** never let more records in. `filterProblems` finds them; smart categories and catalogs
   are then left as they are, and jobs fail with `broken_criteria`.
 - **Older filters** were flat search parameters. `convertStoredFilters` rewrites them when the server starts,
   with the function the API uses for the deprecated form, so they select the same records. It does not
@@ -880,6 +880,13 @@ or operate directly in the workspace.
   closest ancestor setting unless it has an override. A style or intermediate variant belongs
   to a catalog when at least one of its sellable descendants belongs to it. A record without
   children uses its inherited or explicit setting.
+  A catalog can instead be filled by conditions (#687): `catalog.criteria` holds a record filter per
+  entity type. What they place are rows of `catalog_entity` marked `by_rule`, so everything that reads
+  membership treats them alike. A row that is not `by_rule` was set by hand and wins. Conditions match
+  root records only; variants inherit. `reconcileCatalog` runs when conditions are saved and in the job of
+  the smart categories, in the order in which catalogs and categories ask for each other
+  (`server/src/domain/filters/criteriaGraph.ts`). A circle is refused when a catalog, category or channel is
+  saved, and readiness cannot be asked for, as it depends on membership.
   When upstream provides listing data, it can supply the baseline membership alongside explicit
   local additions and exclusions. When upstream provides product facts alone, the catalog manages
   its assortment directly.
@@ -1014,6 +1021,7 @@ The configuration of a workspace can be exported as one JSON document and import
   records of a reference attribute are not: records are not in a model, so those criteria are left as
   they are here, with a note. The categories get their records after the rebuilds, as conditions are
   looked up in the search index. Pins and exclusions are not part of the document.
+  The conditions of a catalog are handled the same way, after those of categories, which they can ask for.
 - What is only in the target is removed only when asked for. Attributes are archived; entity types
   and the master tree stay; options of a select are retired and columns of a table are kept.
   Removing what records use is refused, as it is by hand.

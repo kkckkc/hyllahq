@@ -357,8 +357,9 @@ it('takes off what no longer matches, also when the target is delivered to by ha
 
   await setName(shirt, 'Blue shirt again');
   await setName(shoe, 'Red shoe');
-  const [, by_hand] = await deliver(web);
-  expect(by_hand).toMatchObject({ trigger: 'manual', records: 1, delist: false });
+  // The run that then takes the shoe off can have the same time, so their order says nothing
+  const by_hand = (await deliver(web)).find(one => !one.delist);
+  expect(by_hand).toMatchObject({ trigger: 'manual', records: 1 });
   expect(await listed(web)).toEqual([shirt]);
 });
 

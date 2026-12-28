@@ -36,6 +36,8 @@ export const HISTORY_FIELDS = [
   'status'
 ] as const;
 
+type LoggedOverride = { catalog_code: string; included: boolean; by_rule: boolean };
+
 export const recordEntityEvent = async (
   tx: DatabaseAdapter,
   context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
@@ -45,8 +47,8 @@ export const recordEntityEvent = async (
   catalogs: {
     before?: AuditedCatalogs;
     after?: AuditedCatalogs;
-    overridesBefore?: readonly { catalog_code: string; included: boolean }[];
-    overridesAfter?: readonly { catalog_code: string; included: boolean }[];
+    overridesBefore?: readonly LoggedOverride[];
+    overridesAfter?: readonly LoggedOverride[];
   } = {}
 ) => {
   const entity = (after ?? before)!;
@@ -59,8 +61,8 @@ export const recordEntityEvent = async (
     new: after?.[field] ?? null
   }));
   const settings = (overrides: typeof catalogs.overridesBefore, codes: AuditedCatalogs) =>
-    new Map(
-      overrides?.map(row => [row.catalog_code, row.included]) ??
+    new Map<string, boolean | 'rule'>(
+      overrides?.map(row => [row.catalog_code, row.by_rule ? 'rule' : row.included] as const) ??
         (codes ?? []).map(code => [code, true] as const)
     );
   const was = settings(catalogs.overridesBefore, catalogs.before);

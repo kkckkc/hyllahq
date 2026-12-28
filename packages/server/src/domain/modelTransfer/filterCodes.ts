@@ -1,10 +1,11 @@
 import type {
+  ModelCatalogCriterion,
   ModelCategoryFilter,
   ModelCondition,
   ModelItem,
   ModelRuleFilter
 } from '@hyllahq/api-types/modelTransferContract';
-import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import type { Condition, RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { fromOldActions, noActions, withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import type { OldRuleCondition, RuleFilter } from '@hyllahq/api-types/rulesContract';
@@ -34,6 +35,22 @@ export const recordFilterToCodes = (
   })
 });
 
+type ModelCatalogFilter = ModelCatalogCriterion['record_filter'];
+type CategoryRef = { tree: string; code: string };
+
+/** The filter of a catalog, which can also ask for categories, with everything named by code. */
+export const catalogFilterToCodes = (
+  { match, conditions }: RecordFilter,
+  codes: ToCodes & { category: (id: string) => CategoryRef }
+): ModelCatalogFilter => ({
+  match,
+  conditions: conditions.flatMap((condition): ModelCatalogFilter['conditions'] =>
+    condition.field === 'category'
+      ? [{ ...condition, values: condition.values.map(codes.category) }]
+      : recordFilterToCodes({ match, conditions: [condition] }, codes).conditions
+  )
+});
+
 /** The filter of a rule with attributes and families named by code. */
 export const filterToCodes = (filter: RuleFilter, codes: ToCodes) =>
   recordFilterToCodes(filter, codes) as ModelRuleFilter;
@@ -56,6 +73,24 @@ export const recordFilterFromCodes = async (
       return condition;
     })
   )
+});
+
+export const catalogFilterFromCodes = async (
+  { match, conditions }: ModelCatalogFilter,
+  ids: ToIds & { category: (ref: CategoryRef) => Promise<string> }
+): Promise<RecordFilter> => ({
+  match,
+  conditions: (
+    await Promise.all(
+      conditions.map(async (condition): Promise<Condition[]> => {
+        if (condition.field === 'category') {
+          return [{ ...condition, values: await Promise.all(condition.values.map(ids.category)) }];
+        }
+        if (condition.field === 'uncategorized') return [condition];
+        return (await recordFilterFromCodes({ match, conditions: [condition] }, ids)).conditions;
+      })
+    )
+  ).flat()
 });
 
 export const filterFromCodes = async (filter: ModelRuleFilter, ids: ToIds) =>
