@@ -115,6 +115,51 @@ for (const { driver, create, skip } of databases) {
       expect(await db.releases.listReleases('default', { ...page, channel: 'app' })).toEqual([]);
     });
 
+    it('tells which release a rollback undoes', async () => {
+      const source = await newRelease();
+      const undo = await newRelease();
+      const [sent, undone] = [randomUUID(), randomUUID()];
+      const part = { channel_code: 'web', locale: '' };
+      await save(source.id, 0, { due: null, parts: [], added: [{ ...part, id: sent }] });
+      await save(undo.id, 0, {
+        due: null,
+        parts: [],
+        added: [{ ...part, id: undone, rollback_source_id: sent }]
+      });
+      expect(await db.releases.listParts('default', [undo.id])).toMatchObject([
+        { id: undone, rollback_release_id: source.id, rollback_release_number: source.number }
+      ]);
+      expect(await db.releases.getSummary('default', 'web', sent)).toMatchObject({
+        rollback_release_id: null,
+        rollback_release_number: null
+      });
+    });
+
+    it('finds what releases changed by their deliveries', async () => {
+      const release = await newRelease();
+      const id = randomUUID();
+      await save(release.id, 0, {
+        due: null,
+        parts: [],
+        added: [{ id, channel_code: 'web', locale: '' }]
+      });
+      const receipt = (run_id: string) => ({
+        run_id,
+        target_id: 'target',
+        release_id: id,
+        finished_at: at.toISOString(),
+        epoch: '',
+        destination: '',
+        rows: [{ product_id: 'one', entity_id: 'one', before: null, after: null }]
+      });
+      for (const run of ['a', 'b', 'c']) await db.releases.storeReceipt(receipt(run));
+      expect(await db.releases.listReceiptsOfRuns(['c', 'a', 'gone'])).toEqual([
+        receipt('a'),
+        receipt('c')
+      ]);
+      expect(await db.releases.listReceiptsOfRuns([])).toEqual([]);
+    });
+
     it('changes its parts together, and only from the latest revision', async () => {
       const { id } = await newRelease();
       const [web, app] = [randomUUID(), randomUUID()];

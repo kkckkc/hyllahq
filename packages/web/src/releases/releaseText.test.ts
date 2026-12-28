@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   canCancel,
   canRetry,
+  canRollBack,
   changeValue,
   releaseErrors,
   releaseStatus,
-  releaseTime
+  releaseTime,
+  releaseTitle
 } from './releaseText';
 
 const part = (state: string, targets: [string, string | null][], captured = true) => ({
@@ -52,25 +54,56 @@ describe('changeValue', () => {
 describe('canRetry', () => {
   it('is offered where a target failed after the release was frozen', () => {
     const channels = [part('published', [['succeeded', 'a']]), part('failed', [['failed', 'b']])];
-    expect(canRetry({ state: 'partial', rollback: false, channels })).toBe(true);
-    expect(canRetry({ state: 'partial', rollback: true, channels })).toBe(false);
-    expect(canRetry({ state: 'publishing', rollback: false, channels })).toBe(false);
+    expect(canRetry({ state: 'partial', channels })).toBe(true);
+    expect(canRetry({ state: 'publishing', channels })).toBe(false);
   });
 
   it('is not when nothing was frozen, or only products were held back', () => {
     const unfrozen = [part('failed', [['pending', null]], false)];
-    expect(canRetry({ state: 'failed', rollback: false, channels: unfrozen })).toBe(false);
+    expect(canRetry({ state: 'failed', channels: unfrozen })).toBe(false);
     const skipped = [part('partial', [['skipped', null]])];
-    expect(canRetry({ state: 'partial', rollback: false, channels: skipped })).toBe(false);
+    expect(canRetry({ state: 'partial', channels: skipped })).toBe(false);
   });
+});
+
+describe('canRollBack', () => {
+  const sent = {
+    state: 'published' as const,
+    rollback: false,
+    published_at: '2026-01-01T00:00:00.000Z',
+    options: { action: 'send' as const }
+  };
+
+  it('is offered once products were sent', () => {
+    expect(canRollBack(sent)).toBe(true);
+    expect(canRollBack({ ...sent, state: 'partial' })).toBe(true);
+    // A snapshot that a target was sent by hand
+    expect(canRollBack({ ...sent, state: null, options: null })).toBe(true);
+  });
+
+  it('is not for one that is underway, took products off or is a rollback', () => {
+    expect(canRollBack({ ...sent, state: 'publishing' })).toBe(false);
+    expect(canRollBack({ ...sent, published_at: null })).toBe(false);
+    expect(canRollBack({ ...sent, options: { action: 'remove' } })).toBe(false);
+    expect(canRollBack({ ...sent, rollback: true })).toBe(false);
+  });
+});
+
+it('names a rollback by the release it undoes', () => {
+  const release = { number: 9, name: 'Spring', rollback: false, rollback_of: null };
+  expect(releaseTitle(release)).toBe('r9 · Spring');
+  const rollback_of = { id: 'source', number: 7, reason: 'Wrong price' };
+  expect(releaseTitle({ ...release, rollback: true, rollback_of })).toBe(
+    'r9 · Rollback of r7 · Spring'
+  );
 });
 
 describe('canCancel', () => {
   it('is offered until something was sent', () => {
     const waiting = [part('scheduled', [['pending', null]])];
-    expect(canCancel({ state: 'scheduled', rollback: false, channels: waiting })).toBe(true);
+    expect(canCancel({ state: 'scheduled', channels: waiting })).toBe(true);
     const sending = [part('publishing', [['queued', 'a']])];
-    expect(canCancel({ state: 'publishing', rollback: false, channels: sending })).toBe(false);
+    expect(canCancel({ state: 'publishing', channels: sending })).toBe(false);
   });
 
   it('is offered again while sending it once more waits for sign-off', () => {
@@ -78,8 +111,8 @@ describe('canCancel', () => {
       part('published', [['succeeded', 'a']]),
       part('waiting_approval', [['pending', null]])
     ];
-    expect(canCancel({ state: 'waiting_approval', rollback: false, channels })).toBe(true);
-    expect(canCancel({ state: 'partial', rollback: false, channels })).toBe(false);
+    expect(canCancel({ state: 'waiting_approval', channels })).toBe(true);
+    expect(canCancel({ state: 'partial', channels })).toBe(false);
   });
 });
 

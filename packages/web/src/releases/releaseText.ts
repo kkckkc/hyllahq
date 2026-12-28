@@ -26,9 +26,12 @@ export const releaseNumber = (number: number) => `r${number}`;
 export const releaseTitle = ({
   number,
   name,
-  rollback
-}: Pick<WorkspaceRelease, 'number' | 'name'> & { rollback: unknown }) =>
-  `${releaseNumber(number)} · ${rollback ? t('channels.rollbackName', { name }) : name}`;
+  rollback,
+  rollback_of
+}: Pick<WorkspaceRelease, 'number' | 'name' | 'rollback' | 'rollback_of'>) => {
+  const undone = rollback_of === null ? name : `${releaseNumber(rollback_of.number)} · ${name}`;
+  return `${releaseNumber(number)} · ${rollback ? t('channels.rollbackName', { name: undone }) : name}`;
+};
 
 export const publicationStatus = (state: NonNullable<WorkspaceRelease['state']>) =>
   t(`channels.publication_${state}`);
@@ -110,7 +113,6 @@ export const placeOfTargets = (
 
 type Sent = {
   state: WorkspaceRelease['state'];
-  rollback: boolean;
   channels: {
     captured_at: string | null;
     publication?: { state: string; targets: { status: string; run_id: string | null }[] } | null;
@@ -118,8 +120,7 @@ type Sent = {
 };
 
 /** Whether some target did not get what was frozen for it, so that it can be sent again. */
-export const canRetry = ({ state, rollback, channels }: Sent) =>
-  !rollback &&
+export const canRetry = ({ state, channels }: Sent) =>
   (state === 'partial' || state === 'failed') &&
   channels.some(
     ({ captured_at, publication }) =>
@@ -129,6 +130,20 @@ export const canRetry = ({ state, rollback, channels }: Sent) =>
           status === 'failed' || (publication.state === 'failed' && status === 'pending')
       )
   );
+
+/** Whether it sent products that can go back to what they were. */
+export const canRollBack = ({
+  state,
+  rollback,
+  published_at,
+  options
+}: Pick<WorkspaceRelease, 'state' | 'rollback' | 'published_at'> & {
+  options: Pick<PublicationOptions, 'action'> | null;
+}) =>
+  !rollback &&
+  published_at !== null &&
+  (state === null || state === 'published' || state === 'partial') &&
+  options?.action !== 'remove';
 
 /** Until something is sent; one that waits to be signed off once more can also be left as it is. */
 export const canCancel = ({ state, channels }: Sent) =>

@@ -1,3 +1,4 @@
+import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import type { FileStorage } from '../../storage/fileStorage';
@@ -28,14 +29,21 @@ export const renditionsWithFiles = async (
   ...(await db.assetDelivery.listRetiredRenditions(workspaceId, filter))
 ];
 
-/** The image links in what the targets of the channel hold, and in releases still to be sent. */
+/** The image links in what the targets of the channel hold or can go back to, and in releases still to be sent. */
 const linkedImages = async (db: DatabaseAdapter, workspaceId: string, channel: string) => {
   const links = new Set<string>();
   const add = (rows: readonly ExportedEntity[]) => {
     for (const row of rows) for (const image of row.images ?? []) links.add(image);
   };
   for (const target of await db.deliveries.listTargets(workspaceId, channel)) {
-    add((await db.listings.listed(target.id)).map(listing => listing.row));
+    const listed = await db.listings.listed(target.id);
+    add(listed.map(listing => listing.row));
+    if (!isFeedFormat(target.format)) continue;
+    // What the releases it holds replaced, which a rollback sends again
+    const runs = listed.flatMap(listing => (listing.release_id === null ? [] : [listing.run_id]));
+    for (const receipt of await db.releases.listReceiptsOfRuns([...new Set(runs)])) {
+      add(receipt.rows.flatMap(row => row.before ?? []));
+    }
   }
   for (const snapshot of await db.releases.waitingSnapshots(workspaceId, channel)) {
     add(JSON.parse(snapshot) as ExportedEntity[]);

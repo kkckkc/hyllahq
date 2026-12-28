@@ -68,7 +68,19 @@ export type PlannedTarget = PublicationTarget & {
    * rollbacks and of plans from before it was kept.
    */
   held_run?: string | null;
-  rollback?: { generation: string; operations: RollbackOperation[] };
+  /** The runs that failed before it was sent again; what they sent was the same. */
+  tried_runs?: string[];
+  rollback?: {
+    /** Of the rollback state of the target; null for a feed, for which `held_run` tells. */
+    generation: string | null;
+    operations: PlannedOperation[];
+    /** The fields that stay as the target holds them; left out of plans from before that. */
+    keeps?: string[];
+  };
+};
+/** With what a feed needs of a restored record besides its values. */
+export type PlannedOperation = RollbackOperation & {
+  extras?: Omit<ExportedEntity, 'entity_id' | 'level' | 'values'>;
 };
 /** What a target gets of a record that it did not hold like that before. */
 export type RecordChange = {
@@ -146,6 +158,9 @@ export type ReleaseSummary = Pick<
   publication_revision: number;
   published_at: Date | null;
   rollback_source_id: string | null;
+  /** The release that the source of a rollback belongs to; null when it is gone. */
+  rollback_release_id: string | null;
+  rollback_release_number: number | null;
 };
 
 export type ReleaseFilter = {
@@ -174,7 +189,10 @@ export type ReleaseReceipt = {
   destination: string;
   rows: {
     product_id: string | null;
-    after: ExportedEntity;
+    /** Left out of receipts from before removed records were kept, which all have `after`. */
+    entity_id?: string;
+    /** Null for a variant that the release no longer had, so that it was taken off. */
+    after: ExportedEntity | null;
     before?: ExportedEntity | null;
     /** The release `before` was sent with. */
     before_release_id?: string | null;
@@ -216,6 +234,7 @@ export type ReleasesDatabase = {
   setRollbackState(target: string, state: RollbackTargetState | null): Promise<void>;
   storeReceipt(receipt: ReleaseReceipt): Promise<void>;
   listReceipts(source: string): Promise<ReleaseReceipt[]>;
+  listReceiptsOfRuns(runs: readonly string[]): Promise<ReleaseReceipt[]>;
   sentTargets(source: string): Promise<string[]>;
   reserveRollback(request: RollbackRequest): Promise<boolean>;
   getRollbackRequest(
@@ -294,6 +313,11 @@ export type ReleasesDatabase = {
 export const releaseSummaryColumns = `r.id, r.channel_code, r.locale, r.name, r.created_by,
   r.created_at, r.captured_at, r.selected_products, r.excluded_products, r.records,
   r.publication, r.published_at, r.rollback_source_id, w.id AS release_id,
+  (SELECT s.workspace_release_id FROM channel_release s
+    WHERE s.id = r.rollback_source_id) AS rollback_release_id,
+  (SELECT sw.number FROM channel_release s
+    JOIN workspace_release sw ON sw.id = s.workspace_release_id
+    WHERE s.id = r.rollback_source_id) AS rollback_release_number,
   w.number AS release_number, w.revision AS publication_revision,
   (SELECT CAST(COUNT(*) AS INTEGER) FROM channel_release p
     WHERE p.workspace_release_id = w.id) AS release_parts,

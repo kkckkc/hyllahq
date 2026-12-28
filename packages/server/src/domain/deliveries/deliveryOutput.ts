@@ -267,7 +267,7 @@ export const buildRollbackFile = (
   template: readonly DeliveryTemplateColumn[] | null = null
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
-    throw new DeliveryError('A feed cannot be rolled back', true);
+    throw new DeliveryError('A feed is rolled back with a complete file', true);
   }
   if (format === 'gdsn_xml') {
     throw new DeliveryError('A GDSN delivery cannot be rolled back', true);

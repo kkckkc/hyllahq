@@ -1,41 +1,65 @@
+import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import type {
   RollbackBlocker,
   RollbackPreview,
   RollbackSelection
 } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
-import { readTitles } from '../variants/variantTree';
+import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
-import { loadLineage } from '../listings/listingService';
-import type { PlannedTarget, RecordSequence, ReleaseSummary } from './db/releasesDatabase';
+import { withFastValues } from '../deliveries/fastPathPlan';
+import type { ListingDb } from '../listings/db/listingsDatabase';
+import type { loadLineage } from '../listings/listingService';
+import type { ExportedEntity } from '../variants/flattenExport';
+import { readTitles } from '../variants/variantTree';
+import type {
+  PlannedOperation,
+  PlannedTarget,
+  RecordSequence,
+  ReleaseReceipt,
+  ReleaseSummary,
+  RollbackTargetState
+} from './db/releasesDatabase';
 import { fingerprint } from './fingerprint';
+import { keptFields } from './keptFields';
 import { describeTarget, publicationOf, targetVersion } from './publicationPlan';
-import { rollbackDestination } from './rollbackHistory';
+import { receiptEntity, rollbackDestination } from './rollbackHistory';
+import { heldState } from './targetPlan';
 
-type PreviewRow = RollbackPreview['rows'][number];
+export type RollbackRow = {
+  target_id: string | null;
+  product_id: string | null;
+  operation: PlannedOperation | null;
+  blocker: RollbackBlocker | null;
+};
 
-export const summarizeRollback = (targets: PlannedTarget[], rows: PreviewRow[]) =>
-  targets.map(target => {
-    const changes = rows.filter(row => row.target_id === target.id);
+export const summarizeRollback = (
+  targets: readonly PlannedTarget[],
+  rows: readonly RollbackRow[]
+): RollbackPreview['targets'] => {
+  const byTarget = Map.groupBy(rows, row => row.target_id);
+  return targets.map(target => {
+    const changes = byTarget.get(target.id) ?? [];
     return {
       id: target.id,
       name: target.name,
       restores: changes.filter(row => row.operation?.operation === 'restore').length,
       unpublishes: changes.filter(row => row.operation?.operation === 'unpublish').length,
-      blockers: changes.filter(row => row.blocker !== null).length
+      blockers: changes.filter(row => row.blocker !== null).length,
+      keeps: target.rollback?.keeps ?? []
     };
   });
+};
 
+/** What a page of the rows tells, and what counts for all of them. */
 export const rollbackReport = async (
   db: DatabaseAdapter,
   workspace: string,
-  targets: PlannedTarget[],
-  rows: PreviewRow[],
+  rows: readonly RollbackRow[],
   digest: string,
-  offset: number,
-  limit: number
-): Promise<RollbackPreview> => {
+  { offset, limit }: { offset: number; limit: number }
+): Promise<Omit<RollbackPreview, 'targets'>> => {
   const page = rows.slice(offset, offset + limit);
   const products = [
     ...new Set(page.flatMap(row => (row.product_id === null ? [] : [row.product_id])))
@@ -44,34 +68,93 @@ export const rollbackReport = async (
     fingerprint: digest,
     total: rows.length,
     blockers: rows.filter(row => row.blocker !== null).length,
-    targets: summarizeRollback(targets, rows),
-    rows: page,
+    rows: page.map(({ operation, ...row }) => {
+      if (operation === null) return { ...row, operation };
+      const { extras: _extras, ...shown } = operation;
+      return { ...row, operation: shown };
+    }),
     titles: Object.fromEntries(products.length ? await readTitles(db, workspace, products) : [])
   };
 };
 
+/** The targets that were sent a channel release. */
+export const sentTargets = async (db: DatabaseAdapter, source: ReleaseSummary) =>
+  new Set([
+    ...(await db.releases.sentTargets(source.id)),
+    ...(publicationOf(source)
+      ?.targets.filter(target => target.status === 'succeeded')
+      .map(target => target.id) ?? [])
+  ]);
+
+/** The records as they are restored: with what a target holds of the fields it keeps. */
+export const keepHeld =
+  (kept: readonly string[], held: ReadonlyMap<string, Pick<ListingDb, 'row'>>) =>
+  (row: ExportedEntity): ExportedEntity => {
+    const listing = held.get(row.entity_id);
+    return listing === undefined || kept.length === 0
+      ? row
+      : withFastValues(row, listing.row, { fields: [...kept] });
+  };
+
+/** Without the fields that change by themselves while a rollback is looked at. */
+const digestRow = ({ operation, ...row }: RollbackRow, kept: ReadonlySet<string>) => [
+  row,
+  operation === null
+    ? null
+    : {
+        ...operation,
+        values:
+          operation.values === null
+            ? null
+            : Object.fromEntries(
+                Object.entries(operation.values).filter(([field]) => !kept.has(field))
+              )
+      }
+];
+
+type Change = ReleaseReceipt['rows'][number] & {
+  entity: string;
+  run: string;
+  destination: string;
+  epoch: string;
+};
+
+/** Whether the target still holds what the release made of a record. */
+const isCurrent = (
+  target: DeliveryTargetDb,
+  state: RollbackTargetState | null,
+  held: ReadonlyMap<string, ListingDb>,
+  { entity, run, before, after }: Change
+) => {
+  const known: { run_id: string; row: ExportedEntity | null } | undefined = isFeedFormat(
+    target.format
+  )
+    ? held.get(entity)
+    : state?.rows[entity];
+  if (after !== null) return known?.run_id === run;
+  // It is taken off by a delivery of its own, which may still be to come
+  return known == null || known.row === null || fingerprint(known.row) === fingerprint(before);
+};
+
+/** What undoing one channel release does on each of the targets, and what cannot be undone. */
 export const buildRollback = async (
   db: DatabaseAdapter,
   workspace: string,
   source: ReleaseSummary,
-  selection: RollbackSelection,
+  selection: { target_ids: readonly string[] } & Pick<RollbackSelection, 'product_ids'>,
+  lineage: Awaited<ReturnType<typeof loadLineage>>,
   lock = false
 ) => {
   const receipts = (await db.releases.listReceipts(source.id)).sort(
     (a, b) => a.finished_at.localeCompare(b.finished_at) || a.run_id.localeCompare(b.run_id)
   );
   const original = publicationOf(source);
-  const sent = new Set([
-    ...(await db.releases.sentTargets(source.id)),
-    ...(original?.targets
-      .filter(target => target.status === 'succeeded')
-      .map(target => target.id) ?? [])
-  ]);
-  const targetIds = [...new Set(selection.target_ids ?? sent)].sort();
+  const sent = await sentTargets(db, source);
+  const targetIds = [...new Set(selection.target_ids)].sort();
   const products = new Set(selection.product_ids);
   const seenProducts = new Set<string>();
   const targets: PlannedTarget[] = [];
-  const rows: PreviewRow[] = [];
+  const rows: RollbackRow[] = [];
   // Per target, as targets can go back to different releases
   const restored: { entity_id: string; release_id: string | null }[] = [];
   const blocked = (
@@ -82,16 +165,10 @@ export const buildRollback = async (
     rows.push({ target_id, product_id, operation: null, blocker });
   };
   if (targetIds.length === 0) blocked(null, null, 'history_unavailable');
-  const lineage = await loadLineage(db, workspace);
 
   for (const id of targetIds) {
     const target = await db.deliveries.getTarget(workspace, source.channel_code, id, lock);
     const state = await db.releases.getRollbackState(id);
-    const eligible =
-      target?.enabled &&
-      target.locale === source.locale &&
-      releaseProblem(target) === null &&
-      sent.has(id);
     const rowsForTarget = receipts.filter(item => item.target_id === id);
     const planned: PlannedTarget = {
       id,
@@ -101,7 +178,7 @@ export const buildRollback = async (
       records: 0,
       status: 'pending',
       run_id: null,
-      complete: false,
+      complete: target === null ? null : isFeedFormat(target.format),
       first: null,
       unchanged: null,
       removed: null,
@@ -111,37 +188,43 @@ export const buildRollback = async (
       rejections: []
     };
     targets.push(planned);
-    if (!eligible) {
+    if (
+      !target?.enabled ||
+      target.locale !== source.locale ||
+      releaseProblem(target) !== null ||
+      !sent.has(id)
+    ) {
       blocked(id, null, 'target_unavailable');
       continue;
     }
+    const feed = isFeedFormat(target.format);
+    if (!feed && state === null) {
+      blocked(id, null, 'not_tracked');
+      continue;
+    }
     if (
-      !state ||
-      state.uncertain_run !== null ||
-      state.destination !== rollbackDestination(target) ||
-      rowsForTarget.length === 0
+      rowsForTarget.length === 0 ||
+      (!feed &&
+        (state!.uncertain_run !== null || state!.destination !== rollbackDestination(target)))
     ) {
       blocked(id, null, 'history_unavailable');
       continue;
     }
+    const holds = await heldState(db, target);
+    if (feed) planned.held_run = holds.run;
+    const held = new Map(holds.held.map(listing => [listing.entity_id, listing]));
+    const keeps = keptFields(target);
+    const asKept = keepHeld(keeps, held);
     const delivered = new Map(
-      rowsForTarget.flatMap(receipt =>
-        receipt.rows.map(
-          row =>
-            [
-              row.after.entity_id,
-              {
-                ...row,
-                run: receipt.run_id,
-                destination: receipt.destination,
-                epoch: receipt.epoch
-              }
-            ] as const
-        )
+      rowsForTarget.flatMap(({ run_id: run, destination, epoch, rows: changes }) =>
+        changes.map((row): [string, Change] => {
+          const entity = receiptEntity(row);
+          return [entity, { ...row, entity, run, destination, epoch }];
+        })
       )
     );
     const byProduct = Map.groupBy([...delivered.values()], row => row.product_id);
-    const operations: NonNullable<PlannedTarget['rollback']>['operations'] = [];
+    const operations: PlannedOperation[] = [];
     for (const [product, changes] of byProduct) {
       if (product !== null) seenProducts.add(product);
       if (product !== null && products.size > 0 && !products.has(product)) continue;
@@ -150,18 +233,23 @@ export const buildRollback = async (
         changes.some(
           change =>
             change.before === undefined ||
-            change.destination !== state.destination ||
-            change.epoch !== state.epoch
+            (!feed && (change.destination !== state!.destination || change.epoch !== state!.epoch))
         )
       ) {
         blocked(id, product, 'history_unavailable');
         continue;
       }
-      if (changes.some(change => state.rows[change.after.entity_id]?.run_id !== change.run)) {
+      if (!changes.every(change => isCurrent(target, state, held, change))) {
         blocked(id, product, 'newer_delivery');
         continue;
       }
-      const restores = changes.flatMap(change => (change.before ? [change.before] : []));
+      const undone = changes
+        .map(change => ({ ...change, before: change.before ? asKept(change.before) : null }))
+        .filter(
+          ({ before, after }) =>
+            fingerprint(before) !== fingerprint(after === null ? null : asKept(after))
+        );
+      const restores = undone.flatMap(change => (change.before ? [change.before] : []));
       if (restores.some(row => lineage.isArchived(row.entity_id))) {
         blocked(id, product, 'archived');
         continue;
@@ -170,40 +258,52 @@ export const buildRollback = async (
         blocked(id, product, 'validation_failed');
         continue;
       }
-      for (const change of changes) {
-        if (fingerprint(change.before) === fingerprint(change.after)) continue;
-        const operation = {
-          product_id: product,
-          entity_id: change.after.entity_id,
-          operation: change.before === null ? ('unpublish' as const) : ('restore' as const),
-          level: change.before?.level ?? null,
-          values: change.before?.values ?? null
-        };
+      for (const { entity, before, before_release_id } of undone) {
+        const operation: PlannedOperation =
+          before === null
+            ? {
+                product_id: product,
+                entity_id: entity,
+                operation: 'unpublish',
+                level: null,
+                values: null
+              }
+            : restoreOf(product, before);
         operations.push(operation);
-        if (change.before != null) {
-          restored.push({
-            entity_id: change.after.entity_id,
-            release_id: change.before_release_id ?? null
-          });
+        if (before !== null) {
+          restored.push({ entity_id: entity, release_id: before_release_id ?? null });
         }
         rows.push({ target_id: id, product_id: product, operation, blocker: null });
       }
     }
     planned.records = operations.length;
-    planned.rollback = { generation: state.generation, operations };
+    planned.rollback = { generation: feed ? null : state!.generation, operations, keeps };
   }
-  for (const product of [...products].sort()) {
-    if (!seenProducts.has(product)) blocked(null, product, 'unknown_product');
-  }
-  const policy = await db.releases.getPolicy(workspace);
+  const keepsOf = new Map(targets.map(target => [target.id, new Set(target.rollback?.keeps)]));
   return {
     targets,
     rows,
     restored,
-    policy,
-    digest: fingerprint([source.id, [...products].sort(), targets, rows, policy])
+    seenProducts,
+    digest: fingerprint([
+      source.id,
+      targets.map(({ rollback, ...target }) => [target, rollback?.generation]),
+      rows.map(row => digestRow(row, keepsOf.get(row.target_id ?? '') ?? new Set()))
+    ])
   };
 };
+
+const restoreOf = (
+  product_id: string,
+  { entity_id, level, values, ...extras }: ExportedEntity
+): PlannedOperation => ({
+  product_id,
+  entity_id,
+  operation: 'restore',
+  level,
+  values,
+  extras
+});
 
 /**
  * The version history position of what a rollback restores, from the releases it was first sent

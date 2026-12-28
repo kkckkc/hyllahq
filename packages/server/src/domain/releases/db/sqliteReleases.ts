@@ -117,6 +117,15 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
+  async listReceiptsOfRuns(runs: readonly string[]) {
+    return this.all<ReleaseReceipt>(
+      `SELECT receipt FROM release_delivery_receipt
+       WHERE run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id`,
+      [JSON.stringify(runs)],
+      row => JSON.parse(row['receipt'] as string) as ReleaseReceipt
+    );
+  }
+
   async sentTargets(source: string) {
     return this.all<{ target_id: string }>(
       `SELECT target_id FROM delivery_run WHERE release_id = ? AND status = 'succeeded'

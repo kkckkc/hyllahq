@@ -76,10 +76,10 @@ const FEED_NAMES: Record<FeedFormat, { isName: (name: string) => boolean; label:
   bmecat_xml: { isName: isBmecatFeedName, label: 'a BMEcat catalog' }
 };
 
-/** A feed always replaces all of itself, so single records of it cannot be rolled back. */
-const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
+/** Tracking is for files of changes, as their receivers have to take rollback files too. */
+const refuseTracking = (target: DeliveryTargetDb, tracked: boolean) => {
   if (tracked && isFeedFormat(target.format)) {
-    throw badRequest('A feed cannot be rolled back; turn rollback tracking off');
+    throw badRequest('A feed can always be rolled back; turn rollback tracking off');
   }
   if (tracked && target.format === 'amazon_listings') {
     throw badRequest('An Amazon delivery cannot be rolled back; turn rollback tracking off');
@@ -91,10 +91,6 @@ const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
   }
   if (tracked && target.format === 'gdsn_xml') {
     throw badRequest('A GDSN delivery cannot be rolled back; turn rollback tracking off');
-  }
-  // Each update is of live data, after which there is nothing known to roll back to
-  if (tracked && target.fast_path !== null) {
-    throw badRequest('A target with a fast path cannot be rolled back; turn one of them off');
   }
 };
 
@@ -574,7 +570,7 @@ const router = base.router({
       if (rollback !== undefined && rollback !== 'off')
         requireReleaseAccess(context.event.context.access!);
       const target = await prepareTarget(context, workspace, channel, null, fields);
-      refuseFeedRollback(target, rollback !== undefined && rollback !== 'off');
+      refuseTracking(target, rollback !== undefined && rollback !== 'off');
       await orNameTaken(
         context.db.core.transaction(async tx => {
           await tx.deliveries.createTarget(target);
@@ -610,7 +606,7 @@ const router = base.router({
           existing,
           fields
         );
-        refuseFeedRollback(
+        refuseTracking(
           updated,
           rollback === undefined
             ? (await tx.releases.getRollbackState(id)) !== null

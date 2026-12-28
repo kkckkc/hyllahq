@@ -2,7 +2,13 @@ import type { PlannedTarget } from '../releases/db/releasesDatabase';
 import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
 import { holdWaitingReleases } from '../releases/staleReleases';
 import { goneVariants, heldState, mergeHeld } from '../releases/targetPlan';
-import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHistory';
+import {
+  markRollbackSend,
+  operationRow,
+  recordRollbackDelivery
+} from '../releases/rollbackHistory';
+import { keptFields } from '../releases/keptFields';
+import { keepHeld } from '../releases/rollbackPlan';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   DELIVERY_JOB_TYPE,
@@ -184,6 +190,8 @@ export const createDeliveryJob = (
     let rejectedRecords = 0;
     let delivered: ExportedEntity[] = [];
     let rollback: PlannedTarget['rollback'];
+    /** The runs that failed to send the target the same release. */
+    let tried: string[] | undefined;
     let delisted: string[] = [];
     /** Whether it only takes records off: a delisting, or a release that removes products. */
     let takesOff = run.delist;
@@ -191,6 +199,8 @@ export const createDeliveryJob = (
     let dropped: string[] = [];
     /** Variants a release no longer has, for the delisting that follows to take off. */
     let gone: string[] = [];
+    /** What of it a rollback of the release puts back. */
+    let removed: string[] = [];
     // The change feed as it was before the export, so that changes made during it are found later,
     // and the version history position of what is sent
     let position: number | null = null;
@@ -225,7 +235,15 @@ export const createDeliveryJob = (
                 values: null
               }))
             : rollback?.operations;
-          await recordRollbackDelivery(tx, target, started, delivered, operations, finishedAt);
+          await recordRollbackDelivery(
+            tx,
+            target,
+            started,
+            delivered,
+            operations,
+            removed,
+            finishedAt
+          );
           await recordListings(tx, {
             workspaceId: target.workspace_id,
             targetId: target.id,
@@ -238,9 +256,7 @@ export const createDeliveryJob = (
               ? []
               : operations === undefined
                 ? delivered
-                : operations.flatMap(({ entity_id, level, values }) =>
-                    values === null ? [] : [{ entity_id, level: level!, values }]
-                  ),
+                : operations.flatMap(operation => operationRow(operation) ?? []),
             unpublished: [
               ...(operations ?? [])
                 .filter(item => item.operation === 'unpublish')
@@ -336,7 +352,10 @@ export const createDeliveryJob = (
       const { userId, workspaceId } = owner!;
       const secret = target.method === 'file' ? null : secretOf(target, env);
       await context.commitChunk(async tx => {
-        await markRollbackSend(tx, target, started.id, rollback?.generation);
+        await markRollbackSend(tx, target, started.id, {
+          generation: rollback?.generation,
+          tried
+        });
         return { checkpoint: context.checkpoint, done: 0 };
       });
       context.signal.throwIfAborted();
@@ -682,6 +701,7 @@ export const createDeliveryJob = (
           }
           wholeProducts = true;
           rollback = planned.rollback;
+          tried = planned.tried_runs;
           if (row.rollback_source_id !== null && rollback === undefined) {
             throw new PermanentJobError('The rollback operations are unavailable');
           }
@@ -710,7 +730,51 @@ export const createDeliveryJob = (
         const lineage = await loadLineage(db, workspaceId);
         delivered = validation.accepted.filter(entity => !lineage.isArchived(entity.entity_id));
         content = delivered;
-        if (rollback === undefined) {
+        if (rollback !== undefined) {
+          // What moves by itself, such as stock, is as the target holds it by now
+          const { held } = await heldState(db, target);
+          const asHeld = keepHeld(
+            keptFields(target),
+            new Map(held.map(listing => [listing.entity_id, listing]))
+          );
+          const operations = rollback.operations
+            .filter(({ operation, entity_id }) => {
+              return operation === 'unpublish' || !lineage.isArchived(entity_id);
+            })
+            .map(operation => {
+              const row = operationRow(operation);
+              return row === null ? operation : { ...operation, values: asHeld(row).values };
+            });
+          rollback = { ...rollback, operations };
+          if (operations.length === 0) {
+            await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
+            return { records: 0, bytes: 0 };
+          }
+          if (isFeedFormat(target.format)) {
+            const leaving = new Set(
+              operations
+                .filter(({ operation }) => operation === 'unpublish')
+                .map(operation => operation.entity_id)
+            );
+            const merged = mergeHeld(
+              target,
+              held.filter(listing => !leaving.has(listing.entity_id)),
+              operations.flatMap(operation => operationRow(operation) ?? []),
+              lineage.rootOf,
+              false
+            );
+            content = merged.rows;
+            const ids = new Set(content.map(row => row.entity_id));
+            dropped = (await db.listings.listed(target.id))
+              .map(listing => listing.entity_id)
+              .filter(id => !ids.has(id) && !leaving.has(id));
+            if (merged.duplicates.length > 0) {
+              rejections = merged.duplicates;
+              rejectedRecords = new Set(rejections.map(item => item.entity_id)).size;
+              validationReach = reachAtStart(access, 'export');
+            }
+          }
+        } else {
           const roots = await db.releases.getRoots(releaseId);
           const rootOf = (id: string) => roots[id] ?? lineage.rootOf(id);
           const { held } = await heldState(db, target);
@@ -721,12 +785,22 @@ export const createDeliveryJob = (
             dropped = (await db.listings.listed(target.id))
               .map(listing => listing.entity_id)
               .filter(id => !ids.has(id));
+            const refused = new Set(merged.duplicates.map(item => item.entity_id));
+            const products = new Set(delivered.map(row => rootOf(row.entity_id)));
+            removed = held
+              .filter(({ entity_id, root_id }) => {
+                return !ids.has(entity_id) && (refused.has(entity_id) || products.has(root_id));
+              })
+              .map(listing => listing.entity_id);
             if (merged.duplicates.length > 0) {
               rejections = [...rejections, ...merged.duplicates];
               rejectedRecords = new Set(rejections.map(item => item.entity_id)).size;
               validationReach = reachAtStart(access, 'export');
             }
-          } else if (wholeProducts) gone = goneVariants(held, delivered, rootOf);
+          } else if (wholeProducts) {
+            gone = goneVariants(held, delivered, rootOf);
+            removed = gone;
+          }
         }
       }
       const feed = await feedContext(target.format, workspaceId, channel.label, target.locale);
@@ -738,7 +812,7 @@ export const createDeliveryJob = (
         if (await isUnchanged()) return await skip('unchanged');
       }
       const file =
-        rollback === undefined
+        rollback === undefined || isFeedFormat(target.format)
           ? buildDeliveryFile(
               content,
               target.format,
@@ -755,7 +829,7 @@ export const createDeliveryJob = (
               target.output_template
             );
 
-      return await send([file]);
+      return await send([file], rollback?.operations.length);
     } catch (error) {
       if (error instanceof LeaseLostError || context.signal.aborted) throw error;
       const message = messageOf(error);

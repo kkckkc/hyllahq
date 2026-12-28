@@ -15,7 +15,8 @@ test('sets up price and stock updates on a delivery target', async ({ page }) =>
   await editor.locator('input[type=password]').fill('delivery-signing-secret');
 
   await enabled.check();
-  await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeHidden();
+  // A rollback leaves the updated fields as they are, so it can be tracked too
+  await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeVisible();
   const updated = editor.getByRole('combobox', { name: 'Fields to update' });
   const field = await updated.locator('option').nth(1).getAttribute('value');
   await updated.selectOption(field);
