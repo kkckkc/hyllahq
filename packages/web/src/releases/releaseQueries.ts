@@ -1,5 +1,13 @@
-import type { ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
+import type {
+  ReleaseIssueKind,
+  WorkspaceRelease
+} from '@hyllahq/api-types/workspaceReleasesContract';
+import type {
+  PublicationOptions,
+  ReleaseSelectionInput
+} from '@hyllahq/api-types/releasesContract';
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
   useMutation,
@@ -15,23 +23,75 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const releaseKey = (workspace: string) => ['workspace-releases', workspace];
 
+const LISTED = 25;
+
+/** The releases of the workspace, or those that include a channel, newest first. */
+export const releasesQuery = (workspace: string, channel?: string, limit = LISTED) =>
+  infiniteQueryOptions({
+    queryKey: [...releaseKey(workspace), 'list', channel, limit],
+    initialPageParam: 0,
+    queryFn: ({ pageParam: offset }) =>
+      api.workspaceReleases.list({ workspace, channel, offset, limit }),
+    getNextPageParam: (last, _pages, offset) =>
+      last.length === limit ? offset + limit : undefined,
+    refetchInterval: 5000
+  });
+
+/** Whether a job is at work on it, so that it soon looks different. */
+const isMoving = ({ state, channels }: WorkspaceRelease) =>
+  state === null
+    ? channels.some(({ status }) => status === 'queued' || status === 'capturing')
+    : ['checking', 'confirming', 'scheduled', 'publishing'].includes(state);
+
 export const releaseQuery = (workspace: string, id: string) =>
   queryOptions({
-    queryKey: [...releaseKey(workspace), id],
+    queryKey: [...releaseKey(workspace), 'one', id],
     queryFn: () => api.workspaceReleases.get({ workspace, id }),
-    refetchInterval: 1000
+    refetchInterval: ({ state: { data } }) => (data && !isMoving(data) ? 5000 : 1000)
   });
 
 export const releaseIssuesQuery = (
   workspace: string,
   id: string,
   revision: number,
+  kind: ReleaseIssueKind,
   offset: number
 ) =>
   queryOptions({
-    queryKey: ['release-issues', workspace, id, revision, offset],
-    queryFn: () => api.workspaceReleases.issues({ workspace, id, offset, limit: PAGE })
+    queryKey: ['release-issues', workspace, id, revision, kind, offset],
+    queryFn: () => api.workspaceReleases.issues({ workspace, id, kind, offset, limit: PAGE }),
+    placeholderData: keepPreviousData
   });
+
+export const releaseChangesQuery = (
+  workspace: string,
+  id: string,
+  revision: number,
+  offset: number
+) =>
+  queryOptions({
+    queryKey: ['release-changes', workspace, id, revision, offset],
+    queryFn: () => api.workspaceReleases.changes({ workspace, id, offset, limit: PAGE }),
+    placeholderData: keepPreviousData
+  });
+
+/** What a release would hold and hold back if it was made now; null asks nothing. */
+export const useReleaseForecast = (
+  selection: ReleaseSelectionInput | null,
+  { targets, exclusions, action }: PublicationOptions,
+  offset: number
+) => {
+  const workspace = useWorkspaceId();
+  const asked = { targets, exclusions, action, offset, limit: PAGE };
+  return useQuery({
+    // Under the record searches, so that it is refreshed with them
+    queryKey: ['entities', 'search', workspace, 'release-forecast', selection, asked],
+    queryFn: () => api.workspaceReleases.forecast({ workspace, selection: selection!, ...asked }),
+    enabled: selection !== null && targets.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false
+  });
+};
 
 export const releaseCriteriaQuery = (
   workspace: string,
@@ -67,7 +127,7 @@ type Input<Name extends 'create' | 'check'> = Omit<
 >;
 
 /** Refreshes the releases and what each channel shows of them. */
-const useRefresh = () => {
+export const useRefreshReleases = () => {
   const workspace = useWorkspaceId();
   const client = useQueryClient();
   return () =>
@@ -79,7 +139,7 @@ const useRefresh = () => {
 
 export const useCreateRelease = () => {
   const workspace = useWorkspaceId();
-  const refresh = useRefresh();
+  const refresh = useRefreshReleases();
   return useMutation({
     mutationFn: (input: Input<'create'>) => api.workspaceReleases.create({ workspace, ...input }),
     onSuccess: () => void refresh()
@@ -88,7 +148,7 @@ export const useCreateRelease = () => {
 
 export const useCheckRelease = () => {
   const workspace = useWorkspaceId();
-  const refresh = useRefresh();
+  const refresh = useRefreshReleases();
   return useMutation({
     mutationFn: (input: Input<'check'>) => api.workspaceReleases.check({ workspace, ...input }),
     onSuccess: refresh
@@ -97,7 +157,7 @@ export const useCheckRelease = () => {
 
 export const useReleaseAction = (id: string) => {
   const workspace = useWorkspaceId();
-  const refresh = useRefresh();
+  const refresh = useRefreshReleases();
   return useMutation({
     mutationFn: ({
       command,

@@ -1,3 +1,4 @@
+import { api } from './lib/apiClient';
 import { TasksPage } from './tasks/TasksPage';
 import { TASK_STATUSES, TASK_VIEWS, type TaskSearch } from './tasks/taskQueries';
 import { t } from './i18n/i18n';
@@ -9,7 +10,7 @@ import { CompletenessPage } from './completeness/CompletenessPage';
 import { type TranslationsSearch, TranslationsPage } from './translations/TranslationsPage';
 import { AnomaliesPage } from './anomalies/AnomaliesPage';
 import { QualityPage } from './quality/QualityPage';
-import { ChannelPage, type ChannelSearch } from './channels/ChannelPage';
+import { ChannelPage } from './channels/ChannelPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -22,6 +23,9 @@ import { LocalesPage } from './locales/LocalesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
 import { LiveDeliveriesPage } from './liveDeliveries/LiveDeliveriesPage';
 import { LiveDeliveryPage } from './liveDeliveries/LiveDeliveryPage';
+import { NewReleasePage } from './releases/NewReleasePage';
+import { ReleasePage } from './releases/ReleasePage';
+import { ReleasesPage } from './releases/ReleasesPage';
 import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
@@ -528,6 +532,42 @@ const liveDeliveryRoute = createRoute({
   }
 });
 
+const releasesRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
+  getParentRoute: () => workspaceRoute,
+  path: 'releases',
+  validateSearch: (search: Record<string, unknown>): { channel?: string } =>
+    typeof search['channel'] === 'string' && search['channel'] !== ''
+      ? { channel: search['channel'] }
+      : {},
+  component: () => {
+    const navigate = releasesRoute.useNavigate();
+    return (
+      <ReleasesPage
+        channel={releasesRoute.useSearch().channel}
+        onChannelChange={channel => navigate({ search: { channel }, replace: true })}
+      />
+    );
+  }
+});
+
+const newReleaseRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'releases/new',
+  component: NewReleasePage
+});
+
+const releaseRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
+  getParentRoute: () => workspaceRoute,
+  path: 'releases/$id',
+  component: () => {
+    const { id } = releaseRoute.useParams();
+    return <ReleasePage key={id} id={id} />;
+  }
+});
+
 const assetRolesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'asset-roles',
@@ -793,6 +833,9 @@ const catalogsRoute = createRoute({
   }
 });
 
+/** A release that a link opens. */
+type ChannelSearch = { release?: string };
+
 const channelSearch = (search: Record<string, unknown>): ChannelSearch => ({
   release: typeof search['release'] === 'string' ? search['release'] : undefined
 });
@@ -822,9 +865,20 @@ const channelRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels/$channel',
   validateSearch: channelSearch,
-  component: () => (
-    <ChannelPage code={channelRoute.useParams().channel} search={channelRoute.useSearch()} />
-  )
+  // Notifications and the history of records name a release by what it froze for the channel
+  beforeLoad: async ({ params, search: { release } }) => {
+    if (release === undefined) return;
+    const { workspace, channel } = params;
+    const part = await api.releases.get({ workspace, channel, id: release }).catch(() => null);
+    throw part === null
+      ? redirect({ to: '/$workspace/channels/$channel', params, search: {}, replace: true })
+      : redirect({
+          to: '/$workspace/releases/$id',
+          params: { workspace, id: part.release.id },
+          replace: true
+        });
+  },
+  component: () => <ChannelPage code={channelRoute.useParams().channel} />
 });
 
 const completenessRoute = createRoute({
@@ -1036,6 +1090,9 @@ export const router = createRouter({
         assetRolesRoute,
         liveDeliveriesRoute,
         liveDeliveryRoute,
+        releasesRoute,
+        newReleaseRoute,
+        releaseRoute,
         rulesRoute,
         newRuleRoute,
         editRuleRoute,

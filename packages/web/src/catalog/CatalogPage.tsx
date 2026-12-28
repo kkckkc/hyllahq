@@ -51,8 +51,7 @@ import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
-import type { Channel } from '@hyllahq/api-types/channelsContract';
-import { CreateReleaseDialog, ReleasesDialog } from '../channels/ReleaseDialogs';
+import { CreateReleaseDialog } from '../channels/ReleaseDialogs';
 import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { assetThumbnailUrl } from '../assets/assetFiles';
@@ -313,8 +312,6 @@ export const CatalogPage = ({
   const canClassify = providers.some(provider => provider.classifies);
   const [taskSelection, setTaskSelection] = useState<TaskSelectionInput>();
   const [releaseOpen, setReleaseOpen] = useState(false);
-  const [initialRelease, setInitialRelease] = useState<string>();
-  const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; title: string; archived: boolean } | null>(
@@ -1265,11 +1262,9 @@ export const CatalogPage = ({
           filter={search.archive === undefined ? filter : undefined}
           views={views.data ?? []}
           openView={view && matchesView(search, view) ? view.id : undefined}
-          onCreated={(channel, release) => {
-            setInitialRelease(release.id);
-            setReleaseOpen(false);
-            setReleaseChannel(channel);
-          }}
+          onCreated={id =>
+            void navigate({ to: '/$workspace/releases/$id', params: { workspace, id } })
+          }
           onClose={() => setReleaseOpen(false)}
         />
       )}
@@ -1281,13 +1276,6 @@ export const CatalogPage = ({
           view={view && matchesView(search, view) ? view : undefined}
           ids={selection.all ? [] : [...selection.ids]}
           onClose={() => setPublishOpen(false)}
-        />
-      )}
-      {releaseChannel && (
-        <ReleasesDialog
-          channel={releaseChannel}
-          initialRelease={initialRelease}
-          onClose={() => setReleaseChannel(null)}
         />
       )}
       {taskSelection && (

@@ -14,11 +14,12 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { useRefreshReleases } from '../releases/releaseQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 
@@ -144,10 +145,11 @@ export const RollbackPanel = ({
   onCreated
 }: {
   release: Release;
-  onCreated: (id: string) => void;
+  /** Given the rollback as its channel has it */
+  onCreated: (rollback: Release) => void;
 }) => {
   const workspace = useWorkspaceId();
-  const client = useQueryClient();
+  const refresh = useRefreshReleases();
   const [products, setProducts] = useState<string[] | null>(null);
   const [targets, setTargets] = useState<string[] | null>(null);
   const [scopeOffset, setScopeOffset] = useState(0);
@@ -181,8 +183,8 @@ export const RollbackPanel = ({
         request_key: requestKey
       }),
     onSuccess: async result => {
-      await client.invalidateQueries({ queryKey: ['releases', workspace, release.channel] });
-      onCreated(result.id);
+      await refresh();
+      onCreated(result);
     },
     onError: error => {
       if (error instanceof ORPCError && error.status === 409) void preview.refetch();
@@ -206,7 +208,6 @@ export const RollbackPanel = ({
   const failure = send.error ?? preview.error ?? browsing.error;
   return (
     <>
-      <h3>{t('channels.rollbackRelease')}</h3>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       <fieldset disabled={send.isPending}>
         <legend>{t('channels.publicationTargets')}</legend>

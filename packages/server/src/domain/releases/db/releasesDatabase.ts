@@ -70,6 +70,16 @@ export type PlannedTarget = PublicationTarget & {
   held_run?: string | null;
   rollback?: { generation: string; operations: RollbackOperation[] };
 };
+/** What a target gets of a record that it did not hold like that before. */
+export type RecordChange = {
+  target_id: string;
+  product_id: string;
+  entity_id: string;
+  kind: 'added' | 'changed' | 'removed';
+  fields: { field: string; before: unknown; after: unknown }[];
+};
+export type StoredChange = RecordChange & { release_id: string };
+
 export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'published_at'> & {
   targets: PlannedTarget[];
   issues: PublicationIssue[];
@@ -78,6 +88,8 @@ export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'publis
   /** The other products of the channel, for targets that hold nothing yet. */
   fill_ids?: string[];
   rollback?: { reason: string };
+  /** Set when what it changes on its targets was stored. */
+  compared?: true;
 };
 /** The change of one channel release. */
 export type PublicationUpdate = {
@@ -87,6 +99,8 @@ export type PublicationUpdate = {
   reset?: boolean;
   /** Set when the products were resolved from criteria; what is stored is kept otherwise. */
   criteria?: ResolvedCriteria;
+  /** What it changes on its targets, in place of what was stored; that is kept when left out. */
+  changes?: readonly RecordChange[];
 };
 
 export type ReleaseCapture = {
@@ -216,11 +230,15 @@ export type ReleasesDatabase = {
   /** Removes a part of which nothing was sent. */
   removePart(workspace: string, id: string): Promise<void>;
   getRelease(workspace: string, id: string): Promise<ReleaseDb | null>;
-  /** Newest first, without those whose channels are all gone. */
+  /** Newest first, without those whose channels are all gone; of one channel when it is given. */
   listReleases(
     workspace: string,
-    page: { offset: number; limit: number }
+    page: { offset: number; limit: number; channel?: string }
   ): Promise<Omit<ReleaseDb, 'selection'>[]>;
+  /** How many products each of the releases changes on some target; those with none are left out. */
+  countChanged(releases: readonly string[]): Promise<Map<string, number>>;
+  /** What a release changes on its targets, for a page of its products. */
+  listChanges(id: string, page: { offset: number; limit: number }): Promise<StoredChange[]>;
   /** The channel releases of releases, by channel and locale. */
   listParts(workspace: string, releases: readonly string[]): Promise<ReleaseSummary[]>;
   /**

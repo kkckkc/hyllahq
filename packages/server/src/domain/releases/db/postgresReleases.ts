@@ -11,6 +11,7 @@ import {
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
+  type StoredChange,
   releaseSummaryColumns,
   releaseSummaryTables,
   type ReleaseReceipt,
@@ -177,13 +178,50 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       : { ...row, selection: readReleaseSelection(JSON.parse(row.selection)) };
   }
 
-  async listReleases(workspace: string, { offset, limit }: { offset: number; limit: number }) {
+  async listReleases(
+    workspace: string,
+    { offset, limit, channel }: { offset: number; limit: number; channel?: string }
+  ) {
     return await this.sql<Omit<ReleaseDb, 'selection'>[]>`
       SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
       FROM workspace_release w WHERE workspace_id = ${workspace}
-        AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id)
+        AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id
+          ${channel === undefined ? this.sql`` : this.sql`AND r.channel_code = ${channel}`})
       ORDER BY number DESC LIMIT ${limit} OFFSET ${offset}
     `.catch(normalizePostgresError);
+  }
+
+  async countChanged(releases: readonly string[]) {
+    const rows = await this.sql<{ id: string; products: number }[]>`
+      SELECT r.workspace_release_id AS id, COUNT(DISTINCT c.product_id)::int AS products
+      FROM release_change c JOIN channel_release r ON r.id = c.release_id
+      WHERE r.workspace_release_id = ANY(${[...releases]}::text[])
+      GROUP BY r.workspace_release_id
+    `.catch(normalizePostgresError);
+    return new Map(rows.map(({ id, products }) => [id, products]));
+  }
+
+  async listChanges(id: string, { offset, limit }: { offset: number; limit: number }) {
+    const rows = await this.sql<(Omit<StoredChange, 'fields'> & { fields: string })[]>`
+      WITH own AS (
+        SELECT c.*, r.channel_code, r.locale
+        FROM release_change c JOIN channel_release r ON r.id = c.release_id
+        WHERE r.workspace_release_id = ${id}
+      )
+      SELECT release_id, target_id, product_id, entity_id, kind, fields FROM own
+      WHERE product_id IN (
+        SELECT product_id FROM own GROUP BY product_id
+        ORDER BY product_id COLLATE "C" LIMIT ${limit} OFFSET ${offset}
+      )
+      ORDER BY product_id COLLATE "C", channel_code COLLATE "C", locale COLLATE "C",
+        target_id COLLATE "C", entity_id COLLATE "C"
+    `.catch(normalizePostgresError);
+    return rows.map(
+      (row): StoredChange => ({
+        ...row,
+        fields: JSON.parse(row.fields) as StoredChange['fields']
+      })
+    );
   }
 
   async listParts(workspace: string, releases: readonly string[]) {
@@ -216,7 +254,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   }
 
   async updatePart(workspace: string, id: string, update: PublicationUpdate) {
-    const { data, capture, criteria, reset } = update;
+    const { data, capture, criteria, reset, changes } = update;
     await this.sql`
       UPDATE channel_release SET publication = ${JSON.stringify(data)},
         captured_at = COALESCE(${capture?.captured_at ?? null}, captured_at),
@@ -238,6 +276,17 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       );
     }
     await this.storeRecords(workspace, id, capture);
+    if (changes === undefined) return;
+    await this.sql`DELETE FROM release_change WHERE release_id = ${id}`.catch(
+      normalizePostgresError
+    );
+    if (changes.length === 0) return;
+    await this.sql`
+      INSERT INTO release_change (release_id, target_id, product_id, entity_id, kind, fields)
+      SELECT ${id}, v.target_id, v.product_id, v.entity_id, v.kind, v.fields::text
+      FROM json_to_recordset(${JSON.stringify(changes)}::text::json)
+        AS v(target_id TEXT, product_id TEXT, entity_id TEXT, kind TEXT, fields JSON)
+    `.catch(normalizePostgresError);
   }
 
   async dueReleases(at: Date, limit: number) {

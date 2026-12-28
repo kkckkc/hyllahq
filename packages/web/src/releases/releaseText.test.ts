@@ -1,9 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { canCancel, canRetry, releaseErrors } from './releaseText';
+import {
+  canCancel,
+  canRetry,
+  changeValue,
+  releaseErrors,
+  releaseStatus,
+  releaseTime
+} from './releaseText';
 
 const part = (state: string, targets: [string, string | null][], captured = true) => ({
   captured_at: captured ? '2026-01-01T00:00:00.000Z' : null,
   publication: { state, targets: targets.map(([status, run_id]) => ({ status, run_id })) }
+});
+
+describe('releaseStatus', () => {
+  it('is that of the plan, or of the snapshot when nothing was planned', () => {
+    const channels = [{ status: 'ready' as const }];
+    expect(releaseStatus({ state: 'published', channels })).toBe('Published');
+    expect(releaseStatus({ state: null, channels })).toBe('Ready');
+  });
+});
+
+describe('releaseTime', () => {
+  const at = '2026-03-04T10:00:00.000Z';
+  const made = { created_at: '2026-01-01T10:00:00.000Z', published_at: null };
+  const options = { timing: { mode: 'scheduled' as const, at } };
+
+  it('is when it was sent, else when it is planned for, else when it was made', () => {
+    expect(releaseTime({ ...made, state: 'published', published_at: at, options })).toMatch(
+      /^First sent/
+    );
+    expect(releaseTime({ ...made, state: 'scheduled', options })).toContain('2026');
+    expect(releaseTime({ ...made, state: 'scheduled', options })).not.toMatch(/^(Sent|Made)/);
+    expect(releaseTime({ ...made, state: 'cancelled', options })).toMatch(/^Made/);
+  });
+});
+
+describe('changeValue', () => {
+  it('shows nothing as a dash and keeps zero and false', () => {
+    expect([null, '', 0, false, 'Red', ['a']].map(changeValue)).toEqual([
+      '–',
+      '–',
+      '0',
+      'false',
+      'Red',
+      '["a"]'
+    ]);
+  });
 });
 
 describe('canRetry', () => {

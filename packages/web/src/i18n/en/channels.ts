@@ -104,7 +104,6 @@ export const channels = {
   publicationThreshold: 'Require sign-off above this many products',
   publicationAlways: 'Every release',
   releases: 'Releases',
-  releasesFor: 'Releases for {{channel}}',
   createRelease: 'Create release',
   releaseDescription: 'The job captures active records when it starts.',
   releaseRecords: 'Records',

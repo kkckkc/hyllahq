@@ -41,6 +41,53 @@ const held = (at: DeliveryTargetDb, ...rows: ExportedEntity[]) => ({
 const changes = { send: 'changes' } as const;
 
 describe('planTarget', () => {
+  it('tells what each record gets, apart from what updates of their own send', () => {
+    const at = target({ fast_path: { fields: ['price'], key_fields: [] } });
+    const state = held(
+      at,
+      row('a-1', { name: 'Chair', price: 1 }),
+      row('a-2', { name: 'Chair', size: 'S' }),
+      row('a-3'),
+      row('b', { price: 1 })
+    );
+    const rows = [
+      row('a-1', { name: 'Stool', price: 2 }),
+      row('a-2', { name: 'Chair', color: 'red' }),
+      row('b', { price: 2 }),
+      row('c')
+    ];
+    const { changes: made } = planTarget(at, state, rows, rootOf, { send: 'everything' });
+    const about = { target_id: 'target', product_id: 'a' };
+    expect(made).toEqual([
+      {
+        ...about,
+        entity_id: 'a-1',
+        kind: 'changed',
+        fields: [{ field: 'name', before: 'Chair', after: 'Stool' }]
+      },
+      {
+        ...about,
+        entity_id: 'a-2',
+        kind: 'changed',
+        fields: [
+          { field: 'color', before: null, after: 'red' },
+          { field: 'size', before: 'S', after: null }
+        ]
+      },
+      { target_id: 'target', product_id: 'c', entity_id: 'c', kind: 'added', fields: [] },
+      { ...about, entity_id: 'a-3', kind: 'removed', fields: [] }
+    ]);
+  });
+
+  it('tells of a record that is only sent in another form', () => {
+    const state = held(target(), row('a', { name: 'Chair' }));
+    const at = target({
+      output_template: [{ name: 'Name', source: { type: 'field', field: 'name' } }]
+    });
+    const { changes: made } = planTarget(at, state, [row('a', { name: 'Chair' })], rootOf, changes);
+    expect(made).toMatchObject([{ entity_id: 'a', kind: 'changed', fields: [] }]);
+  });
+
   it('sends whole products of which something differs', () => {
     const at = target();
     const state = held(at, row('a-1', { n: 1 }), row('a-2', { n: 1 }), row('b', { n: 1 }));

@@ -1,6 +1,8 @@
 import type { DeliveryTarget } from '../../api-types/src/deliveriesContract';
 import type { PublicationOptions, Release } from '../../api-types/src/releasesContract';
 import type {
+  ReleaseChange,
+  ReleaseForecast,
   WorkspaceRelease,
   WorkspaceReleaseIssue
 } from '../../api-types/src/workspaceReleasesContract';
@@ -13,6 +15,7 @@ import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTest
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
+import { createReadinessEvaluator } from '@hyllahq/server/domain/readiness/readinessEvaluator';
 import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { defaultSenders } from '@hyllahq/server/domain/deliveries/deliverySending';
@@ -327,6 +330,133 @@ it('leaves a product out only of the channels it is not in, or that block it', a
   expect([latest('web'), latest('phone')]).toEqual([['Chair', 'Table'], ['Chair']]);
   expect(statusOf(release, strict)).toBe('skipped');
   expect(release.state).toBe('partial');
+});
+
+const changesOf = async ({ id }: WorkspaceRelease) => {
+  const { products } = await json<{
+    products: { product_id: string; changes: ReleaseChange[] }[];
+  }>(call('GET', `${releases}/${id}/changes`));
+  return products
+    .flatMap(({ changes }) => changes)
+    .map(({ target, entity_id, kind, fields }) => [
+      target,
+      entity_id,
+      kind,
+      ...fields.map(({ before, after }) => [before, after])
+    ])
+    .sort((one, other) => String(one).localeCompare(String(other)));
+};
+
+it('compares with what each target held, also once it held something else', async () => {
+  const web = await newTarget('web', 'web');
+  const phone = await newTarget('app', 'phone');
+  await publish([web], [a]);
+  await setTitle(a, 'Stool');
+  const checked = await plan([web, phone], [a]);
+  const expected = [
+    ['phone', a, 'added'],
+    ['web', a, 'changed', ['Chair', 'Stool']]
+  ];
+  expect(checked).toMatchObject({ changed_products: 1, blocked_products: 0 });
+  expect(await changesOf(checked)).toEqual(expected);
+  const sent = await act(checked, 'confirm');
+  expect(sent.state).toBe('published');
+  await setTitle(a, 'Bench');
+  await publish([web, phone], [a]);
+  expect(await changesOf(sent)).toEqual(expected);
+
+  const taken = await plan([phone], [a], { action: 'remove' });
+  expect(await changesOf(taken)).toEqual([['phone', a, 'removed']]);
+  const listed = await json<WorkspaceRelease[]>(call('GET', `${releases}?channel=app`));
+  expect(listed.map(release => [release.number, release.changed_products])).toEqual([
+    [4, 1],
+    [3, 1],
+    [2, 1]
+  ]);
+});
+
+it('tells what is held back before a release is made, and lists it for all channels after', async () => {
+  await post(`${base}/catalogs`, { code: 'retail', label: 'Retail' });
+  await post(`${base}/entities/${a}/catalogs`, { catalog_code: 'retail' });
+  await json(call('PATCH', `${base}/channels/app`, { catalog_code: 'retail' }));
+  const web = await newTarget('web', 'web');
+  const phone = await newTarget('app', 'phone');
+  const strict = await newTarget('web', 'strict', {
+    validation_rules: [{ field: title, type: 'string', max_length: 4 }]
+  });
+  const ask = (more: Record<string, unknown> = {}) =>
+    post<ReleaseForecast>(`${releases}/preview/blockers`, {
+      selection: { entity_type_id: typeId, record_filter: { match: 'all', conditions: [] } },
+      targets: [web.id, phone.id],
+      ...more
+    });
+  await requireSignOff(1);
+  expect(await ask()).toMatchObject({
+    products: 2,
+    blocked: 1,
+    approval: { label: 'Approver' },
+    places: [
+      { channel: 'web', matched: 2, blocked: 0, outside: 0, problem: null },
+      { channel: 'app', matched: 2, blocked: 0, outside: 1, problem: null }
+    ],
+    total: 1,
+    issues: [{ channel: 'app', product_id: b, reason: { kind: 'outside_catalog' } }],
+    titles: { [b]: 'Table' }
+  });
+  expect(await ask({ exclusions: [b] })).toMatchObject({ products: 1, blocked: 0, approval: null });
+  expect(await ask({ action: 'remove' })).toMatchObject({ products: 2, total: 0 });
+  expect(await json(call('GET', releases))).toEqual([]);
+
+  const release = await plan([web, phone, strict], [a, b], { exclusions: [a] });
+  expect(release.blocked_products).toBe(1);
+  const issues = async (kind: string) =>
+    (
+      await json<{ issues: WorkspaceReleaseIssue[] }>(
+        call('GET', `${releases}/${release.id}/precheck?kind=${kind}`)
+      )
+    ).issues.map(({ channel, product_id, reason }) => [channel, product_id, reason.kind]);
+  expect(await issues('blocking')).toEqual([
+    ['app', b, 'outside_catalog'],
+    ['web', b, 'validation']
+  ]);
+  expect(await issues('other')).toEqual([
+    ['app', a, 'excluded'],
+    ['web', a, 'excluded']
+  ]);
+
+  await signIn('approver');
+  expect((await releaseOf(release.id)).id).toBe(release.id);
+  expect(
+    (await call('POST', `${releases}/preview/blockers`, { selection: {}, targets: [] })).status
+  ).toBe(403);
+});
+
+it('foresees products that are not ready as the check then finds them', async () => {
+  await json(
+    call('PUT', `${base}/entity-types/${typeId}/requirements`, {
+      requirements: [{ attribute_id: title, channel: 'web', required: true }]
+    })
+  );
+  const { id: untitled } = await post<{ id: string }>(`${base}/entities`, {
+    entity_type_id: typeId,
+    status: 'active'
+  });
+  const evaluator = createReadinessEvaluator({ db, pollIntervalMs: 10 });
+  while ((await evaluator.tick()) > 0);
+  const web = await newTarget('web', 'web', { locale: 'en' });
+  const release = await plan([web], [a, untitled]);
+  const kinds = (issues: WorkspaceReleaseIssue[]) =>
+    issues.map(({ product_id, reason }) => [product_id, reason.kind]);
+  const forecast = await post<ReleaseForecast>(`${releases}/preview/blockers`, {
+    selection: { entity_type_id: typeId, ids: [a, untitled] },
+    targets: [web.id]
+  });
+  const { issues } = await json<{ issues: WorkspaceReleaseIssue[] }>(
+    call('GET', `${releases}/${release.id}/precheck?kind=blocking`)
+  );
+  expect(issues).not.toEqual([]);
+  expect(kinds(forecast.issues).sort()).toEqual(kinds(issues).sort());
+  expect([forecast.products, forecast.blocked, release.blocked_products]).toEqual([1, 1, 1]);
 });
 
 it('goes on without a channel that the criteria find nothing for', async () => {

@@ -69,6 +69,52 @@ for (const { driver, create, skip } of databases) {
       expect(page).toMatchObject([{ number: 2, name: 'Launch', revision: 0, created_at: at }]);
     });
 
+    it('keeps what a release changes on its targets, by product', async () => {
+      const { id } = await newRelease();
+      const [web, app] = [randomUUID(), randomUUID()];
+      const data = newPlan(options, 'product');
+      const change = (product_id: string, entity_id = product_id) => ({
+        target_id: 'target',
+        product_id,
+        entity_id,
+        kind: 'changed' as const,
+        fields: [{ field: 'name', before: null, after: ['x', { y: 1 }] }]
+      });
+      await save(id, 0, {
+        due: null,
+        added: [
+          { id: web, channel_code: 'web', locale: '' },
+          { id: app, channel_code: 'app', locale: '' }
+        ],
+        parts: [
+          { id: web, update: { data, changes: [change('a', 'a-1'), change('b')] } },
+          { id: app, update: { data, changes: [change('b'), change('c')] } }
+        ]
+      });
+      const list = (offset: number, limit: number) =>
+        db.releases.listChanges(id, { offset, limit });
+      expect(await db.releases.countChanged([id, 'gone'])).toEqual(new Map([[id, 3]]));
+      expect(await list(0, 2)).toEqual([
+        { release_id: web, ...change('a', 'a-1') },
+        { release_id: app, ...change('b') },
+        { release_id: web, ...change('b') }
+      ]);
+      expect(await list(2, 2)).toEqual([{ release_id: app, ...change('c') }]);
+
+      // Left out they stay, and given they replace what was there
+      await save(id, 1, { due: null, parts: [{ id: web, update: { data } }] });
+      expect(await db.releases.countChanged([id])).toEqual(new Map([[id, 3]]));
+      await save(id, 2, { due: null, parts: [{ id: web, update: { data, changes: [] } }] });
+      await save(id, 3, { due: null, removed: [app], parts: [] });
+      expect(await list(0, 10)).toEqual([]);
+
+      const page = { offset: 0, limit: 10 };
+      expect(await db.releases.listReleases('default', { ...page, channel: 'web' })).toMatchObject([
+        { id }
+      ]);
+      expect(await db.releases.listReleases('default', { ...page, channel: 'app' })).toEqual([]);
+    });
+
     it('changes its parts together, and only from the latest revision', async () => {
       const { id } = await newRelease();
       const [web, app] = [randomUUID(), randomUUID()];

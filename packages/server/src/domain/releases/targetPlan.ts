@@ -7,7 +7,8 @@ import { checkDelivery } from '../deliveries/deliveryValidation';
 import { layoutOf } from '../deliveries/fastPathPlan';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import type { ExportedEntity } from '../variants/flattenExport';
-import { fingerprint } from './fingerprint';
+import type { RecordChange } from './db/releasesDatabase';
+import { fingerprint, stableJson } from './fingerprint';
 
 export type HeldRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'layout'>;
 
@@ -128,6 +129,62 @@ const changedRows = (
   });
 };
 
+/** What the target receives of a record, by the name of each field. */
+const receivedFields = (target: DeliveryTargetDb, row: ExportedEntity): Record<string, unknown> => {
+  const received = receivedRow(target, row);
+  if (target.output_template !== null && !isFeedFormat(target.format)) return received;
+  const {
+    entity_id: _id,
+    level: _level,
+    group_id: _group,
+    failed_checks: _checks,
+    values,
+    ...extras
+  } = received as ExportedEntity;
+  return { ...extras, ...values };
+};
+
+/** What the target gets that it does not hold like that, and what goes from it. */
+const recordChanges = (
+  target: DeliveryTargetDb,
+  held: readonly HeldRow[],
+  sent: readonly ExportedEntity[],
+  removed: readonly string[],
+  rootOf: RootOf
+): RecordChange[] => {
+  const layout = layoutOf(target);
+  const before = new Map(held.map(listing => [listing.entity_id, listing]));
+  const changes: RecordChange[] = [];
+  for (const row of sent) {
+    const { entity_id } = row;
+    const listing = before.get(entity_id);
+    const change = { target_id: target.id, product_id: rootOf(entity_id), entity_id };
+    if (listing === undefined) {
+      changes.push({ ...change, kind: 'added', fields: [] });
+      continue;
+    }
+    const old = receivedFields(target, listing.row);
+    const next = receivedFields(target, row);
+    const fields = [...new Set([...Object.keys(old), ...Object.keys(next)])]
+      .filter(field => stableJson(old[field]) !== stableJson(next[field]))
+      .sort()
+      .map(field => ({ field, before: old[field] ?? null, after: next[field] ?? null }));
+    if (fields.length > 0 || listing.layout !== layout) {
+      changes.push({ ...change, kind: 'changed', fields });
+    }
+  }
+  for (const entity_id of new Set(removed)) {
+    changes.push({
+      target_id: target.id,
+      product_id: before.get(entity_id)?.root_id ?? entity_id,
+      entity_id,
+      kind: 'removed',
+      fields: []
+    });
+  }
+  return changes;
+};
+
 /** What a release sends a target, of the rows it may be sent, and what the target then holds. */
 export const planTarget = (
   target: DeliveryTargetDb,
@@ -142,11 +199,16 @@ export const planTarget = (
   const merged = complete
     ? mergeHeld(target, held, rows, rootOf, true)
     : { rows: null, duplicates: [] };
-  const removed = goneVariants(held, sent, rootOf).length + merged.duplicates.length;
+  const gone = [
+    ...goneVariants(held, sent, rootOf),
+    ...merged.duplicates.map(rejection => rejection.entity_id)
+  ];
+  const removed = gone.length;
   const after = new Set([...held, ...sent].map(row => row.entity_id)).size - removed;
   return {
     entity_ids: sent.map(row => row.entity_id),
     duplicates: merged.duplicates,
+    changes: recordChanges(target, held, sent, gone, rootOf),
     held_run: run,
     complete,
     first: held.length === 0,
@@ -158,7 +220,7 @@ export const planTarget = (
 
 /** What a release that takes products off a target removes from it. */
 export const planRemoval = (
-  target: Pick<DeliveryTargetDb, 'format'>,
+  target: Pick<DeliveryTargetDb, 'id' | 'format'>,
   { run, held }: HeldState,
   products: ReadonlySet<string>
 ) => {
@@ -166,6 +228,15 @@ export const planRemoval = (
   return {
     entity_ids: gone.map(listing => listing.entity_id),
     products: new Set(gone.map(listing => listing.root_id)),
+    changes: gone.map(
+      ({ entity_id, root_id }): RecordChange => ({
+        target_id: target.id,
+        product_id: root_id,
+        entity_id,
+        kind: 'removed',
+        fields: []
+      })
+    ),
     held_run: run,
     complete: isFeedFormat(target.format),
     first: held.length === 0,

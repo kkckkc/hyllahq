@@ -109,7 +109,6 @@ export const channels: Translation<typeof en.channels> = {
   publicationThreshold: 'Kräv godkännande vid fler än detta antal produkter',
   publicationAlways: 'Varje publicering',
   releases: 'Utgåvor',
-  releasesFor: 'Utgåvor för {{channel}}',
   createRelease: 'Skapa utgåva',
   releaseDescription: 'Jobbet sparar aktiva poster när det startar.',
   releaseRecords: 'Poster',

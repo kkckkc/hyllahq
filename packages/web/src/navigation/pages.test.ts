@@ -63,6 +63,7 @@ describe('groupPages', () => {
       'import-sources',
       'channels',
       'live-deliveries',
+      'releases',
       'jobs'
     ]);
   });
@@ -71,6 +72,7 @@ describe('groupPages', () => {
     expect(groupPages(viewer, 'data').map(page => page.id)).toEqual([
       'import-sources',
       'channels',
+      'releases',
       'jobs'
     ]);
   });
