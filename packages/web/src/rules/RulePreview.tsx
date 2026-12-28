@@ -167,7 +167,7 @@ export const RulePreview = ({
       <div>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           aria-expanded={picking}
           disabled={disabled}
