@@ -1657,7 +1657,8 @@
     - @id:hh.operations.demo-workspace
       Developers can reset a development database and open a sample workspace with 105 product models,
       apparel variants, brands and materials, Retail and Trade assortments, three category trees, translated
-      values, and downloadable sample photos with persistent storage. Local demo accounts show workspace
+      values, sample rules that write, propose and check values, and downloadable sample photos with persistent
+      storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.
       Bootstrap also offers a compact five-product catalog for automated tests.
 

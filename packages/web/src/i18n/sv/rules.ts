@@ -222,7 +222,7 @@ export const rules: Translation<typeof en.rules> = {
   deleteDraft: 'Utkastet har inte skrivit något, så inga poster ändras.',
   draftUnreadable:
     'En längd i regeln är inte ett heltal. Rätta eller töm den för att spara utkastet.',
-  rowDoes: 'Gör',
+  rowType: 'Typ',
   doesWrite: 'Skriver värden',
   doesCheck: 'Kontrollerar värden',
   doesWriteHint: 'Sätter, kopierar eller räknar ut värden på posterna.',

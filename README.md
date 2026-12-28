@@ -78,7 +78,8 @@ Bootstrap stores the AI settings in the demo workspace, as when they are saved u
 Mistakes in the settings are reported before the database is reset.
 
 The demo includes 105 product models plus variants, brand and material records, Retail and Trade
-assortments, three category trees, and English and Swedish values. Four sample photos are available
+assortments, three category trees, English and Swedish values, and sample rules that write, propose and
+check values, one of them paused and one a draft. Four sample photos are available
 in the asset library and on their products when file storage is configured. Bootstrap reuses the
 same storage keys for those photos and skips media with in-memory storage.
 

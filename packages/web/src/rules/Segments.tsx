@@ -6,12 +6,14 @@ export const Segments = <T extends string>({
   label,
   options,
   value,
+  disabled = false,
   onChange
 }: {
   /** Names the choices to assistive technology */
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
+  disabled?: boolean;
   onChange: (value: T) => void;
 }) => {
   const name = useId();
@@ -23,6 +25,7 @@ export const Segments = <T extends string>({
             type="radio"
             name={name}
             checked={option.value === value}
+            disabled={disabled}
             onChange={() => onChange(option.value)}
           />
           {option.label}

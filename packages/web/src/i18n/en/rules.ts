@@ -221,7 +221,7 @@ export const rules = {
   deleteDraft: 'The draft has written nothing, so no records change.',
   draftUnreadable:
     'A length in the rule is not a whole number. Correct or clear it to save the draft.',
-  rowDoes: 'Does',
+  rowType: 'Type',
   doesWrite: 'Write values',
   doesCheck: 'Check values',
   doesWriteHint: 'Sets, copies or works out values on the records.',

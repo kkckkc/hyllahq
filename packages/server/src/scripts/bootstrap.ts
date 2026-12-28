@@ -22,6 +22,7 @@ import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
+import { seedDemoRules } from '../domain/rules/demoRules';
 import { seedDemoRequirements } from '../domain/requirements/demoRequirements';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
 import { plugins } from '../plugins/installed';
@@ -105,6 +106,8 @@ const main = async () => {
 
     const relations = await seedDemoRelations(db);
     console.log(`Added ${relations.types} relation types with ${relations.relations} relations.`);
+
+    console.log(`Added ${await seedDemoRules(db)} rules.`);
 
     const attention = await seedDemoAttention(db);
     console.log(
