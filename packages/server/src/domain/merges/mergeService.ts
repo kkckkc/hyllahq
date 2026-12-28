@@ -10,6 +10,7 @@ import { removeLink } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import { recordAudit } from '../audit/auditService';
 import { categoryChange } from '../categories/categoryHistory';
+import { settleRecord } from '../catalogs/catalogRules';
 import { changeOverride, settleMembership } from '../categories/smartCategories';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { entityState, recordEntityEvent } from '../entities/entityAudit';
@@ -99,6 +100,7 @@ const authorizeMerge = async (
         return (
           to !== undefined &&
           row.entity_id !== snapshot.merged[0]!.id &&
+          !row.by_rule &&
           !reach.includes(row.catalog_code) &&
           !snapshot.assortmentOverrides.some(
             existing => existing.entity_id === to && existing.catalog_code === row.catalog_code
@@ -560,8 +562,6 @@ export const mergeEntities = (
       workspaceId,
       snapshot.merged.map(entity => entity.id)
     );
-    const codesOf = (id: string) =>
-      snapshot.catalogs.filter(row => row.entity_id === id).map(row => row.catalog_code);
     const translations = await readTranslations(tx, snapshot, workspaceId);
     const open = await tx.conflicts.listOpenForEntities(
       workspaceId,
@@ -598,7 +598,8 @@ export const mergeEntities = (
       const incoming = snapshot.assortmentOverrides.filter(
         row =>
           row.entity_id === from &&
-          !before.some(existing => existing.catalog_code === row.catalog_code)
+          !row.by_rule &&
+          !before.some(existing => !existing.by_rule && existing.catalog_code === row.catalog_code)
       );
       if (incoming.length === 0) continue;
       const entity = (await tx.entities.getEntity(workspaceId, to))!;
@@ -616,10 +617,15 @@ export const mergeEntities = (
 
     const updated: EntityDb = { ...survivorRoot, updated_at: new Date() };
     await tx.entities.updateEntity(updated);
-    const before = codesOf(survivorRoot.id);
+    const overrides = {
+      before: snapshot.assortmentOverrides.filter(row => row.entity_id === survivorRoot.id),
+      after: await tx.catalogs.listOverrides(workspaceId, [survivorRoot.id])
+    };
     await recordEntityEvent(tx, context, 'update', survivorRoot, updated, {
-      before,
-      after: [...before, ...changes.addedCatalogs]
+      before: overrides.before.filter(row => row.included).map(row => row.catalog_code),
+      after: overrides.after.filter(row => row.included).map(row => row.catalog_code),
+      overridesBefore: overrides.before,
+      overridesAfter: overrides.after
     });
     await carryTranslations(tx, context, snapshot, translations);
 
@@ -632,5 +638,9 @@ export const mergeEntities = (
     // The merge writes what it moves past the value service, which would run the rules
     for (const root of roots) await applyRules(tx, context, root);
     await refreshCompletenessBelow(tx, workspaceId, [updated.id]);
+    // What the conditions of catalogs say of it can have changed with its values
+    for (const catalog of await tx.catalogs.listRuleCatalogs(workspaceId)) {
+      await settleRecord(tx, context, updated, catalog);
+    }
     return updated;
   });

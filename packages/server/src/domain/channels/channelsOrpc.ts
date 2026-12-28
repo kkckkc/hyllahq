@@ -1,4 +1,5 @@
 import { renditionsWithFiles } from '../assets/retiredRenditions';
+import { requireNoCycle } from '../filters/criteriaGraph';
 import { markReadinessStale } from '../readiness/markStale';
 import { rebuildAllProjections } from '../values/valueService';
 import { refreshAllCompleteness } from '../completeness/completenessService';
@@ -293,6 +294,7 @@ const router = base.router({
             requireUniqueFields(channel.attribute_mappings, channel.templates);
             await requireContentTargets(tx, input.workspace, input.content_generation);
             await tx.locales.createChannel(channel);
+            await requireNoCycle(tx, input.workspace);
             await markReadinessStale(tx, input.workspace);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
@@ -367,6 +369,9 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
           await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          if (updated.catalog_code !== existing.catalog_code) {
+            await requireNoCycle(tx, input.workspace);
+          }
           // Its level, category requirement, trees and mappings all decide what is ready
           await markReadinessStale(tx, input.workspace);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [

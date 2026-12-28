@@ -11,7 +11,15 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ClassificationPanel.module.css';
 import { CatalogsIcon, ClassificationSection, ErrorBanner } from './ClassificationSection';
 
-const modeLabel = (mode: AssortmentMode) => {
+/** `ruled` is for a product that the catalog has conditions for. */
+const modeLabel = (mode: AssortmentMode, ruled: boolean) => {
+  if (ruled) {
+    return mode === 'include'
+      ? t('catalog.assortmentAlways')
+      : mode === 'exclude'
+        ? t('catalog.assortmentNever')
+        : t('catalog.assortmentFollow');
+  }
   switch (mode) {
     case 'include':
       return t('catalog.assortmentInclude');
@@ -66,9 +74,8 @@ export const CatalogsPanel = ({
     }
   });
   const catalogs = structural?.preview?.catalogs ?? settings.data ?? [];
-  const modes: AssortmentMode[] = inherited
-    ? ['inherit', 'include', 'exclude']
-    : ['include', 'exclude'];
+  const modesOf = (ruled: boolean): AssortmentMode[] =>
+    inherited || ruled ? ['inherit', 'include', 'exclude'] : ['include', 'exclude'];
 
   return (
     <ClassificationSection
@@ -101,7 +108,11 @@ export const CatalogsPanel = ({
           <li key={catalog.code} className={styles.catalogRow}>
             <span className={styles.catalogName}>{catalog.label}</span>
             <span className={styles.catalogStatus} data-included={catalog.included || undefined}>
-              {catalog.included ? t('catalog.inCatalog') : t('catalog.assortmentNotIncluded')}
+              {catalog.by_rule
+                ? t('catalog.inCatalogByRule')
+                : catalog.included
+                  ? t('catalog.inCatalog')
+                  : t('catalog.assortmentNotIncluded')}
             </span>
             {canEdit && catalog.editable ? (
               <Menu>
@@ -116,21 +127,23 @@ export const CatalogsPanel = ({
                     />
                   }
                 >
-                  {modeLabel(catalog.mode)} <ChevronDownIcon />
+                  {modeLabel(catalog.mode, catalog.follows_rule)} <ChevronDownIcon />
                 </MenuTrigger>
                 <MenuContent align="end">
-                  {modes.map(mode => (
+                  {modesOf(catalog.follows_rule).map(mode => (
                     <MenuItem
                       key={mode}
                       onClick={() => update.mutate({ catalog: catalog.code, mode })}
                     >
-                      {modeLabel(mode)}
+                      {modeLabel(mode, catalog.follows_rule)}
                     </MenuItem>
                   ))}
                 </MenuContent>
               </Menu>
             ) : (
-              <span className={styles.catalogMode}>{modeLabel(catalog.mode)}</span>
+              <span className={styles.catalogMode}>
+                {modeLabel(catalog.mode, catalog.follows_rule)}
+              </span>
             )}
           </li>
         ))}

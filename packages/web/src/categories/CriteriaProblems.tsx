@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { conditionWords } from '../criteria/criteriaWords';
+import type { FilterProblem } from '@hyllahq/api-types/categoriesContract';
+import { type Criteria, conditionWords } from '../criteria/criteriaWords';
 import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -14,13 +15,30 @@ const nothing = {
 /** Why the criteria of a smart category cannot be used, while its records stay as they are. */
 export const CriteriaProblems = ({ categoryId }: { categoryId: string }) => {
   const category = useQuery(categoryQuery(useWorkspaceId(), categoryId)).data;
-  const criteria = category?.criteria ?? nothing;
+  return (
+    <CriteriaProblemList
+      criteria={category?.criteria ?? nothing}
+      problems={category?.problems ?? []}
+      intro={t('categories.criteriaBroken')}
+    />
+  );
+};
+
+/** The conditions that cannot be used, in words, and why. */
+export const CriteriaProblemList = ({
+  criteria,
+  problems,
+  intro
+}: {
+  criteria: Criteria;
+  problems: readonly FilterProblem[];
+  intro: string;
+}) => {
   const names = useCriteriaNames(criteria);
-  const problems = category?.problems ?? [];
   if (problems.length === 0) return null;
   return (
     <div role="alert" className={styles.error}>
-      <p>{t('categories.criteriaBroken')}</p>
+      <p>{intro}</p>
       <ul>
         {problems.map(({ condition: index, kind }) => {
           const condition = criteria.record_filter.conditions[index];

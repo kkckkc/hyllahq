@@ -141,6 +141,14 @@ const shownConflict = (
   return t('catalog.dismissedConflict', { manual, upstream });
 };
 
+/** How a record is set in a catalog: in it, kept out, or in it by its conditions. */
+const catalogState = (state: unknown) =>
+  state === false
+    ? t('catalog.assortmentExclude')
+    : state === 'rule'
+      ? t('catalog.inCatalogByRule')
+      : t('catalog.inCatalog');
+
 const FIELD_LABELS: Record<string, () => string> = {
   status: () => t('common.status'),
   family_id: () => t('common.family'),
@@ -195,14 +203,8 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
       return {
         kind,
         label: t('catalog.catalog2', { key }),
-        before: present(
-          old,
-          old === false ? t('catalog.assortmentExclude') : t('catalog.inCatalog')
-        ),
-        after: present(
-          next,
-          next === false ? t('catalog.assortmentExclude') : t('catalog.inCatalog')
-        )
+        before: present(old, catalogState(old)),
+        after: present(next, catalogState(next))
       };
     case 'relation':
       return {

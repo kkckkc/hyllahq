@@ -1593,6 +1593,44 @@ describe('copying the model between workspaces', () => {
       expect(await members()).toEqual([id]);
     });
 
+    it('copies the conditions of a catalog, naming categories by code', async () => {
+      const { document, type, shirt } = await setup();
+      const [catalog] = document.catalogs!;
+      expect(catalog!.criteria).toBeNull();
+      const [red, blue] = [await shirt('red'), await shirt('blue')];
+      const categoryOf = (code: string) => [
+        {
+          entity_type: 'product',
+          record_filter: {
+            match: 'all' as const,
+            conditions: [
+              { field: 'category' as const, op: 'any_of' as const, values: [{ tree: 'web', code }] }
+            ]
+          }
+        }
+      ];
+      catalog!.criteria = categoryOf('red');
+      expect((await preview('target', document)).changes).toMatchObject([
+        { section: 'catalogs', fields: ['criteria'], note: expect.stringContaining('conditions') }
+      ]);
+      expect((await apply('target', document)).applied).toBe(true);
+      // The smart category is settled first, and the catalog by what it then holds
+      const members = await db.catalogs.listEntityIds('target', catalog!.code);
+      expect(members).toContain(red);
+      expect(members).not.toContain(blue);
+      const stored = (await db.catalogs.getCatalog('target', catalog!.code))!;
+      expect(stored.criteria![0]!.entity_type_id).toBe(type.id);
+      expect((await exportOf('target')).catalogs![0]!.criteria).toEqual(catalog!.criteria);
+
+      catalog!.criteria = categoryOf('gone');
+      expect((await preview('target', document)).problems).toMatchObject([
+        { section: 'catalogs', message: expect.stringContaining("Category 'web/gone'") }
+      ]);
+      // An older document says nothing of conditions
+      delete catalog!.criteria;
+      expect((await preview('target', document)).changes).toEqual([]);
+    });
+
     it('keeps the pins and exclusions of the target, and copies none', async () => {
       const { document, red, category, members, shirt } = await setup();
       const [matching, pinned, excluded] = [

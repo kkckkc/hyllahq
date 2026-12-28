@@ -9,7 +9,6 @@ import {
   categoryRuleSchema,
   type SmartCriteria
 } from '@hyllahq/api-types/categoriesContract';
-import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import {
   fromFlatFilter,
   toFlatAlternatives,
@@ -20,23 +19,18 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { requireWritableEntity } from '../merges/mergedRecords';
-import { isViewable, requireRecordRight, rootOf, visibleTo } from '../workspace/recordAccess';
-import {
-  type Access,
-  authorize,
-  authorizeSomewhere,
-  localesAnywhere,
-  scopeOf
-} from '@hyllahq/api-types/permissions';
-import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
-import { mustPropose, requireDirectWrite } from '../changePolicy/changePolicyService';
+import { requireDirectEdit } from '../merges/directEdit';
+import { isViewable, rootOf, visibleTo } from '../workspace/recordAccess';
+import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { catalogReach, reachedSearch } from '../entities/searchReach';
+import { mustPropose } from '../changePolicy/changePolicyService';
 import { isDeferred } from '../../utils/deferredRefresh';
 import { createOrpcHandler } from '../../utils/orpcHandler';
-import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
-import { filterProblems, searchFilterOf } from '../filters/filterProblems';
+import { requireNoCycle } from '../filters/criteriaGraph';
+import { filterProblems, requireWorkingFilter } from '../filters/filterProblems';
+import { previewFilter } from '../filters/previewFilter';
 import { readSmartCriteria } from '../filters/storedFilters';
 import { categoryPaths } from './categoryPaths';
 import { placementRefusal } from './categorizable';
@@ -51,9 +45,6 @@ import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
-
-/** The most matches a preview of criteria lists. */
-const RULE_PREVIEW_SAMPLE = 50;
 
 const historyContext = (context: Context, workspaceId: string) =>
   auditContextOf(context.event, workspaceId);
@@ -196,14 +187,7 @@ const requireCriteria = async (db: DatabaseAdapter, workspace: string, rule: Sma
 /** Criteria can be saved when every condition can be used. */
 const requireUsable = async (db: DatabaseAdapter, workspace: string, criteria: SmartCriteria) => {
   await requireCriteria(db, workspace, criteria);
-  const [problem] = await filterProblems(db, workspace, criteria.record_filter);
-  if (problem === undefined) return;
-  throw new ORPCError('BAD_REQUEST', {
-    message:
-      problem.kind === 'missing'
-        ? `Condition ${problem.condition + 1} refers to something that does not exist`
-        : `Condition ${problem.condition + 1} tests its attribute in a way it cannot be tested`
-  });
+  await requireWorkingFilter(db, workspace, criteria.record_filter);
 };
 
 type Exceptions = { pinned_ids: string[]; excluded_ids: string[] };
@@ -231,13 +215,8 @@ const requireExceptions = async (
       message: 'A record cannot be both pinned and excluded'
     });
   }
-  if (!authorizeSomewhere(access, 'data.edit')) {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to do this' });
-  }
-  requireDirectWrite(access);
+  await requireDirectEdit(db, access, workspace, ids);
   for (const id of ids) {
-    await requireWritableEntity(db, access, workspace, id);
-    await requireRecordRight(db, access, workspace, id, 'data.edit', true);
     const refusal = await placementRefusal(db, workspace, id);
     if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
   }
@@ -539,6 +518,7 @@ const router = base.router({
       await orConflict(
         context.db.core.transaction(async tx => {
           await tx.categories.createCategory(category);
+          await requireNoCycle(tx, input.workspace);
           await auditCategory(tx, context, input.workspace, 'create', undefined, category);
           if (exceptions.length > 0) {
             const writer = historyContext(context, input.workspace);
@@ -573,6 +553,7 @@ const router = base.router({
       if (criteria) await requireUsable(context.db, input.workspace, criteria);
       await context.db.core.transaction(async tx => {
         await tx.categories.updateCategory(updated);
+        if (criteria) await requireNoCycle(tx, input.workspace);
         await auditCategory(tx, context, input.workspace, 'update', existing, updated);
         // A changed rule moves records in or out at once, unless the values it looks at are still to
         // be rebuilt; a manual category keeps its records
@@ -607,6 +588,7 @@ const router = base.router({
           });
         }
         await db.categories.moveCategory(input.workspace, input.id, input.parent_id);
+        await requireNoCycle(db, input.workspace);
         let moved = { ...existing, parent_id: input.parent_id };
         if (input.position !== undefined) {
           // Siblings may share an order, so all of them are numbered by where they are now
@@ -729,60 +711,18 @@ const router = base.router({
       const criteria = givenCriteria(input)!;
       await requireCriteria(context.db, input.workspace, criteria);
       const access = context.event.context.access!;
-      const { record_filter } = criteria;
-      // The old form lists what to count apart, as its criteria are not a list
-      const counted: RecordFilter[] =
+      const { entities } = context.db;
+      const { reached, ...preview } = await previewFilter(
+        context.db,
+        access,
+        input.workspace,
+        levelOf(criteria),
+        criteria.record_filter,
+        // The old form lists what to count apart, as its criteria are not a list
         input.criteria === undefined
           ? input.conditions.map(one => fromFlatFilter(one).record_filter)
-          : record_filter.conditions.map(one => ({ match: 'all', conditions: [one] }));
-      if (
-        [record_filter, ...counted].some(one =>
-          asksUnreadableLocale(access, { record_filter: one })
-        )
-      ) {
-        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
-      }
-      const { entities } = context.db;
-      const level = levelOf(criteria);
-      const reached = await reachedSearch(context.db, access, input.workspace, {
-        ...level,
-        record_filter
-      });
-      const { items, total } = await entities.searchEntities(input.workspace, {
-        ...reached,
-        limit: RULE_PREVIEW_SAMPLE,
-        offset: 0
-      });
-      // A variant is named by the root of its tree, as on the page of the category
-      const roots = new Map(
-        await Promise.all(
-          items
-            .filter(({ entity }) => entity.parent_id !== null)
-            .map(async ({ entity }) => [entity.id, (await rootOf(context.db, entity)).id] as const)
-        )
+          : undefined
       );
-      const [conditionCounts, rootTitles, facets, identifiers] = await Promise.all([
-        Promise.all(
-          counted.map(
-            async one =>
-              (
-                await entities.searchEntities(input.workspace, {
-                  ...reached,
-                  filter: await searchFilterOf(context.db, input.workspace, one),
-                  limit: 1,
-                  offset: 0
-                })
-              ).total
-          )
-        ),
-        entities.entityTitles(input.workspace, [...new Set(roots.values())], reached),
-        entities.countFacets(input.workspace, reached, ['status']),
-        entities.primaryIdentifiersOf(
-          input.workspace,
-          items.map(({ entity }) => entity.id),
-          reached
-        )
-      ]);
       // Records the user may not see are not counted, as in the total
       const matching = async (ids: string[]) =>
         ids.length === 0 ? [] : entities.searchEntityIds(input.workspace, { ...reached, ids });
@@ -797,30 +737,10 @@ const router = base.router({
             );
       const pinnedMatches = await matching(pinned.map(({ id }) => id));
       const excludedMatches = await matching([...new Set(input.excluded_ids)]);
-      // The facet leaves out what the criteria ask of the status itself, where all must hold
-      const canHave = (value: EntityStatus) =>
-        record_filter.match === 'any' ||
-        record_filter.conditions.every(
-          one => one.field !== 'status' || one.values.includes(value) === (one.op === 'any_of')
-        );
-      const countOf = (value: EntityStatus) =>
-        canHave(value) ? (facets['status']?.find(one => one.value === value)?.count ?? 0) : 0;
       return {
-        total,
+        ...preview,
         pinned_extra: pinned.length - pinnedMatches.length,
-        excluded_matches: excludedMatches.length,
-        condition_counts: conditionCounts,
-        status_counts: {
-          draft: countOf('draft'),
-          active: countOf('active'),
-          archived: countOf('archived')
-        },
-        sample: items.map(({ entity, title, family_label }) => ({
-          id: entity.id,
-          title: roots.has(entity.id) ? (rootTitles.get(roots.get(entity.id)!) ?? title) : title,
-          ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
-          family_label
-        }))
+        excluded_matches: excludedMatches.length
       };
     }),
 

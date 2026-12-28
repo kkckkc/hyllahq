@@ -11,7 +11,7 @@ import type { ScopeDb } from '../attributes/db/attributesDatabase';
 import type { FamilyDb, GroupLinkDb } from '../entities/db/entitiesDatabase';
 import type { AssetRequirementDb, RequirementDb } from '../requirements/db/requirementsDatabase';
 import { canonicalize, itemKeys } from './diffModel';
-import { filterToCodes, recordFilterToCodes } from './filterCodes';
+import { filterToCodes, catalogFilterToCodes, recordFilterToCodes } from './filterCodes';
 
 const byId = <T extends { id: string }>(rows: readonly T[]) =>
   new Map(rows.map(row => [row.id, row]));
@@ -159,16 +159,19 @@ export const exportModel = async (
         blocking
       }));
 
+  /** Names what conditions on the records of a type refer to */
+  const codesFor = (entityTypeId: string) => ({
+    attribute: attributeCode,
+    // The code of a family of another type could be that of one of this type
+    family: (id: string) =>
+      familyById.get(id)?.entity_type_id === entityTypeId ? familyRef(id).code : id
+  });
+
   const criteriaOf = (rule: CategoryDb['rule']): ModelItem<'categories'>['criteria'] =>
     rule && {
       entity_type: typeCode(rule.entity_type_id),
       applies_to: rule.applies_to,
-      record_filter: recordFilterToCodes(rule.record_filter, {
-        attribute: attributeCode,
-        // The code of a family of another type could be that of one of this type
-        family: id =>
-          familyById.get(id)?.entity_type_id === rule.entity_type_id ? familyRef(id).code : id
-      })
+      record_filter: recordFilterToCodes(rule.record_filter, codesFor(rule.entity_type_id))
     };
 
   const categories: ModelItem<'categories'>[] = [];
@@ -279,7 +282,22 @@ export const exportModel = async (
   return canonicalize({
     format: MODEL_FORMAT,
     version: MODEL_VERSION,
-    catalogs: catalogs.map(({ code, label }) => ({ code, label })),
+    catalogs: catalogs.map(({ code, label, criteria }) => ({
+      code,
+      label,
+      criteria:
+        criteria?.map(({ entity_type_id, record_filter }) => ({
+          entity_type: typeCode(entity_type_id),
+          record_filter: catalogFilterToCodes(record_filter, {
+            ...codesFor(entity_type_id),
+            category: id => {
+              const category = categoryById.get(id);
+              // One that is gone is not found in the target either
+              return { tree: category?.tree_code ?? '', code: category?.code ?? id };
+            }
+          })
+        })) ?? null
+    })),
     locales: locales.map(({ code, label, fallback_code, enabled, review_translations }) => ({
       code,
       label,

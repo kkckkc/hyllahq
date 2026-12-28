@@ -17,7 +17,12 @@ import styles from './CategoryExceptions.module.css';
 type Kind = 'pin' | 'exclude';
 
 /** A record that is in a smart category, or kept out of it, whatever the rules say. */
-export type CategoryException = { id: string; title: string; kind: Kind };
+export type CategoryException = {
+  id: string;
+  title: string;
+  kind: Kind;
+  entityTypeId?: string;
+};
 
 export const exceptionIds = (exceptions: readonly CategoryException[], kind: Kind) =>
   exceptions.filter(one => one.kind === kind).map(one => one.id);
@@ -35,11 +40,19 @@ const identifierOf = ({ id, identifier, title }: QuickSearchItem) =>
 export const CategoryExceptions = ({
   exceptions,
   appliesTo,
+  accepts,
+  hint = t('categories.exceptionsHint'),
+  full,
   onChange
 }: {
   exceptions: readonly CategoryException[];
   /** What the rules match, which is what there is to keep out */
   appliesTo: RuleDraft['appliesTo'];
+  /** The records that can be chosen, when those are others than for a category */
+  accepts?: (item: QuickSearchItem) => boolean;
+  hint?: string;
+  /** Says that no more can be chosen, instead of a limit for each kind; '' while there is room */
+  full?: string;
   onChange: (exceptions: CategoryException[]) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -48,7 +61,7 @@ export const CategoryExceptions = ({
   const searchBox = useRef<HTMLInputElement>(null);
   const search = useQuickSearch(workspace, text.trim(), true);
   const items = search.items.filter(
-    item => types.find(type => type.id === item.entity_type_id)?.can_be_categorized
+    accepts ?? (item => types.find(type => type.id === item.entity_type_id)?.can_be_categorized)
   );
 
   const kinds: {
@@ -68,13 +81,16 @@ export const CategoryExceptions = ({
     }
   ];
   const without = (id: string) => exceptions.filter(one => one.id !== id);
-  const isFull = (kind: Kind) => exceptionIds(exceptions, kind).length >= MAX_CATEGORY_EXCEPTIONS;
+  const isFull = (kind: Kind) =>
+    full === undefined
+      ? exceptionIds(exceptions, kind).length >= MAX_CATEGORY_EXCEPTIONS
+      : full !== '';
 
   return (
     <section aria-label={t('categories.exceptions')} className={styles.exceptions}>
       <div>
         <div className={styles.title}>{t('categories.exceptions')}</div>
-        <p className={styles.muted}>{t('categories.exceptionsHint')}</p>
+        <p className={styles.muted}>{hint}</p>
       </div>
       <Input
         ref={searchBox}
@@ -119,7 +135,15 @@ export const CategoryExceptions = ({
                           onChange(
                             chosen === kind
                               ? without(item.id)
-                              : [...without(item.id), { id: item.id, title: item.title, kind }]
+                              : [
+                                  ...without(item.id),
+                                  {
+                                    id: item.id,
+                                    title: item.title,
+                                    kind,
+                                    entityTypeId: item.entity_type_id
+                                  }
+                                ]
                           )
                         }
                       >
@@ -169,7 +193,7 @@ export const CategoryExceptions = ({
               </ul>
               {isFull(kind) && (
                 <p className={styles.muted}>
-                  {t('categories.exceptionsFull', { max: MAX_CATEGORY_EXCEPTIONS })}
+                  {full ?? t('categories.exceptionsFull', { max: MAX_CATEGORY_EXCEPTIONS })}
                 </p>
               )}
             </div>

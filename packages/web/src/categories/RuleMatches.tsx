@@ -1,4 +1,5 @@
-import { entityStatuses } from '@hyllahq/api-types/recordBasics';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/recordBasics';
+import type { ReactNode } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { shownIdentifier } from '../catalog/shownIdentifier';
 import { statusLabel } from '../catalog/statusLabel';
@@ -29,7 +30,6 @@ export const RuleMatches = ({
   } = preview.data;
   const holds = total + pinned - excluded;
   const keptOut = new Set(exceptionIds(exceptions, 'exclude'));
-  const statuses = entityStatuses.filter(status => counts[status] > 0);
   return (
     <>
       <div>
@@ -51,6 +51,41 @@ export const RuleMatches = ({
           </p>
         )}
       </div>
+      <MatchedRecords counts={counts} total={total} sample={sample} keptOut={keptOut}>
+        <p className={styles.muted}>{t('categories.matchesOn', { criteria: words.join(' · ') })}</p>
+      </MatchedRecords>
+      <div className={styles.notes}>
+        {counts.draft > 0 && <p>{t('categories.matchesDrafts', { count: counts.draft })}</p>}
+        <p className={styles.muted}>{t('categories.membershipUpdates')}</p>
+      </div>
+    </>
+  );
+};
+
+/** The records that conditions match: how many have each status, and the first of them. */
+export const MatchedRecords = ({
+  counts,
+  total,
+  sample,
+  keptOut,
+  children
+}: {
+  counts: Record<EntityStatus, number>;
+  total: number;
+  sample: readonly {
+    id: string;
+    title: string | null;
+    identifier?: string | undefined;
+    family_label: string;
+  }[];
+  /** Those that are left out whatever the conditions say */
+  keptOut: ReadonlySet<string>;
+  /** The conditions in words */
+  children: ReactNode;
+}) => {
+  const statuses = entityStatuses.filter(status => counts[status] > 0);
+  return (
+    <>
       {statuses.length > 0 && (
         <ul className={styles.statuses} aria-label={t('common.status')}>
           {statuses.map(status => (
@@ -61,7 +96,7 @@ export const RuleMatches = ({
           ))}
         </ul>
       )}
-      <p className={styles.muted}>{t('categories.matchesOn', { criteria: words.join(' · ') })}</p>
+      {children}
       {sample.length > 0 && (
         <section
           className={styles.sampleScroll}
@@ -92,10 +127,6 @@ export const RuleMatches = ({
           {t('categories.ruleMoreMatches', { count: total - sample.length })}
         </p>
       )}
-      <div className={styles.notes}>
-        {counts.draft > 0 && <p>{t('categories.matchesDrafts', { count: counts.draft })}</p>}
-        <p className={styles.muted}>{t('categories.membershipUpdates')}</p>
-      </div>
     </>
   );
 };

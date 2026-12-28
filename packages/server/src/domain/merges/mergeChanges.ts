@@ -164,7 +164,7 @@ const planLinks = (snapshot: MergeSnapshot, choices: Choices) => {
 
 /** Everything a merge would do, given the choices. Nothing here reads or writes. */
 export const planChanges = (snapshot: MergeSnapshot, choices: Choices) => {
-  const { tree, identifiers, catalogs, categories, relationTypes } = snapshot;
+  const { tree, identifiers, categories, relationTypes } = snapshot;
   const values = planValues(snapshot, choices);
   const assets = planLinks(snapshot, choices);
   const relations = planRelations(snapshot.relations, tree.pairs, relationTypes, snapshot.acyclic);
@@ -186,9 +186,18 @@ export const planChanges = (snapshot: MergeSnapshot, choices: Choices) => {
   );
 
   const [mergedRoot, survivorRoot] = [snapshot.merged[0]!.id, snapshot.survivors[0]!.id];
-  const codesOf = (id: string) =>
-    catalogs.filter(row => row.entity_id === id).map(row => row.catalog_code);
-  const addedCatalogs = codesOf(mergedRoot).filter(code => !codesOf(survivorRoot).includes(code));
+  // What the conditions of a catalog placed stays up to them; only what was set by hand moves
+  const byHand = snapshot.assortmentOverrides.filter(row => !row.by_rule);
+  const addedCatalogs = byHand
+    .filter(
+      row =>
+        row.entity_id === mergedRoot &&
+        row.included &&
+        !byHand.some(
+          other => other.entity_id === survivorRoot && other.catalog_code === row.catalog_code
+        )
+    )
+    .map(row => row.catalog_code);
   // By the criteria of a smart category the surviving record is in it or not; only a pin moves
   const moves = ({ entity_id, category }: MergeSnapshot['categories'][number]) =>
     category.rule === null ||

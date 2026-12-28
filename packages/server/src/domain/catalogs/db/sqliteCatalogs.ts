@@ -1,11 +1,17 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import { catalogMembers, inCatalogsSql } from './sqliteCatalogMembership';
-import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
+import type { CatalogDb, CatalogsDatabase, NewCatalogDb } from './catalogsDatabase';
 
 const mapCatalog = (row: Record<string, unknown>): CatalogDb => ({
   ...(row as CatalogDb),
+  criteria: JSON.parse((row['criteria'] as string | null) ?? 'null'),
   created_at: new Date(row['created_at'] as string)
 });
+
+/** What a catalog has because of its conditions: what they placed, and what is kept out of them. */
+const OF_CONDITIONS = `(by_rule OR (NOT included AND EXISTS (SELECT 1 FROM catalog c
+  WHERE c.workspace_id = catalog_entity.workspace_id AND c.code = catalog_entity.catalog_code
+    AND c.criteria IS NOT NULL)))`;
 
 export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements CatalogsDatabase {
   async listCatalogs(workspaceId: string) {
@@ -29,21 +35,28 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     return this.getCatalog(workspaceId, code);
   }
 
-  async createCatalog(catalog: CatalogDb) {
-    this.run('INSERT INTO catalog (workspace_id, code, label, created_at) VALUES (?, ?, ?, ?)', [
-      catalog.workspace_id,
-      catalog.code,
-      catalog.label,
-      catalog.created_at.toISOString()
-    ]);
+  async createCatalog(catalog: NewCatalogDb) {
+    this.run(
+      'INSERT INTO catalog (workspace_id, code, label, criteria, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        catalog.workspace_id,
+        catalog.code,
+        catalog.label,
+        catalog.criteria ? JSON.stringify(catalog.criteria) : null,
+        catalog.created_at.toISOString()
+      ]
+    );
   }
 
-  async updateCatalog(workspaceId: string, code: string, changes: Pick<CatalogDb, 'label'>) {
-    const result = this.run('UPDATE catalog SET label = ? WHERE workspace_id = ? AND code = ?', [
-      changes.label,
-      workspaceId,
-      code
-    ]);
+  async updateCatalog(
+    workspaceId: string,
+    code: string,
+    changes: Pick<CatalogDb, 'label' | 'criteria'>
+  ) {
+    const result = this.run(
+      'UPDATE catalog SET label = ?, criteria = ? WHERE workspace_id = ? AND code = ?',
+      [changes.label, changes.criteria && JSON.stringify(changes.criteria), workspaceId, code]
+    );
     return result.changes === 1;
   }
 
@@ -54,7 +67,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
        OR EXISTS (
          SELECT 1 FROM category_tree WHERE workspace_id = ? AND catalog_code = ?)
        OR EXISTS (
-         SELECT 1 FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?)
+         SELECT 1 FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ? AND NOT ${OF_CONDITIONS})
        OR EXISTS (
          SELECT 1 FROM member_grant_catalog WHERE workspace_id = ? AND catalog_code = ?)
        OR EXISTS (
@@ -76,6 +89,10 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
   }
 
   async deleteCatalog(workspaceId: string, code: string) {
+    this.run(
+      `DELETE FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ? AND ${OF_CONDITIONS}`,
+      [workspaceId, code]
+    );
     const result = this.run('DELETE FROM catalog WHERE workspace_id = ? AND code = ?', [
       workspaceId,
       code
@@ -104,14 +121,15 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async listOverrides(workspaceId: string, entityIds: readonly string[]) {
     return this.all(
-      `SELECT entity_id, catalog_code, included FROM catalog_entity
+      `SELECT entity_id, catalog_code, included, by_rule FROM catalog_entity
        WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
        ORDER BY entity_id, catalog_code`,
       [workspaceId, JSON.stringify(entityIds)],
       row => ({
         entity_id: row['entity_id'] as string,
         catalog_code: row['catalog_code'] as string,
-        included: Boolean(row['included'])
+        included: Boolean(row['included']),
+        by_rule: Boolean(row['by_rule'])
       })
     );
   }
@@ -121,11 +139,81 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     const result = this.run(
       `INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, included)
        VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = excluded.included
-       WHERE catalog_entity.included <> excluded.included`,
+       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE
+       SET included = excluded.included, by_rule = FALSE
+       WHERE catalog_entity.included <> excluded.included OR catalog_entity.by_rule`,
       [workspaceId, entityId, code, new Date().toISOString(), Number(included)]
     );
     return result.changes > 0;
+  }
+
+  async listRuleCatalogs(workspaceId: string) {
+    return this.all(
+      'SELECT * FROM catalog WHERE workspace_id = ? AND criteria IS NOT NULL ORDER BY code',
+      [workspaceId],
+      mapCatalog
+    );
+  }
+
+  async listRuleWorkspaceIds() {
+    return this.all(
+      'SELECT DISTINCT workspace_id FROM catalog WHERE criteria IS NOT NULL',
+      [],
+      row => row['workspace_id'] as string
+    );
+  }
+
+  async listSettings(workspaceId: string, code: string) {
+    return this.all(
+      `SELECT ce.entity_id, ce.included, ce.by_rule, e.entity_type_id,
+              e.parent_id IS NOT NULL AS variant
+       FROM catalog_entity ce
+       JOIN entity e ON e.workspace_id = ce.workspace_id AND e.id = ce.entity_id
+       WHERE ce.workspace_id = ? AND ce.catalog_code = ? ORDER BY ce.entity_id`,
+      [workspaceId, code],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        entity_type_id: row['entity_type_id'] as string,
+        included: Boolean(row['included']),
+        by_rule: Boolean(row['by_rule']),
+        variant: Boolean(row['variant'])
+      })
+    );
+  }
+
+  async placeByRule(workspaceId: string, entityId: string, code: string, at: Date) {
+    return (
+      this.run(
+        `INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, by_rule)
+         VALUES (?, ?, ?, ?, TRUE)
+         ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING`,
+        [workspaceId, entityId, code, at.toISOString()]
+      ).changes > 0
+    );
+  }
+
+  async removeByRule(workspaceId: string, entityId: string, code: string) {
+    return (
+      this.run(
+        `DELETE FROM catalog_entity
+         WHERE workspace_id = ? AND entity_id = ? AND catalog_code = ? AND by_rule`,
+        [workspaceId, entityId, code]
+      ).changes > 0
+    );
+  }
+
+  async markByRule(
+    workspaceId: string,
+    code: string,
+    entityIds: readonly string[],
+    byRule: boolean
+  ) {
+    this.run(
+      `UPDATE catalog_entity SET by_rule = ?
+       WHERE workspace_id = ? AND catalog_code = ? AND included
+         AND entity_id IN (SELECT value FROM json_each(?))`,
+      [Number(byRule), workspaceId, code, JSON.stringify(entityIds)]
+    );
   }
 
   async listForEntity(workspaceId: string, entityId: string) {
@@ -174,7 +262,8 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     const result = this.run(
       `INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = TRUE WHERE NOT catalog_entity.included`,
+       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE
+       SET included = TRUE, by_rule = FALSE WHERE NOT catalog_entity.included OR catalog_entity.by_rule`,
       [workspaceId, code, entityId, createdAt.toISOString()]
     );
     return result.changes === 1;

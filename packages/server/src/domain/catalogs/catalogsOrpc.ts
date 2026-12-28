@@ -1,4 +1,9 @@
-import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContract';
+import {
+  type Catalog,
+  type CatalogCriterion,
+  type CatalogExceptionInput,
+  catalogsContract
+} from '@hyllahq/api-types/catalogsContract';
 import { scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -9,6 +14,13 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { toEntity } from '../entities/entitiesOrpc';
+import { requireDirectEdit } from '../merges/directEdit';
+import { reachedSearch } from '../entities/searchReach';
+import { requireNoCycle } from '../filters/criteriaGraph';
+import { filterProblems, requireWorkingFilter } from '../filters/filterProblems';
+import { isDeferred } from '../../utils/deferredRefresh';
+import { previewCatalogRules } from './catalogRulePreview';
+import { criterionFor, handOver, reconcileCatalog } from './catalogRules';
 import { recordCatalogs, visibleTo } from '../workspace/recordAccess';
 import type { CatalogDb } from './db/catalogsDatabase';
 import { assortmentSettings, changeAssortment } from './assortmentService';
@@ -63,6 +75,52 @@ const assortmentContext = (context: Context, workspace: string) => ({
   access: context.event.context.access!
 });
 
+/** Conditions can be saved when their record types exist and each of them can be used. */
+const requireCriteria = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  criteria: readonly CatalogCriterion[],
+  usable = true
+) => {
+  for (const { entity_type_id, record_filter } of criteria) {
+    if ((await db.entities.getEntityType(workspace, entity_type_id)) === null) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'The record type of the conditions was not found'
+      });
+    }
+    if (usable) await requireWorkingFilter(db, workspace, record_filter);
+  }
+};
+
+/** Sets the exceptions that are saved along with a catalog, in the transaction that saves it. */
+const applyExceptions = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  catalog: CatalogDb,
+  exceptions: readonly CatalogExceptionInput[]
+) => {
+  if (exceptions.length === 0) return;
+  const workspace = catalog.workspace_id;
+  const ids = exceptions.map(one => one.entity_id);
+  await requireDirectEdit(tx, context.event.context.access!, workspace, ids);
+  for (const entity of await tx.entities.getEntities(workspace, ids)) {
+    if (criterionFor(catalog, entity) === undefined) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'Only products that the catalog has conditions for can be exceptions'
+      });
+    }
+  }
+  for (const { entity_id, mode } of exceptions) {
+    await changeAssortment(
+      tx,
+      assortmentContext(context, workspace),
+      entity_id,
+      catalog.code,
+      mode
+    );
+  }
+};
+
 const router = base.router({
   catalogs: {
     list: catalogs.list.handler(async ({ input, context }) => {
@@ -91,12 +149,20 @@ const router = base.router({
         workspace_id: input.workspace,
         code: input.code,
         label: input.label,
+        criteria: input.criteria,
         created_at: new Date()
       };
+      if (input.criteria) await requireCriteria(context.db, input.workspace, input.criteria);
       await orConflict(
         context.db.core.transaction(async tx => {
           await tx.catalogs.createCatalog(catalog);
+          await requireNoCycle(tx, input.workspace);
           await auditCatalog(tx, context, input.workspace, 'create', undefined, catalog);
+          await applyExceptions(tx, context, catalog, input.exceptions);
+          if (catalog.criteria && !isDeferred('smart_categories')) {
+            const { actor } = auditContextOf(context.event, input.workspace);
+            await reconcileCatalog(tx, input.workspace, catalog, actor);
+          }
         }),
         'Catalog'
       );
@@ -104,17 +170,29 @@ const router = base.router({
     }),
 
     update: catalogs.update.handler(async ({ input, context }) => {
-      const existing = found(
-        await context.db.catalogs.getCatalog(input.workspace, input.catalog),
-        'Catalog not found'
-      );
-      const updated: CatalogDb = {
-        ...existing,
-        label: input.label ?? existing.label
-      };
-      await context.db.core.transaction(async tx => {
-        await tx.catalogs.updateCatalog(input.workspace, input.catalog, updated);
-        await auditCatalog(tx, context, input.workspace, 'update', existing, updated);
+      const { workspace } = input;
+      const { criteria } = input;
+      if (criteria) await requireCriteria(context.db, workspace, criteria);
+      const updated = await context.db.core.transaction(async tx => {
+        const existing = await requireCatalog(tx, workspace, input.catalog);
+        const changed: CatalogDb = {
+          ...existing,
+          label: input.label ?? existing.label,
+          criteria: criteria === undefined ? existing.criteria : criteria
+        };
+        await tx.catalogs.updateCatalog(workspace, input.catalog, changed);
+        await auditCatalog(tx, context, workspace, 'update', existing, changed);
+        const writer = auditContextOf(context.event, workspace);
+        if (criteria !== undefined) {
+          await requireNoCycle(tx, workspace);
+          await handOver(tx, writer, existing, changed);
+        }
+        await applyExceptions(tx, context, changed, input.exceptions);
+        // Changed conditions move records at once, unless what they look at is still to be rebuilt
+        if (criteria && !isDeferred('smart_categories')) {
+          await reconcileCatalog(tx, workspace, changed, writer.actor);
+        }
+        return changed;
       });
       return toCatalog(updated);
     }),
@@ -146,6 +224,69 @@ const router = base.router({
       const present = loaded.flatMap(entity => (entity ? [entity] : []));
       const { access } = context.event.context;
       return (await visibleTo(context.db, access!, present)).map(toEntity);
+    }),
+
+    previewRule: catalogs.previewRule.handler(async ({ input, context }) => {
+      const { workspace, catalog, criteria, exceptions } = input;
+      await requireWorkspace(context.db, workspace);
+      await requireCriteria(context.db, workspace, criteria, false);
+      return previewCatalogRules(
+        context.db,
+        context.event.context.access!,
+        workspace,
+        catalog === undefined ? null : await requireCatalog(context.db, workspace, catalog),
+        criteria,
+        exceptions
+      );
+    }),
+
+    exceptions: catalogs.exceptions.handler(async ({ input, context }) => {
+      const { db } = context;
+      const { workspace, limit, offset } = input;
+      const catalog = await requireCatalog(db, workspace, input.catalog);
+      const settings = (await db.catalogs.listSettings(workspace, catalog.code)).filter(
+        row =>
+          !row.variant &&
+          !row.by_rule &&
+          criterionFor(catalog, { ...row, parent_id: null }) !== undefined
+      );
+      const access = context.event.context.access!;
+      const entities = await db.entities.getEntities(
+        workspace,
+        settings.map(row => row.entity_id)
+      );
+      const visible = new Set((await visibleTo(db, access, entities)).map(entity => entity.id));
+      const seen = settings.filter(row => visible.has(row.entity_id));
+      const page = seen.slice(offset, offset + limit);
+      const ids = page.map(row => row.entity_id);
+      const reached = await reachedSearch(db, access, workspace, {});
+      const [titles, identifiers] = await Promise.all([
+        db.entities.entityTitles(workspace, ids, reached),
+        db.entities.primaryIdentifiersOf(workspace, ids, reached)
+      ]);
+      return {
+        total: seen.length,
+        items: page.map(({ entity_id, entity_type_id, included }) => ({
+          id: entity_id,
+          entity_type_id,
+          title: titles.get(entity_id) ?? null,
+          ...(identifiers.has(entity_id) ? { identifier: identifiers.get(entity_id) } : {}),
+          mode: included ? ('include' as const) : ('exclude' as const)
+        }))
+      };
+    }),
+
+    problems: catalogs.problems.handler(async ({ input, context }) => {
+      const { criteria } = await requireCatalog(context.db, input.workspace, input.catalog);
+      const problems = await Promise.all(
+        (criteria ?? []).map(async ({ entity_type_id, record_filter }) =>
+          (await filterProblems(context.db, input.workspace, record_filter)).map(problem => ({
+            ...problem,
+            entity_type_id
+          }))
+        )
+      );
+      return problems.flat();
     })
   },
 

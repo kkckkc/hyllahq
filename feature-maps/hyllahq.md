@@ -254,7 +254,7 @@
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
       entity types and families with their hidden and required attributes and required assets, variant levels, locales
       with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
-      import sources and custom roles; records, members and secrets are not included. Smart categories keep their
+      import sources and custom roles; records, members and secrets are not included. Smart categories and catalogs keep their
       conditions, and their records follow after the import; which records are pinned or excluded is not copied. The
       preview shows changed conditions in words. Conditions that ask for certain records are left out, with a note, as
       records are not copied. Before anything is applied, a
@@ -1267,6 +1267,17 @@
         Variants can inherit, explicitly join or be excluded from a catalog. Descendants inherit the nearest
         setting, and each ancestor belongs to the catalog when any of its sellable variants belongs to it.
         Permissions, filtered reads and channel exports use effective membership.
+      - @id:hh.catalogs.assortment.rules
+        A catalog can be filled by conditions instead of by hand, with one set for each record type that should have
+        any; records of other types are still added by hand. The conditions are those of smart categories, and can also ask for
+        categories. Products can always or never be included, whatever the conditions say, and variants follow their
+        product. The dialog shows how many records match now and how many join and leave on save. Saving moves
+        them at once, and records join and leave within a few minutes of a later change, also out of the catalogs of whoever
+        made it. Membership counts everywhere like that set by hand, and a record says when it is in a catalog by
+        rule. When a catalog gets conditions, products added by hand that do not match leave; filled by hand again, it
+        keeps its records. Conditions that lead back to the catalog itself, also through other catalogs, channels or smart categories, are
+        refused. When a condition refers to something deleted, the records stay and the catalogs page says which.
+        Changes are audited, and conditions are copied between workspaces with the data model.
 
     - @id:hh.catalogs.scoped-content
       Attributes that vary by channel and catalog can hold a value for one catalog, per locale where localized, which
