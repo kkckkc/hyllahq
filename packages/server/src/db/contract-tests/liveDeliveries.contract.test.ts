@@ -109,6 +109,64 @@ for (const { driver, create, skip } of databases) {
 
     afterEach(() => dispose());
 
+    it('pauses a channel once, and keeps that when the channel is changed', async () => {
+      const paused = async () => (await db.locales.getChannel('default', 'web'))!.paused;
+      const set = (pause: { at: Date; by: string } | null) =>
+        db.locales.setChannelPause('default', 'web', pause);
+      expect(await paused()).toBeNull();
+      expect(await set(null)).toBe(false);
+      expect(await set({ at: at(1), by: user })).toBe(true);
+      expect(await set({ at: at(2), by: user })).toBe(false);
+      const [print, web] = await db.locales.listChannels('default');
+      expect(print!.paused).toBeNull();
+      await db.locales.updateChannel('default', 'web', { ...web!, label: 'Renamed' });
+      expect(await paused()).toEqual({ at: at(1), by: user, by_name: 'Anna' });
+      expect(await db.locales.isChannelPaused('default', 'web')).toBe(true);
+      expect(await db.locales.isChannelPaused('default', 'print')).toBe(false);
+      expect(await set(null)).toBe(true);
+      expect(await paused()).toBeNull();
+    });
+
+    it('lists the runs of a channel, and those a pause held back last', async () => {
+      const one = await newTarget('web', 'One');
+      const two = await newTarget('web', 'Two');
+      const elsewhere = await newTarget('print', 'Three');
+      const add = async (
+        target: DeliveryTargetDb,
+        minute: number,
+        more: Partial<ReturnType<typeof newDeliveryRun>> = {}
+      ) => {
+        const made = newDeliveryRun({
+          target_id: target.id,
+          job_run_id: null,
+          trigger_kind: 'manual',
+          status: 'succeeded',
+          created_at: at(minute),
+          ...more
+        });
+        await db.deliveries.createRun(made);
+        return made.id;
+      };
+      const paused = { reason: 'paused' as const };
+      const ids = [
+        await add(one, 1, paused),
+        await add(two, 2, paused),
+        await add(two, 3),
+        await add(one, 4, paused),
+        await add(one, 5, { reason: 'in_progress' }),
+        await add(one, 6, { fast_path: true }),
+        await add(one, 7, { delist: true, ...paused })
+      ];
+      await add(elsewhere, 8, paused);
+      const page = await db.deliveries.listChannelRuns('default', 'web', { offset: 1, limit: 2 });
+      expect(page.total).toBe(7);
+      expect(page.runs.map(({ id }) => id)).toEqual([ids[5], ids[4]]);
+      const held = await db.deliveries.heldRuns('default', 'web');
+      expect(held.map(({ id }) => id)).toEqual([ids[3]]);
+      expect((await db.deliveries.latestRun(two.id, false))?.id).toBe(ids[2]);
+      expect(await db.deliveries.comparableRun(one.id, '')).toBeNull();
+    });
+
     it('keeps what is delivered to targets of several channels', async () => {
       const web = await newTarget('web', 'Shop');
       const print = await newTarget('print', 'Catalog');

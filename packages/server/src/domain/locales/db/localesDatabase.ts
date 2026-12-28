@@ -62,8 +62,12 @@ export type ChannelDb = {
   templates: ChannelTemplate[];
   /** Optional content generation settings; omitted when creating a channel without them. */
   content_generation?: ContentGeneration | null;
+  /** Set while nothing is sent to its targets. Only changed with `setChannelPause`. */
+  paused?: ChannelPause | null;
   created_at: Date;
 };
+
+export type ChannelPause = { at: Date; by: string | null; by_name: string | null };
 
 export type LocalesDatabase = {
   /** Locks the workspace's locales against other changes until the transaction ends. Call inside a transaction, before reading what the change depends on. */
@@ -105,6 +109,17 @@ export type LocalesDatabase = {
   isChannelInUse(workspaceId: string, code: string): Promise<boolean>;
   /** Removes the channel with its locale, category tree, currency and mapping links and its templates. False when the channel does not exist. Run in a transaction. */
   deleteChannel(workspaceId: string, code: string): Promise<boolean>;
+  /**
+   * Whether nothing may be sent to the targets of the channel. Keeps it from being paused or
+   * resumed until the transaction ends, so call it before locking a target.
+   */
+  isChannelPaused(workspaceId: string, code: string): Promise<boolean>;
+  /** Pauses the channel, or resumes it with null. False when it was so already. Run in a transaction. */
+  setChannelPause(
+    workspaceId: string,
+    code: string,
+    pause: Pick<ChannelPause, 'at' | 'by'> | null
+  ): Promise<boolean>;
   /** Sets the variant level a channel syndicates. False when the channel does not exist. */
   setChannelSyndicationLevel(
     workspaceId: string,

@@ -1,4 +1,9 @@
 export const releases = {
+  live: 'Live',
+  liveNone: 'Nothing published yet',
+  next: 'Next',
+  nextNone: 'Nothing planned',
+  channelPaused: 'Waits because the channel is paused. It is sent when the channel is resumed.',
   countedPerTarget:
     'How many products match is shown at each target below, with its own channel and locale.',
   retry: 'Send failed targets again',

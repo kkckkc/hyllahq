@@ -8,6 +8,7 @@ import {
 } from './channelMappingRows';
 import type {
   ChannelDb,
+  ChannelPause,
   ChannelTreeLink,
   LocaleChanges,
   LocaleDb,
@@ -23,7 +24,13 @@ type ChannelRow = Omit<
   | 'attribute_mappings'
   | 'templates'
   | 'content_generation'
-> & { content_generation: string | null };
+  | 'paused'
+> & {
+  content_generation: string | null;
+  paused_at: Date | null;
+  paused_by: string | null;
+  paused_by_name: string | null;
+};
 type Link = { channel_code: string; locale_code: string };
 type TreeLink = ChannelTreeLink & { channel_code: string };
 type CurrencyLink = { channel_code: string; currency_code: string };
@@ -36,10 +43,11 @@ type ChannelLinks = {
 };
 
 const toChannel = (
-  row: ChannelRow,
+  { paused_at, paused_by, paused_by_name, ...row }: ChannelRow,
   { links, trees, currencies, mappings, templates }: ChannelLinks
 ): ChannelDb => ({
   ...row,
+  paused: paused_at === null ? null : { at: paused_at, by: paused_by, by_name: paused_by_name },
   content_generation: row.content_generation === null ? null : JSON.parse(row.content_generation),
   locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code),
   category_trees: trees
@@ -118,7 +126,9 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
 
   async listChannels(workspaceId: string) {
     const rows = await this.sql<ChannelRow[]>`
-      SELECT * FROM channel WHERE workspace_id = ${workspaceId} ORDER BY code
+      SELECT c.*, COALESCE(u.display_name, u.username) AS paused_by_name
+      FROM channel c LEFT JOIN app_user u ON u.id = c.paused_by
+      WHERE c.workspace_id = ${workspaceId} ORDER BY c.code
     `.catch(normalizePostgresError);
     const links = await this.sql<Link[]>`
       SELECT channel_code, locale_code FROM channel_locale
@@ -145,7 +155,9 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
 
   async getChannel(workspaceId: string, code: string) {
     const rows = await this.sql<ChannelRow[]>`
-      SELECT * FROM channel WHERE workspace_id = ${workspaceId} AND code = ${code}
+      SELECT c.*, COALESCE(u.display_name, u.username) AS paused_by_name
+      FROM channel c LEFT JOIN app_user u ON u.id = c.paused_by
+      WHERE c.workspace_id = ${workspaceId} AND c.code = ${code}
     `.catch(normalizePostgresError);
     const row = rows[0];
     if (!row) return null;
@@ -245,6 +257,28 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     return result.count === 1;
   }
 
+  async isChannelPaused(workspaceId: string, code: string) {
+    // Shared, so that the deliveries of a channel do not wait for each other
+    const rows = await this.sql<{ paused: boolean }[]>`
+      SELECT paused_at IS NOT NULL AS paused FROM channel
+      WHERE workspace_id = ${workspaceId} AND code = ${code} FOR SHARE
+    `.catch(normalizePostgresError);
+    return rows[0]?.paused ?? false;
+  }
+
+  async setChannelPause(
+    workspaceId: string,
+    code: string,
+    pause: Pick<ChannelPause, 'at' | 'by'> | null
+  ) {
+    const result = await this.sql`
+      UPDATE channel SET paused_at = ${pause?.at ?? null}, paused_by = ${pause?.by ?? null}
+      WHERE workspace_id = ${workspaceId} AND code = ${code}
+        AND (paused_at IS NULL) = ${pause !== null}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
   async setChannelSyndicationLevel(workspaceId: string, code: string, level: number | null) {
     const result = await this.sql`
       UPDATE channel SET syndication_level = ${level}
@@ -315,6 +349,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       templates: _templates,
       content_generation,
       requires_category = false,
+      paused: _paused,
       ...row
     } = channel;
     await this

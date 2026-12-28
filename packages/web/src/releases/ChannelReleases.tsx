@@ -1,4 +1,5 @@
 import { Button } from '@hyllahq/components/Button';
+import type { Release } from '@hyllahq/api-types/releasesContract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -6,10 +7,36 @@ import styles from '../channels/ChannelOverview.module.css';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { releasesQuery } from './releaseQueries';
+import { localesQuery } from '../locales/localeQueries';
+import { currentReleasesQuery, releasesQuery } from './releaseQueries';
 import { publicationStatus, releaseStatus, releaseTime, releaseTitle } from './releaseText';
 
 const LATEST = 5;
+
+/** The releases of a channel in each locale, or that there is none. */
+const PerLocale = ({ releases, none }: { releases: Release[]; none: string }) => {
+  const workspace = useWorkspaceId();
+  const locales = useQuery(localesQuery(workspace));
+  if (releases.length === 0) return none;
+  return releases.map(release => {
+    const { id, locale, name, rollback, published_at, publication, created_at } = release;
+    const state = publication?.state ?? null;
+    return (
+      <div key={id}>
+        <Link to="/$workspace/releases/$id" params={{ workspace, id: release.release.id }}>
+          {releaseTitle({ number: release.release.number, name, rollback })}
+        </Link>{' '}
+        {[
+          ...(locale === ''
+            ? []
+            : [locales.data?.find(one => one.code === locale)?.label ?? locale]),
+          ...(published_at === null && state !== null ? [publicationStatus(state)] : []),
+          releaseTime({ state, published_at, options: publication?.options ?? null, created_at })
+        ].join(' · ')}
+      </div>
+    );
+  });
+};
 
 /** The latest releases that include a channel, and whether the user is told of its rollbacks. */
 export const ChannelReleases = ({ channel }: { channel: string }) => {
@@ -17,6 +44,7 @@ export const ChannelReleases = ({ channel }: { channel: string }) => {
   const client = useQueryClient();
   const releases = useInfiniteQuery(releasesQuery(workspace, channel, LATEST));
   const items = releases.data?.pages[0] ?? [];
+  const current = useQuery(currentReleasesQuery(workspace, channel));
   const watchKey = ['release-watch', workspace, channel];
   const watch = useQuery({
     queryKey: watchKey,
@@ -27,13 +55,25 @@ export const ChannelReleases = ({ channel }: { channel: string }) => {
       api.releases.rollback.setWatch({ workspace, channel, watching }),
     onSuccess: data => client.setQueryData(watchKey, data)
   });
-  const error = releases.error ?? watch.error ?? switchWatch.error;
+  const error = releases.error ?? current.error ?? watch.error ?? switchWatch.error;
   return (
     <section aria-labelledby="channel-releases" className={styles.panel} data-wide="true">
       <h2 id="channel-releases">{t('channels.releases')}</h2>
       {error && <p role="alert">{errorMessage(error)}</p>}
       {releases.data && items.length === 0 && (
         <p className={styles.note}>{t('releases.noneInChannel')}</p>
+      )}
+      {current.data && (items.length > 0 || current.data.live.length > 0) && (
+        <dl className={styles.facts}>
+          <dt>{t('releases.live')}</dt>
+          <dd>
+            <PerLocale releases={current.data.live} none={t('releases.liveNone')} />
+          </dd>
+          <dt>{t('releases.next')}</dt>
+          <dd>
+            <PerLocale releases={current.data.next} none={t('releases.nextNone')} />
+          </dd>
+        </dl>
       )}
       <ul className={styles.targets}>
         {items.map(release => {

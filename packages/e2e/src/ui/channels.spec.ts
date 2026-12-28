@@ -58,3 +58,76 @@ test('keeps links to the pages it replaced working', async ({ page }) => {
   await expect(page).toHaveURL(/\/default\/channels\/web$/);
   await expect(page.getByRole('region', { name: 'Releases', exact: true })).toBeVisible();
 });
+
+test('pauses a channel, resumes it and delivers to all its targets', async ({ page, browser }) => {
+  const stamp = Date.now();
+  const base = '/api/workspaces/default';
+  const code = `pause_${stamp}`;
+  const label = `Paused shop ${stamp}`;
+  await page.goto('/');
+  const send = async (path: string, data: unknown = {}) => {
+    const response = await page.request.post(path, { data });
+    await expect(response).toBeOK();
+    return response.json();
+  };
+  await send(`${base}/channels`, { code, label, locale_codes: ['en'] });
+  const targets = `${base}/channels/${code}/deliveries`;
+  const target = { method: 'file', locale: 'en', follows: 'live' };
+  const { id } = await send(targets, { ...target, name: 'Shop feed' });
+  await send(targets, { ...target, name: 'Old feed', enabled: false });
+  await send(targets, { ...target, name: 'Launches', follows: 'releases' });
+  await page.goto(`/default/channels/${code}`);
+  const main = page.getByRole('main');
+  const runs = page.getByRole('region', { name: 'Recent deliveries' });
+  await expect(runs.getByText('No deliveries yet.')).toBeVisible();
+  const releases = page.getByRole('region', { name: 'Releases', exact: true });
+  await expect(releases.getByText('No release has included this channel yet.')).toBeVisible();
+
+  await main.getByRole('button', { name: 'Pause deliveries' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('Rollbacks and taking off archived records wait too');
+  await confirm.getByRole('button', { name: 'Pause deliveries' }).click();
+  const note = main.getByRole('status').filter({ hasText: 'Paused since' });
+  await expect(note).toContainText(/Paused since .+ by .+/);
+  await expect(note).toContainText('Nothing is waiting to be sent.');
+  await expect(main.getByRole('button', { name: 'Deliver now' })).toBeDisabled();
+  expect((await page.request.post(`${targets}/${id}/run`, { data: {} })).status()).toBe(409);
+
+  await page.goto('/default/channels');
+  const card = page.getByRole('article').filter({ hasText: label });
+  await expect(card.getByText(/^Paused .+ by /)).toBeVisible();
+
+  // Someone who may only look sees the pause, and nothing to change it with
+  const username = `channel-viewer-${stamp}`;
+  const password = 'orange-kettle-42';
+  const user = await send('/api/users', { username, display_name: 'Channel viewer', password });
+  await expect(
+    await page.request.put(`${base}/members/${user.id}`, { data: { roles: ['viewer'] } })
+  ).toBeOK();
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const viewer = await context.newPage();
+  await viewer.goto('/login');
+  await viewer.getByLabel('Username or email').fill(username);
+  await viewer.getByLabel('Password', { exact: true }).fill(password);
+  await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(viewer).toHaveURL(/\/default$/);
+  await viewer.goto(`/default/channels/${code}`);
+  await expect(viewer.getByText(/^Paused since/)).toBeVisible();
+  await expect(viewer.getByRole('region', { name: 'Recent deliveries' })).toBeVisible();
+  await expect(
+    viewer.getByRole('button', { name: /^(Resume deliveries|Pause deliveries|Deliver now)$/ })
+  ).toHaveCount(0);
+  await context.close();
+
+  await card.getByRole('link', { name: label }).click();
+  await main.getByRole('button', { name: 'Resume deliveries' }).click();
+  await expect(main.getByText(/^Paused since/)).toHaveCount(0);
+  await main.getByRole('button', { name: 'Deliver now' }).click();
+  await expect(main.getByText('Started 1 delivery.')).toBeVisible();
+  await expect(
+    main.getByText('Left out: Launches (follows releases), Old feed (disabled).')
+  ).toBeVisible();
+  const row = runs.getByRole('row').filter({ hasText: 'Shop feed' });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Live data');
+});

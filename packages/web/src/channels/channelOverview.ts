@@ -1,6 +1,7 @@
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { ago } from '../lib/ago';
 import { t } from '../i18n/i18n';
 import { recurrenceText } from '../recurring/recurrenceText';
 
@@ -49,6 +50,12 @@ export const describeTiming = ({
     ? t('channels.deliveryPaused')
     : recurrenceText(live_delivery.recurrence);
 };
+
+/** How long ago a channel was paused, and by whom. */
+export const pausedText = ({ at, by }: NonNullable<Channel['paused']>) =>
+  by === null
+    ? t('channels.pausedAgo', { when: ago(at) })
+    : t('channels.pausedAgoBy', { when: ago(at), name: by.name });
 
 /** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
 export const describeTargets = (

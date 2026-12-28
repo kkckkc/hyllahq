@@ -192,7 +192,7 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
 
 test('configures a target rule and opens its rejection report', async ({ page }) => {
   await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Validated file');
@@ -216,7 +216,7 @@ test('configures a target rule and opens its rejection report', async ({ page })
 
 test('saves the file layout of a delivery target', async ({ page }) => {
   await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Own layout');
@@ -300,7 +300,7 @@ test('previews an unpublish, records a reason and downloads the rollback', async
 
 test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
   await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Google feed');
@@ -397,7 +397,7 @@ test('makes a target of each kind, and only offers a release the one that follow
   const live = `Live feed ${stamp}`;
   const released = `Released shop ${stamp}`;
   await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   const create = async (name: string, follows: RegExp) => {
     await page.getByRole('button', { name: 'New delivery target' }).click();
     const editor = page.getByRole('dialog', { name: 'New delivery target' });
@@ -466,7 +466,7 @@ test('lets an administrator choose for a target that takes both', async ({ page 
     .getByRole('region', { name: 'Choose what these delivery targets follow' })
     .getByRole('link', { name })
     .click();
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   const row = page.getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('Needs a choice');
   await row.getByRole('button', { name: 'Edit' }).click();
@@ -734,6 +734,7 @@ test('plans a release on its page, leaves out what is held back, and follows it 
   await page.goto('/default/channels/web');
   await page
     .getByRole('region', { name: 'Releases', exact: true })
+    .getByRole('listitem')
     .getByRole('link', { name: new RegExp(`Planned ${stamp}$`) })
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Planned ${stamp}`);

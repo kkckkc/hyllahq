@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import styles from '../channels/ChannelsPage.module.css';
+import { channelsQuery } from '../channels/channelQueries';
 import { useDeliveryMutations } from '../channels/deliveryQueries';
 import { PAGE, Pagination } from '../channels/Pagination';
 import { publicationError } from '../channels/releaseText';
@@ -111,6 +112,11 @@ export const ReleaseChannel = ({
 }) => {
   const workspace = useWorkspaceId();
   const plan = release.publication;
+  const channels = useQuery(channelsQuery(workspace));
+  const isWaiting =
+    (plan.state === 'scheduled' || plan.state === 'publishing') &&
+    plan.targets.some(target => target.status === 'pending') &&
+    channels.data?.some(({ code, paused }) => code === release.channel && paused !== null);
   const heading = useId();
   const [showComparison, setShowComparison] = useState(false);
   const { download } = useDeliveryMutations(workspace, release.channel);
@@ -118,6 +124,7 @@ export const ReleaseChannel = ({
     <section aria-labelledby={heading} className={styles.releases}>
       <h3 id={heading}>{label}</h3>
       {plan.state !== state && <p>{publicationStatus(plan.state)}</p>}
+      {isWaiting && <p>{t('releases.channelPaused')}</p>}
       {error !== null && <p role="alert">{publicationError(error)}</p>}
       {download.error && <p role="alert">{errorMessage(download.error)}</p>}
       {plan.state === 'checked' &&

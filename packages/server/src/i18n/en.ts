@@ -86,6 +86,7 @@ export const en = {
     liveReason_no_matches: 'No products match the criteria. The targets keep what they hold.',
     liveReason_unchanged: 'Nothing changed since the last delivery.',
     liveReason_in_progress: 'The previous delivery was still underway.',
+    liveReason_paused: 'The channel is paused.',
     liveReason_view_unavailable: 'The saved view it follows is gone or no longer shared.',
     liveReason_broken_criteria:
       'A condition it selects by refers to something that is gone or cannot be used.',

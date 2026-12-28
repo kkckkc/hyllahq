@@ -24,6 +24,7 @@ import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { ChannelLiveDeliveries } from '../liveDeliveries/ChannelLiveDeliveries';
 import { ChannelReleases } from '../releases/ChannelReleases';
+import { useRefreshReleases } from '../releases/releaseQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
@@ -34,12 +35,14 @@ import { describeTiming } from './channelOverview';
 import { channelsQuery } from './channelQueries';
 import { followsLabel } from './deliveryFollows';
 import { deliveryStatus } from './deliveryRunText';
-import { deliveriesQuery } from './deliveryQueries';
+import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
+import { ChannelPauseNote } from './ChannelPauseNote';
+import { ChannelRuns } from './ChannelRuns';
 import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { PassportDialog } from './PassportDialog';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 
-type DialogName = 'edit' | 'deliveries' | 'assets' | 'passport' | 'alerts' | 'delete';
+type DialogName = 'edit' | 'deliveries' | 'assets' | 'passport' | 'alerts' | 'pause' | 'delete';
 
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
 export const ChannelPage = ({ code }: { code: string }) => {
@@ -89,8 +92,28 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
       await queryClient.invalidateQueries({ queryKey: ['channels'] });
     }
   });
+  const refreshReleases = useRefreshReleases();
+  const { deliverAll } = useDeliveryMutations(workspace, channel.code);
+  const switchPause = useMutation({
+    mutationFn: (command: 'pause' | 'resume') =>
+      api.channels[command]({ workspace, channel: channel.code }),
+    onMutate: () => deliverAll.reset(),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['channels'] }),
+        queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] }),
+        refreshReleases()
+      ])
+  });
   const failure =
-    locales.error ?? catalogs.error ?? trees.error ?? health.error ?? targets.error ?? remove.error;
+    switchPause.error ??
+    deliverAll.error ??
+    locales.error ??
+    catalogs.error ??
+    trees.error ??
+    health.error ??
+    targets.error ??
+    remove.error;
 
   const action = (name: DialogName, label: string) => (
     <Button variant="outline" tone="neutral" onClick={() => setDialog(name)}>
@@ -129,9 +152,51 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
         {canEdit && action('passport', t('channels.passport'))}
         {canEdit && action('assets', t('common.assets'))}
         {canView && action('deliveries', t('channels.deliveries'))}
+        {canEdit && (
+          <Button
+            variant="outline"
+            tone="neutral"
+            disabled={switchPause.isPending}
+            onClick={() => (channel.paused ? switchPause.mutate('resume') : setDialog('pause'))}
+          >
+            {channel.paused ? t('channels.resume') : t('channels.pause')}
+          </Button>
+        )}
+        {canEdit && (
+          <Button
+            variant="outline"
+            tone="neutral"
+            disabled={
+              channel.paused !== null ||
+              deliverAll.isPending ||
+              !targets.data?.some(target => target.enabled)
+            }
+            onClick={() => deliverAll.mutate()}
+          >
+            {t('channels.deliverNow')}
+          </Button>
+        )}
         {canEdit && <Button onClick={() => setDialog('edit')}>{t('common.edit')}</Button>}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
+      <ChannelPauseNote channel={channel}>
+        {deliverAll.data && (
+          <>
+            <p className={styles.note}>
+              {t('channels.deliverStarted', { count: deliverAll.data.started.length })}
+            </p>
+            {deliverAll.data.left_out.length > 0 && (
+              <p className={styles.note}>
+                {t('channels.deliverLeftOut', {
+                  targets: deliverAll.data.left_out
+                    .map(({ target, reason }) => `${target} (${t(`channels.leftOut_${reason}`)})`)
+                    .join(', ')
+                })}
+              </p>
+            )}
+          </>
+        )}
+      </ChannelPauseNote>
       {row && (
         <dl className={styles.tiles}>
           <div className={styles.tile}>
@@ -202,6 +267,7 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
             )}
           </section>
         )}
+        {canView && <ChannelRuns channel={channel.code} />}
         {canEdit && canReadReleases && <ChannelLiveDeliveries channel={channel.code} />}
         {canReadReleases && <ChannelReleases channel={channel.code} />}
         <section aria-labelledby="channel-scope" className={styles.panel}>
@@ -252,6 +318,23 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
       {dialog === 'passport' && <PassportDialog channel={channel} onClose={close} />}
       {dialog === 'alerts' && <SignalAlertsDialog channel={channel} onClose={close} />}
       {dialog === 'deliveries' && <DeliveryTargetsPanel channel={channel} onClose={close} />}
+      <AlertDialog open={dialog === 'pause'} onOpenChange={open => !open && close()}>
+        <AlertDialogContent>
+          <AlertDialogTitle>
+            {t('channels.pauseTitle', { channel: channel.label })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('channels.pauseText')}</AlertDialogDescription>
+          <AlertDialogActions>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+            <AlertDialogClose
+              render={<DialogConfirm />}
+              onClick={() => switchPause.mutate('pause')}
+            >
+              {t('channels.pause')}
+            </AlertDialogClose>
+          </AlertDialogActions>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={dialog === 'delete'} onOpenChange={open => !open && close()}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: channel.label })}</AlertDialogTitle>

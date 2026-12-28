@@ -166,10 +166,39 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     ];
   }
 
+  async listChannelRuns(
+    workspaceId: string,
+    channelCode: string,
+    { offset, limit }: { offset: number; limit: number }
+  ) {
+    const [count] = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+      WHERE t.workspace_id = ${workspaceId} AND t.channel_code = ${channelCode}
+    `.catch(normalizePostgresError);
+    const runs = await this.sql<DeliveryRunDb[]>`
+      SELECT r.* FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+      WHERE t.workspace_id = ${workspaceId} AND t.channel_code = ${channelCode}
+      ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit} OFFSET ${offset}
+    `.catch(normalizePostgresError);
+    return { total: count?.total ?? 0, runs: [...runs] };
+  }
+
+  async heldRuns(workspaceId: string, channelCode: string) {
+    const runs = await this.sql<DeliveryRunDb[]>`
+      SELECT DISTINCT ON (r.target_id) r.*
+      FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+      WHERE t.workspace_id = ${workspaceId} AND t.channel_code = ${channelCode}
+        AND r.release_id IS NULL AND NOT r.fast_path AND NOT r.delist
+        AND r.reason IS DISTINCT FROM 'in_progress'
+      ORDER BY r.target_id, r.created_at DESC, r.id DESC
+    `.catch(normalizePostgresError);
+    return runs.filter(run => run.reason === 'paused');
+  }
+
   async latestRun(targetId: string, fastPath: boolean) {
     const rows = await this.sql<DeliveryRunDb[]>`
       SELECT * FROM delivery_run WHERE target_id = ${targetId} AND fast_path = ${fastPath}
-        AND reason IS DISTINCT FROM 'in_progress'
+        AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused'))
       ORDER BY created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
@@ -179,7 +208,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     const rows = await this.sql<DeliveryRunDb[]>`
       SELECT * FROM delivery_run WHERE target_id = ${targetId} AND id <> ${runId}
         AND NOT fast_path AND NOT delist
-        AND (reason IS NULL OR reason NOT IN ('in_progress', 'no_matches'))
+        AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused', 'no_matches'))
       ORDER BY created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] ?? null;

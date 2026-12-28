@@ -1,5 +1,6 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { PAGE } from './Pagination';
 import { saveFile } from '../transfers/transferDraft';
 
 export const deliveriesQuery = (workspace: string, channel: string) =>
@@ -22,6 +23,23 @@ export const deliveryRunsQuery = (workspace: string, channel: string, id: string
   queryOptions({
     queryKey: ['deliveries', workspace, channel, id, 'runs'],
     queryFn: () => api.deliveries.runs.list({ workspace, channel, id, limit: 20 }),
+    refetchInterval: 5000
+  });
+
+/** The deliveries to all targets of a channel. */
+export const channelRunsQuery = (workspace: string, channel: string, offset: number) =>
+  queryOptions({
+    queryKey: ['deliveries', workspace, channel, null, 'runs', offset],
+    queryFn: () => api.deliveries.channelRuns({ workspace, channel, offset, limit: PAGE }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5000
+  });
+
+/** What a paused channel holds back. */
+export const channelWaitingQuery = (workspace: string, channel: string) =>
+  queryOptions({
+    queryKey: ['deliveries', workspace, channel, null, 'waiting'],
+    queryFn: () => api.deliveries.waiting({ workspace, channel }),
     refetchInterval: 5000
   });
 
@@ -62,6 +80,10 @@ export const useDeliveryMutations = (workspace: string, channel: string) => {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] });
   return {
+    deliverAll: useMutation({
+      mutationFn: () => api.deliveries.deliver({ workspace, channel }),
+      onSuccess: refresh
+    }),
     run: useMutation({
       mutationFn: ({ id, releaseId }: { id: string; releaseId?: string }) =>
         api.deliveries.run({ workspace, channel, id, release_id: releaseId }),

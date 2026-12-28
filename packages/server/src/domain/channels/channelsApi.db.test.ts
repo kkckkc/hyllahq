@@ -400,3 +400,28 @@ describe('channels', () => {
     expect((await call('DELETE', '/workspaces/default/category-trees/shop')).status).toBe(200);
   });
 });
+
+it('is paused and resumed by those who may change it, which is logged once', async () => {
+  const at = `${base}/shop`;
+  await call('POST', base, { code: 'shop', label: 'Shop' });
+  expect((await call('POST', `${at}/pause`, {}, member)).status).toBe(403);
+  expect((await call('POST', `${base}/gone/pause`, {})).status).toBe(404);
+  const change = async (command: string) =>
+    ((await (await call('POST', `${at}/${command}`, {})).json()) as { paused: unknown }).paused;
+  const paused = await change('pause');
+  expect(paused).toEqual({ at: expect.any(String), by: { id: expect.any(String), name: 'admin' } });
+  expect(await change('pause')).toEqual(paused);
+  // Editing it neither resumes it nor logs the pause again
+  const edited = await call('PATCH', at, { label: 'Store' });
+  expect(await edited.json()).toMatchObject({ label: 'Store', paused });
+  expect(await change('resume')).toBeNull();
+  expect(await change('resume')).toBeNull();
+  const log = (await (
+    await call('GET', '/workspaces/default/audit?kind=channel&action=update')
+  ).json()) as { items: { old_value: object; new_value: object }[] };
+  expect(log.items.map(item => 'paused' in item.new_value)).toEqual([true, false, true]);
+  expect([log.items[0], log.items[2]]).toMatchObject([
+    { old_value: { paused: true }, new_value: { paused: false } },
+    { old_value: { paused: false }, new_value: { paused: true } }
+  ]);
+});

@@ -65102,6 +65102,49 @@
                           }
                         ],
                         "default": null
+                      },
+                      "paused": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string"
+                              },
+                              "by": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Null when the user is gone"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "by"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Since when the channel sends nothing to its delivery targets; null when it does"
                       }
                     },
                     "required": [
@@ -65115,7 +65158,8 @@
                       "syndication_level",
                       "currency_codes",
                       "attribute_mappings",
-                      "templates"
+                      "templates",
+                      "paused"
                     ]
                   }
                 }
@@ -65862,6 +65906,49 @@
                         }
                       ],
                       "default": null
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null when the user is gone"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Since when the channel sends nothing to its delivery targets; null when it does"
                     }
                   },
                   "required": [
@@ -65875,7 +65962,8 @@
                     "syndication_level",
                     "currency_codes",
                     "attribute_mappings",
-                    "templates"
+                    "templates",
+                    "paused"
                   ]
                 }
               }
@@ -66613,6 +66701,49 @@
                         }
                       ],
                       "default": null
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null when the user is gone"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Since when the channel sends nothing to its delivery targets; null when it does"
                     }
                   },
                   "required": [
@@ -66626,7 +66757,8 @@
                     "syndication_level",
                     "currency_codes",
                     "attribute_mappings",
-                    "templates"
+                    "templates",
+                    "paused"
                   ]
                 }
               }
@@ -66669,6 +66801,894 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/pause": {
+      "post": {
+        "operationId": "channels.pause",
+        "description": "Has nothing sent to the delivery targets of the channel until it is resumed: no deliveries, updates of price and stock, releases, rollbacks or removals of archived records. A delivery that is running finishes. Does nothing when the channel is paused already\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "catalog_code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The catalog the channel belongs to, if any"
+                    },
+                    "locale_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "category_trees": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "enum": [
+                              "navigation",
+                              "classification"
+                            ],
+                            "type": "string",
+                            "description": "navigation is how the channel lets people browse; classification is the taxonomy it exports"
+                          }
+                        },
+                        "required": [
+                          "tree_code",
+                          "role"
+                        ]
+                      },
+                      "description": "The category trees the channel uses; a tree can serve several channels"
+                    },
+                    "requires_category": {
+                      "type": "boolean",
+                      "description": "Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree"
+                    },
+                    "syndication_level": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The variant level the channel syndicates; null means the root"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                    },
+                    "attribute_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name the channel uses for the attribute; exports use it as the key"
+                          },
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                          },
+                          "decimals": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The decimals a converted measurement is rounded to; needs a unit"
+                          },
+                          "value_map": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "default": {},
+                            "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                          },
+                          "locale_value_maps": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "default": {},
+                            "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                          },
+                          "passport_access": {
+                            "enum": [
+                              "public",
+                              "composition",
+                              "spare_parts",
+                              "dismantling",
+                              "safety",
+                              "test_reports"
+                            ],
+                            "type": "string",
+                            "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "target_field",
+                          "passport_access"
+                        ]
+                      },
+                      "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The field of the export it fills"
+                          },
+                          "template": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          },
+                          "locale_templates": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "default": {},
+                            "description": "Templates for a locale and the locales that fall back to it"
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100000
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "bytes"
+                                ],
+                                "type": "string",
+                                "description": "`bytes` counts the text as UTF-8"
+                              }
+                            },
+                            "required": [
+                              "max",
+                              "unit"
+                            ],
+                            "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
+                          }
+                        },
+                        "required": [
+                          "target_field",
+                          "template"
+                        ]
+                      },
+                      "description": "Fields composed from attribute values"
+                    },
+                    "content_generation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "title": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "bullets": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "max_bullets": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50
+                                    },
+                                    "max_bullet_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 10000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length",
+                                    "max_bullets",
+                                    "max_bullet_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "title",
+                            "description",
+                            "bullets"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null when the user is gone"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Since when the channel sends nothing to its delivery targets; null when it does"
+                    }
+                  },
+                  "required": [
+                    "workspace",
+                    "code",
+                    "label",
+                    "catalog_code",
+                    "locale_codes",
+                    "category_trees",
+                    "requires_category",
+                    "syndication_level",
+                    "currency_codes",
+                    "attribute_mappings",
+                    "templates",
+                    "paused"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/resume": {
+      "post": {
+        "operationId": "channels.resume",
+        "description": "Sends what was held back while the channel was paused. Live data is sent once, as it is now. Does nothing when the channel is not paused\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "catalog_code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The catalog the channel belongs to, if any"
+                    },
+                    "locale_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "category_trees": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "enum": [
+                              "navigation",
+                              "classification"
+                            ],
+                            "type": "string",
+                            "description": "navigation is how the channel lets people browse; classification is the taxonomy it exports"
+                          }
+                        },
+                        "required": [
+                          "tree_code",
+                          "role"
+                        ]
+                      },
+                      "description": "The category trees the channel uses; a tree can serve several channels"
+                    },
+                    "requires_category": {
+                      "type": "boolean",
+                      "description": "Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree"
+                    },
+                    "syndication_level": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The variant level the channel syndicates; null means the root"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                    },
+                    "attribute_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name the channel uses for the attribute; exports use it as the key"
+                          },
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                          },
+                          "decimals": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The decimals a converted measurement is rounded to; needs a unit"
+                          },
+                          "value_map": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "default": {},
+                            "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                          },
+                          "locale_value_maps": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "default": {},
+                            "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                          },
+                          "passport_access": {
+                            "enum": [
+                              "public",
+                              "composition",
+                              "spare_parts",
+                              "dismantling",
+                              "safety",
+                              "test_reports"
+                            ],
+                            "type": "string",
+                            "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "target_field",
+                          "passport_access"
+                        ]
+                      },
+                      "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The field of the export it fills"
+                          },
+                          "template": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          },
+                          "locale_templates": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "default": {},
+                            "description": "Templates for a locale and the locales that fall back to it"
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100000
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "bytes"
+                                ],
+                                "type": "string",
+                                "description": "`bytes` counts the text as UTF-8"
+                              }
+                            },
+                            "required": [
+                              "max",
+                              "unit"
+                            ],
+                            "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
+                          }
+                        },
+                        "required": [
+                          "target_field",
+                          "template"
+                        ]
+                      },
+                      "description": "Fields composed from attribute values"
+                    },
+                    "content_generation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "title": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "bullets": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "max_bullets": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50
+                                    },
+                                    "max_bullet_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 10000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length",
+                                    "max_bullets",
+                                    "max_bullet_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "title",
+                            "description",
+                            "bullets"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null when the user is gone"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Since when the channel sends nothing to its delivery targets; null when it does"
+                    }
+                  },
+                  "required": [
+                    "workspace",
+                    "code",
+                    "label",
+                    "catalog_code",
+                    "locale_codes",
+                    "category_trees",
+                    "requires_category",
+                    "syndication_level",
+                    "currency_codes",
+                    "attribute_mappings",
+                    "templates",
+                    "paused"
                   ]
                 }
               }
@@ -68205,6 +69225,7 @@
                                       "no_matches",
                                       "unchanged",
                                       "in_progress",
+                                      "paused",
                                       "view_unavailable",
                                       "broken_criteria",
                                       "not_scored",
@@ -68373,6 +69394,7 @@
                                       "no_matches",
                                       "unchanged",
                                       "in_progress",
+                                      "paused",
                                       "view_unavailable",
                                       "broken_criteria",
                                       "not_scored",
@@ -70077,6 +71099,7 @@
                                     "no_matches",
                                     "unchanged",
                                     "in_progress",
+                                    "paused",
                                     "view_unavailable",
                                     "broken_criteria",
                                     "not_scored",
@@ -70245,6 +71268,7 @@
                                     "no_matches",
                                     "unchanged",
                                     "in_progress",
+                                    "paused",
                                     "view_unavailable",
                                     "broken_criteria",
                                     "not_scored",
@@ -72013,6 +73037,7 @@
                                     "no_matches",
                                     "unchanged",
                                     "in_progress",
+                                    "paused",
                                     "view_unavailable",
                                     "broken_criteria",
                                     "not_scored",
@@ -72181,6 +73206,7 @@
                                     "no_matches",
                                     "unchanged",
                                     "in_progress",
+                                    "paused",
                                     "view_unavailable",
                                     "broken_criteria",
                                     "not_scored",
@@ -72487,6 +73513,7 @@
                             "no_matches",
                             "unchanged",
                             "in_progress",
+                            "paused",
                             "view_unavailable",
                             "broken_criteria",
                             "not_scored",
@@ -72553,6 +73580,545 @@
                     "created_at",
                     "started_at",
                     "finished_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliver": {
+      "post": {
+        "operationId": "deliveries.deliver",
+        "description": "Queues a delivery to every enabled target of the channel that takes live data. Refused while the channel is paused\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "started": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "target_id": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The release sent, when visible to the caller"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "running",
+                              "succeeded",
+                              "skipped",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "enum": [
+                              "manual",
+                              "schedule"
+                            ],
+                            "type": "string"
+                          },
+                          "delist": {
+                            "type": "boolean",
+                            "description": "Only takes archived records off the target"
+                          },
+                          "fast_path": {
+                            "type": "boolean",
+                            "description": "Only sends the changed values of the fast path"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records in the delivery"
+                          },
+                          "rejected_records": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The size of what was delivered"
+                          },
+                          "file_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The file kept for a download, for the file method"
+                          },
+                          "can_download": {
+                            "type": "boolean",
+                            "description": "The caller may download the file: they can see all the data it holds"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no_matches",
+                                  "unchanged",
+                                  "in_progress",
+                                  "paused",
+                                  "view_unavailable",
+                                  "broken_criteria",
+                                  "not_scored",
+                                  "not_ready",
+                                  "owner_access"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it was skipped, or why the criteria of its live delivery could not be used"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "started_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "finished_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "target": {
+                            "type": "string",
+                            "description": "The name of the delivery target"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "target_id",
+                          "release_id",
+                          "status",
+                          "trigger",
+                          "delist",
+                          "fast_path",
+                          "records",
+                          "rejected_records",
+                          "bytes",
+                          "file_id",
+                          "can_download",
+                          "reason",
+                          "error",
+                          "created_at",
+                          "started_at",
+                          "finished_at",
+                          "target"
+                        ]
+                      }
+                    },
+                    "left_out": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_id": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "disabled",
+                              "follows_releases",
+                              "in_progress"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "target",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "started",
+                    "left_out"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/runs": {
+      "get": {
+        "operationId": "deliveries.channelRuns",
+        "description": "The deliveries to all targets of the channel, of every kind, newest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "target_id": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The release sent, when visible to the caller"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "running",
+                              "succeeded",
+                              "skipped",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "enum": [
+                              "manual",
+                              "schedule"
+                            ],
+                            "type": "string"
+                          },
+                          "delist": {
+                            "type": "boolean",
+                            "description": "Only takes archived records off the target"
+                          },
+                          "fast_path": {
+                            "type": "boolean",
+                            "description": "Only sends the changed values of the fast path"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records in the delivery"
+                          },
+                          "rejected_records": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The size of what was delivered"
+                          },
+                          "file_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The file kept for a download, for the file method"
+                          },
+                          "can_download": {
+                            "type": "boolean",
+                            "description": "The caller may download the file: they can see all the data it holds"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no_matches",
+                                  "unchanged",
+                                  "in_progress",
+                                  "paused",
+                                  "view_unavailable",
+                                  "broken_criteria",
+                                  "not_scored",
+                                  "not_ready",
+                                  "owner_access"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it was skipped, or why the criteria of its live delivery could not be used"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "started_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "finished_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "target": {
+                            "type": "string",
+                            "description": "The name of the delivery target"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "target_id",
+                          "release_id",
+                          "status",
+                          "trigger",
+                          "delist",
+                          "fast_path",
+                          "records",
+                          "rejected_records",
+                          "bytes",
+                          "file_id",
+                          "can_download",
+                          "reason",
+                          "error",
+                          "created_at",
+                          "started_at",
+                          "finished_at",
+                          "target"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/waiting": {
+      "get": {
+        "operationId": "deliveries.waiting",
+        "description": "What is sent when the channel is resumed; nothing while it is not paused\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deliveries": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Targets that get live data once"
+                    },
+                    "releases": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Releases and rollbacks whose time has come"
+                    },
+                    "removals": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records to take off, counted for each target"
+                    }
+                  },
+                  "required": [
+                    "deliveries",
+                    "releases",
+                    "removals"
                   ]
                 }
               }
@@ -73402,6 +74968,7 @@
                               "no_matches",
                               "unchanged",
                               "in_progress",
+                              "paused",
                               "view_unavailable",
                               "broken_criteria",
                               "not_scored",
@@ -75821,6 +77388,1080 @@
                     "records",
                     "error",
                     "published_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/current-releases": {
+      "get": {
+        "operationId": "releases.current",
+        "description": "For each locale the release or rollback that was published last, and the confirmed one that is to be sent next. Requires workspace-wide record access.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "live": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "release": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "parts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "For how many channels and locales it was made"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "parts"
+                            ],
+                            "description": "The release this belongs to. One for several channels is changed as a whole, under /workspaces/{workspace}/releases"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "capturing",
+                              "ready",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "captured_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "selected_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excluded_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "records": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "published_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rollback": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "reason"
+                            ]
+                          },
+                          "publication": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "checking",
+                                  "checked",
+                                  "confirming",
+                                  "waiting_reviews",
+                                  "waiting_approval",
+                                  "scheduled",
+                                  "publishing",
+                                  "published",
+                                  "partial",
+                                  "blocked",
+                                  "failed",
+                                  "cancelled"
+                                ],
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "options": {
+                                "type": "object",
+                                "properties": {
+                                  "timing": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "now"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "scheduled"
+                                          },
+                                          "at": {
+                                            "type": "string",
+                                            "format": "date-time"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode",
+                                          "at"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "after_reviews"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "targets": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "exclusions": {
+                                    "type": "array",
+                                    "maxItems": 20000,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "default": []
+                                  },
+                                  "action": {
+                                    "enum": [
+                                      "send",
+                                      "remove"
+                                    ],
+                                    "type": "string",
+                                    "default": "send",
+                                    "description": "Whether the products are sent to the targets or taken off them"
+                                  },
+                                  "send": {
+                                    "enum": [
+                                      "everything",
+                                      "changes"
+                                    ],
+                                    "type": "string",
+                                    "default": "everything",
+                                    "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                                  },
+                                  "first_release": {
+                                    "enum": [
+                                      "selection",
+                                      "everything"
+                                    ],
+                                    "type": "string",
+                                    "default": "selection",
+                                    "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
+                                  }
+                                },
+                                "required": [
+                                  "timing",
+                                  "targets"
+                                ]
+                              },
+                              "targets": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "destination": {
+                                      "type": "string"
+                                    },
+                                    "format": {
+                                      "enum": [
+                                        "json",
+                                        "csv",
+                                        "google_xml",
+                                        "openai_jsonl",
+                                        "bmecat_xml",
+                                        "gdsn_xml",
+                                        "amazon_listings",
+                                        "google_merchant"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "records": {
+                                      "type": "number"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "pending",
+                                        "skipped",
+                                        "unchanged",
+                                        "queued",
+                                        "succeeded",
+                                        "failed"
+                                      ],
+                                      "type": "string",
+                                      "description": "unchanged: the target already holds everything as it would be sent"
+                                    },
+                                    "run_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "complete": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It gets a complete file, with what it holds besides the release"
+                                    },
+                                    "first": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It holds nothing yet"
+                                    },
+                                    "unchanged": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records of the release that the target already holds as they are"
+                                    },
+                                    "removed": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the release takes off the target"
+                                    },
+                                    "held_after": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the target holds once the release is sent"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "destination",
+                                    "format",
+                                    "records",
+                                    "status",
+                                    "run_id",
+                                    "complete",
+                                    "first",
+                                    "unchanged",
+                                    "removed",
+                                    "held_after"
+                                  ]
+                                }
+                              },
+                              "approval_role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approval_label": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_by": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "published_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "previous_release_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "pending_reviews": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "entity_type_id",
+                              "revision",
+                              "options",
+                              "targets",
+                              "approval_role",
+                              "approval_label",
+                              "approved_by",
+                              "approved_name",
+                              "approved_at",
+                              "published_at",
+                              "previous_release_id",
+                              "pending_reviews",
+                              "error"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "release",
+                          "channel",
+                          "name",
+                          "locale",
+                          "status",
+                          "created_by",
+                          "created_at",
+                          "captured_at",
+                          "selected_products",
+                          "excluded_products",
+                          "records",
+                          "error",
+                          "published_at"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "release": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "parts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "For how many channels and locales it was made"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "parts"
+                            ],
+                            "description": "The release this belongs to. One for several channels is changed as a whole, under /workspaces/{workspace}/releases"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "capturing",
+                              "ready",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "captured_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "selected_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excluded_products": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "records": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "published_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rollback": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "reason"
+                            ]
+                          },
+                          "publication": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "checking",
+                                  "checked",
+                                  "confirming",
+                                  "waiting_reviews",
+                                  "waiting_approval",
+                                  "scheduled",
+                                  "publishing",
+                                  "published",
+                                  "partial",
+                                  "blocked",
+                                  "failed",
+                                  "cancelled"
+                                ],
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "options": {
+                                "type": "object",
+                                "properties": {
+                                  "timing": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "now"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "scheduled"
+                                          },
+                                          "at": {
+                                            "type": "string",
+                                            "format": "date-time"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode",
+                                          "at"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "mode": {
+                                            "const": "after_reviews"
+                                          }
+                                        },
+                                        "required": [
+                                          "mode"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "targets": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "exclusions": {
+                                    "type": "array",
+                                    "maxItems": 20000,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "default": []
+                                  },
+                                  "action": {
+                                    "enum": [
+                                      "send",
+                                      "remove"
+                                    ],
+                                    "type": "string",
+                                    "default": "send",
+                                    "description": "Whether the products are sent to the targets or taken off them"
+                                  },
+                                  "send": {
+                                    "enum": [
+                                      "everything",
+                                      "changes"
+                                    ],
+                                    "type": "string",
+                                    "default": "everything",
+                                    "description": "Everything in the release, or only the products of which a target would receive something else than it holds. A target that gets complete files always gets a complete file"
+                                  },
+                                  "first_release": {
+                                    "enum": [
+                                      "selection",
+                                      "everything"
+                                    ],
+                                    "type": "string",
+                                    "default": "selection",
+                                    "description": "What a target that holds nothing yet is sent: the products of the release, or everything the channel publishes"
+                                  }
+                                },
+                                "required": [
+                                  "timing",
+                                  "targets"
+                                ]
+                              },
+                              "targets": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "destination": {
+                                      "type": "string"
+                                    },
+                                    "format": {
+                                      "enum": [
+                                        "json",
+                                        "csv",
+                                        "google_xml",
+                                        "openai_jsonl",
+                                        "bmecat_xml",
+                                        "gdsn_xml",
+                                        "amazon_listings",
+                                        "google_merchant"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "records": {
+                                      "type": "number"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "pending",
+                                        "skipped",
+                                        "unchanged",
+                                        "queued",
+                                        "succeeded",
+                                        "failed"
+                                      ],
+                                      "type": "string",
+                                      "description": "unchanged: the target already holds everything as it would be sent"
+                                    },
+                                    "run_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "complete": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It gets a complete file, with what it holds besides the release"
+                                    },
+                                    "first": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "It holds nothing yet"
+                                    },
+                                    "unchanged": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records of the release that the target already holds as they are"
+                                    },
+                                    "removed": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the release takes off the target"
+                                    },
+                                    "held_after": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Records the target holds once the release is sent"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "destination",
+                                    "format",
+                                    "records",
+                                    "status",
+                                    "run_id",
+                                    "complete",
+                                    "first",
+                                    "unchanged",
+                                    "removed",
+                                    "held_after"
+                                  ]
+                                }
+                              },
+                              "approval_role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approval_label": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_by": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "approved_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "published_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "previous_release_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "pending_reviews": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "entity_type_id",
+                              "revision",
+                              "options",
+                              "targets",
+                              "approval_role",
+                              "approval_label",
+                              "approved_by",
+                              "approved_name",
+                              "approved_at",
+                              "published_at",
+                              "previous_release_id",
+                              "pending_reviews",
+                              "error"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "release",
+                          "channel",
+                          "name",
+                          "locale",
+                          "status",
+                          "created_by",
+                          "created_at",
+                          "captured_at",
+                          "selected_products",
+                          "excluded_products",
+                          "records",
+                          "error",
+                          "published_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "live",
+                    "next"
                   ]
                 }
               }
@@ -81914,6 +84555,7 @@
                                                 "no_matches",
                                                 "unchanged",
                                                 "in_progress",
+                                                "paused",
                                                 "view_unavailable",
                                                 "broken_criteria",
                                                 "not_scored",
@@ -82565,6 +85207,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -83088,6 +85731,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -83746,6 +86390,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -84311,6 +86956,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -84834,6 +87480,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -85357,6 +88004,7 @@
                                               "no_matches",
                                               "unchanged",
                                               "in_progress",
+                                              "paused",
                                               "view_unavailable",
                                               "broken_criteria",
                                               "not_scored",
@@ -85678,6 +88326,7 @@
                                             "no_matches",
                                             "unchanged",
                                             "in_progress",
+                                            "paused",
                                             "view_unavailable",
                                             "broken_criteria",
                                             "not_scored",

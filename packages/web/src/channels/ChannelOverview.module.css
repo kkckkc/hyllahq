@@ -250,6 +250,13 @@
   font-size: var(--font-size-hint);
 }
 
+.paused {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size-hint);
+  font-weight: 600;
+}
+
 .figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -314,6 +321,17 @@
 
 .breadcrumb a:hover {
   color: var(--color-foreground-strong);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+/* It stays in the page to be announced, without the gap of the page around it */
+.status:empty {
+  margin-top: -1rem;
 }
 
 .tiles {

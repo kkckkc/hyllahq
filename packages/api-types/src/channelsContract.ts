@@ -144,7 +144,17 @@ export const channelSchema = z.object({
       "The channel's own field names and values for attributes; unmapped attributes keep their id"
     ),
   templates: z.array(channelTemplateSchema).describe('Fields composed from attribute values'),
-  content_generation: contentGenerationSchema.nullable().default(null)
+  content_generation: contentGenerationSchema.nullable().default(null),
+  paused: z
+    .object({
+      at: z.string(),
+      by: z
+        .object({ id: z.string(), name: z.string() })
+        .nullable()
+        .describe('Null when the user is gone')
+    })
+    .nullable()
+    .describe('Since when the channel sends nothing to its delivery targets; null when it does')
 });
 
 export const exportedEntitySchema = z.object({
@@ -260,6 +270,26 @@ export const channelsContract = {
       })
       .input(channelParams)
       .output(ok),
+    pause: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/pause',
+        description:
+          'Has nothing sent to the delivery targets of the channel until it is resumed: no deliveries, updates of price and stock, releases, rollbacks or removals of archived records. A delivery that is running finishes. Does nothing when the channel is paused already'
+      })
+      .input(channelParams)
+      .output(channelSchema),
+    resume: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/resume',
+        description:
+          'Sends what was held back while the channel was paused. Live data is sent once, as it is now. Does nothing when the channel is not paused'
+      })
+      .input(channelParams)
+      .output(channelSchema),
     export: oc
       .meta(access({ capability: 'data.view' }))
       .route({

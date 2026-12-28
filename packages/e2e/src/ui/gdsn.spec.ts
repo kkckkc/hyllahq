@@ -48,7 +48,7 @@ const cleanUp = async (targetId: string) => {
 
 test('sends to a data pool and shows its answer on the record', async ({ page }) => {
   await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries' }).click();
+  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
   await page.getByRole('button', { name: 'New delivery target' }).click();
   const editor = page.getByRole('dialog', { name: 'New delivery target' });
   await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Data pool');

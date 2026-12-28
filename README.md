@@ -418,11 +418,19 @@ its own. Every run is recorded with what came of each target:
 | Some of what it holds no longer matches                 | Taken off, unless `when_unmatched` is `keep`      |
 | A delivery to it is already underway                    | Skipped; during a price and stock update it waits |
 | The view is gone, or the criteria cannot be used        | Failed, with the reason; it keeps what it holds   |
+| Its channel is paused                                   | Skipped; sent once when the channel is resumed    |
 | The owner may no longer publish, or no targets are left | The run fails, and the live delivery is paused    |
 
 A Merchant Center target is also sent unchanged products when the oldest were last sent a week ago, as Google drops
 products that are not refreshed. The owner and those who watch a channel it reaches are told on the first run and
 when the outcome differs from the run before.
+
+### Pausing a channel
+
+`POST /api/workspaces/{workspace}/channels/{channel}/pause` has nothing sent to any target of the channel until
+`…/resume`: no live deliveries, price and stock updates, releases, rollbacks or removals of archived records. A
+delivery that is running finishes. On resume live data is sent once, as it is then, and the releases that waited are
+sent, oldest first. What others fetch, such as exports and product passports, is not affected.
 
 ### Recurring publications
 

@@ -11,7 +11,7 @@ import { releaseTargetsProblem } from '../deliveries/deliveryFollows';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { readTitles } from '../variants/variantTree';
-import type { PublicationData } from './db/releasesDatabase';
+import type { PublicationData, ReleaseSummary } from './db/releasesDatabase';
 import { fingerprint } from './fingerprint';
 import { comparePublication, policyApplies, publicationOf } from './publicationPlan';
 import { requireReleaseAccess } from './releaseAccess';
@@ -152,6 +152,31 @@ const router = base.router({
       return (
         await context.db.releases.list(workspace, channel, { ...filter, ready: status === 'ready' })
       ).map(toApi);
+    }),
+    current: base.releases.current.handler(async ({ input, context }) => {
+      requireReleaseAccess(context.event.context.access!);
+      const { db } = context;
+      const { workspace, channel } = input;
+      found(await db.locales.getChannel(workspace, channel), 'Channel not found');
+      const unsent = await db.releases.unsentPublications(workspace, channel);
+      const rows = await db.releases.listParts(workspace, [
+        ...new Set(unsent.map(({ release_id }) => release_id))
+      ]);
+      const confirmed = new Set(unsent.map(({ id }) => id));
+      const next = new Map<string, { row: ReleaseSummary; at: number }>();
+      for (const row of rows) {
+        const plan = confirmed.has(row.id) ? publicationOf(row) : null;
+        if (plan === null) continue;
+        const { timing } = plan.options;
+        // One without a time goes as soon as it can
+        const at = timing.mode === 'scheduled' ? Date.parse(timing.at) : row.created_at.getTime();
+        const earlier = next.get(row.locale);
+        if (earlier === undefined || at < earlier.at) next.set(row.locale, { row, at });
+      }
+      return {
+        live: (await db.releases.latestPublished(workspace, channel)).map(toApi),
+        next: [...next.values()].map(({ row }) => toApi(row))
+      };
     }),
     previewCriteria: base.releases.previewCriteria.handler(async ({ input, context }) => {
       const access = context.event.context.access!;

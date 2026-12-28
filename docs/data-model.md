@@ -856,6 +856,12 @@ frozen, approved set at a chosen time.
 - **A release is planned against `target_holding`**, the last run that changed what the target was released. When
   another release gets there first, one that waits goes back, with all its channels, to `checked` with the error `target_changed`. Its
   snapshot and sign-off are dropped, and it is captured again when confirmed.
+- **A paused channel** (#692) has `channel.paused_at` and `paused_by`. Whatever starts a delivery locks the channel row
+  before the target and reads it, and pausing and resuming write it, so nothing slips through between them.
+- **What a pause holds back is not replayed.** A live delivery leaves a `delivery_run` with the reason `paused`; on
+  resume, a target whose latest full run is one gets a single delivery of the data as it is then. Archived records stay
+  pending in `channel_listing`, and the baseline of price and stock updates does not move. The targets of a release stay
+  `pending`, and the release has no `due` while it only waits for paused channels; resuming makes it due again.
 - **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links, so that links
   that were sent keep working. A daily job deletes the files retired over a week ago that neither a target nor a
   waiting release links to.

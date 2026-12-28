@@ -224,17 +224,32 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
       plan,
       targets: plan.targets.map(target => ({ ...target }))
     }));
+  // Before their targets are locked, as what resumes a channel does. The parts are by channel
+  const paused = new Set<string>();
+  for (const code of new Set(parts.map(({ row }) => row.channel_code))) {
+    if (await tx.locales.isChannelPaused(workspace, code)) paused.add(code);
+  }
   const { timing } = parts[0]!.plan.options;
   if (timing.mode === 'scheduled' && Date.parse(timing.at) > now.getTime()) {
     return { due: new Date(timing.at), parts: [] };
   }
   const planned = parts.flatMap(part => part.targets);
-  let mayStart = planned.some(target => target.status === 'pending');
+  for (const target of planned) {
+    if (target.status !== 'queued') continue;
+    const run = await tx.deliveries.getRun(target.id, target.run_id!);
+    // The channel was paused before it started, so that its turn is still to come
+    if (run?.reason === 'paused') Object.assign(target, { status: 'pending', run_id: null });
+  }
+  let mayStart = parts.some(
+    ({ row, targets }) =>
+      !paused.has(row.channel_code) && targets.some(target => target.status === 'pending')
+  );
   const failPending = () => {
     for (const target of planned) if (target.status === 'pending') target.status = 'failed';
     mayStart = false;
   };
-  const started = isSending(loaded.parts);
+  const isStarted = () => planned.some(target => target.run_id !== null);
+  const started = isStarted();
   if (mayStart) {
     try {
       await captureAccess(tx, requestOf(release, parts[0]!.row), now);
@@ -294,7 +309,7 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
         )
           planned.status = 'failed';
       }
-      if (!mayStart || planned.status !== 'pending') continue;
+      if (!mayStart || paused.has(row.channel_code) || planned.status !== 'pending') continue;
       const target = await tx.deliveries.getTarget(workspace, row.channel_code, planned.id, true);
       if (!target || targetVersion(target) !== planned.version) {
         planned.status = 'failed';
@@ -343,11 +358,22 @@ const advanceDelivery = async (tx: DatabaseAdapter, loaded: PlannedRelease): Pro
     }
   }
 
-  const updates = parts.map(({ row, plan, targets }) => ({
-    id: row.id,
-    update: { data: { ...plan, state: sendingState(targets), targets } }
-  }));
-  const goesOn = updates.some(({ update }) => update.data.state === 'publishing');
+  const underway = isStarted();
+  const updates = parts.map(({ row, plan, targets }) => {
+    // One that only waits for its channel can still be cancelled
+    const waits =
+      !underway &&
+      paused.has(row.channel_code) &&
+      targets.some(target => target.status === 'pending');
+    const state = waits ? ('scheduled' as const) : sendingState(targets);
+    return { id: row.id, update: { data: { ...plan, state, targets } } };
+  });
+  // What waits for its channel goes on when that is resumed
+  const goesOn = parts.some(({ row, targets }) =>
+    targets.some(
+      ({ status }) => status === 'queued' || (status === 'pending' && !paused.has(row.channel_code))
+    )
+  );
   return { due: goesOn ? new Date(Date.now() + 2_000) : null, parts: updates };
 };
 

@@ -220,9 +220,17 @@ export type DeliveriesDatabase = {
   listRejections(runId: string, limit: number, offset: number): Promise<DeliveryRejection[]>;
   /** Newest first. */
   listRuns(targetId: string, limit: number): Promise<DeliveryRunDb[]>;
+  /** Of all targets of a channel, newest first. */
+  listChannelRuns(
+    workspaceId: string,
+    channelCode: string,
+    page: { offset: number; limit: number }
+  ): Promise<{ total: number; runs: DeliveryRunDb[] }>;
+  /** The latest delivery of live data to each target of a channel that was held back by a pause. */
+  heldRuns(workspaceId: string, channelCode: string): Promise<DeliveryRunDb[]>;
   /**
    * The latest run of the target that is, or is not, of the fast path, leaving out those skipped
-   * as another was underway.
+   * as another was underway or the channel was paused.
    */
   latestRun(targetId: string, fastPath: boolean): Promise<DeliveryRunDb | null>;
   /** The latest full delivery before the run that tells what the target was sent. */

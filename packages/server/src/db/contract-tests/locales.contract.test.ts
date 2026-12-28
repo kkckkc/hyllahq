@@ -299,6 +299,7 @@ for (const { driver, create, skip } of databases) {
         ...channel,
         label: 'Web shop',
         requires_category: false,
+        paused: null,
         locale_codes: ['sv-SE'],
         catalog_code: null,
         category_trees: [],
