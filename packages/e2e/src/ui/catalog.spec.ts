@@ -513,6 +513,10 @@ test('previews bulk find and replace with the channel chosen in the header', asy
 
     await page.getByRole('combobox', { name: 'Channel' }).click();
     await page.getByRole('option', { name: 'Web shop' }).click();
+    // The channel is a filter of the list, and another filter starts the selection over
+    const select = page.getByRole('checkbox', { name: `Select ${title}`, exact: true });
+    await expect(select).not.toBeChecked();
+    await select.click();
     expect(await previewChannels()).toEqual(['web']);
   } finally {
     expect((await page.request.delete(`${base}/entities/${id}`)).ok()).toBe(true);
@@ -626,10 +630,12 @@ test('overrides a variant catalog and restores inheritance', async ({ page }) =>
   await page.getByRole('link', { name: 'Classification', exact: true }).click();
   const control = page.getByRole('button', { name: catalog.label, exact: true });
   await expect(control).toContainText('Inherit');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
   try {
     await control.click();
     await page.getByRole('menuitem', { name: 'Exclude', exact: true }).click();
     await expect(control).toContainText('Exclude');
+    await save.click();
     await expect
       .poll(async () =>
         (
@@ -642,6 +648,7 @@ test('overrides a variant catalog and restores inheritance', async ({ page }) =>
     await control.click();
     await page.getByRole('menuitem', { name: 'Inherit', exact: true }).click();
     await expect(control).toContainText('Inherit');
+    await save.click();
     await expect
       .poll(async () =>
         (

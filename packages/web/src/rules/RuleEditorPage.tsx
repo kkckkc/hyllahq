@@ -113,7 +113,7 @@ const Choices = ({
   onChange: (chosen: string[]) => void;
 }) => (
   <Fieldset className={styles.scopes}>
-    <FieldsetLegend>{legend}</FieldsetLegend>
+    <FieldsetLegend className={styles.scopesLegend}>{legend}</FieldsetLegend>
     {items.map(item => (
       <Checkbox
         key={item.value}
@@ -332,28 +332,25 @@ const Editor = ({
             />
           </div>
 
-          {(isDraft || checks) && (
-            <section aria-label={t('rules.rowDoes')} className={styles.section}>
-              <h2 className={styles.heading}>{t('rules.rowDoes')}</h2>
-              <div className={styles.content}>
-                {isDraft && (
-                  <Segments
-                    label={t('rules.rowDoes')}
-                    options={[
-                      { value: 'write', label: t('rules.doesWrite') },
-                      { value: 'check', label: t('rules.doesCheck') }
-                    ]}
-                    value={checks ? 'check' : 'write'}
-                    onChange={does => change({ checks: does === 'check' })}
-                  />
-                )}
-                <p className={styles.note}>
-                  {checks ? t('rules.doesCheckHint') : t('rules.doesWriteHint')}{' '}
-                  {isDraft && t('rules.doesFixed')}
-                </p>
-              </div>
-            </section>
-          )}
+          <section aria-label={t('rules.rowType')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowType')}</h2>
+            <div className={styles.content}>
+              <Segments
+                label={t('rules.rowType')}
+                options={[
+                  { value: 'write', label: t('rules.doesWrite') },
+                  { value: 'check', label: t('rules.doesCheck') }
+                ]}
+                value={checks ? 'check' : 'write'}
+                disabled={!isDraft}
+                onChange={does => change({ checks: does === 'check' })}
+              />
+              <p className={styles.note}>
+                {checks ? t('rules.doesCheckHint') : t('rules.doesWriteHint')}{' '}
+                {t('rules.doesFixed')}
+              </p>
+            </div>
+          </section>
 
           <section aria-label={t('rules.rowFor')} className={styles.section}>
             <h2 className={styles.heading}>{t('rules.rowFor')}</h2>

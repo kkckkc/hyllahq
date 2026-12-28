@@ -900,7 +900,9 @@ test('checks values for a channel, and is content once the value is there', asyn
     // What it is stays as it was once activated
     await page.goto(`/default/rules/${code}/edit`);
     await expect(form.getByLabel('Message')).toHaveValue(message);
-    await expect(form.getByRole('radio', { name: 'Write values' })).toHaveCount(0);
+    await expect(form.getByRole('radio', { name: 'Check values' })).toBeChecked();
+    await expect(form.getByRole('radio', { name: 'Check values' })).toBeDisabled();
+    await expect(form.getByRole('radio', { name: 'Write values' })).toBeDisabled();
   } finally {
     await deleteRules(page, code);
     await page.request.delete(`${base}/channels/${channel}`);

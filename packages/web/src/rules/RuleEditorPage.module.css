@@ -103,11 +103,15 @@
 
 .scopes {
   flex-flow: row wrap;
+  align-items: center;
   gap: 0.375rem 1rem;
+  /* Centres the first line on the heading of the section */
+  padding-block: 0.125rem;
 }
 
-.scopes legend {
-  width: 100%;
+/* On a line with the choices, not above them */
+.scopesLegend {
+  margin-bottom: 0;
 }
 
 .expression {
