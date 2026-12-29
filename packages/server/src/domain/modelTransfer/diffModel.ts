@@ -97,6 +97,8 @@ const withSortedFamilies = (filter: RuleFilterItem): RuleFilterItem => ({
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
   catalogs: item => ({
     ...item,
+    ...(item.locales && { locales: sorted(item.locales) }),
+    ...(item.currencies && { currencies: sorted(item.currencies) }),
     ...(item.criteria && {
       criteria: sortedBy(item.criteria, one => one.entity_type).map(
         ({ entity_type, record_filter }) => ({
@@ -170,8 +172,8 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
     ...item,
-    locales: sorted(item.locales),
-    currencies: sorted(item.currencies),
+    locales: item.locales && sorted(item.locales),
+    currencies: item.currencies && sorted(item.currencies),
     category_trees: sortedBy(item.category_trees, link => `${link.tree}/${link.role}`),
     mappings: sortedBy(item.mappings, mapping => mapping.attribute),
     templates: sortedBy(item.templates, template => template.target_field)
@@ -514,7 +516,19 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           'It is filled by hand from now on and keeps its records, but not what was never included'
         );
       }
-      return { ...catalog, criteria };
+      // As are those from before a catalog had a market
+      return {
+        ...catalog,
+        criteria,
+        country: catalog.country === undefined ? (mine?.country ?? null) : catalog.country,
+        size_system:
+          catalog.size_system === undefined ? (mine?.size_system ?? null) : catalog.size_system,
+        locales:
+          catalog.locales === undefined
+            ? (mine?.locales ?? [])
+            : withLocal(catalog.locales, mine?.locales, local.locales),
+        currencies: catalog.currencies ?? mine?.currencies ?? []
+      };
     });
   }
 
@@ -564,7 +578,8 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
             ? (mine.content_generation ?? null)
             : channel.content_generation,
         requires_category: channel.requires_category ?? mine.requires_category ?? false,
-        locales: withLocal(channel.locales, mine.locales, local.locales),
+        locales:
+          channel.locales && withLocal(channel.locales, mine.locales ?? undefined, local.locales),
         category_trees: [
           ...channel.category_trees,
           ...mine.category_trees.filter(

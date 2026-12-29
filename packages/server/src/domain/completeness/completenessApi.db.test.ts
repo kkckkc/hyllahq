@@ -345,6 +345,29 @@ describe('completeness API', () => {
     ]);
   });
 
+  it('scores a channel in the locales of the catalog it follows', async () => {
+    await require([name]);
+    const locales = async () => (await cells(model)).map(cell => cell.locale);
+    const catalog = `${base}/catalogs/nordic`;
+    await call('POST', `${base}/catalogs`, {
+      code: 'nordic',
+      label: 'Nordic',
+      locale_codes: ['en', 'sv-SE']
+    });
+    await call('POST', `${base}/entities/${model}/catalogs`, { catalog_code: 'nordic' });
+    await call('PATCH', `${base}/channels/web`, { catalog_code: 'nordic' });
+    // Its own locales are not those of the catalog
+    await call('PATCH', catalog, { locale_codes: ['sv-SE'] });
+    expect(await locales()).toEqual(['en', 'sv-SE']);
+    await call('PATCH', `${base}/channels/web`, { locale_codes: null });
+    expect(await locales()).toEqual(['sv-SE']);
+    await call('PATCH', catalog, { locale_codes: ['en'] });
+    expect(await locales()).toEqual(['en']);
+    const response = await call('GET', `${base}/completeness?entity_type_id=${typeId}`);
+    const overview = (await response.json()) as { cells: Cell[] };
+    expect(overview.cells.map(cell => cell.locale)).toEqual(['en']);
+  });
+
   it('adds up completeness per family', async () => {
     await require([sku]);
     const response = await call('GET', `${base}/completeness/families`);

@@ -6,14 +6,16 @@ import {
   toTemplate,
   toTransform
 } from './channelMappingRows';
-import type {
-  ChannelDb,
-  ChannelPause,
-  ChannelTreeLink,
-  LocaleChanges,
-  LocaleDb,
-  LocaleInput,
-  LocalesDatabase
+import {
+  type ChannelChanges,
+  type ChannelDb,
+  type ChannelPause,
+  type ChannelTreeLink,
+  type LocaleChanges,
+  type LocaleDb,
+  type LocaleInput,
+  type LocalesDatabase,
+  ownCodes
 } from './localesDatabase';
 
 const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
@@ -97,6 +99,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       `SELECT 1 AS used WHERE EXISTS (
          SELECT 1 FROM channel_locale WHERE workspace_id = ? AND locale_code = ?)
        OR EXISTS (
+         SELECT 1 FROM catalog_locale WHERE workspace_id = ? AND locale_code = ?)
+       OR EXISTS (
          SELECT 1 FROM locale WHERE workspace_id = ? AND fallback_code = ?)
        OR EXISTS (
          SELECT 1 FROM value_candidate WHERE workspace_id = ? AND locale = ?)
@@ -109,6 +113,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
        OR EXISTS (
          SELECT 1 FROM asset_alt WHERE workspace_id = ? AND locale = ?)`,
       [
+        workspaceId,
+        code,
         workspaceId,
         code,
         workspaceId,
@@ -144,8 +150,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     );
     const links = this.all(
       `SELECT channel_code, locale_code FROM channel_locale WHERE workspace_id = ?
+       UNION ALL
+       SELECT c.code, f.locale_code FROM channel c
+       JOIN catalog_locale f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+       WHERE c.workspace_id = ? AND c.locales_from_catalog
        ORDER BY locale_code`,
-      [workspaceId],
+      [workspaceId, workspaceId],
       row => row as Link
     );
     const trees = this.all(
@@ -156,8 +166,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     );
     const currencies = this.all(
       `SELECT channel_code, currency_code FROM channel_currency WHERE workspace_id = ?
+       UNION ALL
+       SELECT c.code, f.currency_code FROM channel c
+       JOIN catalog_currency f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+       WHERE c.workspace_id = ? AND c.currencies_from_catalog
        ORDER BY currency_code`,
-      [workspaceId],
+      [workspaceId, workspaceId],
       row => row as CurrencyLink
     );
     const mappings = this.all(
@@ -182,9 +196,13 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     );
     if (!row) return null;
     const links = this.all(
-      `SELECT channel_code, locale_code FROM channel_locale
-       WHERE workspace_id = ? AND channel_code = ? ORDER BY locale_code`,
-      [workspaceId, code],
+      `SELECT channel_code, locale_code FROM channel_locale WHERE workspace_id = ? AND channel_code = ?
+       UNION ALL
+       SELECT c.code, f.locale_code FROM channel c
+       JOIN catalog_locale f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+       WHERE c.workspace_id = ? AND c.locales_from_catalog AND c.code = ?
+       ORDER BY locale_code`,
+      [workspaceId, code, workspaceId, code],
       link => link as Link
     );
     const trees = this.all(
@@ -194,9 +212,13 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       link => link as TreeLink
     );
     const currencies = this.all(
-      `SELECT channel_code, currency_code FROM channel_currency
-       WHERE workspace_id = ? AND channel_code = ? ORDER BY currency_code`,
-      [workspaceId, code],
+      `SELECT channel_code, currency_code FROM channel_currency WHERE workspace_id = ? AND channel_code = ?
+       UNION ALL
+       SELECT c.code, f.currency_code FROM channel c
+       JOIN catalog_currency f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+       WHERE c.workspace_id = ? AND c.currencies_from_catalog AND c.code = ?
+       ORDER BY currency_code`,
+      [workspaceId, code, workspaceId, code],
       link => link as CurrencyLink
     );
     const mappings = this.all(
@@ -216,8 +238,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async createChannel(channel: ChannelDb) {
     this.run(
-      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at, content_generation, requires_category)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at, content_generation, requires_category, locales_from_catalog, currencies_from_catalog)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         channel.workspace_id,
         channel.code,
@@ -226,10 +248,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         channel.syndication_level,
         channel.created_at.toISOString(),
         channel.content_generation == null ? null : JSON.stringify(channel.content_generation),
-        channel.requires_category ? 1 : 0
+        channel.requires_category ? 1 : 0,
+        Number(channel.locales_from === 'catalog'),
+        Number(channel.currencies_from === 'catalog')
       ]
     );
-    for (const localeCode of new Set(channel.locale_codes)) {
+    for (const localeCode of ownCodes(channel.locale_codes, channel.locales_from)) {
       this.run(
         `INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
          VALUES (?, ?, ?)`,
@@ -240,26 +264,11 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     this.replaceCurrenciesAndFields(channel.workspace_id, channel.code, channel);
   }
 
-  async updateChannel(
-    workspaceId: string,
-    code: string,
-    changes: Pick<
-      ChannelDb,
-      | 'label'
-      | 'catalog_code'
-      | 'locale_codes'
-      | 'category_trees'
-      | 'syndication_level'
-      | 'currency_codes'
-      | 'attribute_mappings'
-      | 'templates'
-      | 'content_generation'
-      | 'requires_category'
-    >
-  ) {
+  async updateChannel(workspaceId: string, code: string, changes: ChannelChanges) {
     const result = this.run(
       `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?, content_generation = CASE WHEN ? THEN ? ELSE content_generation END,
-         requires_category = COALESCE(?, requires_category)
+         requires_category = COALESCE(?, requires_category),
+         locales_from_catalog = ?, currencies_from_catalog = ?
        WHERE workspace_id = ? AND code = ?`,
       [
         changes.label,
@@ -268,6 +277,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         changes.content_generation !== undefined ? 1 : 0,
         changes.content_generation == null ? null : JSON.stringify(changes.content_generation),
         changes.requires_category === undefined ? null : Number(changes.requires_category),
+        Number(changes.locales_from === 'catalog'),
+        Number(changes.currencies_from === 'catalog'),
         workspaceId,
         code
       ]
@@ -277,7 +288,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       workspaceId,
       code
     ]);
-    for (const localeCode of new Set(changes.locale_codes)) {
+    for (const localeCode of ownCodes(changes.locale_codes, changes.locales_from)) {
       this.run(
         `INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
          VALUES (?, ?, ?)`,
@@ -376,13 +387,16 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
   private replaceCurrenciesAndFields(
     workspaceId: string,
     code: string,
-    changes: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings' | 'templates'>
+    changes: Pick<
+      ChannelDb,
+      'currency_codes' | 'currencies_from' | 'attribute_mappings' | 'templates'
+    >
   ) {
     this.run('DELETE FROM channel_currency WHERE workspace_id = ? AND channel_code = ?', [
       workspaceId,
       code
     ]);
-    for (const currency of new Set(changes.currency_codes)) {
+    for (const currency of ownCodes(changes.currency_codes, changes.currencies_from)) {
       this.run(
         `INSERT INTO channel_currency (workspace_id, channel_code, currency_code)
          VALUES (?, ?, ?)`,
@@ -435,6 +449,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       requires_category: row['requires_category'] === 1,
       content_generation:
         row['content_generation'] == null ? null : JSON.parse(row['content_generation'] as string),
+      locales_from: row['locales_from_catalog'] === 1 ? 'catalog' : 'channel',
+      currencies_from: row['currencies_from_catalog'] === 1 ? 'catalog' : 'channel',
       locale_codes: links.filter(link => link.channel_code === row['code']).map(l => l.locale_code),
       category_trees: trees
         .filter(link => link.channel_code === row['code'])

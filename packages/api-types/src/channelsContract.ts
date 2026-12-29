@@ -2,6 +2,7 @@ import { taxonomySourceSchema } from './taxonomiesContract';
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { currencyCodeSchema } from './markets';
 import { passportAccessLevelSchema } from './passportAccess';
 import { structuredDataSchema } from './structuredData';
 import { templateLimitSchema } from './templateLimit';
@@ -88,10 +89,6 @@ export const channelTemplateSchema = z.object({
     )
 });
 
-const currencyCodeSchema = z
-  .string()
-  .regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes');
-
 export const CONTENT_KINDS = ['title', 'description', 'bullets'] as const;
 export const contentKindSchema = z.enum(CONTENT_KINDS);
 export type ContentKind = z.infer<typeof contentKindSchema>;
@@ -113,12 +110,21 @@ export const contentGenerationSchema = z.object({
 });
 export type ContentGeneration = z.infer<typeof contentGenerationSchema>;
 
+/** Whether a channel uses what its catalog has, or has its own. */
+export const settingSourceSchema = z.enum(['catalog', 'channel']);
+export type SettingSource = z.infer<typeof settingSourceSchema>;
+
 export const channelSchema = z.object({
   workspace: z.string(),
   code: z.string(),
   label: z.string(),
   catalog_code: z.string().nullable().describe('The catalog the channel belongs to, if any'),
-  locale_codes: z.array(z.string()),
+  locale_codes: z
+    .array(z.string())
+    .describe('The locales the channel publishes in, whether its own or those of its catalog'),
+  locales_from: settingSourceSchema.describe(
+    '`catalog` when the channel follows the locales of its catalog, `channel` when it has its own'
+  ),
   category_trees: z
     .array(channelTreeSchema)
     .describe('The category trees the channel uses; a tree can serve several channels'),
@@ -136,8 +142,11 @@ export const channelSchema = z.object({
   currency_codes: z
     .array(currencyCodeSchema)
     .describe(
-      'The currencies the channel takes; an export holds prices in these only. Empty means any'
+      'The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any'
     ),
+  currencies_from: settingSourceSchema.describe(
+    '`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own'
+  ),
   attribute_mappings: z
     .array(channelAttributeMappingSchema)
     .describe(
@@ -200,7 +209,16 @@ export const channelCodeSchema = z
   );
 const label = z.string().min(1).max(200);
 const syndicationLevel = z.number().int().nonnegative().nullable();
-const currencyCodes = z.array(currencyCodeSchema);
+const localeCodes = z
+  .array(z.string().min(1))
+  .nullable()
+  .optional()
+  .describe('The own locales of the channel; null follows those of its catalog');
+const currencyCodes = z
+  .array(currencyCodeSchema)
+  .nullable()
+  .optional()
+  .describe('The own currencies of the channel; null follows those of its catalog');
 const attributeMappings = z.array(channelAttributeMappingInputSchema);
 const templates = z.array(channelTemplateSchema).max(50);
 const ok = z.object({ ok: z.boolean() });
@@ -219,18 +237,20 @@ export const channelsContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/channels',
-        successStatus: 201
+        successStatus: 201,
+        description:
+          'Locales and currencies that are left out follow the catalog of the channel, if it has one'
       })
       .input(
         workspaceParam.extend({
           code: channelCodeSchema,
           label,
           catalog_code: z.string().min(1).nullable().default(null),
-          locale_codes: z.array(z.string().min(1)).default([]),
+          locale_codes: localeCodes,
           category_trees: z.array(channelTreeSchema).default([]),
           requires_category: z.boolean().default(false),
           syndication_level: syndicationLevel.default(null),
-          currency_codes: currencyCodes.default([]),
+          currency_codes: currencyCodes,
           attribute_mappings: attributeMappings.default([]),
           templates: templates.default([]),
           content_generation: contentGenerationSchema.nullable().default(null)
@@ -243,17 +263,17 @@ export const channelsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template'
+          'The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template'
       })
       .input(
         channelParams.extend({
           label: label.optional(),
           catalog_code: z.string().min(1).nullable().optional(),
-          locale_codes: z.array(z.string().min(1)).optional(),
+          locale_codes: localeCodes,
           category_trees: z.array(channelTreeSchema).optional(),
           requires_category: z.boolean().optional(),
           syndication_level: syndicationLevel.optional(),
-          currency_codes: currencyCodes.optional(),
+          currency_codes: currencyCodes,
           attribute_mappings: attributeMappings.optional(),
           templates: templates.optional(),
           content_generation: contentGenerationSchema.nullable().optional()

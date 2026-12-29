@@ -3,6 +3,7 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { filterProblemSchema } from './categoriesContract';
 import { entitySchema, identifierSchema } from './entitiesContract';
+import { countryCodeSchema, currencyCodeSchema, sizeSystemSchema } from './markets';
 import { entityStatusSchema } from './recordBasics';
 import { type Condition, recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 
@@ -37,7 +38,27 @@ const criteriaInputSchema = z
     message: 'Give the conditions of a record type once'
   });
 
+const marketFields = {
+  country: countryCodeSchema.nullable().describe('The country it sells in; null when not set'),
+  size_system: sizeSystemSchema
+    .nullable()
+    .describe(
+      'The size system customers there know; null when not set. For information: sizes are not converted'
+    ),
+  locale_codes: z
+    .array(z.string().min(1))
+    .describe('The locales of the channels that follow the catalog; empty when not set'),
+  currency_codes: z
+    .array(currencyCodeSchema)
+    .describe(
+      'The currencies of the channels that follow the catalog; empty when not set, which lets them take any'
+    )
+};
+
+const marketInput = z.object(marketFields).partial().shape;
+
 export const catalogSchema = catalogNameSchema.extend({
+  ...marketFields,
   criteria: z
     .array(catalogCriterionSchema)
     .nullable()
@@ -224,6 +245,7 @@ export const catalogsContract = {
         workspaceParam.extend({
           code: codeSchema,
           label,
+          ...marketInput,
           criteria: criteriaInputSchema.nullable().default(null),
           exceptions: exceptionsSchema.default([])
         })
@@ -237,11 +259,13 @@ export const catalogsContract = {
         description:
           'The code is fixed. Fields left out are kept. Changed conditions move records in and out ' +
           'at once. For a type that gets conditions they replace what was added by hand, but for ' +
-          'the exceptions given; for one that no longer has any the records stay'
+          'the exceptions given; for one that no longer has any the records stay. Changed locales and ' +
+          'currencies apply at once to the channels that follow the catalog'
       })
       .input(
         catalogParams.extend({
           label: label.optional(),
+          ...marketInput,
           criteria: criteriaInputSchema
             .nullable()
             .optional()

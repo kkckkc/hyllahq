@@ -21,6 +21,10 @@ const catalog = (code: string) => ({
   code,
   label: code,
   criteria: null,
+  country: null,
+  size_system: null,
+  locale_codes: [] as string[],
+  currency_codes: [] as string[],
   created_at: now
 });
 
@@ -62,14 +66,12 @@ for (const { driver, create, skip } of databases) {
 
       expect(
         await db.catalogs.updateCatalog('default', 'sweden', {
-          label: 'Sverige',
-          criteria: null
+          ...catalog('sweden'),
+          label: 'Sverige'
         })
       ).toBe(true);
       expect((await db.catalogs.getCatalog('default', 'sweden'))?.label).toBe('Sverige');
-      expect(
-        await db.catalogs.updateCatalog('default', 'finland', { label: 'x', criteria: null })
-      ).toBe(false);
+      expect(await db.catalogs.updateCatalog('default', 'finland', catalog('finland'))).toBe(false);
     });
 
     it('rejects a duplicate code', async () => {

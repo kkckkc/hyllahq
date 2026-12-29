@@ -407,6 +407,14 @@ everything, and `first` that the target held nothing. A target with nothing to s
 When a target is sent another release first, a release that waits goes back to the state `checked` with the error
 `target_changed`. Check it again, and then confirm it; it is captured, and signed off, once more.
 
+## Locales and currencies of a channel
+
+A channel in a catalog can follow the `locale_codes` and `currency_codes` of the catalog. Send `null` for either to
+follow it, or a list to give the channel its own; an empty list is a list. Left out, a new channel follows its catalog
+and an existing one keeps what it has. Only a channel in a catalog can follow, others get a 400. In responses
+`locale_codes` and `currency_codes` are what applies, and `locales_from` and `currencies_from` (`catalog` or `channel`)
+tell whose they are. Changing them with `PATCH …/catalogs/{catalog}` applies at once to the channels that follow.
+
 ## Pausing a channel and delivering to all its targets
 
 `POST …/channels/{channel}/pause` and `/resume` take no body and return the channel, whose `paused` tells since when

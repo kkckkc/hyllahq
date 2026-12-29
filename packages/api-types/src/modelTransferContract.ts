@@ -14,6 +14,7 @@ import { capabilitySchema } from './permissions';
 import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
+import { countryCodeSchema, currencyCodeSchema, sizeSystemSchema } from './markets';
 import { criterionKinds } from './quality';
 import { assetRequirementSchema } from './requirementsContract';
 import {
@@ -164,7 +165,11 @@ export const modelSectionSchemas = {
       .describe(
         'The conditions that fill the catalog, by record type, with codes in place of ids; null ' +
           'when it is filled by hand. Left as they are when left out'
-      )
+      ),
+    country: countryCodeSchema.nullable().optional().describe('Left out keeps what is set'),
+    size_system: sizeSystemSchema.nullable().optional().describe('Left out keeps what is set'),
+    locales: codes.optional().describe('Left out keeps what is set'),
+    currencies: z.array(currencyCodeSchema).optional().describe('Left out keeps what is set')
   }),
   locales: z.object({
     code,
@@ -285,7 +290,7 @@ export const modelSectionSchemas = {
     code,
     label,
     catalog: code.nullable(),
-    locales: codes,
+    locales: codes.nullable().describe('Null follows the catalog of the channel'),
     category_trees: z.array(
       z.object({ tree: code, role: z.enum(['navigation', 'classification']) })
     ),
@@ -294,7 +299,7 @@ export const modelSectionSchemas = {
       .optional()
       .describe('Left out keeps the setting of the workspace'),
     syndication_level: z.number().int().nonnegative().nullable(),
-    currencies: codes,
+    currencies: codes.nullable().describe('Null follows the catalog of the channel'),
     mappings: z.array(
       channelAttributeMappingInputSchema.omit({ attribute_id: true }).extend({ attribute: code })
     ),

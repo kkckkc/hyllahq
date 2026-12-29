@@ -7,7 +7,8 @@ import {
   type Channel,
   channelsContract,
   CONTENT_KINDS,
-  type ContentGeneration
+  type ContentGeneration,
+  type SettingSource
 } from '@hyllahq/api-types/channelsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -57,6 +58,8 @@ const toChannel = ({
     : null,
   content_generation: channel.content_generation ?? null,
   requires_category: channel.requires_category ?? false,
+  locales_from: channel.locales_from ?? 'channel',
+  currencies_from: channel.currencies_from ?? 'channel',
   workspace: workspace_id
 });
 
@@ -120,15 +123,41 @@ const withPassportAccess = (
       'public'
   }));
 
-const uniqueCurrencies = (codes: string[]) => [...new Set(codes)].sort();
+const uniqueCodes = (codes: readonly string[]) => [...new Set(codes)].sort();
+
+type Codes = { codes: string[]; from: SettingSource };
+
+/**
+ * The locales or currencies of a channel: its own when a list is given, those of its catalog for
+ * null, and what it had when left out. One that leaves its catalog for none keeps what it followed.
+ */
+const resolveCodes = (
+  given: readonly string[] | null | undefined,
+  existing: Codes,
+  ofCatalog: readonly string[] | null
+): Codes => {
+  if (given) return { codes: uniqueCodes(given), from: 'channel' };
+  if (given === null && ofCatalog === null) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Only a channel in a catalog can follow its locales and currencies'
+    });
+  }
+  const follows = given === null || existing.from === 'catalog';
+  return follows && ofCatalog !== null
+    ? { codes: [...ofCatalog], from: 'catalog' }
+    : { codes: existing.codes, from: 'channel' };
+};
 
 /** Keep the catalog available until the channel assignment commits. */
 const requireCatalog = async (tx: DatabaseAdapter, workspace: string, code: string | null) => {
-  if (code !== null && (await tx.catalogs.getCatalogForAssignment(workspace, code)) === null) {
+  if (code === null) return null;
+  const catalog = await tx.catalogs.getCatalogForAssignment(workspace, code);
+  if (catalog === null) {
     throw new ORPCError('BAD_REQUEST', {
       message: 'The catalog of the channel was not found'
     });
   }
+  return catalog;
 };
 
 /**
@@ -268,25 +297,39 @@ const router = base.router({
     create: channels.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const categoryTrees = uniqueLinks(input.category_trees);
-      const channel: ChannelDb = {
+      const settings: ChannelDb = {
         workspace_id: input.workspace,
         code: input.code,
         label: input.label,
         catalog_code: input.catalog_code,
         category_trees: categoryTrees,
         requires_category: input.requires_category,
-        locale_codes: [...new Set(input.locale_codes)].sort(),
+        locale_codes: [],
         syndication_level: input.syndication_level,
-        currency_codes: uniqueCurrencies(input.currency_codes),
+        currency_codes: [],
         attribute_mappings: withPassportAccess(input.attribute_mappings),
         templates: input.templates,
         content_generation: input.content_generation,
         created_at: new Date()
       };
-      await orConflict(
+      const created = await orConflict(
         orUnknownLocale(
           context.db.core.transaction(async tx => {
-            await requireCatalog(tx, input.workspace, channel.catalog_code);
+            const catalog = await requireCatalog(tx, input.workspace, settings.catalog_code);
+            const none: Codes = { codes: [], from: catalog ? 'catalog' : 'channel' };
+            const locales = resolveCodes(input.locale_codes, none, catalog?.locale_codes ?? null);
+            const currencies = resolveCodes(
+              input.currency_codes,
+              none,
+              catalog?.currency_codes ?? null
+            );
+            const channel: ChannelDb = {
+              ...settings,
+              locale_codes: locales.codes,
+              locales_from: locales.from,
+              currency_codes: currencies.codes,
+              currencies_from: currencies.from
+            };
             await requireTrees(tx, input.workspace, channel.catalog_code, categoryTrees);
             await requireCategorySource(tx, input.workspace, channel);
             await requireMappings(tx, input.workspace, channel.attribute_mappings);
@@ -305,11 +348,12 @@ const router = base.router({
                 new: channelState(channel)
               }
             ]);
+            return channel;
           })
         ),
         'Channel'
       );
-      return toChannel(channel);
+      return toChannel(created);
     }),
 
     update: channels.update.handler(({ input, context }) =>
@@ -321,7 +365,17 @@ const router = base.router({
           );
           const catalogCode =
             input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
-          await requireCatalog(tx, input.workspace, catalogCode);
+          const catalog = await requireCatalog(tx, input.workspace, catalogCode);
+          const locales = resolveCodes(
+            input.locale_codes,
+            { codes: existing.locale_codes, from: existing.locales_from ?? 'channel' },
+            catalog?.locale_codes ?? null
+          );
+          const currencies = resolveCodes(
+            input.currency_codes,
+            { codes: existing.currency_codes, from: existing.currencies_from ?? 'channel' },
+            catalog?.currency_codes ?? null
+          );
           const categoryTrees = input.category_trees
             ? uniqueLinks(input.category_trees)
             : existing.category_trees;
@@ -348,16 +402,14 @@ const router = base.router({
             catalog_code: catalogCode,
             category_trees: categoryTrees,
             requires_category: input.requires_category ?? existing.requires_category ?? false,
-            locale_codes: input.locale_codes
-              ? [...new Set(input.locale_codes)].sort()
-              : existing.locale_codes,
+            locale_codes: locales.codes,
+            locales_from: locales.from,
             syndication_level:
               input.syndication_level === undefined
                 ? existing.syndication_level
                 : input.syndication_level,
-            currency_codes: input.currency_codes
-              ? uniqueCurrencies(input.currency_codes)
-              : existing.currency_codes,
+            currency_codes: currencies.codes,
+            currencies_from: currencies.from,
             attribute_mappings: mappings ?? existing.attribute_mappings,
             templates: input.templates ?? existing.templates,
             content_generation:

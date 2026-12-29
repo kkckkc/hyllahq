@@ -225,14 +225,15 @@ export const exportModel = async (
       code: channel.code,
       label: channel.label,
       catalog: channel.catalog_code,
-      locales: channel.locale_codes,
+      // What it follows comes with the catalog
+      locales: channel.locales_from === 'catalog' ? null : channel.locale_codes,
       category_trees: channel.category_trees.map(link => ({
         tree: link.tree_code,
         role: link.role
       })),
       requires_category: channel.requires_category ?? false,
       syndication_level: channel.syndication_level,
-      currencies: channel.currency_codes,
+      currencies: channel.currencies_from === 'catalog' ? null : channel.currency_codes,
       // Without settings the attribute can no longer take, which an import would refuse
       mappings: channel.attribute_mappings.map(mapping => {
         const { attribute_id, ...settings } = applicableMapping(
@@ -282,9 +283,13 @@ export const exportModel = async (
   return canonicalize({
     format: MODEL_FORMAT,
     version: MODEL_VERSION,
-    catalogs: catalogs.map(({ code, label, criteria }) => ({
+    catalogs: catalogs.map(({ code, label, criteria, ...market }) => ({
       code,
       label,
+      country: market.country,
+      size_system: market.size_system,
+      locales: market.locale_codes,
+      currencies: market.currency_codes,
       criteria:
         criteria?.map(({ entity_type_id, record_filter }) => ({
           entity_type: typeCode(entity_type_id),

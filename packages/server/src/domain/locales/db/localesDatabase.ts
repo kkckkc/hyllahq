@@ -1,5 +1,5 @@
 import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
-import type { ContentGeneration } from '@hyllahq/api-types/channelsContract';
+import type { ContentGeneration, SettingSource } from '@hyllahq/api-types/channelsContract';
 import type { MappingSettings } from '@hyllahq/api-types/channelMappings';
 
 export type LocaleDb = {
@@ -47,15 +47,20 @@ export type ChannelDb = {
   label: string;
   /** The catalog the channel belongs to; null when it operates directly in the workspace. */
   catalog_code: string | null;
+  /** The locales it publishes in: its own, or those of the catalog it follows. */
   locale_codes: string[];
+  /** Whose locales they are; its own when creating a channel without it. What follows is not stored. */
+  locales_from?: SettingSource;
   /** The category trees the channel uses, each for one role. */
   category_trees: ChannelTreeLink[];
   /** Whether records without a category are held back; false when creating a channel without it. */
   requires_category?: boolean;
   /** The variant level the channel syndicates; null means the root. */
   syndication_level: number | null;
-  /** The currencies the channel takes; empty means any. */
+  /** The currencies the channel takes, its own or those of the catalog it follows; empty means any. */
   currency_codes: string[];
+  /** Whose currencies they are, as for `locales_from`. */
+  currencies_from?: SettingSource;
   /** The channel's own field name for an attribute; one per attribute and per field name. */
   attribute_mappings: ChannelAttributeMapping[];
   /** Fields composed from attribute values; a field name is used once. */
@@ -66,6 +71,27 @@ export type ChannelDb = {
   paused?: ChannelPause | null;
   created_at: Date;
 };
+
+/** What an update replaces. The locales and currencies become the channel's own unless they are said to be those of its catalog. */
+export type ChannelChanges = Pick<
+  ChannelDb,
+  | 'label'
+  | 'catalog_code'
+  | 'locale_codes'
+  | 'category_trees'
+  | 'syndication_level'
+  | 'currency_codes'
+  | 'attribute_mappings'
+  | 'templates'
+  | 'content_generation'
+  | 'requires_category'
+  | 'locales_from'
+  | 'currencies_from'
+>;
+
+/** The codes to store with the channel: none when it follows its catalog. */
+export const ownCodes = (codes: readonly string[], from: SettingSource | undefined) =>
+  new Set(from === 'catalog' ? [] : codes);
 
 export type ChannelPause = { at: Date; by: string | null; by_name: string | null };
 
@@ -78,7 +104,7 @@ export type LocalesDatabase = {
   createLocale(locale: LocaleInput): Promise<void>;
   /** Changes the label, fallback, whether the locale is enabled and whether translations need review. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
   updateLocale(workspaceId: string, code: string, changes: LocaleChanges): Promise<boolean>;
-  /** True when a channel, another locale's fallback, a stored value, a member grant or localized asset data refers to the locale. */
+  /** True when a channel, a catalog, another locale's fallback, a stored value, a member grant or localized asset data refers to the locale. */
   isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a foreign key prevents its deletion, including localized asset data. */
   deleteLocale(workspaceId: string, code: string): Promise<boolean>;
@@ -88,23 +114,7 @@ export type LocalesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken or a field name is used twice, `foreign` for an unknown locale or attribute. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
   /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and the content generation settings and category requirement when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
-  updateChannel(
-    workspaceId: string,
-    code: string,
-    changes: Pick<
-      ChannelDb,
-      | 'label'
-      | 'catalog_code'
-      | 'locale_codes'
-      | 'category_trees'
-      | 'syndication_level'
-      | 'currency_codes'
-      | 'attribute_mappings'
-      | 'templates'
-      | 'content_generation'
-      | 'requires_category'
-    >
-  ): Promise<boolean>;
+  updateChannel(workspaceId: string, code: string, changes: ChannelChanges): Promise<boolean>;
   /** True when a requirement or a stored value refers to the channel. */
   isChannelInUse(workspaceId: string, code: string): Promise<boolean>;
   /** Removes the channel with its locale, category tree, currency and mapping links and its templates. False when the channel does not exist. Run in a transaction. */

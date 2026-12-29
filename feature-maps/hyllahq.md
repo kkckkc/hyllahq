@@ -253,7 +253,7 @@
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
       entity types and families with their hidden and required attributes and required assets, variant levels, locales
-      with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
+      with whether their translations need approval, catalogs with their market, channels, category trees, relation types, asset roles, quality criteria, ignored words,
       import sources and custom roles; records, members and secrets are not included. Smart categories and catalogs keep their
       conditions, and their records follow after the import; which records are pinned or excluded is not copied. The
       preview shows changed conditions in words. Conditions that ask for certain records are left out, with a note, as
@@ -546,7 +546,8 @@
       still reference it.
 
     - @id:hh.localization.channels
-      Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
+      Administrators can manage channels, choose which locales, currencies and category trees each uses, or have it follow the locales and
+      currencies of its catalog (see hh.catalogs.market), name the
       fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
       export uses those field names and holds prices in its currencies only. A channel can require a category, which
       holds back records without one. How values are reshaped is described
@@ -1254,11 +1255,17 @@
       An assigned channel prevents catalog deletion, including when its assignment completes during the delete request.
     - @id:hh.catalogs.overview
       Catalogs and channels share one page. Each catalog shows how many of the workspace's records it holds and the
-      languages and currencies of its channels, beside a card for each channel with its records in scope, valid share, rejections, delivery
+      country, languages, currencies and size system it is for (or, where it leaves these open, the
+      languages and currencies of its channels), beside a card for each channel with its records in scope, valid share, rejections, delivery
       schedule and latest delivery. Channels in no catalog are listed under Global, which is the whole workspace. A
       card opens the page of the channel, with the same figures, its delivery targets and scope, and its settings,
       deliveries, releases, assets, passport and alerts. Counts cover only what the user may see.
 
+    - @id:hh.catalogs.market
+      Administrators can say which market a catalog is for: a country, languages, currencies and a size system, all
+      optional. Its channels follow the languages and currencies unless they have their own, and each channel shows
+      which of the two applies. Before a change is saved, it lists the channels it affects and what they gain and
+      lose. The size system is for information; sizes are not converted. Languages fall back as set for the workspace.
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
       records cannot be deleted. Repeated adds succeed, and only actual membership changes appear in the audit log

@@ -44,6 +44,11 @@ import { SignalAlertsDialog } from './SignalAlertsDialog';
 
 type DialogName = 'edit' | 'deliveries' | 'assets' | 'passport' | 'alerts' | 'pause' | 'delete';
 
+const SOURCE_LABELS = {
+  catalog: () => t('channels.fromCatalog'),
+  channel: () => t('channels.ofChannel')
+};
+
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
 export const ChannelPage = ({ code }: { code: string }) => {
   const channels = useQuery(channelsQuery(useWorkspaceId()));
@@ -292,12 +297,18 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
               {channel.locale_codes.length === 0
                 ? t('common.none')
                 : channel.locale_codes.map(locale => nameIn(localeList, locale)).join(', ')}
+              {channel.catalog_code !== null && (
+                <div className={styles.note}>{SOURCE_LABELS[channel.locales_from]()}</div>
+              )}
             </dd>
             <dt>{t('channels.currencies')}</dt>
             <dd>
               {channel.currency_codes.length === 0
                 ? t('channels.any')
                 : channel.currency_codes.join(', ')}
+              {channel.catalog_code !== null && (
+                <div className={styles.note}>{SOURCE_LABELS[channel.currencies_from]()}</div>
+              )}
             </dd>
             <dt>{t('common.categoryTrees')}</dt>
             <dd>

@@ -4,7 +4,8 @@ import type { CategoryTree } from '@hyllahq/api-types/categoriesContract';
 import {
   CHANNEL_TREE_ROLES,
   type Channel,
-  type ChannelTreeRole
+  type ChannelTreeRole,
+  type SettingSource
 } from '@hyllahq/api-types/channelsContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -28,6 +29,8 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { LocaleChecks } from '../locales/LocaleChecks';
+import { SettingSourceField } from './SettingSourceField';
 import { ChannelFieldMappings, type MappingRow } from './ChannelFieldMappings';
 import { ChannelContentGeneration, emptyContentGeneration } from './ChannelContentGeneration';
 import { ChannelTemplates, type TemplateRow } from './ChannelTemplates';
@@ -77,6 +80,14 @@ export const ChannelDialog = ({
   const [catalogCode, setCatalogCode] = useState(
     (channel ? channel.catalog_code : initialCatalog) ?? ''
   );
+  // A new channel follows its catalog until it is given its own
+  const [localesFrom, setLocalesFrom] = useState<SettingSource>(channel?.locales_from ?? 'catalog');
+  const [currenciesFrom, setCurrenciesFrom] = useState<SettingSource>(
+    channel?.currencies_from ?? 'catalog'
+  );
+  const catalog = catalogs.find(candidate => candidate.code === catalogCode);
+  const followsLocales = catalog !== undefined && localesFrom === 'catalog';
+  const followsCurrencies = catalog !== undefined && currenciesFrom === 'catalog';
   // Rows get an id so that React can tell them apart while they are edited
   const [rows, setRows] = useState(() =>
     (channel?.category_trees ?? []).map(link => ({
@@ -110,7 +121,7 @@ export const ChannelDialog = ({
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
   const levelResult = parseSyndicationLevel(levelText);
   const level = levelResult.level;
-  const currencies = parseCurrencies(currencyText);
+  const currencies = parseCurrencies(followsCurrencies ? '' : currencyText);
   const localeCodes = new Set(locales.map(locale => locale.code));
   const mappings = cleanMappings(mappingRows, attributes.data ?? [], localeCodes);
   const templates = cleanTemplates(templateRows, localeCodes);
@@ -120,7 +131,7 @@ export const ChannelDialog = ({
     (attributes.data ? mappingProblem(mappingRows, templateRows, attributes.data) : null);
   // The locales of the channel, and any other that already has an override
   const overridden = new Set([
-    ...selected,
+    ...(followsLocales ? catalog.locale_codes : selected),
     ...mappingRows.flatMap(row => Object.keys(row.maps)),
     ...templateRows.flatMap(row => Object.keys(row.texts))
   ]);
@@ -141,11 +152,11 @@ export const ChannelDialog = ({
           channel: channel.code,
           label,
           catalog_code: catalogCode === '' ? null : catalogCode,
-          locale_codes: selected,
+          locale_codes: followsLocales ? null : selected,
           category_trees: links,
           requires_category: requiresCategory,
           syndication_level: level,
-          currency_codes: currencies.codes,
+          currency_codes: followsCurrencies ? null : currencies.codes,
           attribute_mappings: mappings,
           templates,
           ...(generationChanged && { content_generation: contentGeneration })
@@ -157,11 +168,11 @@ export const ChannelDialog = ({
         code,
         label,
         catalog_code: catalogCode === '' ? null : catalogCode,
-        locale_codes: selected,
+        locale_codes: followsLocales ? null : selected,
         category_trees: links,
         requires_category: requiresCategory,
         syndication_level: level,
-        currency_codes: currencies.codes,
+        currency_codes: followsCurrencies ? null : currencies.codes,
         attribute_mappings: mappings,
         templates,
         content_generation: generationChanged ? contentGeneration : null
@@ -215,29 +226,33 @@ export const ChannelDialog = ({
             )}
             <Fieldset>
               <FieldsetLegend>{t('common.locales')}</FieldsetLegend>
-              <div className={styles.checks}>
-                {locales.length === 0 && (
-                  <span className={styles.muted}>{t('channels.addLocalesFirst')}</span>
-                )}
-                {locales
-                  .filter(locale => locale.enabled || selected.includes(locale.code))
-                  .map(locale => (
-                    <label key={locale.code} className={styles.inline}>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(locale.code)}
-                        onChange={event =>
-                          setSelected(
-                            event.target.checked
-                              ? [...selected, locale.code]
-                              : selected.filter(code => code !== locale.code)
-                          )
-                        }
-                      />
-                      {locale.label}
-                    </label>
-                  ))}
-              </div>
+              {catalog && (
+                <SettingSourceField
+                  label={t('common.locales')}
+                  value={localesFrom}
+                  ofCatalog={
+                    catalog.locale_codes.length === 0
+                      ? t('catalogs.notSet')
+                      : catalog.locale_codes
+                          .map(code => locales.find(locale => locale.code === code)?.label ?? code)
+                          .join(', ')
+                  }
+                  onChange={source => {
+                    setLocalesFrom(source);
+                    if (selected.length === 0) setSelected(catalog.locale_codes);
+                  }}
+                />
+              )}
+              {!followsLocales && (
+                <LocaleChecks
+                  locales={locales}
+                  selected={selected}
+                  onChange={codes => {
+                    setSelected(codes);
+                    setLocalesFrom('channel');
+                  }}
+                />
+              )}
             </Fieldset>
             <Fieldset>
               <FieldsetLegend>{t('common.categoryTrees')}</FieldsetLegend>
@@ -323,14 +338,39 @@ export const ChannelDialog = ({
               <FieldLabel>{t('channels.variantLevelPublishedBlankFor')}</FieldLabel>
               <Input value={levelText} onChange={event => setLevelText(event.target.value)} />
             </Field>
-            <Field>
-              <FieldLabel>{t('channels.currenciesThreeLetterCodesBlank')}</FieldLabel>
-              <Input
-                value={currencyText}
-                placeholder={t('channels.sekEur')}
-                onChange={event => setCurrencyText(event.target.value)}
-              />
-            </Field>
+            {catalog && (
+              <Fieldset>
+                <FieldsetLegend>{t('channels.currencies')}</FieldsetLegend>
+                <SettingSourceField
+                  label={t('channels.currencies')}
+                  value={currenciesFrom}
+                  ofCatalog={
+                    catalog.currency_codes.length === 0
+                      ? t('channels.any')
+                      : catalog.currency_codes.join(', ')
+                  }
+                  onChange={source => {
+                    setCurrenciesFrom(source);
+                    if (currencyText.trim() === '') {
+                      setCurrencyText(catalog.currency_codes.join(', '));
+                    }
+                  }}
+                />
+              </Fieldset>
+            )}
+            {!followsCurrencies && (
+              <Field>
+                <FieldLabel>{t('channels.currenciesThreeLetterCodesBlank')}</FieldLabel>
+                <Input
+                  value={currencyText}
+                  placeholder={t('channels.sekEur')}
+                  onChange={event => {
+                    setCurrencyText(event.target.value);
+                    setCurrenciesFrom('channel');
+                  }}
+                />
+              </Field>
+            )}
             <ChannelFieldMappings
               rows={mappingRows}
               attributes={attributes.data ?? []}

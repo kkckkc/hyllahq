@@ -1,12 +1,28 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import { catalogMembers, inCatalogsSql } from './sqliteCatalogMembership';
-import type { CatalogDb, CatalogsDatabase, CatalogValueDb, NewCatalogDb } from './catalogsDatabase';
+import type {
+  CatalogChangesDb,
+  CatalogDb,
+  CatalogMarketDb,
+  CatalogsDatabase,
+  CatalogValueDb,
+  NewCatalogDb
+} from './catalogsDatabase';
 
 const mapCatalog = (row: Record<string, unknown>): CatalogDb => ({
   ...(row as CatalogDb),
   criteria: JSON.parse((row['criteria'] as string | null) ?? 'null'),
+  locale_codes: (JSON.parse(row['locale_codes'] as string) as string[]).sort(),
+  currency_codes: (JSON.parse(row['currency_codes'] as string) as string[]).sort(),
   created_at: new Date(row['created_at'] as string)
 });
+
+const CATALOGS = `SELECT c.*,
+    (SELECT json_group_array(l.locale_code) FROM catalog_locale l
+     WHERE l.workspace_id = c.workspace_id AND l.catalog_code = c.code) AS locale_codes,
+    (SELECT json_group_array(m.currency_code) FROM catalog_currency m
+     WHERE m.workspace_id = c.workspace_id AND m.catalog_code = c.code) AS currency_codes
+  FROM catalog c`;
 
 /** What a catalog has because of its conditions: what they placed, and what is kept out of them. */
 const OF_CONDITIONS = `(by_rule OR (NOT included AND EXISTS (SELECT 1 FROM catalog c
@@ -16,7 +32,7 @@ const OF_CONDITIONS = `(by_rule OR (NOT included AND EXISTS (SELECT 1 FROM catal
 export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements CatalogsDatabase {
   async listCatalogs(workspaceId: string) {
     return this.all(
-      'SELECT * FROM catalog WHERE workspace_id = ? ORDER BY code',
+      `${CATALOGS} WHERE c.workspace_id = ? ORDER BY c.code`,
       [workspaceId],
       mapCatalog
     );
@@ -24,7 +40,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async getCatalog(workspaceId: string, code: string) {
     return this.get(
-      'SELECT * FROM catalog WHERE workspace_id = ? AND code = ?',
+      `${CATALOGS} WHERE c.workspace_id = ? AND c.code = ?`,
       [workspaceId, code],
       mapCatalog
     );
@@ -37,27 +53,62 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async createCatalog(catalog: NewCatalogDb) {
     this.run(
-      'INSERT INTO catalog (workspace_id, code, label, criteria, created_at) VALUES (?, ?, ?, ?, ?)',
+      `INSERT INTO catalog (workspace_id, code, label, criteria, country, size_system, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         catalog.workspace_id,
         catalog.code,
         catalog.label,
         catalog.criteria ? JSON.stringify(catalog.criteria) : null,
+        catalog.country ?? null,
+        catalog.size_system ?? null,
         catalog.created_at.toISOString()
       ]
     );
+    this.addMarket(catalog.workspace_id, catalog.code, catalog);
   }
 
-  async updateCatalog(
+  private addMarket(
     workspaceId: string,
     code: string,
-    changes: Pick<CatalogDb, 'label' | 'criteria'>
+    { locale_codes = [], currency_codes = [] }: Partial<CatalogMarketDb>
   ) {
+    for (const locale of new Set(locale_codes)) {
+      this.run(
+        'INSERT INTO catalog_locale (workspace_id, catalog_code, locale_code) VALUES (?, ?, ?)',
+        [workspaceId, code, locale]
+      );
+    }
+    for (const currency of new Set(currency_codes)) {
+      this.run(
+        'INSERT INTO catalog_currency (workspace_id, catalog_code, currency_code) VALUES (?, ?, ?)',
+        [workspaceId, code, currency]
+      );
+    }
+  }
+
+  async updateCatalog(workspaceId: string, code: string, changes: CatalogChangesDb) {
     const result = this.run(
-      'UPDATE catalog SET label = ?, criteria = ? WHERE workspace_id = ? AND code = ?',
-      [changes.label, changes.criteria && JSON.stringify(changes.criteria), workspaceId, code]
+      `UPDATE catalog SET label = ?, criteria = ?, country = ?, size_system = ?
+       WHERE workspace_id = ? AND code = ?`,
+      [
+        changes.label,
+        changes.criteria && JSON.stringify(changes.criteria),
+        changes.country,
+        changes.size_system,
+        workspaceId,
+        code
+      ]
     );
-    return result.changes === 1;
+    if (result.changes !== 1) return false;
+    for (const table of ['catalog_locale', 'catalog_currency']) {
+      this.run(`DELETE FROM ${table} WHERE workspace_id = ? AND catalog_code = ?`, [
+        workspaceId,
+        code
+      ]);
+    }
+    this.addMarket(workspaceId, code, changes);
+    return true;
   }
 
   async isCatalogInUse(workspaceId: string, code: string) {
@@ -149,7 +200,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async listRuleCatalogs(workspaceId: string) {
     return this.all(
-      'SELECT * FROM catalog WHERE workspace_id = ? AND criteria IS NOT NULL ORDER BY code',
+      `${CATALOGS} WHERE c.workspace_id = ? AND c.criteria IS NOT NULL ORDER BY c.code`,
       [workspaceId],
       mapCatalog
     );
@@ -218,7 +269,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async listForEntity(workspaceId: string, entityId: string) {
     return this.all(
-      `SELECT c.* FROM catalog c
+      `${CATALOGS}
        JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
        WHERE ce.workspace_id = ? AND ce.entity_id = ? AND ce.included ORDER BY c.code`,
       [workspaceId, entityId],
