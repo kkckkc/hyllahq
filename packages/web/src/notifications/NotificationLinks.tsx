@@ -91,7 +91,18 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.openExport')}
         </Link>
       )}
-      {item.kind !== 'audit.export_ready' && !proposals && item.job_run_id !== null && (
+      {item.kind === 'channel.issues_export_ready' &&
+        item.job_run_id !== null &&
+        item.release_channel !== null && (
+          <Link
+            to="/$workspace/channels/$channel"
+            params={{ workspace, channel: item.release_channel }}
+            search={{ export: item.job_run_id }}
+          >
+            {t('notifications.openExport')}
+          </Link>
+        )}
+      {!item.kind.endsWith('export_ready') && !proposals && item.job_run_id !== null && (
         <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: item.job_run_id }}>
           {t(
             item.kind === 'job.failed' ? 'notifications.showTheJob' : 'notifications.showTheChanges'

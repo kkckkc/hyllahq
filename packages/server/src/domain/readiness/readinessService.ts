@@ -15,7 +15,14 @@ import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ChannelRejectionDb } from '../rejections/db/rejectionsDatabase';
-import { attributeToFix, judge, judgedLocales, loadChecks, mayKnow } from '../rules/ruleChecks';
+import {
+  attributeToFix,
+  judge,
+  judgedLocales,
+  judgedOn,
+  loadChecks,
+  mayKnow
+} from '../rules/ruleChecks';
 import { ruleIssues } from '../validation/valueIssues';
 import { entityChain, type ReadValue, readValues, subtree } from '../values/valueService';
 import { isExportedAt } from '../variants/flattenExport';
@@ -105,23 +112,34 @@ const channelLocales = (channel: ChannelDb, enabled: Set<string>, readable: 'all
   return locales.length === 0 ? [''] : locales.filter(locale => isViewable(readable, locale));
 };
 
-/**
- * Whether the record is ready for each channel: what blocks it or warns about it in every record
- * the channel is sent of it, per locale. Only what the caller can read is reported.
- */
-export const readinessOf = async (
+/** What limits which channel and locale is looked at, and what is known already. */
+type ReadinessScope = {
+  channel?: string;
+  locale?: string;
+  exported?: string[];
+  context?: Awaited<ReturnType<typeof loadCompletenessContext>>;
+  taxonomy?: ReturnType<typeof exportTaxonomy>;
+};
+
+type ChannelFindings = {
+  channel: string;
+  included: boolean;
+  level: number;
+  locales: string[];
+  exported: string[];
+  /** For each record on its own, before those that share an issue are merged */
+  issues: RecordIssue[];
+  passed: number;
+};
+
+/** What `readinessOf` is made of: the issues of every record a channel is sent. */
+export const findIssues = async (
   db: DatabaseAdapter,
   workspaceId: string,
   id: string,
   access: Access,
-  scope?: {
-    channel: string;
-    locale: string;
-    exported: string[];
-    context: Awaited<ReturnType<typeof loadCompletenessContext>>;
-    taxonomy: ReturnType<typeof exportTaxonomy>;
-  }
-): Promise<ChannelReadiness[]> => {
+  scope?: ReadinessScope
+): Promise<ChannelFindings[]> => {
   const tree = await loadRecordTree(db, workspaceId, id);
   const context = scope?.context ?? (await loadCompletenessContext(db, workspaceId));
   // Each exported record can have different catalog and value reach.
@@ -194,16 +212,16 @@ export const readinessOf = async (
 
   const archivedComponentsOf = archivedComponentFinder(db, workspaceId, access);
 
-  const result: ChannelReadiness[] = [];
+  const result: ChannelFindings[] = [];
   for (const channel of context.channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
-    if (scope !== undefined && scope.channel !== channel.code) continue;
+    if (scope?.channel !== undefined && scope.channel !== channel.code) continue;
     const level = channel.syndication_level ?? 0;
     const candidates = scope?.exported ?? exportedOf(tree, level);
     const exported = (await inChannelCatalog(db, workspaceId, channel, candidates))
       .filter(record => authorize(access, 'data.view', { catalogs: record.catalogs }))
       .map(record => record.id);
     const locales =
-      scope === undefined
+      scope?.locale === undefined
         ? channelLocales(channel, context.enabled, readableLocales)
         : [scope.locale];
     const included = channel.catalog_code === null || catalogs.includes(channel.catalog_code);
@@ -211,10 +229,9 @@ export const readinessOf = async (
       result.push({
         channel: channel.code,
         included,
-        status: 'ready',
         level,
-        locales: locales.map(locale => ({ locale, status: 'ready' })),
-        variants: exported.map(entity_id => ({ entity_id, status: 'ready' })),
+        locales,
+        exported,
         issues: [],
         passed: 0
       });
@@ -390,7 +407,8 @@ export const readinessOf = async (
               locale: check.localized ? locale || null : null,
               message: check.message,
               rule_id: check.id,
-              rule_name: check.name
+              rule_name: check.name,
+              reads: judgedOn(check, locale, sent)
             })
           );
         }
@@ -437,23 +455,48 @@ export const readinessOf = async (
         visibleIssues.push(issue);
       }
     }
-    const visible = mergeIssues(visibleIssues);
     result.push({
       channel: channel.code,
       included,
-      status: statusOf(visible),
       level,
-      locales: locales.map(locale => ({
-        locale,
-        status: statusOf(visible.filter(issue => appliesToLocale(issue, locale)))
-      })),
-      variants: exported.map(entity_id => ({
-        entity_id,
-        status: statusOf(visible.filter(issue => issue.entity_ids.includes(entity_id)))
-      })),
-      issues: visible,
+      locales,
+      exported,
+      issues: visibleIssues,
       passed
     });
   }
   return result;
 };
+
+/**
+ * Whether the record is ready for each channel: what blocks it or warns about it in every record
+ * the channel is sent of it, per locale. Only what the caller can read is reported.
+ */
+export const readinessOf = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  id: string,
+  access: Access,
+  scope?: ReadinessScope
+): Promise<ChannelReadiness[]> =>
+  (await findIssues(db, workspaceId, id, access, scope)).map(
+    ({ channel, included, level, locales, exported, issues, passed }) => {
+      const merged = mergeIssues(issues);
+      return {
+        channel,
+        included,
+        status: statusOf(merged),
+        level,
+        locales: locales.map(locale => ({
+          locale,
+          status: statusOf(merged.filter(issue => appliesToLocale(issue, locale)))
+        })),
+        variants: exported.map(entity_id => ({
+          entity_id,
+          status: statusOf(merged.filter(issue => issue.entity_ids.includes(entity_id)))
+        })),
+        issues: merged,
+        passed
+      };
+    }
+  );

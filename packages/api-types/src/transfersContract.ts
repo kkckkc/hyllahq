@@ -194,7 +194,7 @@ export const exportSpecSchema = z.object({
     .describe('Adds a column with the identifier of each record in this system')
 });
 
-const grantSchema = z.object({
+export const grantSchema = z.object({
   capabilities: z.array(z.string()),
   scope: z
     .object({

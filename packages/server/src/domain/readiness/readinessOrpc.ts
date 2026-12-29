@@ -22,7 +22,10 @@ import { exportedOf, loadRecordTree, readinessOf, toApiRejection } from './readi
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(readinessContract).$context<Context>().use(enforceAccess);
+// The issues of a whole channel are in channelIssuesOrpc.ts
+const { channelIssues: _, ...recordContract } = readinessContract;
+
+const base = implement(recordContract).$context<Context>().use(enforceAccess);
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 

@@ -1,4 +1,3 @@
-import { assetIssueTitle } from './assetIssueTitle';
 import { formatStoredValue } from '../attributeTypes/formatStoredValue';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
@@ -13,21 +12,19 @@ import { Button } from '@hyllahq/components/Button';
 import { RefreshIcon } from '@hyllahq/components/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { localesQuery } from '../locales/localeQueries';
 import { errorMessage } from '../attributes/attributeQueries';
 import { Preview } from '../assets/AssetLibraryPage';
 import { assetPreviewQuery } from '../assets/channelAssetQueries';
 import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries';
-import { format, t } from '../i18n/i18n';
-import { useCan } from '../auth/workspaceAccess';
-import { rulesQuery } from '../rules/ruleQueries';
+import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AmazonStatus } from './AmazonStatus';
 import { MerchantStatus } from './MerchantStatus';
 import { GdsnStatus } from './GdsnStatus';
-import { type FixAction, fixesOf } from './readinessFix';
+import { ReadinessFixes } from './ReadinessFixes';
+import { type IssueNames, issueDetail, issueTitle, sourceText } from './readinessIssueText';
 import { readinessPreviewQuery, readinessQuery, useDismissRejection } from './readinessQueries';
 import styles from './ReadinessPanel.module.css';
 import { buildMatrix, variantLabel } from './variantTree';
@@ -218,21 +215,18 @@ const Issues = ({
   canEdit: boolean;
 }) => {
   const workspace = useWorkspaceId();
-  const isAdmin = useCan('schema.edit');
-  const dismiss = useDismissRejection(workspace, entityId);
+  const dismiss = useDismissRejection(workspace);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const roles = useQuery(assetRolesQuery(workspace));
-  const rules = useQuery({
-    ...rulesQuery(workspace),
-    enabled: isAdmin && readiness.issues.some(({ code }) => code === 'check')
-  });
-  const roleLabel = (code: string | null) =>
-    roles.data?.find(role => role.code === code)?.label ?? code ?? '';
   const blocking = readiness.issues.filter(issue => issue.severity === 'blocking');
   const warnings = readiness.issues.filter(issue => issue.severity === 'warning');
 
-  const attributeLabel = (id: string | null) =>
-    attributes.find(attribute => attribute.id === id)?.label ?? id ?? '';
+  const names: IssueNames = {
+    attribute: id => attributes.find(attribute => attribute.id === id)?.label ?? id ?? '',
+    role: code => roles.data?.find(role => role.code === code)?.label ?? code ?? '',
+    asset: ({ asset_link_id }) =>
+      assetLinks.data?.find(link => link.id === asset_link_id)?.asset.name
+  };
   const nameOf = (id: string) => {
     const item = items.find(candidate => candidate.id === id);
     if (!item) return id;
@@ -252,76 +246,6 @@ const Issues = ({
       ? t('readiness.leadBlocked')
       : t('readiness.leadReady', { channel: channelLabel });
 
-  const issueTitle = (issue: ReadinessIssue) => {
-    const attribute = attributeLabel(issue.attribute_id);
-    switch (issue.code) {
-      case 'required':
-        return t('readiness.required', { attribute });
-      case 'fallback':
-        return t('readiness.fallback', { attribute, locale: issue.locale ?? '' });
-      case 'invalid':
-        return t('readiness.invalid', { attribute });
-      case 'rule_warning':
-        return t('readiness.ruleWarning', { attribute });
-      case 'check':
-        return issue.message ?? issue.rule_name ?? '';
-      case 'asset_rule':
-        return t('readiness.assetRule');
-      case 'alt_text': {
-        const name = assetLinks.data?.find(link => link.id === issue.asset_link_id)?.asset.name;
-        return name === undefined
-          ? t('readiness.altText', { locale: issue.locale ?? '' })
-          : t('readiness.altTextOf', { name, locale: issue.locale ?? '' });
-      }
-      case 'asset':
-        return assetIssueTitle(issue, roleLabel(issue.asset_role));
-      case 'rejected':
-        return issue.rejection?.field
-          ? t('readiness.rejectedField', { field: issue.rejection.field })
-          : t('readiness.rejected');
-      case 'category':
-        return t('readiness.category');
-      case 'archived_component':
-        return t('readiness.archivedComponent', {
-          title: issue.component_title ?? t('readiness.archivedComponentUntitled')
-        });
-    }
-  };
-
-  const issueDetail = (issue: ReadinessIssue) => {
-    if (issue.code === 'required') return t('readiness.requiredDetail');
-    if (issue.code === 'category') return t('readiness.categoryDetail');
-    if (issue.code === 'check') return t('readiness.checkDetail', { rule: issue.rule_name ?? '' });
-    if (issue.code === 'archived_component') return t('readiness.archivedComponentDetail');
-    if (issue.code === 'fallback') {
-      return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
-    }
-    if (issue.code === 'asset') {
-      const isDocument = issue.asset_kind === 'document';
-      if (issue.asset_expires === null) {
-        return isDocument && issue.asset_required === 1
-          ? t('readiness.documentMissingDetail')
-          : t('readiness.assetMissingDetail');
-      }
-      const date = format().date(issue.asset_expires);
-      if (issue.asset_status === 'expired') {
-        return isDocument
-          ? t('readiness.documentExpiredDetail', { date })
-          : t('readiness.assetExpiredDetail', { date });
-      }
-      return isDocument
-        ? t('readiness.documentExpiringDetail', { date })
-        : t('readiness.assetExpiringDetail', { date });
-    }
-    if (issue.code === 'rejected' && issue.rejection) {
-      const reported = t('readiness.reportedAt', {
-        date: format().dateTime(issue.rejection.created_at)
-      });
-      return `${issue.message ?? ''} · ${reported}`;
-    }
-    return issue.message ?? '';
-  };
-
   const scopeText = (issue: ReadinessIssue) => {
     const ids = issue.entity_ids;
     if (readiness.variants.length <= 1) return t('readiness.thisRecord');
@@ -330,96 +254,6 @@ const Issues = ({
     }
     const names = ids.slice(0, 3).map(nameOf).join(', ');
     return ids.length > 3 ? t('readiness.moreVariants', { names, count: ids.length - 3 }) : names;
-  };
-
-  const sourceText = (issue: ReadinessIssue) =>
-    issue.code === 'rejected'
-      ? t('readiness.sourceFeed')
-      : issue.code === 'asset' && issue.asset_kind === 'document'
-        ? t('readiness.sourceDocuments')
-        : issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'asset'
-          ? t('readiness.sourceAssets')
-          : issue.code === 'archived_component'
-            ? t('readiness.sourceBundle')
-            : issue.code === 'invalid' || issue.code === 'rule_warning' || issue.code === 'check'
-              ? t('readiness.sourceRule')
-              : t('readiness.sourceRequirement');
-
-  const action = (fix: FixAction) => {
-    switch (fix.kind) {
-      case 'content':
-        return (
-          <Link
-            key="content"
-            to="/$workspace/catalog/$entityTypeId/$entityId"
-            params={{ workspace, entityTypeId, entityId: fix.entityId }}
-            search={fix.focus}
-            className={styles.action}
-          >
-            {canEdit ? t('readiness.editValue') : t('readiness.showValue')}
-          </Link>
-        );
-      case 'assets':
-        return (
-          <Link
-            key="assets"
-            to="/$workspace/catalog/$entityTypeId/$entityId"
-            params={{ workspace, entityTypeId, entityId: fix.entityId }}
-            search={{ tab: 'assets' }}
-            className={styles.action}
-          >
-            {t('readiness.openAssets')}
-          </Link>
-        );
-      case 'categories':
-        return (
-          <Link
-            key="categories"
-            to="/$workspace/catalog/$entityTypeId/$entityId"
-            params={{ workspace, entityTypeId, entityId: fix.entityId }}
-            search={{ tab: 'classification' }}
-            className={styles.action}
-          >
-            {t('readiness.openCategories')}
-          </Link>
-        );
-      case 'channel':
-        return isAdmin ? (
-          <Link
-            key="channel"
-            to="/$workspace/channels"
-            params={{ workspace }}
-            className={styles.action}
-          >
-            {t('readiness.openChannel')}
-          </Link>
-        ) : null;
-      case 'rule': {
-        const rule = rules.data?.find(({ id }) => id === fix.ruleId);
-        return rule ? (
-          <Link
-            key="rule"
-            to="/$workspace/rules/$code/edit"
-            params={{ workspace, code: rule.code }}
-            className={styles.action}
-          >
-            {t('readiness.openRule')}
-          </Link>
-        ) : null;
-      }
-      case 'dismiss':
-        return canEdit ? (
-          <Button
-            key="dismiss"
-            variant="ghost"
-            size="sm"
-            disabled={dismiss.isPending}
-            onClick={() => dismiss.mutate(fix.rejectionId)}
-          >
-            {t('readiness.dismiss')}
-          </Button>
-        ) : null;
-    }
   };
 
   const group = (label: string, status: 'blocked' | 'warning', issues: ReadinessIssue[]) =>
@@ -450,7 +284,7 @@ const Issues = ({
               data-status={status}
             >
               <div className={styles.issueText}>
-                <span className={styles.issueTitle}>{issueTitle(issue)}</span>
+                <span className={styles.issueTitle}>{issueTitle(issue, names)}</span>
                 <span className={styles.issueDetail}>{issueDetail(issue)}</span>
                 <span className={styles.chips}>
                   <span className={styles.chip}>{scopeText(issue)}</span>
@@ -460,9 +294,15 @@ const Issues = ({
                   </span>
                 </span>
               </div>
-              <div className={styles.actions}>
-                {fixesOf(issue, readiness.channel, entityId).map(action)}
-              </div>
+              <ReadinessFixes
+                issue={issue}
+                channel={readiness.channel}
+                shownId={entityId}
+                entityTypeId={entityTypeId}
+                canEdit={canEdit}
+                dismissing={dismiss.isPending}
+                onDismiss={rejectionId => dismiss.mutate({ entityId, rejectionId })}
+              />
             </li>
           ))}
         </ul>

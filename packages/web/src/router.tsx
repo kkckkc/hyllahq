@@ -12,6 +12,7 @@ import { AnomaliesPage } from './anomalies/AnomaliesPage';
 import { QualityPage } from './quality/QualityPage';
 import { CatalogDetailPage } from './catalogs/CatalogDetailPage';
 import { ChannelPage } from './channels/ChannelPage';
+import { type ChannelIssuesSearch, channelIssuesSearch } from './channels/channelIssueQueries';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -865,21 +866,34 @@ const channelsRoute = createRoute({
 const channelRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels/$channel',
-  validateSearch: channelSearch,
+  validateSearch: (search: Record<string, unknown>): ChannelSearch & ChannelIssuesSearch => ({
+    ...channelSearch(search),
+    ...channelIssuesSearch(search)
+  }),
   // Notifications and the history of records name a release by what it froze for the channel
-  beforeLoad: async ({ params, search: { release } }) => {
+  beforeLoad: async ({ params, search: { release, ...search } }) => {
     if (release === undefined) return;
     const { workspace, channel } = params;
     const part = await api.releases.get({ workspace, channel, id: release }).catch(() => null);
     throw part === null
-      ? redirect({ to: '/$workspace/channels/$channel', params, search: {}, replace: true })
+      ? redirect({ to: '/$workspace/channels/$channel', params, search, replace: true })
       : redirect({
           to: '/$workspace/releases/$id',
           params: { workspace, id: part.release.id },
           replace: true
         });
   },
-  component: () => <ChannelPage code={channelRoute.useParams().channel} />
+  component: () => {
+    const navigate = channelRoute.useNavigate();
+    const { release: _, ...search } = channelRoute.useSearch();
+    return (
+      <ChannelPage
+        code={channelRoute.useParams().channel}
+        search={search}
+        onSearchChange={next => navigate({ search: next, replace: true, resetScroll: false })}
+      />
+    );
+  }
 });
 
 const catalogDetailRoute = createRoute({

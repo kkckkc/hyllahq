@@ -96,24 +96,30 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
 };
 
 /**
- * Has the products evaluated again that link an asset whose rights ended, which no write tells of.
+ * Has the products evaluated again that link an asset whose rights ended or that came within the
+ * warning period, which no write tells of.
  * Looks some days back, so that a run that was missed leaves nothing out.
  */
 export const markExpiredAssets = async (db: DatabaseAdapter, now = new Date()) => {
   const today = dateOf(now);
   let marked = 0;
   for (const workspace of await db.workspaces.listWorkspaces()) {
-    const entityIds = new Set<string>();
-    for (const asset of await db.assets.listAssetsExpiringBetween(
-      workspace.id,
-      addDays(today, -EXPIRED_NOTICE_DAYS),
-      addDays(today, -1)
-    )) {
-      for (const link of await db.assetLinks.listLinksOfAsset(workspace.id, asset.id)) {
-        entityIds.add(link.entity_id);
+    const linkedTo = async (from: string, to: string) => {
+      const ids = new Set<string>();
+      for (const asset of await db.assets.listAssetsExpiringBetween(workspace.id, from, to)) {
+        for (const link of await db.assetLinks.listLinksOfAsset(workspace.id, asset.id)) {
+          ids.add(link.entity_id);
+        }
       }
-    }
-    await markReadinessStale(db, workspace.id, { entityIds: [...entityIds] });
+      return ids;
+    };
+    const entityIds = await linkedTo(addDays(today, -EXPIRED_NOTICE_DAYS), addDays(today, -1));
+    // Those that expire soon only get a warning, which does not count towards quality
+    const warned = await linkedTo(
+      addDays(today, ASSET_EXPIRY_WARNING_DAYS - EXPIRED_NOTICE_DAYS),
+      addDays(today, ASSET_EXPIRY_WARNING_DAYS)
+    );
+    await markReadinessStale(db, workspace.id, { entityIds: [...entityIds, ...warned] });
     // Quality is scored per record, and those below inherit the asset
     const scored = new Set<string>();
     for (const id of entityIds) {

@@ -1,0 +1,248 @@
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type {
+  ChannelIssue,
+  ReadinessIssue,
+  ReadinessIssueCode
+} from '@hyllahq/api-types/readinessContract';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { Tab, Tabs, TabsList } from '@hyllahq/components/Tabs';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { assetRolesQuery } from '../assets/entityAssetQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { ReadinessFixes } from '../catalog/ReadinessFixes';
+import { type IssueNames, issueDetail, issueTitle } from '../catalog/readinessIssueText';
+import { useDismissRejection } from '../catalog/readinessQueries';
+import { format, t } from '../i18n/i18n';
+import { localesQuery } from '../locales/localeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { ChannelIssuesExport } from './ChannelIssuesExport';
+import { type ChannelIssuesSearch, channelIssuesQuery } from './channelIssueQueries';
+import styles from './ChannelOverview.module.css';
+import { PAGE, Pagination } from './Pagination';
+
+const ALL = '';
+
+const kindLabel = (code: ReadinessIssueCode) => t(`channels.issueKind_${code}`);
+
+const issueKey = ({ product, issue }: ChannelIssue) =>
+  JSON.stringify([product.id, { ...issue, entity_ids: issue.entity_ids[0] }]);
+
+/** The records that have the issue, when it is not the product itself. */
+const recordsText = ({ product, issue, records }: ChannelIssue) => {
+  if (issue.entity_ids.length === 1 && issue.entity_ids[0] === product.id) return null;
+  const names = records.map(({ id, identifier, title }) => identifier ?? title ?? id).join(', ');
+  const more = issue.entity_ids.length - records.length;
+  return more > 0 ? t('readiness.moreVariants', { names, count: more }) : names;
+};
+
+/** What holds back the records of a channel or warns about them, and where each is fixed. */
+export const ChannelIssues = ({
+  channel,
+  search,
+  onSearchChange,
+  onChannelSetup
+}: {
+  channel: Channel;
+  search: ChannelIssuesSearch;
+  onSearchChange: (search: ChannelIssuesSearch) => void;
+  onChannelSetup: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const report = useQuery(channelIssuesQuery(workspace, channel.code, search));
+  const attributes = useQuery(attributesQuery(workspace));
+  const roles = useQuery(assetRolesQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
+  const dismiss = useDismissRejection(workspace);
+  const attributeLabel = (id: string | null) =>
+    attributes.data?.find(attribute => attribute.id === id)?.label ?? id ?? '';
+  const localeLabel = (code: string) =>
+    locales.data?.find(locale => locale.code === code)?.label ?? code;
+  const namesFor = ({ asset_name }: ChannelIssue): IssueNames => ({
+    attribute: attributeLabel,
+    role: code => roles.data?.find(role => role.code === code)?.label ?? code ?? '',
+    asset: () => asset_name ?? undefined
+  });
+  const localeText = ({ locale }: ReadinessIssue) =>
+    locale === null ? t('readiness.allLocales') : localeLabel(locale);
+
+  /** Asks for something else, from the first page on. */
+  const ask = (change: ChannelIssuesSearch) =>
+    onSearchChange({ ...search, page: undefined, ...change });
+  const { data } = report;
+  const filtered = search.severity ?? search.issue ?? search.locale;
+  const failure = report.error ?? dismiss.error ?? attributes.error ?? roles.error;
+
+  // What is asked for stays among the choices when there is none of it left
+  const codes = data?.counts.codes ?? [];
+  const kinds = [
+    { value: ALL, label: t('channels.issuesAllKinds') },
+    ...codes.map(({ code, count }) => ({
+      value: code as string,
+      label: t('channels.issueKindCount', { kind: kindLabel(code), count })
+    })),
+    ...(search.issue && !codes.some(({ code }) => code === search.issue)
+      ? [{ value: search.issue as string, label: kindLabel(search.issue) }]
+      : [])
+  ];
+  const languages = [
+    { value: ALL, label: t('channels.issuesAllLanguages') },
+    ...[...new Set([...channel.locale_codes, ...(search.locale ? [search.locale] : [])])].map(
+      code => ({ value: code, label: localeLabel(code) })
+    )
+  ];
+  const choice = (
+    label: string,
+    items: { value: string; label: string }[],
+    value: string | undefined,
+    onChoose: (value: string) => void
+  ) => (
+    <Select
+      items={items}
+      value={value ?? ALL}
+      onValueChange={chosen => onChoose(String(chosen ?? ALL))}
+    >
+      <SelectTrigger aria-label={label} size="sm" />
+      <SelectContent>
+        {items.map(item => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const tab = (value: 'all' | 'blocking' | 'warning', label: string, count: number | undefined) => (
+    <Tab value={value}>
+      {label}
+      {count !== undefined && ` (${format().number(count)})`}
+    </Tab>
+  );
+
+  return (
+    <section aria-labelledby="channel-issues" className={styles.panel} data-full="true">
+      <h2 id="channel-issues">{t('channels.issues')}</h2>
+      <div className={styles.issueTools}>
+        <Tabs
+          value={search.severity ?? 'all'}
+          onValueChange={value =>
+            ask({ severity: value === 'blocking' || value === 'warning' ? value : undefined })
+          }
+        >
+          <TabsList aria-label={t('channels.issuesSeverity')}>
+            {tab('all', t('common.all'), data && data.counts.blocking + data.counts.warning)}
+            {tab('blocking', t('channels.issuesErrors'), data?.counts.blocking)}
+            {tab('warning', t('channels.issuesWarnings'), data?.counts.warning)}
+          </TabsList>
+        </Tabs>
+        <div className={styles.issueFilters}>
+          {choice(t('channels.issuesKind'), kinds, search.issue, value =>
+            ask({ issue: codes.find(({ code }) => code === value)?.code })
+          )}
+          {languages.length > 2 &&
+            choice(t('common.locale'), languages, search.locale, value =>
+              ask({ locale: value === ALL ? undefined : value })
+            )}
+          <ChannelIssuesExport
+            channel={channel.code}
+            search={search}
+            lines={data?.lines ?? 0}
+            onStarted={run => onSearchChange({ ...search, export: run })}
+          />
+        </div>
+      </div>
+      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      <p role="status" className={styles.note}>
+        {data && data.pending > 0 && t('channels.issuesPending', { count: data.pending })}
+      </p>
+      {data?.total === 0 && (
+        <p className={styles.note}>
+          {filtered ? t('channels.issuesNoneFiltered') : t('channels.issuesNone')}
+        </p>
+      )}
+      {data && data.items.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('common.record')}</TableHead>
+              <TableHead>{t('channels.issue')}</TableHead>
+              <TableHead>{t('common.attribute')}</TableHead>
+              <TableHead>{t('common.locale')}</TableHead>
+              <TableHead>{t('channels.issueFix')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.items.map(item => {
+              const { issue, product } = item;
+              const records = recordsText(item);
+              return (
+                <TableRow key={issueKey(item)}>
+                  <TableCell>
+                    <Link
+                      to="/$workspace/catalog/$entityTypeId/$entityId"
+                      params={{
+                        workspace,
+                        entityTypeId: product.entity_type_id,
+                        entityId: product.id
+                      }}
+                      search={{ tab: 'readiness' }}
+                      className={styles.link}
+                    >
+                      {product.title ?? product.identifier ?? product.id}
+                    </Link>
+                    {product.title !== null && product.identifier !== null && (
+                      <div className={styles.note}>{product.identifier}</div>
+                    )}
+                    {records !== null && <div className={styles.note}>{records}</div>}
+                  </TableCell>
+                  <TableCell>
+                    <span className={styles.issue} data-severity={issue.severity}>
+                      <span className={styles.visuallyHidden}>
+                        {issue.severity === 'blocking'
+                          ? t('channels.issueError')
+                          : t('channels.issueWarning')}
+                      </span>
+                      {issueTitle(issue, namesFor(item))}
+                    </span>
+                    <div className={styles.note}>{issueDetail(issue)}</div>
+                  </TableCell>
+                  <TableCell>{attributeLabel(issue.attribute_id)}</TableCell>
+                  <TableCell>{localeText(issue)}</TableCell>
+                  <TableCell>
+                    <ReadinessFixes
+                      issue={issue}
+                      channel={channel.code}
+                      shownId={product.id}
+                      entityTypeId={product.entity_type_id}
+                      canEdit={item.can_edit}
+                      dismissing={dismiss.isPending}
+                      onDismiss={rejectionId =>
+                        dismiss.mutate({ entityId: product.id, rejectionId })
+                      }
+                      onChannelSetup={onChannelSetup}
+                    />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+      {data && data.total > 0 && (
+        <Pagination
+          offset={((search.page ?? 1) - 1) * PAGE}
+          total={data.total}
+          onChange={offset => onSearchChange({ ...search, page: offset / PAGE + 1 })}
+        />
+      )}
+    </section>
+  );
+};

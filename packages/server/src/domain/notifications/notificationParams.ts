@@ -126,6 +126,7 @@ export type NotificationParams =
       token: string | null;
     }
   | { type: 'audit.export_ready'; count: number }
+  | { type: 'channel.issues_export_ready'; channel: string; count: number }
   | {
       type: 'taxonomy.new_version';
       /** The code of the tree that holds an earlier version. */
@@ -151,6 +152,7 @@ const JOB_NAMES: Record<string, MessageKey> = {
   'translations.send': 'job.translation',
   'translations.poll': 'job.translation',
   'audit.export': 'job.auditExport',
+  'channel-issues.export': 'job.channelIssuesExport',
   'taxonomy.import': 'job.taxonomyImport'
 };
 
@@ -376,6 +378,14 @@ export const notificationText = (
       return {
         title: t('notification.auditExportReady', { count: params.count }),
         body: t('notification.auditExportReadyBody')
+      };
+    case 'channel.issues_export_ready':
+      return {
+        title: t('notification.issuesExportReady', {
+          channel: params.channel,
+          count: params.count
+        }),
+        body: t('notification.issuesExportReadyBody')
       };
     case 'taxonomy.new_version':
       return {

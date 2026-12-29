@@ -8,8 +8,9 @@ import {
   type CompletenessContext,
   loadCompletenessContext
 } from '../completeness/completenessService';
-import type { ReadinessStatusRow } from './db/readinessDatabase';
-import { exportedOf, loadRecordTree, readinessOf } from './readinessService';
+import type { ReadinessStatusRow, StoredIssue } from './db/readinessDatabase';
+import { toStoredIssue } from './readinessIssues';
+import { exportedOf, findIssues, loadRecordTree, readinessOf } from './readinessService';
 
 const logger = createLogger('readiness');
 
@@ -27,14 +28,15 @@ const PRODUCT_READS = {
 
 /**
  * Whether a product is ready for each channel it is in and each locale of the channel, as a release
- * for that channel and locale finds it, except that the status of the records does not count.
+ * for that channel and locale finds it, except that the status of the records does not count, and
+ * the issues it has in them.
  */
 export const evaluateReadiness = async (
   adapter: DatabaseAdapter,
   workspaceId: string,
   rootId: string,
   context: CompletenessContext
-): Promise<ReadinessStatusRow[]> => {
+): Promise<{ rows: ReadinessStatusRow[]; issues: StoredIssue[] }> => {
   const db = withCachedReads(withCachedReads(adapter, MODEL_READS), PRODUCT_READS);
   const tree = await loadRecordTree(db, workspaceId, rootId);
   const rows: ReadinessStatusRow[] = [];
@@ -60,7 +62,17 @@ export const evaluateReadiness = async (
       });
     }
   }
-  return rows;
+  // For all locales at once, as the readiness of the record itself shows its issues
+  const found = await findIssues(db, workspaceId, rootId, EVERYTHING, { context });
+  const issues = new Map<string, StoredIssue>();
+  for (const { channel, issues: own } of found) {
+    for (const issue of own) {
+      const stored = toStoredIssue(channel, issue);
+      // Found once for each locale that falls back to the same value
+      issues.set(JSON.stringify([channel, stored.issue_key, stored.entity_id]), stored);
+    }
+  }
+  return { rows, issues: [...issues.values()] };
 };
 
 /** Keeps the readiness that the record list filters on: evaluates the products marked as stale. */
@@ -84,12 +96,14 @@ export const createReadinessEvaluator = ({
       // Deleted since it was marked, which removed the mark too
       if (!root) return;
       // Moved below another record, which was marked when it was
-      const rows =
-        root.parent_id === null ? await evaluateReadiness(db, workspaceId, rootId, context) : [];
+      const { rows, issues } =
+        root.parent_id === null
+          ? await evaluateReadiness(db, workspaceId, rootId, context)
+          : { rows: [], issues: [] };
       await db.core.transaction(async tx => {
         // Marked again or claimed by another while this ran, who evaluates it after what changed
         if (!(await tx.readiness.holdsStale(stale))) return;
-        await tx.readiness.replaceForRoot(workspaceId, rootId, rows);
+        await tx.readiness.replaceForRoot(workspaceId, rootId, rows, issues);
         await tx.readiness.clearStale(stale);
       });
     }
