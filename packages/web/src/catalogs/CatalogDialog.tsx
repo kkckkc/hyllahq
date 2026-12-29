@@ -1,10 +1,8 @@
 import {
   type Catalog,
   type CatalogException,
-  MAX_CATALOG_EXCEPTIONS,
-  NOT_IN_CATALOGS
+  MAX_CATALOG_EXCEPTIONS
 } from '@hyllahq/api-types/catalogsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -30,8 +28,7 @@ import {
   exceptionIds
 } from '../categories/CategoryExceptions';
 import { type Kind, KindPicker } from '../categories/KindPicker';
-import { RuleConditions } from '../categories/RuleEditor';
-import { finishedRows, newRuleDraft, type RuleDraft } from '../categories/ruleDraft';
+import { newRuleDraft, type RuleDraft } from '../categories/ruleDraft';
 import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
@@ -41,6 +38,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CatalogMatches } from './CatalogMatches';
 import { catalogCriteriaOf, draftsOf, exceptionChanges, shownExceptions } from './catalogDraft';
 import { catalogExceptionsQuery, catalogPreviewQuery } from './catalogQueries';
+import { TypedConditions } from './TypedConditions';
 
 const NONE: CatalogException[] = [];
 
@@ -63,8 +61,6 @@ export const CatalogDialog = ({
   const [changed, setDrafts] = useState<RuleDraft[] | null>(
     catalog?.criteria ? draftsOf(catalog.criteria) : null
   );
-  // Counts the removed sections, as the fields of the others start over with their own values
-  const [removals, setRemovals] = useState(0);
   const firstType = types[0]?.id;
   const drafts = changed ?? (firstType === undefined ? [] : [newRuleDraft(firstType)]);
   const smart = kind === 'smart';
@@ -89,17 +85,6 @@ export const CatalogDialog = ({
     ...catalogPreviewQuery(workspace, catalog?.code, criteria, changes),
     enabled: smart && criteria.length > 0
   }).data;
-  /** How many records each finished row of a type matches alone */
-  const countsOf = (draft: RuleDraft) => {
-    const counts = preview?.types.find(one => one.entity_type_id === draft.entityTypeId);
-    return new Map(
-      finishedRows(draft, attributes).flatMap(({ row }, index) => {
-        const count = counts?.condition_counts[index];
-        return count === undefined ? [] : [[row.key, count] as const];
-      })
-    );
-  };
-
   const save = useMutation({
     mutationFn: () => {
       const filled = { label, criteria: smart ? criteria : null, exceptions: smart ? changes : [] };
@@ -122,7 +107,6 @@ export const CatalogDialog = ({
     event.preventDefault();
     save.mutate();
   };
-  const free = types.filter(type => !covered.has(type.id));
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
@@ -158,58 +142,12 @@ export const CatalogDialog = ({
               />
               {smart && (
                 <>
-                  {drafts.map((draft, index) => {
-                    const type = types.find(one => one.id === draft.entityTypeId);
-                    const name = type?.label ?? draft.entityTypeId;
-                    return (
-                      <section
-                        // biome-ignore lint/suspicious/noArrayIndexKey: the type of a section can change
-                        key={`${removals}-${index}`}
-                        aria-label={t('catalogs.conditionsFor', { type: name })}
-                        className={styles.rules}
-                      >
-                        <RuleConditions
-                          draft={draft}
-                          types={types.filter(
-                            one => one.id === draft.entityTypeId || !covered.has(one.id)
-                          )}
-                          without={NOT_IN_CATALOGS}
-                          counts={countsOf(draft)}
-                          onChange={next =>
-                            setDrafts(drafts.map((one, at) => (at === index ? next : one)))
-                          }
-                        />
-                        {drafts.length > 1 && (
-                          <div>
-                            <Button
-                              variant="ghost"
-                              tone="neutral"
-                              size="sm"
-                              onClick={() => {
-                                setDrafts(drafts.filter((_, at) => at !== index));
-                                setRemovals(removals + 1);
-                              }}
-                            >
-                              {t('catalogs.removeType', { type: name })}
-                            </Button>
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
-                  {free[0] && (
-                    <div>
-                      <Button
-                        variant="outline"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDrafts([...drafts, newRuleDraft(free[0]!.id)])}
-                      >
-                        {t('catalogs.addType')}
-                      </Button>
-                    </div>
-                  )}
-                  <p className={styles.muted}>{t('catalogs.otherTypes')}</p>
+                  <TypedConditions
+                    drafts={drafts}
+                    found={preview?.types}
+                    hint={t('catalogs.otherTypes')}
+                    onChange={setDrafts}
+                  />
                   {canExcept && (
                     <CategoryExceptions
                       exceptions={exceptions}

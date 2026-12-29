@@ -11,6 +11,7 @@ import { found } from '../../utils/orpcHelpers';
 import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import { exportedOf } from '../liveDeliveries/liveCriteria';
+import { channelScope, outsideKind } from '../channels/channelScope';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readinessOf } from '../readiness/readinessService';
 import { readTitles } from '../variants/variantTree';
@@ -128,13 +129,12 @@ export const forecastRelease = async (
   for (const { channel, locale, product, exported } of page) {
     const about = { product_id: product, target_id: null, channel: channel.code, locale };
     if (exported === null) {
-      const inside =
-        channel.catalog_code === null ||
-        catalogs.get(product)?.some(row => row.catalog_code === channel.catalog_code);
+      const codes = (catalogs.get(product) ?? []).map(row => row.catalog_code);
+      const leftOutBy = (await channelScope(db, channel, [product]))(product, codes);
       issues.push({
         ...about,
         entity_id: product,
-        reason: { kind: inside ? 'ineligible' : 'outside_catalog' }
+        reason: { kind: outsideKind(leftOutBy) }
       });
       continue;
     }

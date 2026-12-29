@@ -33,6 +33,7 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
+import { channelScope, type LeftOutBy } from '../channels/channelScope';
 import { archivedComponentFinder } from './archivedComponents';
 import { assetEntriesOf, assetStatus, requiredAssets } from './assetRequirements';
 import {
@@ -88,8 +89,8 @@ export const exportedOf = (tree: RecordTree, level: number): string[] => {
   );
 };
 
-/** Those of the records that the channel's catalog holds, with the catalogs each is in. */
-export const inChannelCatalog = async (
+/** Those of the records that the channel's catalog holds and its conditions let through, with the catalogs each is in. */
+export const sentToChannel = async (
   db: DatabaseAdapter,
   workspaceId: string,
   channel: ChannelDb,
@@ -99,11 +100,10 @@ export const inChannelCatalog = async (
     await db.catalogs.listEffectiveForEntities(workspaceId, ids),
     row => row.entity_id
   );
+  const leftOutBy = await channelScope(db, channel, ids);
   return ids
     .map(id => ({ id, catalogs: (memberships.get(id) ?? []).map(row => row.catalog_code) }))
-    .filter(
-      ({ catalogs }) => channel.catalog_code === null || catalogs.includes(channel.catalog_code)
-    );
+    .filter(({ id, catalogs }) => leftOutBy(id, catalogs) === null);
 };
 
 /** The enabled locales of the channel the caller can read on the record; `''` when it has none. */
@@ -124,6 +124,7 @@ type ReadinessScope = {
 type ChannelFindings = {
   channel: string;
   included: boolean;
+  left_out_by: LeftOutBy | null;
   level: number;
   locales: string[];
   exported: string[];
@@ -217,18 +218,20 @@ export const findIssues = async (
     if (scope?.channel !== undefined && scope.channel !== channel.code) continue;
     const level = channel.syndication_level ?? 0;
     const candidates = scope?.exported ?? exportedOf(tree, level);
-    const exported = (await inChannelCatalog(db, workspaceId, channel, candidates))
+    const exported = (await sentToChannel(db, workspaceId, channel, candidates))
       .filter(record => authorize(access, 'data.view', { catalogs: record.catalogs }))
       .map(record => record.id);
     const locales =
       scope?.locale === undefined
         ? channelLocales(channel, context.enabled, readableLocales)
         : [scope.locale];
-    const included = channel.catalog_code === null || catalogs.includes(channel.catalog_code);
+    const left_out_by = (await channelScope(db, channel, [id]))(id, catalogs);
+    const included = left_out_by === null;
     if (!included) {
       result.push({
         channel: channel.code,
         included,
+        left_out_by,
         level,
         locales,
         exported,
@@ -458,6 +461,7 @@ export const findIssues = async (
     result.push({
       channel: channel.code,
       included,
+      left_out_by,
       level,
       locales,
       exported,
@@ -480,11 +484,12 @@ export const readinessOf = async (
   scope?: ReadinessScope
 ): Promise<ChannelReadiness[]> =>
   (await findIssues(db, workspaceId, id, access, scope)).map(
-    ({ channel, included, level, locales, exported, issues, passed }) => {
+    ({ channel, included, left_out_by, level, locales, exported, issues, passed }) => {
       const merged = mergeIssues(issues);
       return {
         channel,
         included,
+        left_out_by,
         status: statusOf(merged),
         level,
         locales: locales.map(locale => ({

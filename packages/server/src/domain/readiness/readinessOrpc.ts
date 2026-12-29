@@ -1,3 +1,4 @@
+import { channelScope } from '../channels/channelScope';
 import { markReadinessStale } from './markStale';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { notifyRejections } from './rejectionNotifications';
@@ -61,12 +62,10 @@ const router = base.router({
       const tree = await loadRecordTree(db, input.workspace, input.id);
       const exported = exportedOf(tree, channel.syndication_level ?? 0);
       const members = await db.catalogs.listEffectiveForEntities(input.workspace, exported);
+      const leftOutBy = await channelScope(db, channel, exported);
       const eligible = exported.filter(id => {
         const catalogs = members.filter(row => row.entity_id === id).map(row => row.catalog_code);
-        return (
-          (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
-          authorize(access, 'data.view', { catalogs })
-        );
+        return leftOutBy(id, catalogs) === null && authorize(access, 'data.view', { catalogs });
       });
       const variant = input.variant ?? eligible[0];
       if (variant === undefined || !eligible.includes(variant)) {

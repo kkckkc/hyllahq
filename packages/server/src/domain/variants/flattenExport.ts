@@ -322,7 +322,7 @@ export const entitiesAtLevel = (
   });
 };
 
-/** The channel's catalog and the caller's reach apply to each record. */
+/** The channel's catalog and conditions and the caller's reach apply to each record. */
 export const channelEntities = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
@@ -332,6 +332,7 @@ export const channelEntities = async (
   const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
   const entities = await db.entities.listEntities(channel.workspace_id, {
     root_catalog: channel.catalog_code ?? undefined,
+    channel_conditions: channel.criteria ? channel.code : undefined,
     in_catalogs: reach === 'all' ? undefined : reach,
     root_ids: rootIds
   });

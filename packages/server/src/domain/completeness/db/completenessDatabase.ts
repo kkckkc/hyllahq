@@ -61,7 +61,10 @@ export type CompletenessDatabase = {
   /** Replaces every row of the entity. Run in a transaction. */
   replaceForEntity(workspaceId: string, entityId: string, rows: CompletenessRow[]): Promise<void>;
   listForEntity(workspaceId: string, entityId: string): Promise<CompletenessRow[]>;
-  /** Totals per channel and locale over the non-archived entities that match the filter. */
+  /**
+   * Totals per channel and locale over the non-archived entities that match the filter. For a
+   * channel with conditions they are of what it is sent.
+   */
   overview(
     workspaceId: string,
     filter: CompletenessOverviewFilter
@@ -82,7 +85,7 @@ export type CompletenessDatabase = {
   /**
    * For each channel, how many of the records it is sent are valid and rejected: the scored,
    * non-archived records in its catalog and their variants, or every one when it has no catalog,
-   * that are also in the catalogs of the filter when it names some.
+   * that its conditions let through and that are also in the catalogs of the filter when it names some.
    */
   channelValidity(
     workspaceId: string,
@@ -91,7 +94,8 @@ export type CompletenessDatabase = {
   ): Promise<ChannelValidityRow[]>;
   /**
    * How complete records are for these channels, by locale and record type: those that are in every
-   * one of the sets of catalogs, as `countRecords` of the catalogs takes them.
+   * one of the sets of catalogs, as `countRecords` of the catalogs takes them, and that the
+   * conditions of the channel let through.
    */
   catalogReadiness(
     workspaceId: string,

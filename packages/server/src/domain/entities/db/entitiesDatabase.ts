@@ -89,6 +89,8 @@ export type EntityFilter = {
   matching_roots?: EntityMatchFilter;
   /** Only the named roots and their variants. */
   root_ids?: readonly string[];
+  /** Only those that the conditions of this channel let through, whatever its catalog. */
+  channel_conditions?: string;
 };
 
 /**
@@ -136,6 +138,8 @@ export type EntityMatchFilter = {
   ids?: readonly string[];
   /** Only entities that are in one of these catalogs. */
   in_catalogs?: readonly string[];
+  /** Only entities that are in one catalog of each of these lists. */
+  within_catalogs?: readonly (readonly string[])[];
   /** The locale titles are read in first, and facets count localised values in. */
   locale?: string;
   /** With `completeness_locale`: scores each record. */
@@ -445,6 +449,8 @@ export type EntitiesDatabase = {
   ): Promise<number>;
   /** The ids of every root entity, or those of the asked level, the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
+  /** How many entities match, without those that are archived themselves. */
+  countEntities(workspaceId: string, filter: EntityFilter): Promise<number>;
   /**
    * Counts the matching root entities per value of each facet: `status`, `family`, `category`
    * (with those below it) or an attribute id. A facet leaves its own filter out.

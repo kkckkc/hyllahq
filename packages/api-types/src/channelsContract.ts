@@ -2,6 +2,12 @@ import { taxonomySourceSchema } from './taxonomiesContract';
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import {
+  catalogCriterionSchema,
+  catalogProblemSchema,
+  catalogRulePreviewSchema,
+  criteriaInputSchema
+} from './catalogsContract';
 import { currencyCodeSchema } from './markets';
 import { passportAccessLevelSchema } from './passportAccess';
 import { structuredDataSchema } from './structuredData';
@@ -119,6 +125,14 @@ export const channelSchema = z.object({
   code: z.string(),
   label: z.string(),
   catalog_code: z.string().nullable().describe('The catalog the channel belongs to, if any'),
+  criteria: z
+    .array(catalogCriterionSchema)
+    .nullable()
+    .describe(
+      'The conditions that records of its catalog must also meet to be sent, for each record type ' +
+        'that has any. They are held against products, which their variants follow. Records of other ' +
+        'types are all sent. Null when the channel sends everything in its catalog'
+    ),
   locale_codes: z
     .array(z.string())
     .describe('The locales the channel publishes in, whether its own or those of its catalog'),
@@ -219,10 +233,27 @@ const currencyCodes = z
   .nullable()
   .optional()
   .describe('The own currencies of the channel; null follows those of its catalog');
+const criteriaInput = criteriaInputSchema
+  .nullable()
+  .describe('The conditions of all record types that have any; null to send the whole catalog');
 const attributeMappings = z.array(channelAttributeMappingInputSchema);
 const templates = z.array(channelTemplateSchema).max(50);
 const ok = z.object({ ok: z.boolean() });
 const channelParams = workspaceParam.extend({ channel: z.string() });
+
+export const channelCriteriaPreviewSchema = catalogRulePreviewSchema
+  .omit({ joins: true, leaves: true, total: true })
+  .extend({
+    in_catalog: z
+      .number()
+      .int()
+      .describe(
+        'Records in the catalog of the types that have conditions, variants included, without archived ones'
+      ),
+    matching: z.number().int().describe('Of those, records of products that match'),
+    products: z.number().int().describe('The products that match, archived ones included')
+  });
+export type ChannelCriteriaPreview = z.infer<typeof channelCriteriaPreviewSchema>;
 
 /** Anyone signed in can read; changes require an administrator. */
 export const channelsContract = {
@@ -246,6 +277,7 @@ export const channelsContract = {
           code: channelCodeSchema,
           label,
           catalog_code: z.string().min(1).nullable().default(null),
+          criteria: criteriaInput.default(null),
           locale_codes: localeCodes,
           category_trees: z.array(channelTreeSchema).default([]),
           requires_category: z.boolean().default(false),
@@ -263,12 +295,13 @@ export const channelsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template'
+          'The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template. Changed conditions apply at once, and what a target holds that the channel no longer sends is taken off it after its next delivery'
       })
       .input(
         channelParams.extend({
           label: label.optional(),
           catalog_code: z.string().min(1).nullable().optional(),
+          criteria: criteriaInput.optional(),
           locale_codes: localeCodes,
           category_trees: z.array(channelTreeSchema).optional(),
           requires_category: z.boolean().optional(),
@@ -290,6 +323,37 @@ export const channelsContract = {
       })
       .input(channelParams)
       .output(ok),
+    previewCriteria: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channel-criteria-preview',
+        description:
+          'How many records of a catalog conditions of a channel match now. Counts only what the ' +
+          'caller can view'
+      })
+      .input(
+        workspaceParam.extend({
+          catalog_code: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('The catalog of the channel; null for the whole workspace'),
+          criteria: criteriaInputSchema
+        })
+      )
+      .output(channelCriteriaPreviewSchema),
+    problems: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/problems',
+        description:
+          'The conditions of the channel that cannot be used. It then goes on sending the products ' +
+          'of their type that matched last'
+      })
+      .input(channelParams)
+      .output(z.array(catalogProblemSchema)),
     pause: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -316,7 +380,7 @@ export const channelsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',
         description:
-          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel that requires a category leaves out the records without one'
+          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
       .output(z.array(exportedEntitySchema)),

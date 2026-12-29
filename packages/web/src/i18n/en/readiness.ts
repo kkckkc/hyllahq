@@ -11,6 +11,7 @@ export const readiness = {
   warnings_other: '{{count, num}} warnings',
   ready: 'Ready',
   notInCatalog: 'Not in catalog',
+  outsideConditions: 'Not sent',
   statusReady: 'Ready',
   statusWarning: 'Ready, with warnings',
   statusBlocked: 'Blocked',
@@ -25,6 +26,8 @@ export const readiness = {
   leadReady: 'This record goes out to {{channel}} with the next delivery.',
   leadNotIncluded:
     'The record is not in the catalog of {{channel}}, so the channel is not sent it.',
+  leadOutsideConditions:
+    'The record does not meet the conditions of {{channel}}, so the channel does not send it.',
   allGood: 'All checks pass. Nothing blocks this record in this channel.',
   blockingGroup: 'Blocking · not sent until fixed',
   warningGroup: 'Warnings · sent anyway',

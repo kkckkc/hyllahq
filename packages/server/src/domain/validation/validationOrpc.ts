@@ -7,7 +7,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ChannelDb } from '../locales/db/localesDatabase';
-import { exportedOf, inChannelCatalog, loadRecordTree } from '../readiness/readinessService';
+import { exportedOf, sentToChannel, loadRecordTree } from '../readiness/readinessService';
 import { attributeToFix, judge, judgedLocales, loadChecks, mayKnow } from '../rules/ruleChecks';
 import { effectiveRequirements } from '../entities/familyRules';
 import { loadAttributeSet } from '../requirements/requirementsOrpc';
@@ -39,7 +39,7 @@ const isSentTo = async (db: DatabaseAdapter, channel: ChannelDb, entity: EntityD
   const tree = await loadRecordTree(db, entity.workspace_id, entity.id);
   return (
     exportedOf(tree, channel.syndication_level ?? 0).includes(entity.id) &&
-    (await inChannelCatalog(db, entity.workspace_id, channel, [entity.id])).length > 0
+    (await sentToChannel(db, entity.workspace_id, channel, [entity.id])).length > 0
   );
 };
 

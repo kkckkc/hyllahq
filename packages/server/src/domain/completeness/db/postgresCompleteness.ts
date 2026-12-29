@@ -1,3 +1,4 @@
+import { isLeftOut } from '../../channels/db/postgresChannelConditions';
 import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
@@ -76,6 +77,12 @@ export class PostgresCompletenessDatabase
         : this.sql``;
     const join =
       split === 'category' ? this.sql`JOIN placed p ON p.entity_id = c.entity_id` : this.sql``;
+    const sent = (await this.narrowedChannels(workspaceId)).reduce(
+      (all, { code, catalog_code }) => this.sql`${all} AND (c.channel <> ${code} OR (
+        NOT ${isLeftOut(this.sql, workspaceId, code, this.sql`e.id`)}
+        ${this.inCatalogs(workspaceId, catalog_code === null ? undefined : [catalog_code])}))`,
+      this.sql``
+    );
     const rows = await this.sql<
       (CompletenessOverviewRow & Partial<CompletenessFamilyRow & CompletenessCategoryRow>)[]
     >`
@@ -94,9 +101,17 @@ export class PostgresCompletenessDatabase
         }
         ${filter.family_id === undefined ? this.sql`` : this.sql`AND e.family_id = ${filter.family_id}`}
         ${this.inCatalogs(workspaceId, filter.in_catalogs)}
+        ${sent}
       GROUP BY ${family} c.channel, c.locale ORDER BY ${family} c.channel, c.locale
     `.catch(normalizePostgresError);
     return [...rows];
+  }
+
+  private async narrowedChannels(workspaceId: string) {
+    return await this.sql<{ code: string; catalog_code: string | null }[]>`
+      SELECT code, catalog_code FROM channel
+      WHERE workspace_id = ${workspaceId} AND criteria IS NOT NULL
+    `.catch(normalizePostgresError);
   }
 
   /** The records of the catalogs and their variants, worked out once rather than per record. */
@@ -132,6 +147,7 @@ export class PostgresCompletenessDatabase
               channel.catalog_code === null ? undefined : [channel.catalog_code]
             )}
             ${this.inCatalogs(workspaceId, filter.in_catalogs)}
+            AND NOT ${isLeftOut(this.sql, workspaceId, channel.code, this.sql`e.id`)}
           GROUP BY e.id
         ) scored
       `.catch(normalizePostgresError);
@@ -149,6 +165,11 @@ export class PostgresCompletenessDatabase
       (joined, catalogs) => this.sql`${joined} ${this.inCatalogs(workspaceId, catalogs)}`,
       this.sql``
     );
+    const sent = channels.reduce(
+      (all, code) => this.sql`${all} AND (c.channel <> ${code}
+        OR NOT ${isLeftOut(this.sql, workspaceId, code, this.sql`e.id`)})`,
+      this.sql``
+    );
     return await this.sql<CatalogReadinessRow[]>`
       SELECT c.channel, c.locale, e.entity_type_id, COUNT(*)::int AS records,
              COUNT(*) FILTER (WHERE c.filled >= c.required)::int AS complete,
@@ -158,6 +179,7 @@ export class PostgresCompletenessDatabase
       JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
       WHERE c.workspace_id = ${workspaceId} AND c.channel = ANY(${[...channels]}::text[])
         AND e.status <> 'archived' ${inEach}
+        ${sent}
       GROUP BY c.channel, c.locale, e.entity_type_id
       ORDER BY c.channel, c.locale, e.entity_type_id
     `.catch(normalizePostgresError);

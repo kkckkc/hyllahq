@@ -3,6 +3,7 @@ import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
+import { channelScope } from '../channels/channelScope';
 import type { DatabaseAdapter } from '../../db/database';
 import { english } from '../../i18n/translator';
 import { loadChannelDelivery } from '../assets/channelAssetService';
@@ -80,13 +81,28 @@ export const notifyAssetRequirements = async (db: DatabaseAdapter, now = new Dat
       const records = (
         await db.entities.listEntities(workspace.id, { family_id: family.id })
       ).filter(entity => entity.parent_id === null && entity.status === 'active');
+      const scopes = new Map(
+        await Promise.all(
+          needed.map(
+            async ({ channel }) =>
+              [
+                channel.code,
+                await channelScope(
+                  db,
+                  channel,
+                  records.map(record => record.id)
+                )
+              ] as const
+          )
+        )
+      );
       for (const record of records) {
         const catalogs = (
           await db.catalogs.listEffectiveForEntities(workspace.id, [record.id])
         ).map(catalog => catalog.catalog_code);
         const deliveries = new Map<string, AssetEntry[]>();
         for (const { channel, requirement } of needed) {
-          if (channel.catalog_code !== null && !catalogs.includes(channel.catalog_code)) continue;
+          if (scopes.get(channel.code)!(record.id, catalogs) !== null) continue;
           if (!deliveries.has(channel.code)) {
             deliveries.set(
               channel.code,

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { addCondition } from '../support/conditions';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
 import { e2eEnv } from '../support/env';
@@ -361,4 +362,41 @@ test('lists the issues of a channel, from its rejected count to where they are f
     .first()
     .click();
   await expect(page).toHaveURL(/\/default\/catalog\/.+\/.+/);
+});
+
+test('narrows a channel to the records that match conditions', async ({ page }) => {
+  const label = `Narrow ${Date.now()}`;
+  await page.goto('/default/channels');
+  const retail = page.getByRole('region', { name: 'Retail' });
+  await retail.getByRole('button', { name: 'Add channel to Retail' }).click();
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: /^(Create|Save)$/ });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
+  await dialog.getByRole('radio', { name: /^Only records that match/ }).click();
+  await dialog.getByLabel('Record type').selectOption({ label: 'Product' });
+  const row = await addCondition(dialog, 'Contains text (at least 3 characters)');
+  // Saved without it, the channel would send more than was meant
+  await expect(save).toBeDisabled();
+  await row.getByRole('textbox').fill('Trail Backpack');
+  await expect(dialog.getByText(/^\d+ of \d+ records in Retail match$/)).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+
+  const card = retail.getByRole('article').filter({ hasText: label });
+  await expect(card).toContainText(/Narrowed to: .*Trail Backpack/);
+  await card.getByRole('link', { name: label }).click();
+  await expect(page.getByRole('region', { name: 'Scope' })).toContainText(
+    /Narrowed to: .*Trail Backpack/
+  );
+
+  // A product that does not match says so on its Readiness tab
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  const links = page.getByRole('main').getByRole('table').getByRole('link');
+  await links.filter({ hasNotText: 'Trail Backpack' }).first().click();
+  await page.getByRole('link', { name: /^Readiness/ }).click();
+  await page.getByRole('button', { name: new RegExp(label) }).click();
+  await expect(page.getByText(`${label} · not sent`)).toBeVisible();
 });

@@ -28,6 +28,7 @@ import { useRefreshReleases } from '../releases/releaseQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
+import { ChannelProblems, NarrowedTo } from './ChannelConditions';
 import { ChannelDialog } from './ChannelDialog';
 import { ChannelIssues } from './ChannelIssues';
 import type { ChannelIssuesSearch } from './channelIssueQueries';
@@ -234,6 +235,7 @@ const ChannelDetail = ({
           </>
         )}
       </ChannelPauseNote>
+      <ChannelProblems channel={channel} />
       {row && (
         <dl className={styles.tiles}>
           <div className={styles.tile}>
@@ -334,7 +336,14 @@ const ChannelDetail = ({
           <h2 id="channel-scope">{t('channels.scope')}</h2>
           <dl className={styles.facts}>
             <dt>{t('common.catalog')}</dt>
-            <dd>{catalogLink}</dd>
+            <dd>
+              {catalogLink}
+              {channel.criteria && (
+                <div className={styles.note}>
+                  <NarrowedTo channel={channel} />
+                </div>
+              )}
+            </dd>
             <dt>{t('common.languages')}</dt>
             <dd>
               {channel.locale_codes.length === 0

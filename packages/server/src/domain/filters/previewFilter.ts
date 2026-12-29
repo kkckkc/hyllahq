@@ -16,7 +16,11 @@ export const previewFilter = async (
   access: Access,
   workspace: string,
   /** What to search among */
-  among: { entity_type_id: string; level?: 'variant' },
+  among: {
+    entity_type_id: string;
+    level?: 'variant';
+    within_catalogs?: readonly (readonly string[])[];
+  },
   record_filter: RecordFilter,
   /** What to count the matches of one by one */
   counted: readonly RecordFilter[] = record_filter.conditions.map(one => ({

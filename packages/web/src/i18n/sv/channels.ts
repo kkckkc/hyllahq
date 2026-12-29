@@ -83,6 +83,7 @@ export const channels: Translation<typeof en.channels> = {
   publicationExcluded: 'Undantagen från publiceringen',
   publicationIneligible: 'Kanalen exporterar ingen aktiv post för produkten',
   publicationOutsideCatalog: 'Ingår inte i kanalens katalog',
+  publicationOutsideConditions: 'Uppfyller inte kanalens villkor',
   publicationComparison: 'Jämför med föregående publicering',
   publicationFirst:
     'Detta är den första publicerade ögonblicksbilden för denna kanal och detta språk.',
@@ -608,6 +609,21 @@ export const channels: Translation<typeof en.channels> = {
     'Utgåvor kan inte längre skickas till målet. Nästa leverans skickar allt som kanalen publicerar och ersätter det som publicerats med utgåvor.',
   followsNextReleases:
     'Inget skickas nu. Målet behåller det som senast levererades till sin första utgåva. Pris- och lageruppdateringar fortsätter, och arkiverade poster tas fortfarande bort.',
+  whatItSends: 'Vad kanalen skickar',
+  sendsAll: 'Allt i katalogen',
+  sendsAllText: 'Nya produkter skickas så snart de finns i den.',
+  sendsMatching: 'Bara poster som matchar',
+  sendsMatchingText: 'Villkoren begränsar katalogen. De lägger aldrig till något.',
+  otherTypesSent: 'Poster av andra typer skickas ändå. Varianter följer sin produkt.',
+  matchInCatalog_one: '{{matching, num}} av {{count, num}} post i {{catalog}} matchar',
+  matchInCatalog_other: '{{matching, num}} av {{count, num}} poster i {{catalog}} matchar',
+  matchInWorkspace_one: '{{matching, num}} av {{count, num}} post i arbetsytan matchar',
+  matchInWorkspace_other: '{{matching, num}} av {{count, num}} poster i arbetsytan matchar',
+  narrowingRemoves:
+    'Produkter som inte matchar, eller slutar matcha, tas bort från kanalens leveransmål med nästa leverans.',
+  narrowedTo: 'Begränsad till: {{criteria}}',
+  conditionsBroken:
+    'Vissa villkor i kanalen kan inte användas, så den fortsätter att skicka de produkter som matchade senast:',
   followsNeedsChoice: 'Behöver ett val',
   followsTakesNoReleases: 'Följer aktuella data och kan därför inte ta emot utgåvor.',
   deliveryEnabledReleases: 'Skicka utgåvor till målet',

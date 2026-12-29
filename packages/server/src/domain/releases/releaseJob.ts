@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadCompletenessContext } from '../completeness/completenessService';
+import { channelScope } from '../channels/channelScope';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
@@ -71,12 +72,14 @@ const capture = async (
     ),
     row => row.entity_id
   );
+  const leftOutBy = await channelScope(
+    db,
+    channel,
+    entities.map(entity => entity.id)
+  );
   const eligible = (entity: EntityDb) => {
     const catalogs = (memberships.get(entity.id) ?? []).map(row => row.catalog_code);
-    return (
-      (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
-      authorize(access, 'data.view', { catalogs })
-    );
+    return leftOutBy(entity.id, catalogs) === null && authorize(access, 'data.view', { catalogs });
   };
   const parents = new Set(entities.map(entity => entity.parent_id));
   const shaping = await loadExportShaping(db, channel, locale);

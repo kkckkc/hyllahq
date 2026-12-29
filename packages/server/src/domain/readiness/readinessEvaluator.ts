@@ -22,6 +22,7 @@ const PRODUCT_READS = {
   assetLinks: ['listLinks', 'listHidden', 'listAlt'],
   assets: ['getAsset', 'listDefaultAlt'],
   catalogs: ['listEffectiveForEntities'],
+  channels: ['leftOut'],
   relations: ['listTypes', 'listForEntity'],
   values: ['listCandidates', 'listEntityIdsWithValue']
 } as const;

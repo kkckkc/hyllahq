@@ -1,3 +1,4 @@
+import type { CatalogCriterion } from '@hyllahq/api-types/catalogsContract';
 import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
 import type { ContentGeneration, SettingSource } from '@hyllahq/api-types/channelsContract';
 import type { MappingSettings } from '@hyllahq/api-types/channelMappings';
@@ -47,6 +48,8 @@ export type ChannelDb = {
   label: string;
   /** The catalog the channel belongs to; null when it operates directly in the workspace. */
   catalog_code: string | null;
+  /** What records of its catalog must also meet to be sent, by type; none when creating a channel without it. */
+  criteria?: CatalogCriterion[] | null;
   /** The locales it publishes in: its own, or those of the catalog it follows. */
   locale_codes: string[];
   /** Whose locales they are; its own when creating a channel without it. What follows is not stored. */
@@ -77,6 +80,7 @@ export type ChannelChanges = Pick<
   ChannelDb,
   | 'label'
   | 'catalog_code'
+  | 'criteria'
   | 'locale_codes'
   | 'category_trees'
   | 'syndication_level'
@@ -113,7 +117,7 @@ export type LocalesDatabase = {
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken or a field name is used twice, `foreign` for an unknown locale or attribute. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
-  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and the content generation settings and category requirement when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
+  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and the conditions, content generation settings and category requirement when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
   updateChannel(workspaceId: string, code: string, changes: ChannelChanges): Promise<boolean>;
   /** True when a requirement or a stored value refers to the channel. */
   isChannelInUse(workspaceId: string, code: string): Promise<boolean>;

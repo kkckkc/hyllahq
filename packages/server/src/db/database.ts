@@ -10,6 +10,7 @@ import type { StoredFiltersDatabase } from '../domain/filters/db/storedFiltersDa
 import type { SavedViewsDatabase } from '../domain/savedViews/db/savedViewsDatabase';
 import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
+import type { ChannelsDatabase } from '../domain/channels/db/channelsDatabase';
 import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { CompletenessDatabase } from '../domain/completeness/db/completenessDatabase';
@@ -83,6 +84,7 @@ export type DatabaseAdapter = {
   conflicts: ConflictsDatabase;
   locales: LocalesDatabase;
   catalogs: CatalogsDatabase;
+  channels: ChannelsDatabase;
   deliveries: DeliveriesDatabase;
   releases: ReleasesDatabase;
   recurring: RecurringDatabase;

@@ -415,6 +415,22 @@ and an existing one keeps what it has. Only a channel in a catalog can follow, o
 `locale_codes` and `currency_codes` are what applies, and `locales_from` and `currencies_from` (`catalog` or `channel`)
 tell whose they are. Changing them with `PATCH …/catalogs/{catalog}` applies at once to the channels that follow.
 
+## Channels that send part of their catalog
+
+`criteria` of a channel holds a `record_filter` for each `entity_type_id` that has conditions, as that of a catalog
+does, and null sends the whole catalog. A record is sent when it is in the catalog and its product meets the conditions
+of its type; variants follow their product, and records of types without conditions are all sent. Conditions cannot ask
+about readiness, and a 409 refuses those that lead back to the channel itself.
+
+- `PATCH …/channels/{channel}` with `criteria` replaces the conditions, `null` takes them away, and left out they stay.
+  They apply at once. Later changes to records are followed within a few minutes.
+- `POST …/channel-criteria-preview` takes a `catalog_code` (null for the whole workspace) and `criteria`, and counts the
+  records of those types `in_catalog` and `matching`, variants included.
+- `GET …/channels/{channel}/problems` lists conditions that can no longer be used. The channel then goes on sending the
+  products of that type that matched last.
+- Products that are no longer sent are taken off the targets of the channel, as when they leave its catalog. In the
+  readiness of a record `left_out_by` is `conditions`, and a release gives `outside_conditions` as the reason.
+
 ## Pausing a channel and delivering to all its targets
 
 `POST …/channels/{channel}/pause` and `/resume` take no body and return the channel, whose `paused` tells since when

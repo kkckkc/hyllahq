@@ -227,6 +227,9 @@ export const publicationIssueSchema = z.object({
     z
       .object({ kind: z.literal('outside_catalog') })
       .describe('The product is not in the catalog of the channel'),
+    z
+      .object({ kind: z.literal('outside_conditions') })
+      .describe('The product does not meet the conditions of the channel'),
     z.object({ kind: z.literal('excluded') }),
     z.object({ kind: z.literal('readiness'), issue: readinessIssueSchema }),
     z.object({ kind: z.literal('validation'), rejection: deliveryRejectionSchema })

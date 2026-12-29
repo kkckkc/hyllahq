@@ -1,3 +1,4 @@
+import { leftOutSql } from '../../channels/db/sqliteChannelConditions';
 import { catalogMembers, inCatalogsSql } from '../../catalogs/db/sqliteCatalogMembership';
 import { DatabaseError } from '../../../db/databaseError';
 import { signalSearchOf, type SignalSearch } from './signalSearch';
@@ -526,6 +527,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push(inCatalogsSql('entity.workspace_id', 'entity.id'));
       params.push(JSON.stringify(catalogs));
     }
+    if (filter.channel_conditions !== undefined) {
+      conditions.push(`NOT ${leftOutSql('entity.workspace_id', '?', 'entity.id')}`);
+      params.push(filter.channel_conditions);
+    }
     if (filter.matching_roots !== undefined) {
       const search = this.searchConditions(workspaceId, filter.matching_roots);
       conditions.push(`id IN (WITH RECURSIVE m(id) AS (
@@ -544,6 +549,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params,
       mapEntity
     );
+  }
+
+  async countEntities(workspaceId: string, filter: EntityFilter) {
+    const { conditions, params } = this.entityConditions(workspaceId, filter);
+    return this.get(
+      `SELECT COUNT(*) AS total FROM entity
+       WHERE ${conditions.join(' AND ')} AND status <> 'archived'`,
+      params,
+      row => Number(row['total'])
+    )!;
   }
 
   async listEntityIdsAfter(
@@ -593,7 +608,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     for (const channel of channels) {
       parts.push(`EXISTS (SELECT 1 FROM channel h WHERE h.workspace_id = ${workspace} AND h.code = ?
-        AND (h.catalog_code IS NULL OR ${inCatalogsSql('h.workspace_id', record, '(SELECT h.catalog_code AS value)')}))`);
+        AND (h.catalog_code IS NULL OR ${inCatalogsSql('h.workspace_id', record, '(SELECT h.catalog_code AS value)')})
+        AND NOT ${leftOutSql('h.workspace_id', 'h.code', record)})`);
       params.push(channel);
     }
     return { sql: parts.map(part => `AND ${part}`).join(' '), params };
@@ -1158,7 +1174,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         return {
           sql: `EXISTS (SELECT 1 FROM channel h
             WHERE h.workspace_id = e.workspace_id AND h.code = ? AND (h.catalog_code IS NULL
-              OR ${inCatalogsSql('e.workspace_id', 'e.id', '(SELECT h.catalog_code AS value)')}))`,
+              OR ${inCatalogsSql('e.workspace_id', 'e.id', '(SELECT h.catalog_code AS value)')})
+              AND NOT ${leftOutSql('e.workspace_id', 'h.code', 'e.id')})`,
           params: [condition.channel]
         };
       case 'category':
@@ -1222,6 +1239,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push(members.sql);
       params.push(...members.params);
     }
+    for (const catalogs of filter.within_catalogs ?? []) {
+      const members = this.memberOf(workspaceId, catalogs, 'e.id');
+      conditions.push(members.sql);
+      params.push(...members.params);
+    }
     const asked = (filter.filter?.conditions ?? []).map(one =>
       this.conditionPart(workspaceId, filter, one)
     );
@@ -1260,7 +1282,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
     // Without anything to narrow by, listing every record would cost more than it saves
     const narrowed =
-      filter.in_catalogs !== undefined || (filter.filter?.conditions.length ?? 0) > 0;
+      filter.in_catalogs !== undefined ||
+      filter.within_catalogs !== undefined ||
+      (filter.filter?.conditions.length ?? 0) > 0;
     for (const facetId of facetIds) {
       const counted = withoutFacet(filter, facetId);
       const { where, params } = narrowed

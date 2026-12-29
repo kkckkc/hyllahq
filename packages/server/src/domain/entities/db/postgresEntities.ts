@@ -1,3 +1,4 @@
+import { isLeftOut } from '../../channels/db/postgresChannelConditions';
 import type postgres from 'postgres';
 import { DatabaseError } from '../../../db/databaseError';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
@@ -454,6 +455,12 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
         AND (${filter.status ?? null}::text IS NULL OR status = ${filter.status ?? null})
         ${held}
+        ${
+          filter.channel_conditions === undefined
+            ? this.sql``
+            : this
+                .sql`AND NOT ${isLeftOut(this.sql, workspaceId, filter.channel_conditions, this.sql`entity.id`)}`
+        }
       ${
         filter.root_ids === undefined
           ? this.sql``
@@ -483,6 +490,14 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       SELECT * FROM entity WHERE ${this.entityConditions(workspaceId, filter)}
       ORDER BY created_at, id
     `.catch(normalizePostgresError);
+  }
+
+  async countEntities(workspaceId: string, filter: EntityFilter) {
+    const [row] = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total FROM entity
+      WHERE ${this.entityConditions(workspaceId, filter)} AND status <> 'archived'
+    `.catch(normalizePostgresError);
+    return row!.total;
   }
 
   async listEntityIdsAfter(
@@ -519,7 +534,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     );
   }
 
-  /** That the record is in the catalog of the channel, or that the channel has none. */
+  /** That the channel is sent the record: its catalog, if any, has it and its conditions let it through. */
   private inChannel(
     workspaceId: string,
     channel: string,
@@ -528,8 +543,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const catalog = (none: boolean) => this.sql`SELECT h.catalog_code FROM channel h
       WHERE h.workspace_id = ${workspaceId} AND h.code = ${channel}
         AND h.catalog_code ${none ? this.sql`IS NULL` : this.sql`IS NOT NULL`}`;
-    return this.sql`(EXISTS (${catalog(true)})
-      OR ${this.memberOf(workspaceId, record, catalog(false))})`;
+    return this.sql`((EXISTS (${catalog(true)})
+      OR ${this.memberOf(workspaceId, record, catalog(false))})
+      AND NOT ${isLeftOut(this.sql, workspaceId, channel, record)})`;
   }
 
   private reachFilter(
@@ -1049,6 +1065,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           ? this.sql``
           : this.sql`AND ${this.memberOf(workspaceId, this.sql`e.id`, filter.in_catalogs)}`
       }
+      ${(filter.within_catalogs ?? []).reduce(
+        (all, catalogs) =>
+          this.sql`${all} AND ${this.memberOf(workspaceId, this.sql`e.id`, catalogs)}`,
+        this.sql``
+      )}
       ${this.asked(workspaceId, filter)}
     `;
     return { where, score, titled, signal, signalRows };
@@ -1076,7 +1097,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     };
     // Without anything to narrow by, listing every record would cost more than it saves
     const narrowed =
-      filter.in_catalogs !== undefined || (filter.filter?.conditions.length ?? 0) > 0;
+      filter.in_catalogs !== undefined ||
+      filter.within_catalogs !== undefined ||
+      (filter.filter?.conditions.length ?? 0) > 0;
     // Each facet is a query of its own, so they are counted side by side
     const counted = await Promise.all(
       facetIds.map(async facetId => {

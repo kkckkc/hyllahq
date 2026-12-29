@@ -15,7 +15,7 @@ export const smartCategorySchedule: SystemSchedule = {
   recurrence: { type: 'interval', minutes: 5 }
 };
 
-/** Brings the records of every smart category, and catalog with conditions, in line with these. */
+/** Brings the records of every smart category, and catalog and channel with conditions, in line with these. */
 export const createSmartCategoryJob = (db: DatabaseAdapter): AnyJobDefinition => ({
   type: SMART_CATEGORY_JOB_TYPE,
   payloadSchema: z.object({}),
@@ -24,7 +24,8 @@ export const createSmartCategoryJob = (db: DatabaseAdapter): AnyJobDefinition =>
     let failed = 0;
     const workspaces = new Set([
       ...(await db.categories.listSmartWorkspaceIds()),
-      ...(await db.catalogs.listRuleWorkspaceIds())
+      ...(await db.catalogs.listRuleWorkspaceIds()),
+      ...(await db.channels.listNarrowedWorkspaceIds())
     ]);
     for (const workspace of workspaces) {
       signal.throwIfAborted();
@@ -34,7 +35,7 @@ export const createSmartCategoryJob = (db: DatabaseAdapter): AnyJobDefinition =>
         // One workspace that cannot be reconciled must not keep the others from it
         failed += 1;
         logger.error(
-          `Could not reconcile the smart categories and catalogs of ${workspace}`,
+          `Could not reconcile the smart categories, catalogs and channels of ${workspace}`,
           error
         );
       }

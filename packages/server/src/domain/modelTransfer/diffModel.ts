@@ -3,6 +3,7 @@ import {
   MODEL_SECTIONS,
   type ModelChange,
   type ModelDocument,
+  type ModelCatalogCriterion,
   type ModelItem,
   type ModelSection
 } from '@hyllahq/api-types/modelTransferContract';
@@ -93,30 +94,29 @@ const withSortedFamilies = (filter: RuleFilterItem): RuleFilterItem => ({
   )
 });
 
+const canonicalCriteria = (criteria: readonly ModelCatalogCriterion[]): ModelCatalogCriterion[] =>
+  sortedBy(criteria, one => one.entity_type).map(({ entity_type, record_filter }) => ({
+    entity_type,
+    record_filter: {
+      ...record_filter,
+      conditions: record_filter.conditions.map(
+        condition =>
+          (condition.field === 'category'
+            ? { ...condition, values: sortedBy(condition.values, categoryRef) }
+            : 'values' in condition
+              ? { ...condition, values: sorted(condition.values) }
+              : condition) as typeof condition
+      )
+    }
+  }));
+
 /** Puts what is a set into one order, so that only real differences show. */
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
   catalogs: item => ({
     ...item,
     ...(item.locales && { locales: sorted(item.locales) }),
     ...(item.currencies && { currencies: sorted(item.currencies) }),
-    ...(item.criteria && {
-      criteria: sortedBy(item.criteria, one => one.entity_type).map(
-        ({ entity_type, record_filter }) => ({
-          entity_type,
-          record_filter: {
-            ...record_filter,
-            conditions: record_filter.conditions.map(
-              condition =>
-                (condition.field === 'category'
-                  ? { ...condition, values: sortedBy(condition.values, categoryRef) }
-                  : 'values' in condition
-                    ? { ...condition, values: sorted(condition.values) }
-                    : condition) as typeof condition
-            )
-          }
-        })
-      )
-    })
+    ...(item.criteria && { criteria: canonicalCriteria(item.criteria) })
   }),
   attributes: item => {
     const parsed = parseAttributeConfig(item.type, item.config);
@@ -172,6 +172,7 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
     ...item,
+    ...(item.criteria && { criteria: canonicalCriteria(item.criteria) }),
     locales: item.locales && sorted(item.locales),
     currencies: item.currencies && sorted(item.currencies),
     category_trees: sortedBy(item.category_trees, link => `${link.tree}/${link.role}`),
@@ -562,6 +563,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       if (!mine) {
         return {
           ...channel,
+          criteria: channel.criteria ?? null,
           content_generation: channel.content_generation ?? null,
           requires_category: channel.requires_category ?? false,
           mappings: channel.mappings.map(mapping => ({
@@ -570,9 +572,20 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           }))
         };
       }
+      // Documents exported before there were conditions leave those of the target alone
+      const criteria = channel.criteria === undefined ? (mine.criteria ?? null) : channel.criteria;
+      if (!isDeepStrictEqual(criteria, mine.criteria ?? null)) {
+        notes.set(
+          `channels/${channel.code}`,
+          criteria
+            ? 'It only sends the products that meet its conditions; others are taken off its targets'
+            : 'It sends everything in its catalog from now on'
+        );
+      }
       const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
       return {
         ...channel,
+        criteria,
         content_generation:
           channel.content_generation === undefined
             ? (mine.content_generation ?? null)
