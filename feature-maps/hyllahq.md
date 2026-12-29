@@ -1433,6 +1433,13 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.catalog-page
+      Each catalog has a page, opened from Catalogs & channels and from the breadcrumb of its channels. It shows how
+      many records the catalog holds and opens them in the record list, the attributes that can have a value for one
+      catalog with how many records have one, and the channels of the catalog. For each language it shows how many
+      records have everything each channel requires, and opens the products that do not. Only what the user may see is
+      counted. Administrators edit and delete the catalog and add channels to it there.
+
     - @id:hh.integration.channel-pause
       Administrators can pause a channel from its page and resume it, without changing which targets are enabled. While
       it is paused nothing is sent to any of its targets: no live deliveries, price and stock updates, releases,

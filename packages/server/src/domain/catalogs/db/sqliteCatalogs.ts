@@ -1,6 +1,6 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import { catalogMembers, inCatalogsSql } from './sqliteCatalogMembership';
-import type { CatalogDb, CatalogsDatabase, NewCatalogDb } from './catalogsDatabase';
+import type { CatalogDb, CatalogsDatabase, CatalogValueDb, NewCatalogDb } from './catalogsDatabase';
 
 const mapCatalog = (row: Record<string, unknown>): CatalogDb => ({
   ...(row as CatalogDb),
@@ -256,6 +256,33 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
       [workspaceId, ...within.map(catalogs => catalogMembers(this.db, workspaceId, catalogs))],
       row => Number(row['records'])
     )!;
+  }
+
+  async countByType(workspaceId: string, within: readonly (readonly string[])[]) {
+    const conditions = within.map(() => 'AND id IN (SELECT value FROM json_each(?))').join(' ');
+    return this.all(
+      `SELECT entity_type_id, SUM(parent_id IS NULL) AS products,
+              SUM(parent_id IS NOT NULL) AS variants
+       FROM entity WHERE workspace_id = ? AND status <> 'archived' ${conditions}
+       GROUP BY entity_type_id ORDER BY entity_type_id`,
+      [workspaceId, ...within.map(catalogs => catalogMembers(this.db, workspaceId, catalogs))],
+      row => ({
+        entity_type_id: row['entity_type_id'] as string,
+        products: Number(row['products']),
+        variants: Number(row['variants'])
+      })
+    );
+  }
+
+  async listCatalogValues(workspaceId: string, code: string) {
+    return this.all<CatalogValueDb>(
+      `SELECT DISTINCT v.entity_id, v.attribute_id, v.locale FROM value_candidate v
+       JOIN entity e ON e.workspace_id = v.workspace_id AND e.id = v.entity_id
+       WHERE v.workspace_id = ? AND v.catalog = ? AND v.state = 'active'
+         AND e.status <> 'archived' AND e.id IN (SELECT value FROM json_each(?))`,
+      [workspaceId, code, catalogMembers(this.db, workspaceId, [code])],
+      row => row as CatalogValueDb
+    );
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {

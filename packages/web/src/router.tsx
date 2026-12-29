@@ -10,6 +10,7 @@ import { CompletenessPage } from './completeness/CompletenessPage';
 import { type TranslationsSearch, TranslationsPage } from './translations/TranslationsPage';
 import { AnomaliesPage } from './anomalies/AnomaliesPage';
 import { QualityPage } from './quality/QualityPage';
+import { CatalogDetailPage } from './catalogs/CatalogDetailPage';
 import { ChannelPage } from './channels/ChannelPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
@@ -881,6 +882,12 @@ const channelRoute = createRoute({
   component: () => <ChannelPage code={channelRoute.useParams().channel} />
 });
 
+const catalogDetailRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'channels/catalogs/$catalog',
+  component: () => <CatalogDetailPage code={catalogDetailRoute.useParams().catalog} />
+});
+
 const completenessRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'completeness',
@@ -1102,6 +1109,7 @@ export const router = createRouter({
         catalogsRoute,
         channelsRoute,
         channelRoute,
+        catalogDetailRoute,
         completenessRoute,
         translationsRoute,
         qualityRoute,

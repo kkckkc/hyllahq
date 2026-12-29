@@ -27,6 +27,23 @@ export const catalogs: Translation<typeof en.catalogs> = {
   leaveOnSave_other: '{{count}} lämnar när du sparar',
   filledBy: 'Fylls med',
   filledByConditions: 'Villkor',
+  variantCount_one: '{{count, num}} variant',
+  variantCount_other: '{{count, num}} varianter',
+  recordCount_one: '{{count, num}} post',
+  recordCount_other: '{{count, num}} poster',
+  openInList: 'Öppna i postlistan',
+  openTypeInList: 'Öppna {{type}} i postlistan',
+  valuesIn: 'Värden som skiljer sig i {{catalog}}',
+  valuesHint: 'Hur många poster som har ett eget värde för katalogen. Det anges på posten.',
+  noValuesCanDiffer:
+    'Inget attribut kan ha ett värde för en katalog. Tillåt det på attributet, under Attribut.',
+  readyFor: 'Redo för {{catalog}}',
+  readyHint: 'Poster med alla värden som en kanal kräver, på vart och ett av dess språk.',
+  readyNoChannels: 'Katalogen har inga kanaler än. Vad de kräver avgör vad som är komplett.',
+  readyNothingRequired: 'Katalogens kanaler kräver inget av dess poster.',
+  completeOf: '{{share}} · {{complete}} av {{records}} kompletta',
+  incompleteOfType_one: '{{type}}: {{count, num}} ofullständig',
+  incompleteOfType_other: '{{type}}: {{count, num}} ofullständiga',
   conditionsBroken:
     'Vissa villkor i katalogen kan inte användas, så dess produkter blir kvar som de är:'
 };

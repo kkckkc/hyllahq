@@ -19,6 +19,7 @@ import { reachedSearch } from '../entities/searchReach';
 import { requireNoCycle } from '../filters/criteriaGraph';
 import { filterProblems, requireWorkingFilter } from '../filters/filterProblems';
 import { isDeferred } from '../../utils/deferredRefresh';
+import { catalogOverview } from './catalogOverview';
 import { previewCatalogRules } from './catalogRulePreview';
 import { criterionFor, handOver, reconcileCatalog } from './catalogRules';
 import { recordCatalogs, visibleTo } from '../workspace/recordAccess';
@@ -141,6 +142,11 @@ const router = base.router({
         });
       }
       return { records: await context.db.catalogs.countRecords(workspace, reach), catalogs: sizes };
+    }),
+
+    overview: catalogs.overview.handler(async ({ input, context }) => {
+      const { code } = await requireCatalog(context.db, input.workspace, input.catalog);
+      return catalogOverview(context.db, context.event.context.access!, input.workspace, code);
     }),
 
     create: catalogs.create.handler(async ({ input, context }) => {

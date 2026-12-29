@@ -1,15 +1,5 @@
-import type { Catalog } from '@hyllahq/api-types/catalogsContract';
-import {
-  AlertDialog,
-  AlertDialogActions,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle
-} from '@hyllahq/components/AlertDialog';
 import { Button } from '@hyllahq/components/Button';
-import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -20,11 +10,10 @@ import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
-import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { ChannelCard } from './ChannelCard';
+import { ChannelCards } from './ChannelCards';
 import { ChannelDialog } from './ChannelDialog';
 import styles from './ChannelOverview.module.css';
 import {
@@ -40,7 +29,7 @@ import { PassportTemplateDialog } from './PassportTemplateDialog';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 
 type Dialogs =
-  | { kind: 'catalog'; catalog: Catalog | null }
+  | { kind: 'catalog' }
   | { kind: 'channel'; catalogCode: string | null }
   | { kind: 'passport' }
   | { kind: 'policy' };
@@ -48,7 +37,6 @@ type Dialogs =
 /** Every catalog with the channels that publish from it. */
 export const ChannelsPage = () => {
   const workspace = useWorkspaceId();
-  const queryClient = useQueryClient();
   const canView = useCanSomewhere('data.view');
   const canEdit = useCan('schema.edit');
   const canManagePolicy = useCan('members.manage');
@@ -60,13 +48,7 @@ export const ChannelsPage = () => {
   const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
   const undecided = useQuery({ ...undecidedTargetsQuery(workspace), enabled: canEdit });
   const [dialog, setDialog] = useState<Dialogs | null>(null);
-  const [deleting, setDeleting] = useState<Catalog | null>(null);
   const close = () => setDialog(null);
-
-  const remove = useMutation({
-    mutationFn: (code: string) => api.catalogs.delete({ workspace, catalog: code }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['catalogs'] })
-  });
 
   const failure =
     channels.error ??
@@ -75,8 +57,7 @@ export const ChannelsPage = () => {
     trees.error ??
     health.error ??
     sizes.error ??
-    undecided.error ??
-    remove.error;
+    undecided.error;
   const localeList = locales.data ?? [];
   const labelOf = (code: string) => localeList.find(locale => locale.code === code)?.label ?? code;
 
@@ -104,7 +85,19 @@ export const ChannelsPage = () => {
             >
               {catalog === null ? '★' : catalog.code.slice(0, 2)}
             </span>
-            <h2>{name}</h2>
+            <h2>
+              {catalog === null ? (
+                name
+              ) : (
+                <Link
+                  to="/$workspace/channels/catalogs/$catalog"
+                  params={{ workspace, catalog: catalog.code }}
+                  className={styles.link}
+                >
+                  {name}
+                </Link>
+              )}
+            </h2>
           </div>
           <dl className={styles.facts}>
             {records !== undefined && total !== undefined && (
@@ -145,50 +138,17 @@ export const ChannelsPage = () => {
             </span>
           )}
           {catalog?.criteria && <CatalogProblems catalog={catalog} />}
-          {canEdit && catalog !== null && (
-            <div className={styles.actions}>
-              <Button
-                variant="ghost"
-                tone="neutral"
-                size="sm"
-                onClick={() => setDialog({ kind: 'catalog', catalog })}
-              >
-                {t('channels.editCatalog')}
-              </Button>
-              <Button
-                variant="ghost"
-                tone="danger"
-                size="sm"
-                onClick={() => {
-                  remove.reset();
-                  setDeleting(catalog);
-                }}
-              >
-                {t('channels.deleteCatalog')}
-              </Button>
-            </div>
-          )}
         </div>
-        <div className={styles.cards}>
-          {list.map(channel => (
-            <ChannelCard
-              key={channel.code}
-              channel={channel}
-              health={health.data?.find(row => row.channel === channel.code)}
-            />
-          ))}
-          {canEdit ? (
-            <button
-              type="button"
-              className={styles.add}
-              onClick={() => setDialog({ kind: 'channel', catalogCode: catalog?.code ?? null })}
-            >
-              {t('channels.addChannelTo', { catalog: name })}
-            </button>
-          ) : (
-            list.length === 0 && <p className={styles.note}>{t('channels.noChannelsHere')}</p>
-          )}
-        </div>
+        <ChannelCards
+          name={name}
+          channels={list}
+          health={health.data}
+          onAdd={
+            canEdit
+              ? () => setDialog({ kind: 'channel', catalogCode: catalog?.code ?? null })
+              : undefined
+          }
+        />
       </section>
     );
   };
@@ -210,11 +170,7 @@ export const ChannelsPage = () => {
             <Button variant="ghost" onClick={() => setDialog({ kind: 'passport' })}>
               {t('channels.newBatteryPassport')}
             </Button>
-            <Button
-              variant="outline"
-              tone="neutral"
-              onClick={() => setDialog({ kind: 'catalog', catalog: null })}
-            >
+            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'catalog' })}>
               {t('catalogs.newCatalog')}
             </Button>
             <Button onClick={() => setDialog({ kind: 'channel', catalogCode: null })}>
@@ -264,7 +220,7 @@ export const ChannelsPage = () => {
           {catalogSections(catalogs.data, channels.data).map(section)}
         </div>
       )}
-      {dialog?.kind === 'catalog' && <CatalogDialog catalog={dialog.catalog} onClose={close} />}
+      {dialog?.kind === 'catalog' && <CatalogDialog catalog={null} onClose={close} />}
       {dialog?.kind === 'channel' && (
         <ChannelDialog
           channel={null}
@@ -283,21 +239,6 @@ export const ChannelsPage = () => {
         />
       )}
       {dialog?.kind === 'policy' && <ReleasePolicyDialog onClose={close} />}
-      <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('catalogs.aCatalogThatAChannel')}</AlertDialogDescription>
-          <AlertDialogActions>
-            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
-            <AlertDialogClose
-              render={<DialogConfirm destructive />}
-              onClick={() => deleting && remove.mutate(deleting.code)}
-            >
-              {t('common.delete')}
-            </AlertDialogClose>
-          </AlertDialogActions>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { CatalogOverview } from '@hyllahq/api-types/catalogsContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -276,6 +277,106 @@ describe('what channels send and require', () => {
     expect((await call('DELETE', `${base}/catalogs/outlet`)).status).toBe(409);
     await ok('DELETE', path(title, { catalog: 'outlet' }));
     expect((await call('DELETE', `${base}/catalogs/outlet`)).status).toBe(200);
+  });
+});
+
+describe('the overview of a catalog', () => {
+  const overview = (cookie = admin, catalog = 'retail') =>
+    ok<CatalogOverview>('GET', `${base}/catalogs/${catalog}/overview`, undefined, cookie);
+  const requireTitle = () =>
+    ok('PUT', `${base}/entity-types/${typeId}/requirements`, {
+      requirements: ['shop', 'b2b'].map(channel => ({ channel, attribute_id: title }))
+    });
+  const grant = async (limits: {
+    catalogs?: string[];
+    locales?: string[];
+    attribute_groups?: string[];
+  }) => {
+    const user = (await db.auth.getUserByUsername('retailer'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [], ...limits }],
+      new Date()
+    );
+  };
+
+  it('counts what is in the catalog, by type, attribute and channel', async () => {
+    await requireTitle();
+    const outside = await newEntity({ catalog_codes: ['trade'] });
+    await newEntity({ status: 'archived' });
+    await newEntity();
+    await set('Retail', { catalog: 'retail' });
+    await set('Butik', { catalog: 'retail', locale: 'sv-SE' });
+    await set('Trade', { catalog: 'trade' });
+    await set('Left behind', { catalog: 'retail' }, outside);
+
+    const about = { channel: 'shop', entity_type_id: typeId };
+    const counts = { records: 2, complete: 1, incomplete_products: 1 };
+    expect(await overview()).toEqual({
+      types: [{ entity_type_id: typeId, products: 2, variants: 0 }],
+      attributes: [{ attribute_id: title, records: 1 }],
+      completeness: [
+        { ...about, locale: 'en', ...counts },
+        { ...about, locale: 'sv-SE', ...counts }
+      ]
+    });
+    expect((await call('GET', `${base}/catalogs/gone/overview`)).status).toBe(404);
+  });
+
+  it('counts the products that the record list shows for the same', async () => {
+    await requireTitle();
+    await set('Shared');
+    const variantOf = (parent_id: string, letter: string, status = 'active') =>
+      newEntity({ catalog_codes: undefined, parent_id, status, axis_values: { [size]: letter } });
+    const model = () => newEntity({ variant_definition_id: definitionId });
+    // The title is set on the variants, so the products themselves lack it
+    const filled = await model();
+    await set('Variant', {}, await variantOf(filled, 'L'));
+    await variantOf(filled, 'S', 'archived');
+    await variantOf(await model(), 'L');
+    await newEntity({ status: 'archived' });
+    await newEntity({ catalog_codes: ['trade'] });
+
+    const listed = async (...conditions: unknown[]) => {
+      const record_filter = JSON.stringify({
+        match: 'all',
+        conditions: [
+          { field: 'catalog', op: 'any_of', values: ['retail'] },
+          { field: 'status', op: 'none_of', values: ['archived'] },
+          ...conditions
+        ]
+      });
+      const query = new URLSearchParams({ entity_type_id: typeId, record_filter });
+      return (await ok<{ total: number }>('GET', `${base}/entities/search?${query}`)).total;
+    };
+    const { types, completeness } = await overview();
+    expect(types[0]?.products).toBe(3);
+    expect(await listed()).toBe(3);
+    const english = completeness.find(row => row.locale === 'en');
+    expect(english).toMatchObject({ records: 5, complete: 2, incomplete_products: 2 });
+    expect(await listed({ field: 'completeness', channel: 'shop', locale: 'en', max: 99 })).toBe(2);
+  });
+
+  it('counts only what the caller may see', async () => {
+    await requireTitle();
+    await newEntity({ catalog_codes: ['retail'] });
+    await set('Retail', { catalog: 'retail' });
+
+    await grant({ catalogs: ['trade'] });
+    const limited = await overview(retailer);
+    expect(limited.types).toEqual([{ entity_type_id: typeId, products: 1, variants: 0 }]);
+    expect(limited.attributes).toEqual([{ attribute_id: title, records: 1 }]);
+    expect(limited.completeness.map(row => row.records)).toEqual([1, 1]);
+
+    await grant({ locales: ['sv-SE'] });
+    const swedish = await overview(retailer);
+    expect(swedish.attributes).toEqual([{ attribute_id: title, records: 0 }]);
+    expect(swedish.completeness.map(row => row.locale)).toEqual(['sv-SE']);
+
+    const other = await ok('POST', `${base}/attribute-groups`, { code: 'other', label: 'Other' });
+    await grant({ attribute_groups: [other.id] });
+    expect((await overview(retailer)).attributes).toEqual([]);
   });
 });
 

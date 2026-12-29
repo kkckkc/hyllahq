@@ -64826,6 +64826,144 @@
         }
       }
     },
+    "/workspaces/{workspace}/catalogs/{catalog}/overview": {
+      "get": {
+        "operationId": "catalogs.overview",
+        "description": "What a catalog holds, which attributes have values for it and how complete its records are. Leaves out archived records and counts only what the caller can view\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "products": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records that are not a variant"
+                          },
+                          "variants": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "entity_type_id",
+                          "products",
+                          "variants"
+                        ]
+                      },
+                      "description": "The record types with records in the catalog"
+                    },
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records of the catalog that hold a value of their own for it, in any locale"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "records"
+                        ]
+                      },
+                      "description": "Every attribute that can have a value for one catalog, also those without any"
+                    },
+                    "completeness": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "'' when the channel has no enabled locale"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records something is required of, variants included"
+                          },
+                          "complete": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Of those, records with every required value"
+                          },
+                          "incomplete_products": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records that lack a required value and are not a variant"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "entity_type_id",
+                          "records",
+                          "complete",
+                          "incomplete_products"
+                        ]
+                      },
+                      "description": "How complete the records are, for each channel of the catalog"
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attributes",
+                    "completeness"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/catalogs/{catalog}": {
       "patch": {
         "operationId": "catalogs.update",

@@ -5,6 +5,8 @@ import type {
   CatalogDb,
   CatalogsDatabase,
   CatalogSettingDb,
+  CatalogTypeCountDb,
+  CatalogValueDb,
   NewCatalogDb,
   OverrideDb
 } from './catalogsDatabase';
@@ -209,19 +211,43 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     return rows.map(row => row.entity_id);
   }
 
-  async countRecords(workspaceId: string, within: readonly (readonly string[])[]) {
+  /** That the record `e` is in every one of the sets of catalogs. */
+  private withinCatalogs(workspaceId: string, within: readonly (readonly string[])[]) {
     // An empty list would be sent as a parameter, so the conditions are joined into one fragment
-    const conditions = within.reduce(
+    return within.reduce(
       (joined, catalogs) =>
         this
           .sql`${joined} AND ${memberOfCatalogs(this.sql, workspaceId, this.sql`e.id`, catalogs)}`,
       this.sql``
     );
+  }
+
+  async countRecords(workspaceId: string, within: readonly (readonly string[])[]) {
     const [row] = await this.sql<{ records: number }[]>`
       SELECT COUNT(*)::int AS records FROM entity e
-      WHERE e.workspace_id = ${workspaceId} AND e.status <> 'archived' ${conditions}
+      WHERE e.workspace_id = ${workspaceId} AND e.status <> 'archived' ${this.withinCatalogs(workspaceId, within)}
     `.catch(normalizePostgresError);
     return row!.records;
+  }
+
+  async countByType(workspaceId: string, within: readonly (readonly string[])[]) {
+    return await this.sql<CatalogTypeCountDb[]>`
+      SELECT e.entity_type_id, COUNT(*) FILTER (WHERE e.parent_id IS NULL)::int AS products,
+             COUNT(*) FILTER (WHERE e.parent_id IS NOT NULL)::int AS variants
+      FROM entity e
+      WHERE e.workspace_id = ${workspaceId} AND e.status <> 'archived'
+        ${this.withinCatalogs(workspaceId, within)}
+      GROUP BY e.entity_type_id ORDER BY e.entity_type_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listCatalogValues(workspaceId: string, code: string) {
+    return await this.sql<CatalogValueDb[]>`
+      SELECT DISTINCT v.entity_id, v.attribute_id, v.locale FROM value_candidate v
+      JOIN entity e ON e.workspace_id = v.workspace_id AND e.id = v.entity_id
+      WHERE v.workspace_id = ${workspaceId} AND v.catalog = ${code} AND v.state = 'active'
+        AND e.status <> 'archived' ${this.withinCatalogs(workspaceId, [[code]])}
+    `.catch(normalizePostgresError);
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {

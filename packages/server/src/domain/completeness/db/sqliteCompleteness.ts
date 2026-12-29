@@ -1,6 +1,7 @@
 import { catalogMembers } from '../../catalogs/db/sqliteCatalogMembership';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  CatalogReadinessRow,
   ChannelValidityRow,
   CompletenessCategoryRow,
   CompletenessDatabase,
@@ -178,6 +179,37 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
       if (row) rows.push(row);
     }
     return rows;
+  }
+
+  async catalogReadiness(
+    workspaceId: string,
+    channels: readonly string[],
+    within: readonly (readonly string[])[]
+  ) {
+    return this.all<CatalogReadinessRow>(
+      `SELECT c.channel, c.locale, e.entity_type_id, COUNT(*) AS records,
+              SUM(c.filled >= c.required) AS complete,
+              SUM(c.filled < c.required AND e.parent_id IS NULL) AS incomplete_products
+       FROM completeness c
+       JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+       WHERE c.workspace_id = ? AND c.channel IN (SELECT value FROM json_each(?))
+         AND e.status <> 'archived' ${within.map(() => `AND ${IN_CATALOGS}`).join(' ')}
+       GROUP BY c.channel, c.locale, e.entity_type_id
+       ORDER BY c.channel, c.locale, e.entity_type_id`,
+      [
+        workspaceId,
+        JSON.stringify(channels),
+        ...within.map(catalogs => catalogMembers(this.db, workspaceId, catalogs))
+      ],
+      row => ({
+        channel: row['channel'] as string,
+        locale: row['locale'] as string,
+        entity_type_id: row['entity_type_id'] as string,
+        records: Number(row['records']),
+        complete: Number(row['complete']),
+        incomplete_products: Number(row['incomplete_products'])
+      })
+    );
   }
 
   async deleteAll(workspaceId: string) {

@@ -523,8 +523,6 @@ export const channels = {
   allRecords_one: 'All {{count, num}} records',
   allRecords_other: 'All {{count, num}} records',
   recordsOfTotal: '{{records}} of {{total}} records',
-  editCatalog: 'Edit catalog',
-  deleteCatalog: 'Delete catalog',
   addChannelTo: '+ Add channel to {{catalog}}',
   noChannelsHere: 'No channels',
   notDelivered: 'No delivery targets',

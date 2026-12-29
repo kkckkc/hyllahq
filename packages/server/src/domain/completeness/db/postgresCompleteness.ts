@@ -1,6 +1,7 @@
 import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  CatalogReadinessRow,
   ChannelValidityRow,
   CompletenessCategoryRow,
   CompletenessDatabase,
@@ -137,6 +138,29 @@ export class PostgresCompletenessDatabase
       if (row) rows.push({ channel: channel.code, ...row });
     }
     return rows;
+  }
+
+  async catalogReadiness(
+    workspaceId: string,
+    channels: readonly string[],
+    within: readonly (readonly string[])[]
+  ) {
+    const inEach = within.reduce(
+      (joined, catalogs) => this.sql`${joined} ${this.inCatalogs(workspaceId, catalogs)}`,
+      this.sql``
+    );
+    return await this.sql<CatalogReadinessRow[]>`
+      SELECT c.channel, c.locale, e.entity_type_id, COUNT(*)::int AS records,
+             COUNT(*) FILTER (WHERE c.filled >= c.required)::int AS complete,
+             COUNT(*) FILTER (WHERE c.filled < c.required AND e.parent_id IS NULL)::int
+               AS incomplete_products
+      FROM completeness c
+      JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+      WHERE c.workspace_id = ${workspaceId} AND c.channel = ANY(${[...channels]}::text[])
+        AND e.status <> 'archived' ${inEach}
+      GROUP BY c.channel, c.locale, e.entity_type_id
+      ORDER BY c.channel, c.locale, e.entity_type_id
+    `.catch(normalizePostgresError);
   }
 
   async deleteAll(workspaceId: string) {
