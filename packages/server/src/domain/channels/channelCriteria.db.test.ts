@@ -278,13 +278,18 @@ describe('channel conditions', () => {
     const { issues, products } = await buildPublication(
       db,
       {
+        id: randomUUID(),
+        release_id: randomUUID(),
         workspace_id: 'default',
         channel_code: 'web',
         locale: 'en',
-        selection: { entity_type_id: type, ids: [kept, dropped], filter: undefined },
+        name: 'Release',
+        created_at: new Date(),
+        job_run_id: null,
+        selection: { entity_type_id: type, ids: [kept, dropped] },
         created_by: (await db.auth.getUserByUsername('admin'))!.id,
         token_id: null
-      } as never,
+      },
       publicationOf({
         publication: JSON.stringify({
           options: { timing: { mode: 'now' }, targets: [target.id] },
@@ -294,7 +299,7 @@ describe('channel conditions', () => {
       })!,
       new Date(),
       new AbortController().signal,
-      { schemas: new Map() as never }
+      { schemas: new Map() }
     );
     expect(issues).toMatchObject([issue]);
     expect(products).toEqual(expect.arrayContaining([kept, dropped]));
