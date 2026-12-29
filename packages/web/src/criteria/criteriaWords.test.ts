@@ -176,6 +176,14 @@ describe('attribute criteria', () => {
     expect(words({ ...about, op: 'none_of', values: ['a', 'b'] })).toBe(
       'attribute vat is not a, b'
     );
+    expect(words({ ...about, op: 'contains', text: 'TBD' })).toBe('attribute vat contains “TBD”');
+    expect(words({ ...about, op: 'not_contains', text: 'TBD' })).toBe(
+      'attribute vat does not contain “TBD”'
+    );
+    expect(words({ ...about, op: 'at_least', count: 3 })).toBe(
+      'attribute vat has at least 3 values'
+    );
+    expect(words({ ...about, op: 'at_most', count: 1 })).toBe('attribute vat has at most 1 value');
     expect(words({ ...about, op: 'is_empty' })).toBe('attribute vat is empty');
     expect(words({ ...about, op: 'is_not_empty', locale: 'sv', channel: 'web' })).toBe(
       'attribute vat is not empty (channel web · locale sv)'

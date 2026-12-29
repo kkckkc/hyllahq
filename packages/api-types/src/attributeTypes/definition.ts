@@ -24,9 +24,19 @@ export type ValidateContext = {
 
 /**
  * A test of a value: `any_of` and `none_of` look at the keys of `searchEntries`, `range` at the key
- * or `number`, and `equals` and `not_equals` at the whole value.
+ * or `number`, `equals` and `not_equals` at the whole value, `contains` and `not_contains` at the
+ * text of `searchEntries`, and `at_least` and `at_most` at how many of those there are.
  */
-export type FilterTest = 'any_of' | 'none_of' | 'equals' | 'not_equals' | 'range';
+export type FilterTest =
+  | 'any_of'
+  | 'none_of'
+  | 'equals'
+  | 'not_equals'
+  | 'range'
+  | 'contains'
+  | 'not_contains'
+  | 'at_least'
+  | 'at_most';
 
 /** What filters, facets and free-text search find a value by. */
 export type SearchEntry = { key: string | null; text: string | null };

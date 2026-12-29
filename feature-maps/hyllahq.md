@@ -376,8 +376,8 @@
         categories, is refused, as records would keep entering and leaving.
       - @id:hh.model.rules.conditions
         A rule can be limited to records that meet all or any of its conditions on families and attributes, with
-        the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or
-        not empty. They are edited as those of smart categories are, and read in each language and channel the
+        the tests smart categories have: any or none of some values, equal or not to a value, within limits, containing
+        or not containing a text, at least or at most a number of values, empty or not empty. They are edited as those of smart categories are, and read in each language and channel the
         rule is for, without fallbacks; the editor says when a condition cannot be read because the attribute written
         does not vary by language or channel. A record that stops matching loses the value the rule wrote, or gets a
         proposal to remove it (see hh.model.rules.output), at the next run if the rule is nightly or manual. Rules whose conditions exclude each
@@ -449,7 +449,8 @@
         Conditions are added, changed and removed one at a time. Each is about the product (status, family, catalog,
         text, channel range, identifiers), an attribute or readiness (completeness, outdated translations, channel signals), which
         can be changed later, and either all or any of them must match. An attribute can be asked to be any or none of
-        some options, to equal or not equal a value, to be within limits, or to be empty or not, in one locale or
+        some options, to equal or not equal a value, to be within limits, to contain or not contain a text of at least
+        three characters, to have at least or at most a number of values, or to be empty or not, in one locale or
         channel or in any; status, family and catalog can be asked for or ruled out. The same can be asked more than once. A category includes the product models of a record type, or its variants at the lowest
         level, which match by the values they hold or inherit. The dialog shows how many records each condition
         matches alone, the conditions in words, and how many records match now with a few of them listed. It also
@@ -771,7 +772,7 @@
       the URL and in saved views.
       - @id:hh.catalog.faceted-search.conditions
         Users can edit the filters of the list as conditions, with the editor smart categories have, and so also ask
-        for any of the conditions, for what a record is not or lacks, and for the same field twice. The filters are
+        for any of the conditions, for what a record is not or lacks, for part of a text or a number of values, and for the same field twice. The filters are
         kept when switching between the two, and the panel can be used again when it can show all conditions. A
         filter it cannot show opens as conditions. While all conditions must match, the search box, status and
         channel above the list change their condition, and values show how many records have them.

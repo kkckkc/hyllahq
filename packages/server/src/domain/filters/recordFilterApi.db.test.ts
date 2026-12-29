@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import type { Condition, RecordFilter } from '@hyllahq/api-types/recordFilter';
 import Database from 'better-sqlite3';
@@ -12,6 +14,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { createSqliteDatabase, migratedSqliteImage } from '../../db/sqliteDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 import { reconcileWorkspace } from '../categories/smartCategories';
+import { backfillRichTextSearch } from '../values/valueService';
 import { convertStoredFilters } from './storedFilters';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -24,6 +27,7 @@ let cookie: string;
 let typeId: string;
 let name: string;
 let price: string;
+let story: string;
 /** Active, named Oak and in the shop. */
 let oak: string;
 /** A draft without a name, in no catalog. */
@@ -112,6 +116,7 @@ const seed = async (database: DatabaseAdapter) => {
     ).id;
   name = await attribute('name', 'text');
   price = await attribute('price', 'price');
+  story = await attribute('story', 'rich_text');
   const record = async (body: object) =>
     (await send('POST', `${base}/entities`, { entity_type_id: typeId, ...body })).id;
   oak = await record({ status: 'active', catalog_codes: ['shop'] });
@@ -209,6 +214,20 @@ describe('record filters in the API', () => {
     const { query, record_filter, list_options } = old;
     expect(await statusOf('PATCH', path, { query, record_filter, list_options })).toBe(200);
     expect(await statusOf('PATCH', path, { query, record_filter: all(notDraft) })).toBe(400);
+  });
+
+  it('find part of a text, in rich text by what is read', async () => {
+    const about = { field: 'attribute', attribute_id: story } as const;
+    const value = '<p class="lead">Soft T<b>B</b>D</p>';
+    await send('PUT', `${base}/entities/${oak}/values/${story}/*/*/*`, { value });
+    expect(await search({ ...about, op: 'contains', text: 'soft tbd' })).toEqual([oak]);
+    expect(await search({ ...about, op: 'not_contains', text: 'tbd' })).toEqual([bare]);
+    expect(await search({ ...about, op: 'contains', text: 'lead' })).toEqual([]);
+    expect(await search({ field: 'text', text: 'lead' })).toEqual([]);
+    const statusFor = (condition: Condition) =>
+      statusOf('GET', `${base}/entities/search?${queryOf(all(condition))}`);
+    expect(await statusFor({ ...about, op: 'contains', text: 'TB' })).toBe(400);
+    expect(await statusFor({ ...about, op: 'at_least', count: 1 })).toBe(400);
   });
 
   it('select the records of a bulk action', async () => {
@@ -383,5 +402,46 @@ describe('filters stored before there were conditions', () => {
       )
     ).toEqual(before);
     after.close();
+  });
+});
+
+describe('rich text indexed with its markup', () => {
+  it('is found by what is read once the server has started, which happens once', async () => {
+    await seed(createSqliteDatabase(':memory:', migratedSqliteImage()));
+    const value = '<p class="lead">Soft <b>wool</b></p>';
+    await send('PUT', `${base}/entities/${oak}/values/${story}/*/*/*`, { value });
+    await send('PUT', `${base}/entities/${bare}/values/${story}/*/*/*`, { value: '<p></p>' });
+    const raw = new Database((db as DatabaseAdapter & { serialize: () => Buffer }).serialize());
+    await db.core.close();
+
+    // As it was indexed before; its key is the whole value
+    const columns = 'workspace_id, entity_id, root_id, attribute_id, locale, catalog, channel';
+    const { last } = raw.prepare('SELECT MAX(id) AS last FROM search_value').get() as {
+      last: number;
+    };
+    raw
+      .prepare(`INSERT INTO search_value (${columns}, value_key, text)
+        SELECT ${columns}, value_key, value_key FROM search_value WHERE attribute_id = ?`)
+      .run(story);
+    raw.prepare('DELETE FROM search_value WHERE attribute_id = ? AND id <= ?').run(story, last);
+    const textFound = (text: string) =>
+      raw.prepare('SELECT COUNT(*) FROM search_text WHERE search_text MATCH ?').pluck().get(text);
+    expect(textFound('lead')).toBe(1);
+    const migration = '../../db/migrations/146_rich_text_search.sqlite.sql';
+    raw.exec(readFileSync(join(import.meta.dirname, migration), 'utf8'));
+    expect(textFound('lead')).toBe(0);
+    expect(textFound('Oak')).toBe(1);
+    const image = raw.serialize();
+    raw.close();
+
+    await start(createSqliteDatabase(':memory:', image));
+    const about = { field: 'attribute', attribute_id: story } as const;
+    // Until then it is still known that there is a value
+    expect(await search({ ...about, op: 'is_not_empty' })).toHaveLength(2);
+    expect(await search({ ...about, op: 'contains', text: 'soft wool' })).toEqual([]);
+    expect(await backfillRichTextSearch(db)).toBe(2);
+    expect(await search({ ...about, op: 'contains', text: 'soft wool' })).toEqual([oak]);
+    expect(await search({ ...about, op: 'contains', text: 'lead' })).toEqual([]);
+    expect(await backfillRichTextSearch(db)).toBe(0);
   });
 });

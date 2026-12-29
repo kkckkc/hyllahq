@@ -1637,6 +1637,36 @@ describe('filters', () => {
     }
   });
 
+  it('look for text and count values, where a record without values has at most any number', async () => {
+    const colours = await attribute('colours', 'multi_select', options);
+    const care = await attribute('care', 'rich_text');
+    await createRule(
+      'note',
+      filtered('all', [
+        on(care, 'contains', { text: 'MERINO wool' }),
+        on(brand, 'not_contains', { text: 'tbd' }),
+        on(colours, 'at_most', { count: 2 })
+      ])
+    );
+    const id = await product({ [care]: '<p>Pure <b>merino</b> wool</p>' });
+    expect((await shown(id, note))?.value).toBe('x');
+    for (const [changed, no, yes] of [
+      [care, '<p class="merino wool">Cotton</p>', '<p>Merino wool</p>'],
+      [brand, 'Brand TBD', 'Zed'],
+      [colours, ['red', 'blue', 'green'], ['red', 'blue']]
+    ] as const) {
+      await set(id, changed, no);
+      expect(await shown(id, note)).toBeNull();
+      await set(id, changed, yes);
+      expect((await shown(id, note))?.value).toBe('x');
+    }
+    // Another can write the same where the two cannot both hold
+    await createRule('many', filtered('all', [on(colours, 'at_least', { count: 3 })], 'many'));
+    expect(
+      await refused('two', filtered('all', [on(colours, 'at_least', { count: 2 })]))
+    ).toContain('already writes');
+  });
+
   it('can match any of families and attributes', async () => {
     const shoes = await family('shoes');
     const created = await createRule(
@@ -1719,6 +1749,11 @@ describe('filters', () => {
     await why(on(brand, 'is_empty', { locale: 'en' }));
     await why(on(brand, 'is_empty', { channel: 'web' }));
     expect(await why(on(brand, 'any_of', { values: ['x'] }))).toContain('cannot be tested');
+    expect(await why(on(brand, 'at_least', { count: 1 }))).toContain('cannot be tested');
+    expect(await why(on(colour, 'contains', { text: 'red' }))).toContain('cannot be tested');
+    const care = await attribute('care', 'rich_text');
+    expect(await why(on(care, 'equals', { value: 'x' }))).toContain('cannot be tested');
+    await why(on(brand, 'contains', { text: ' ab ' }));
     expect(await why(on(colour, 'any_of', { values: [] }))).toContain('Give the values');
     expect(await why(on(colour, 'none_of', { values: ['pink'] }))).toContain('does not exist');
     expect(await why(on(width, 'range', { min: 'wide' }))).toContain('must be numbers');

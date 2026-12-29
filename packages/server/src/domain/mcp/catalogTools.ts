@@ -44,7 +44,7 @@ const describeModel = async (context: ToolContext) => {
     ),
     attributes: (await context.attributes.list({ workspace })).map(attribute => ({
       ...essentials(attribute),
-      tests: filterTestsOf(attribute.type)
+      tests: filterTestsOf(attribute.type, attribute.config)
     })),
     locales: (await context.locales.list({ workspace })).map(essentials),
     channels: (await context.channels.list({ workspace })).map(channel => ({
@@ -102,7 +102,8 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
         'Finds records. With `entity_type` it pages through the root records of that type, with ' +
         'or without `query`. Without it, `query` searches all types, variants included. ' +
         'With `entity_type`, `conditions` narrow it, all of which must hold, or any with ' +
-        '`match`. A record matches when it or a variant matches. `none_of`, `not_equals` and ' +
+        '`match`. A record matches when it or a variant matches. `none_of`, `not_equals`, ' +
+        '`not_contains`, `at_most` and ' +
         '`is_empty` are exact opposites: they hold when neither the record nor a variant ' +
         'matches, also when there is no value. describe_model lists the `tests` each attribute ' +
         'takes as `op`; the limits of a `range` are included, and those of a measurement are in ' +

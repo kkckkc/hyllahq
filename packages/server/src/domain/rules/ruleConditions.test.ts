@@ -7,7 +7,7 @@ import {
 import type { RuleFilter } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { type CaseTest, conditionCases } from '../filters/conditionCases';
+import { type CaseTest, conditionCases, oppositeOf } from '../filters/conditionCases';
 import {
   conditionHolds,
   familyMayMatch,
@@ -34,6 +34,10 @@ const isNotEmpty = (id: string) => on(id, { op: 'is_not_empty' });
 const anyOf = (id: string, ...values: string[]) => on(id, { op: 'any_of', values });
 const noneOf = (id: string, ...values: string[]) => on(id, { op: 'none_of', values });
 const range = (id: string, min?: string, max?: string) => on(id, { op: 'range', min, max });
+const contains = (id: string, text: string) => on(id, { op: 'contains', text });
+const notContains = (id: string, text: string) => on(id, { op: 'not_contains', text });
+const atLeast = (id: string, count: number) => on(id, { op: 'at_least', count });
+const atMost = (id: string, count: number) => on(id, { op: 'at_most', count });
 const family = (op: 'any_of' | 'none_of', ...values: string[]): FamilyCondition => ({
   field: 'family',
   op,
@@ -62,12 +66,6 @@ describe('sameValue', () => {
 });
 
 describe('conditionHolds', () => {
-  const OPPOSITE: Record<string, string> = {
-    none_of: 'any_of',
-    not_equals: 'equals',
-    is_empty: 'is_not_empty'
-  };
-
   it.each(conditionCases)('says what the shared cases say of $type $value', one => {
     const about = attribute('case', one.type, one.config);
     const judge = (test: object, value: unknown) =>
@@ -81,7 +79,7 @@ describe('conditionHolds', () => {
         expect(judge(test, one.value), said).toBe(expected);
         expect(judge(test, undefined), said).toBe(isNegative(test));
         if (!isNegative(test)) continue;
-        expect(judge({ ...test, op: OPPOSITE[test.op] }, one.value), said).toBe(!expected);
+        expect(judge(oppositeOf(test), one.value), said).toBe(!expected);
       }
     }
   });
@@ -148,6 +146,16 @@ describe('mutuallyExclusive', () => {
     [range('width', '1', '2'), equals('width', 3)],
     [range('width', '1'), isEmpty('width')],
     [range('made', '2026-01-01'), range('made', undefined, '2025-12-31')],
+    [contains('season', 'Summer sale'), notContains('season', 'summer')],
+    [contains('season', 'summer'), isEmpty('season')],
+    [contains('season', 'summer'), equals('season', 'winter')],
+    [notContains('season', 'summer'), equals('season', 'Late summer')],
+    [atLeast('colours', 3), atMost('colours', 2)],
+    [atLeast('colours', 1), isEmpty('colours')],
+    [atMost('colours', 0), isNotEmpty('colours')],
+    [atMost('colours', 0), anyOf('colours', 'red')],
+    [atLeast('colours', 2), equals('colours', ['red'])],
+    [atMost('colours', 1), equals('colours', ['red', 'blue'])],
     [family('any_of', 'a'), family('any_of', 'b')],
     [family('any_of', 'a'), family('none_of', 'a', 'b')]
   ])('knows that %j and %j cannot both hold', (a, b) => {
@@ -168,6 +176,14 @@ describe('mutuallyExclusive', () => {
     [noneOf('colour', 'red'), noneOf('colour', 'blue')],
     [range('width', '1', '2'), range('width', '2', '3')],
     [range('made', '10'), range('made', undefined, '2025-12-31')],
+    [contains('season', 'summer'), notContains('season', 'summer sale')],
+    [contains('season', 'summer'), contains('season', 'winter')],
+    [contains('season', 'summer'), equals('season', 'Summer')],
+    [notContains('season', 'summer'), isEmpty('season')],
+    [atLeast('colours', 2), atMost('colours', 2)],
+    [atMost('colours', 0), isEmpty('colours')],
+    [atMost('colours', 0), noneOf('colours', 'red')],
+    [atMost('colours', 1), isNotEmpty('colours')],
     [family('any_of', 'a', 'b'), family('any_of', 'b')],
     [family('none_of', 'a'), family('none_of', 'b')],
     [family('any_of', 'a'), equals('season', 'summer')]

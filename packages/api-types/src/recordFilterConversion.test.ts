@@ -102,6 +102,8 @@ describe('the old form of conditions', () => {
       [{ field: 'identifier', op: 'is_empty', system: 'gtin' }],
       [{ ...about, op: 'is_empty' }],
       [{ ...about, op: 'not_equals', value: 'x' }],
+      [{ ...about, op: 'contains', text: 'merino' }],
+      [{ ...about, op: 'at_most', count: 2 }],
       [{ ...about, op: 'any_of', values: ['x'], channel: 'web' }],
       [
         { ...about, op: 'any_of', values: ['x'], locale: 'sv' },

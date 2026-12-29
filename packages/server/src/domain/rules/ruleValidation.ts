@@ -365,6 +365,9 @@ const checkScopeProblem = (
   return missing === undefined ? null : `Channel '${missing}' not found`;
 };
 
+/** Every attribute can be tested for being empty or not. */
+const EMPTINESS_TESTS = 2;
+
 /** Why a condition cannot be tested, whatever is written, or null when all can. */
 const conditionProblem = async (
   db: DatabaseAdapter,
@@ -377,7 +380,7 @@ const conditionProblem = async (
     if (!attribute || attribute.archived) return 'The attribute of a condition is gone or archived';
     const tests = ruleTestsOf(attribute.type);
     if (!tests.includes(condition.op)) {
-      return tests.includes('equals')
+      return tests.length > EMPTINESS_TESTS
         ? `Attribute '${attribute.code}' cannot be tested like this`
         : `Attribute '${attribute.code}' can only be tested for being empty`;
     }

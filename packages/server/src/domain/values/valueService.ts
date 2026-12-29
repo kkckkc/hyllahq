@@ -309,6 +309,39 @@ export const projectValues = async (
   return resolved;
 };
 
+/** Stores what searches find one entity by. */
+const indexValues = (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  { chain, policies, candidates }: Awaited<ReturnType<typeof projectionInput>>
+) =>
+  // Dormant values are indexed too: whether a family allows one is asked when searching
+  db.values.replaceSearchValues(
+    workspaceId,
+    entityId,
+    chain.at(-1)!,
+    searchValuesOf(entityId, candidates, attribute => ({
+      ...withSources(policies.get(attribute)),
+      type: policies.get(attribute)?.type
+    }))
+  );
+
+/**
+ * Indexes the rich text from before it was found by what is read. Run when the server starts; what
+ * has been indexed is not looked at again. Returns of how many entities it was.
+ */
+export const backfillRichTextSearch = async (db: DatabaseAdapter) => {
+  const entities = await db.values.listUnindexedRichText();
+  for (const { workspace_id, entity_id } of entities) {
+    // One at a time, so that a value written meanwhile is not replaced by what was read before it
+    await db.core.transaction(async tx =>
+      indexValues(tx, workspace_id, entity_id, await projectionInput(tx, workspace_id, entity_id))
+    );
+  }
+  return entities.length;
+};
+
 /** Rebuilds what is stored as shown for one entity. */
 export const rebuildProjection = async (
   db: DatabaseAdapter,
@@ -319,16 +352,7 @@ export const rebuildProjection = async (
   const input = await projectionInput(db, workspaceId, entityId);
   const resolved = await projectValues(db, workspaceId, entityId, { ...options, input });
   await db.values.setResolved(workspaceId, entityId, resolved);
-  // Dormant values are indexed too: whether a family allows one is asked when searching
-  await db.values.replaceSearchValues(
-    workspaceId,
-    entityId,
-    input.chain.at(-1)!,
-    searchValuesOf(entityId, input.candidates, attribute => ({
-      ...withSources(input.policies.get(attribute)),
-      type: input.policies.get(attribute)?.type
-    }))
-  );
+  await indexValues(db, workspaceId, entityId, input);
   await db.values.refreshOutdatedTranslations(workspaceId, input.chain);
   await refreshCompleteness(db, workspaceId, entityId, undefined, options.markReadiness);
   return resolved;

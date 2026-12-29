@@ -99,6 +99,14 @@ const attributeWords = (
           max: bound(condition.max)
         });
       }
+      case 'contains':
+        return t('conditions.attributeContains', { attribute, text: condition.text });
+      case 'not_contains':
+        return t('conditions.attributeNotContains', { attribute, text: condition.text });
+      case 'at_least':
+        return t('conditions.attributeAtLeast', { attribute, count: condition.count });
+      case 'at_most':
+        return t('conditions.attributeAtMost', { attribute, count: condition.count });
       case 'is_empty':
         return t('conditions.attributeIsEmpty', { attribute });
       case 'is_not_empty':

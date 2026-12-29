@@ -11,6 +11,8 @@ describe('filters by code', () => {
         { field: 'attribute', attribute_id: 'id:size', op: 'equals', value: 4, locale: 'en' },
         { field: 'attribute', attribute_id: 'id:size', op: 'range', min: '1', channel: 'web' },
         { field: 'attribute', attribute_id: 'id:size', op: 'is_empty' },
+        { field: 'attribute', attribute_id: 'id:care', op: 'not_contains', text: 'TBD' },
+        { field: 'attribute', attribute_id: 'id:colour', op: 'at_least', count: 3 },
         { field: 'family', op: 'none_of', values: ['id:shirt', 'id:sock'] },
         { field: 'status', op: 'any_of', values: ['active'] },
         { field: 'catalog', op: 'none_of', values: ['retail'] },

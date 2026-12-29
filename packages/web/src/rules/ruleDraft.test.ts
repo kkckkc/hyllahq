@@ -609,7 +609,15 @@ describe('unfinishedOf', () => {
       conditions: [
         newRow,
         { ...withAttribute(newRow, attributes[0]!), key: 1, test: 'is_empty' },
-        { key: 2, field: 'family', test: 'none_of', asked: { values: ['shoes'] } }
+        { key: 2, field: 'family', test: 'none_of', asked: { values: ['shoes'] } },
+        // Still too short to look for
+        {
+          ...withAttribute(newRow, attributes[0]!),
+          key: 3,
+          test: 'contains',
+          asked: { text: 'TB' }
+        },
+        { ...withAttribute(newRow, attributes[0]!), key: 4, test: 'at_most', asked: { count: 2 } }
       ],
       actions: [
         { ...emptyDraft.actions[0]!, attributeId: 'brand', value: { kind: 'text', text: 'Acme' } },
@@ -639,7 +647,9 @@ describe('unfinishedOf', () => {
       conditions: [
         { field: null },
         { field: 'attribute', attributeId: 'brand', test: 'is_empty' },
-        { field: 'family', test: 'none_of', asked: { values: ['shoes'] } }
+        { field: 'family', test: 'none_of', asked: { values: ['shoes'] } },
+        { field: 'attribute', test: 'contains', asked: { text: 'TB' } },
+        { field: 'attribute', test: 'at_most', asked: { count: 2 } }
       ]
     });
     expect(again.actions).toEqual(draft.actions);

@@ -33,6 +33,10 @@ const testLabel = (test: ConditionTest) =>
     range: t('conditions.testRange'),
     equals: t('conditions.testEquals'),
     not_equals: t('conditions.testNotEquals'),
+    contains: t('conditions.testContains'),
+    not_contains: t('conditions.testNotContains'),
+    at_least: t('conditions.testAtLeast'),
+    at_most: t('conditions.testAtMost'),
     is_empty: t('conditions.testIsEmpty'),
     is_not_empty: t('conditions.testIsNotEmpty')
   })[test];

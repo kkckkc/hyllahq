@@ -25,8 +25,30 @@ const noneOf = (...values: string[]): CaseTest => ({ op: 'none_of', values });
 const equals = (value: unknown): CaseTest => ({ op: 'equals', value });
 const notEquals = (value: unknown): CaseTest => ({ op: 'not_equals', value });
 const range = (min?: string, max?: string): CaseTest => ({ op: 'range', min, max });
+const contains = (text: string): CaseTest => ({ op: 'contains', text });
+const notContains = (text: string): CaseTest => ({ op: 'not_contains', text });
+const atLeast = (count: number): CaseTest => ({ op: 'at_least', count });
+const atMost = (count: number): CaseTest => ({ op: 'at_most', count });
 const isEmpty: CaseTest = { op: 'is_empty' };
 const isNotEmpty: CaseTest = { op: 'is_not_empty' };
+
+/** The positive test that holds exactly when a negative one does not. */
+export const oppositeOf = (test: CaseTest): CaseTest => {
+  switch (test.op) {
+    case 'none_of':
+      return anyOf(...test.values);
+    case 'not_equals':
+      return equals(test.value);
+    case 'not_contains':
+      return contains(test.text);
+    case 'at_most':
+      return atLeast(test.count + 1);
+    case 'is_empty':
+      return isNotEmpty;
+    default:
+      throw new Error(`${test.op} is not a negative test`);
+  }
+};
 
 /** What each test says of a value, for every type; whatever judges conditions has to agree. */
 export const conditionCases: ConditionCase[] = [
@@ -36,8 +58,48 @@ export const conditionCases: ConditionCase[] = [
     holds: [equals('Oak'), notEquals('oak'), notEquals('Oak chair'), isNotEmpty],
     fails: [notEquals('Oak'), equals('Oa'), isEmpty]
   },
-  { type: 'text', value: '', holds: [isEmpty, notEquals('Oak')], fails: [isNotEmpty] },
-  { type: 'rich_text', value: '<p>Oak</p>', holds: [isNotEmpty], fails: [isEmpty] },
+  {
+    type: 'text',
+    value: '',
+    holds: [isEmpty, notEquals('Oak'), notContains('Oak')],
+    fails: [isNotEmpty, contains('Oak')]
+  },
+  {
+    type: 'text',
+    value: '80% Merino "extra fine" från ÅSA_MÖLLA',
+    holds: [
+      contains('merino'),
+      contains('MERINO "EXTRA'),
+      contains('80%'),
+      contains('åsa_möl'),
+      contains('80% Merino "extra fine" från ÅSA_MÖLLA'),
+      notContains('cotton'),
+      notContains('80_'),
+      notContains('mer%no'),
+      notContains('merino OR fine')
+    ],
+    fails: [notContains('Merino'), notContains('ÅSA'), contains('asa_'), contains('merino  ')]
+  },
+  {
+    // Longer than what can be equalled in a search
+    type: 'text',
+    value: `${'long '.repeat(100)}TBD`,
+    holds: [contains('tbd')],
+    fails: [notContains('g TBD'), contains('TBD ')]
+  },
+  {
+    type: 'rich_text',
+    value: '<p class="lead">Oak</p>',
+    holds: [isNotEmpty, contains('oak'), notContains('lead'), notContains('<p ')],
+    fails: [isEmpty, notContains('Oak')]
+  },
+  {
+    type: 'rich_text',
+    value: '<p>Care: T<strong>B</strong>D &amp; more</p>',
+    holds: [contains('tbd'), contains('TBD & more'), notContains('strong'), notContains('&amp;')],
+    fails: [notContains('TBD')]
+  },
+  { type: 'rich_text', value: '<p></p>', holds: [isNotEmpty, notContains('Oak')], fails: [] },
   {
     type: 'number',
     config: { decimals: 1 },
@@ -105,9 +167,16 @@ export const conditionCases: ConditionCase[] = [
       equals(['blue', 'red']),
       notEquals(['red']),
       notEquals(['red', 'blue', 'green']),
+      atLeast(1),
+      atLeast(2),
+      atMost(2),
+      atMost(3),
       isNotEmpty
     ],
     fails: [
+      atLeast(3),
+      atMost(1),
+      atMost(0),
       anyOf('green'),
       noneOf('red'),
       equals(['red']),
@@ -121,8 +190,8 @@ export const conditionCases: ConditionCase[] = [
     type: 'multi_select',
     config: options,
     value: [],
-    holds: [isEmpty, noneOf('red'), notEquals(['red'])],
-    fails: [isNotEmpty, anyOf('red'), equals(['red'])]
+    holds: [isEmpty, noneOf('red'), notEquals(['red']), atMost(0), atMost(2)],
+    fails: [isNotEmpty, atLeast(1), anyOf('red'), equals(['red'])]
   },
   {
     type: 'price',
@@ -142,7 +211,7 @@ export const conditionCases: ConditionCase[] = [
     type: 'entity_reference',
     config: { multiple: true },
     value: ['ref-a', 'ref-b'],
-    holds: [equals(['ref-b', 'ref-a']), notEquals(['ref-a']), anyOf('ref-b')],
-    fails: [notEquals(['ref-b', 'ref-a']), equals(['ref-a'])]
+    holds: [equals(['ref-b', 'ref-a']), notEquals(['ref-a']), anyOf('ref-b'), atLeast(2)],
+    fails: [atMost(1), notEquals(['ref-b', 'ref-a']), equals(['ref-a'])]
   }
 ];

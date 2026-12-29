@@ -5,6 +5,7 @@ import { type AttributeTest, filterTestsOf } from './attributeTypes/filterTests'
 import {
   attributeConditionSchema,
   familyConditionSchema,
+  MAX_CONTAINED_LENGTH,
   MAX_FILTER_CONDITIONS,
   recordFilterInputSchema
 } from './recordFilter';
@@ -252,15 +253,15 @@ export type RuleSeverity = (typeof ruleSeverities)[number];
 
 export const MAX_CHECK_MESSAGE = 500;
 
-/** Types a condition can only test for being empty: their values are no single thing to compare */
+/** Types whose whole values a condition cannot compare: they are no single thing */
 export const NON_EQUALS_TYPES: readonly string[] = ['price', 'rich_text', 'table'];
 
 /**
  * The tests a condition of a rule can have. A rule compares whole values, so it can ask more types
  * to equal something than a search can.
  */
-export const ruleTestsOf = (type: string): readonly AttributeTest[] => {
-  const tests = filterTestsOf(type);
+export const ruleTestsOf = (type: string, config?: unknown): readonly AttributeTest[] => {
+  const tests = filterTestsOf(type, config);
   return tests.includes('equals') || NON_EQUALS_TYPES.includes(type)
     ? tests
     : ['equals', 'not_equals', ...tests];
@@ -473,12 +474,26 @@ const ruleDraftConditionSchema = z.object({
   field: z.enum(['attribute', 'family']).nullable().describe('Null until it is chosen'),
   attribute_id: z.string().optional(),
   op: z
-    .enum(['any_of', 'none_of', 'equals', 'not_equals', 'range', 'is_empty', 'is_not_empty'])
+    .enum([
+      'any_of',
+      'none_of',
+      'equals',
+      'not_equals',
+      'range',
+      'contains',
+      'not_contains',
+      'at_least',
+      'at_most',
+      'is_empty',
+      'is_not_empty'
+    ])
     .optional(),
   values: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
   value: z.unknown().optional(),
   min: z.string().optional(),
-  max: z.string().optional()
+  max: z.string().optional(),
+  text: z.string().max(MAX_CONTAINED_LENGTH).optional(),
+  count: z.number().optional()
 });
 
 const draftScopes = z.array(scopeSchema).max(100);

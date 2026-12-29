@@ -8,6 +8,7 @@ import { loadDbConfig, loadPluginConfig, loadServerConfig, loadStorageConfig } f
 import { revokeDisabledDevSwitcherSessions } from './domain/auth/refreshSessions';
 import { backfillCompleteness } from './domain/completeness/completenessService';
 import { convertStoredFilters } from './domain/filters/storedFilters';
+import { backfillRichTextSearch } from './domain/values/valueService';
 import { plugins } from './plugins/installed';
 import { installPlugins } from './plugins/serverPlugin';
 import { syncAllWorkspaces } from './plugins/syncPlugins';
@@ -31,6 +32,7 @@ const main = async () => {
   await syncAllWorkspaces(db, plugins);
   await backfillCompleteness(db);
   await convertStoredFilters(db);
+  await backfillRichTextSearch(db);
   const app = createApp({
     db,
     config,

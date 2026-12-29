@@ -311,6 +311,18 @@ test('asks what a product is not and what it lacks, and says when a condition is
   expect(named).toBeGreaterThan(nameless);
   await expect(name).toContainText(`Matches ${named} alone`);
 
+  await name.getByLabel('Test').selectOption('contains');
+  await name.getByLabel('Text to look for').fill('MERINO');
+  const found = await count({
+    field: 'attribute',
+    attribute_id: nameId,
+    op: 'contains',
+    text: 'merino'
+  });
+  expect(found).toBeGreaterThan(0);
+  await expect(name).toContainText(`Matches ${found} alone`);
+  await name.getByLabel('Test').selectOption('is_not_empty');
+
   const kept = await addCondition(dialog, 'Catalog');
   await kept.getByLabel('Test').selectOption('none_of');
   await kept.getByLabel(catalog).check();

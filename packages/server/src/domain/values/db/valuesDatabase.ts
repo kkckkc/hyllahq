@@ -148,4 +148,6 @@ export type ValuesDatabase = {
     rootId: string,
     values: readonly SearchValueDb[]
   ): Promise<void>;
+  /** The entities that hold rich text whose search index rows have no text yet. */
+  listUnindexedRichText(): Promise<{ workspace_id: string; entity_id: string }[]>;
 };

@@ -26,6 +26,7 @@ import type {
 } from './entitiesDatabase';
 import {
   facetPlace,
+  leastCount,
   likePattern,
   type FamilyUpdateDb,
   mapPrimaryIdentifier,
@@ -76,6 +77,9 @@ const mapLink = (row: Record<string, unknown>) => row as GroupLinkDb;
 
 /** A part of a query with the values it takes. */
 type Part = { sql: string; params: unknown[] };
+
+/** The whole text as one phrase, so that nothing in it is read as search syntax. */
+const ftsPhrase = (text: string) => `"${text.replaceAll('"', '""')}"`;
 
 export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements EntitiesDatabase {
   async listEntityTypes(workspaceId: string) {
@@ -773,6 +777,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
   }
 
+  /** How many entries the value of the row `s` has; an empty one has a row as well. */
+  private readonly entriesOfValue = `SELECT COUNT(*) FROM search_value x
+    WHERE x.workspace_id = s.workspace_id AND x.entity_id = s.entity_id
+      AND x.attribute_id = s.attribute_id AND x.locale = s.locale AND x.catalog = s.catalog
+      AND x.channel = s.channel`;
+
   /** That the indexed value `s` is what the condition, or the one it is the opposite of, asks. */
   private valueTest(condition: SearchAttributeCondition): Part {
     switch (condition.op) {
@@ -804,6 +814,18 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         }
         return { sql: parts.join(' AND ') || '1 = 0', params };
       }
+      case 'contains':
+      case 'not_contains':
+        return {
+          sql: 's.id IN (SELECT rowid FROM search_text WHERE search_text MATCH ?)',
+          params: [ftsPhrase(condition.text)]
+        };
+      case 'at_least':
+      case 'at_most':
+        return {
+          sql: `s.value_key <> '' AND (${this.entriesOfValue}) >= ?`,
+          params: [leastCount(condition)]
+        };
       case 'equals':
       case 'not_equals': {
         const { keys, number, list } = condition.indexed;
@@ -818,12 +840,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           params.push(keys[0]);
         }
         if (list) {
-          const entries = `SELECT COUNT(*) FROM search_value x WHERE x.workspace_id = s.workspace_id
-            AND x.entity_id = s.entity_id AND x.attribute_id = s.attribute_id
-            AND x.locale = s.locale AND x.catalog = s.catalog AND x.channel = s.channel`;
           parts.push(
-            `(${entries}) = ?`,
-            `(${entries} AND x.value_key IN (SELECT value FROM json_each(?))) = ?`
+            `(${this.entriesOfValue}) = ?`,
+            `(${this.entriesOfValue} AND x.value_key IN (SELECT value FROM json_each(?))) = ?`
           );
           params.push(keys.length, JSON.stringify(keys), keys.length);
         }
@@ -1080,12 +1099,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       ? `search_text CROSS JOIN search_value s ON s.id = search_text.rowid
            WHERE search_text MATCH ?`
       : "search_value s WHERE s.text LIKE ? ESCAPE '\\'";
-    const matchParams = [
-      // The whole query as one phrase, so that nothing in it is read as search syntax
-      indexed ? `"${q.replaceAll('"', '""')}"` : pattern,
-      workspaceId,
-      ...reach.params
-    ];
+    const matchParams = [indexed ? ftsPhrase(q) : pattern, workspaceId, ...reach.params];
     const texts =
       filter.level === 'variant'
         ? this.inheriting(
@@ -1481,8 +1495,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
        WHERE e.workspace_id = ? AND e.id = b.entity_id AND b.place = 1 ${inCatalogs}
        ORDER BY b.score, e.parent_id IS NOT NULL, e.id LIMIT ?`,
       [
-        // The whole query as one phrase, so that nothing in it is read as search syntax
-        `"${filter.q.replaceAll('"', '""')}"`,
+        ftsPhrase(filter.q),
         workspaceId,
         ...reach.params,
         QUICK_SEARCH_CANDIDATES,
