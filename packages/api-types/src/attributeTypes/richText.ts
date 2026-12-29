@@ -9,12 +9,16 @@ export const richTextType = defineAttributeType({
   label: 'Rich text',
   hint: 'Paragraphs, lists',
   configSchema: attributeConfigSchemas.rich_text,
+  filterTests: ['contains', 'not_contains'],
   validate: (raw, config, { rule }) => {
     const value = parseText(raw);
     rule(validateLength(visibleLength(value), config.min_length, config.max_length));
     return value;
   },
   normalise: value => value,
+  // Found by what is read, not by the markup
+  searchEntries: value =>
+    typeof value === 'string' ? [{ key: value, text: plainText(value) }] : [],
   toCell: plainCell,
   fromCell: cell => cell,
   display: textDisplay,

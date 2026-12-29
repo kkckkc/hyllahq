@@ -449,6 +449,8 @@ Translations from before the table are added by the `translations.backfill-memor
 `search_value` (`049_search_index.*.sql`) has one row per value a record holds itself and that
 wins at its address: `attribute_id`, `locale`, `catalog`, `channel`, the root of the record's variant tree,
 and the value as an exact key, searchable text or number. A multi-select has a row per option.
+Rich text is searched without its markup; the server indexes values from before that when it starts
+(`146_rich_text_search.*.sql` clears their text, which marks them).
 Every value has at least one row, so that a search can tell whether there is one
 (`131_search_value_presence.*.sql`): prices, tables and asset references, which cannot be compared, have
 one without a key, text or number, and an empty value has the key `''`, which also hides what a variant would

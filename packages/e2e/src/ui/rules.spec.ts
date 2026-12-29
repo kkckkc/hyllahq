@@ -126,6 +126,51 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
   }
 });
 
+test('limits a rule by part of a text and by how many values there are', async ({ page }) => {
+  const code = `e2e_contains_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Merino');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await form.getByLabel('Default value').fill('Nordkap');
+
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const text = form.getByRole('group', { name: /^Condition 1/ });
+    await choose(text, 'Field', 'Name');
+    await choose(text, 'Test', 'Contains');
+    await text.getByLabel('Text to look for').fill('me');
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    await text.getByLabel('Text to look for').fill('merino');
+    // The opposite asks for the same text
+    await choose(text, 'Test', 'Does not contain');
+    await expect(text.getByLabel('Text to look for')).toHaveValue('merino');
+
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const number = form.getByRole('group', { name: /^Condition 2/ });
+    await choose(number, 'Field', 'Made of');
+    await choose(number, 'Test', 'Number of values at least');
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    await number.getByLabel('Number of values', { exact: true }).fill('3');
+    await number.getByLabel('Number of values', { exact: true }).blur();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeEnabled();
+    await form.getByRole('button', { name: 'Save draft' }).click();
+
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Name does not contain “merino”');
+    await expect(row).toContainText('Made of has at least 3 values');
+    await row.getByRole('link', { name: 'Merino' }).click();
+    await expect(text.getByLabel('Text to look for')).toHaveValue('merino');
+    await expect(number.getByLabel('Number of values', { exact: true })).toHaveValue('3');
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
 test('limits a rule to records that meet any of its conditions', async ({ page }) => {
   const code = `e2e_any_${Date.now()}`;
   try {

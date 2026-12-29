@@ -313,6 +313,13 @@ export const numericBound = (bound: string) => {
 /** The shortest search the trigram index can answer; only old saved views hold shorter ones. */
 export const MIN_INDEXED_QUERY = 3;
 
+/**
+ * The fewest values that meet a condition on their number, or that break one it is the opposite of:
+ * at most two is not at least three.
+ */
+export const leastCount = ({ op, count }: { op: 'at_least' | 'at_most'; count: number }) =>
+  op === 'at_least' ? count : count + 1;
+
 /** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 

@@ -208,9 +208,9 @@ const chosen = (scope: string | undefined) =>
 
 /** The tests a condition of a rule offers, which are more than in a search for some types. */
 export const testsOf = (attribute: Attribute): readonly AttributeTest[] => {
-  const searched = filterTestsOf(attribute.type);
+  const searched = filterTestsOf(attribute.type, attribute.config);
   return [
-    ...ruleTestsOf(attribute.type).filter(test => !searched.includes(test)),
+    ...ruleTestsOf(attribute.type, attribute.config).filter(test => !searched.includes(test)),
     ...testsFor('attribute', attribute)
   ];
 };
@@ -640,6 +640,8 @@ const unfinishedConditionOf = (
     values: asked.values && [...asked.values],
     min: limitText(asked.min),
     max: limitText(asked.max),
+    text: asked.text,
+    count: asked.count,
     value: wholeValue(row, attributes)
   };
 };

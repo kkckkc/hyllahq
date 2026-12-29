@@ -131,19 +131,21 @@ The MCP tool `search_records` takes the same conditions with codes instead of id
 Elsewhere `op` is `any_of` or `none_of`. For an attribute it is one of these, as far as the type allows
 (400 otherwise):
 
-| `op`                       | Holds when                                        | Types                                                          |
-| -------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
-| `any_of`, `none_of`        | one, or none, of `values` is there                | select, multi-select, yes/no, entity reference                 |
-| `equals`, `not_equals`     | the whole `value` is that, a list in any order    | those, and text, number, measurement and date                  |
-| `range`                    | the value is from `min` to `max`, both included   | number, measurement (in the base unit) and date (`YYYY-MM-DD`) |
-| `is_empty`, `is_not_empty` | there is no value, or one. False and 0 are values | every type                                                     |
+| `op`                       | Holds when                                                | Types                                                          |
+| -------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
+| `any_of`, `none_of`        | one, or none, of `values` is there                        | select, multi-select, yes/no, entity reference                 |
+| `equals`, `not_equals`     | the whole `value` is that, a list in any order            | those, and text, number, measurement and date                  |
+| `range`                    | the value is from `min` to `max`, both included           | number, measurement (in the base unit) and date (`YYYY-MM-DD`) |
+| `contains`, `not_contains` | `text` is part of it, ignoring case; 3 characters or more | text and rich text, which is read without its markup           |
+| `at_least`, `at_most`      | it has that `count` of values, or more or fewer           | multi-select, and entity reference to several                  |
+| `is_empty`, `is_not_empty` | there is no value, or one. False and 0 are values         | every type                                                     |
 
 - **Variants.** A record matches when it or a variant below it does. A negative (`none_of`,
-  `not_equals`, `is_empty`) is the exact opposite: it holds when neither the record nor any variant matches
+  `not_equals`, `not_contains`, `at_most`, `is_empty`) is the exact opposite: it holds when neither the record nor any variant matches
   the positive. Where all conditions must hold, one on a catalog or channel also limits which variants
   count for the others.
-- **No value.** `none_of`, `not_equals` and `is_empty` hold for a record without a value, also when its
-  family does not have the attribute.
+- **No value.** `none_of`, `not_equals`, `not_contains`, `at_most` and `is_empty` hold for a record without a value, also when its
+  family does not have the attribute. Add `is_not_empty` to leave those out.
 - **Place.** `locale` and `channel` decide which values are read: the one there, or else one without
   them. Values from a fallback locale do not count. Without `locale` a value in any locale does.
 - **Access.** What the caller cannot read matches nothing, also not `is_empty`.

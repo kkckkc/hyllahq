@@ -3,7 +3,12 @@ import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { type Condition, isNegative, type RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EntityDb, EntityMatchFilter } from '../../domain/entities/db/entitiesDatabase';
-import { type CaseTest, conditionCases, REFERENCED } from '../../domain/filters/conditionCases';
+import {
+  type CaseTest,
+  conditionCases,
+  oppositeOf,
+  REFERENCED
+} from '../../domain/filters/conditionCases';
 import { searchFilterOf } from '../../domain/filters/filterProblems';
 import { searchValuesOf } from '../../domain/values/searchValues';
 import type { DatabaseAdapter } from '../database';
@@ -13,12 +18,6 @@ import { databases } from './databases';
 const now = new Date('2026-01-01T12:00:00.000Z');
 const dates = { created_at: now, updated_at: now };
 const ws = 'default';
-
-const OPPOSITE: Record<string, string> = {
-  none_of: 'any_of',
-  not_equals: 'equals',
-  is_empty: 'is_not_empty'
-};
 
 type Held = { value: unknown; locale?: string; catalog?: string; channel?: string };
 
@@ -173,7 +172,7 @@ for (const { driver, create, skip } of databases) {
         await record(`${at}_bare_variant`, { parent_id: `${at}_bare` });
         await hold(`${at}_held`, `${at}_held`, about, { value: one.value });
 
-        const judge = async (test: CaseTest | { op: string }) => {
+        const judge = async (test: CaseTest) => {
           const condition = { field: 'attribute', attribute_id: at, ...test } as Condition;
           const ids = [`${at}_held`, `${at}_bare`];
           const records = await find('all', [condition], { ids });
@@ -195,7 +194,7 @@ for (const { driver, create, skip } of databases) {
             // A record without a value has none of them, and nothing it could equal
             expect(bare, said).toBe(isNegative(test));
             if (!isNegative(test)) continue;
-            const opposite = await judge({ ...test, op: OPPOSITE[test.op]! });
+            const opposite = await judge(oppositeOf(test));
             expect(opposite.held, opposite.said).toBe(!held);
             expect(opposite.bare, opposite.said).toBe(false);
           }
@@ -223,6 +222,33 @@ for (const { driver, create, skip } of databases) {
       expect(await find('all', [{ ...about, op: 'not_equals', value: 'blue' }], variants)).toEqual([
         'mixed_none'
       ]);
+    });
+
+    it('looks for text and counts values on a record and all its variants', async () => {
+      const name = await attribute('name', 'text');
+      const tags = await attribute('tags', 'multi_select', {
+        options: ['a', 'b', 'c'].map(code => ({ code, label: code }))
+      });
+      for (const id of ['plain', 'mixed', 'bare']) await record(id);
+      await record('mixed_more', { parent_id: 'mixed' });
+      await hold('plain', 'plain', name, { value: 'Merino wool' });
+      await hold('mixed', 'mixed', tags, { value: ['a'] });
+      await hold('mixed_more', 'mixed', tags, { value: ['a', 'b', 'c'] });
+      const named = { field: 'attribute', attribute_id: 'name' } as const;
+      const tagged = { field: 'attribute', attribute_id: 'tags' } as const;
+
+      expect(await find('all', [{ ...named, op: 'contains', text: 'merino' }])).toEqual(['plain']);
+      expect(await find('all', [{ ...named, op: 'not_contains', text: 'merino' }])).toEqual([
+        'bare',
+        'mixed'
+      ]);
+      expect(await find('all', [{ ...tagged, op: 'at_least', count: 3 }])).toEqual(['mixed']);
+      // A record without values has none of them; a variant with more counts for its record
+      const few: Condition = { ...tagged, op: 'at_most', count: 2 };
+      expect(await find('all', [few])).toEqual(['bare', 'plain']);
+      expect(await find('all', [few, { ...tagged, op: 'is_not_empty' }])).toEqual([]);
+      // What the reader cannot see is not told
+      expect(await find('all', [few], { value_reach: [{ attributes: ['name'] }] })).toEqual([]);
     });
 
     it('joins conditions with all or any, about the same thing more than once', async () => {

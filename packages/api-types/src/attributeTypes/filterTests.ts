@@ -4,9 +4,17 @@ import { findAttributeType } from './registry';
 /** A test of an attribute in a filter; being empty or not is one that every type has. */
 export type AttributeTest = FilterTest | 'is_empty' | 'is_not_empty';
 
-/** The tests a filter offers for an attribute type; one that is not installed has only emptiness. */
-export const filterTestsOf = (type: string): readonly AttributeTest[] => [
-  ...(findAttributeType(type)?.filterTests ?? []),
+const COUNTS: readonly AttributeTest[] = ['at_least', 'at_most'];
+
+/**
+ * The tests a filter offers for an attribute type; one that is not installed has only emptiness.
+ * With its settings, values are not counted for an attribute that holds only one.
+ */
+export const filterTestsOf = (type: string, config?: unknown): readonly AttributeTest[] => [
+  ...(findAttributeType(type)?.filterTests ?? []).filter(
+    test =>
+      !COUNTS.includes(test) || (config as { multiple?: boolean } | undefined)?.multiple !== false
+  ),
   'is_empty',
   'is_not_empty'
 ];

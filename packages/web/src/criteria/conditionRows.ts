@@ -27,6 +27,8 @@ export type Asked = {
   channel?: string | undefined;
   system?: string | undefined;
   text?: string | undefined;
+  /** How many values there are at least or at most */
+  count?: number | undefined;
   kind?: SignalKind | undefined;
   statuses?: readonly string[] | undefined;
   tree?: string | undefined;
@@ -78,6 +80,8 @@ export const replaceRow = (rows: readonly ConditionRow[], next: ConditionRow) =>
 
 const LISTS: readonly (ConditionTest | undefined)[] = ['any_of', 'none_of'];
 const WHOLE: readonly (ConditionTest | undefined)[] = ['equals', 'not_equals'];
+const PARTS: readonly (ConditionTest | undefined)[] = ['contains', 'not_contains'];
+const COUNTS: readonly (ConditionTest | undefined)[] = ['at_least', 'at_most'];
 
 /** The tests offered for what a row is about; none where there is only one way to ask. */
 export const testsFor = (
@@ -94,7 +98,7 @@ export const testsFor = (
       return ['is_not_empty', 'is_empty'];
     case 'attribute': {
       if (!attribute) return [];
-      const tests = filterTestsOf(attribute.type);
+      const tests = filterTestsOf(attribute.type, attribute.config);
       // Yes or no is one value of a short list, so equalling it says nothing else
       if (attribute.type === 'boolean') return tests.filter(test => !WHOLE.includes(test));
       // Amounts and dates are mostly asked for within limits
@@ -144,12 +148,17 @@ export const withOwnScope = (row: ConditionRow, own: OwnScope | undefined): Cond
 /** Tests a row in another way, which keeps what both ways ask. */
 export const withTest = (row: ConditionRow, test: ConditionTest): ConditionRow => {
   const { value, kept, ...rest } = row;
-  const { values, min: _min, max: _max, ...place } = row.asked;
+  const { values, text, count, min: _min, max: _max, ...place } = row.asked;
   const same = (tests: typeof LISTS) => tests.includes(row.test) && tests.includes(test);
   return {
     ...rest,
     test,
-    asked: same(LISTS) ? { values, ...place } : place,
+    asked: {
+      ...(same(LISTS) ? { values } : {}),
+      ...(same(PARTS) ? { text } : {}),
+      ...(same(COUNTS) ? { count } : {}),
+      ...place
+    },
     ...(same(WHOLE) ? { value, kept } : {})
   };
 };

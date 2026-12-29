@@ -10,6 +10,8 @@ import { listingStatusSchema, signalKindSchema } from './signalsContract';
 
 /** The most conditions of one filter. */
 export const MAX_FILTER_CONDITIONS = 40;
+/** The longest text a condition can look for in a value. */
+export const MAX_CONTAINED_LENGTH = 200;
 
 const ids = z.array(z.string()).min(1);
 
@@ -57,6 +59,34 @@ export const attributeConditionOf = <Named extends z.ZodRawShape>(attribute: Nam
         .optional()
         .describe('At least this: a number, a measurement in its base unit, or a date'),
       max: z.coerce.string().optional().describe('At most this, as `min`')
+    }),
+    z.object({
+      ...about,
+      op: z.literal(['contains', 'not_contains']),
+      text: z
+        .string()
+        .max(MAX_CONTAINED_LENGTH)
+        .refine(text => isSearchable(text.trim()), {
+          message: `Give at least ${MIN_SEARCH_LENGTH} characters`
+        })
+        .describe(
+          `Part of the text, ignoring case; at least ${MIN_SEARCH_LENGTH} characters. Rich text is ` +
+            'read without its markup'
+        )
+    }),
+    z.object({
+      ...about,
+      op: z.literal('at_least'),
+      count: z.number().int().min(1).describe('The number of values it has or more')
+    }),
+    z.object({
+      ...about,
+      op: z.literal('at_most'),
+      count: z
+        .number()
+        .int()
+        .min(0)
+        .describe('The number of values it has or fewer, also when it has none')
     }),
     z.object({ ...about, op: z.literal(['is_empty', 'is_not_empty']) })
   ]);
@@ -247,10 +277,17 @@ export const recordFilterQuerySchema = z
       'take it. Not together with the deprecated parameters that narrow'
   );
 
+const NEGATIVE_OPS: readonly unknown[] = [
+  'none_of',
+  'not_equals',
+  'not_contains',
+  'at_most',
+  'is_empty'
+];
+
 /** Whether a condition holds when something is missing, and its opposite is what is looked up. */
 export const isNegative = (condition: object) =>
-  'op' in condition &&
-  (condition.op === 'none_of' || condition.op === 'not_equals' || condition.op === 'is_empty');
+  'op' in condition && NEGATIVE_OPS.includes(condition.op);
 
 /** The channel whose values and catalog the filter is about, when there is exactly one. */
 export const channelOf = ({ match, conditions }: RecordFilter) => {

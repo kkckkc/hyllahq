@@ -53,10 +53,15 @@ describe('the test of a row', () => {
     expect(rowAbout(1, 'attribute', attribute('number')).test).toBe('range');
     expect(rowAbout(1, 'attribute', attribute('select')).test).toBe('any_of');
     expect(rowAbout(1, 'attribute', attribute('text')).test).toBe('equals');
+    expect(rowAbout(1, 'attribute', attribute('rich_text')).test).toBe('contains');
     expect(rowAbout(1, 'attribute', attribute('price')).test).toBe('is_empty');
     expect(rowAbout(1, 'identifier').test).toBe('is_not_empty');
     expect(rowAbout(1, 'text').test).toBeUndefined();
     expect(testsFor('attribute', attribute('boolean'))).not.toContain('equals');
+    const reference = (multiple: boolean) =>
+      ({ ...attribute('entity_reference'), config: { multiple } }) as unknown as Attribute;
+    expect(testsFor('attribute', reference(true))).toContain('at_least');
+    expect(testsFor('attribute', reference(false))).not.toContain('at_least');
   });
 
   it('keeps what the next one asks as well, and where values are read', () => {
@@ -70,6 +75,12 @@ describe('the test of a row', () => {
     const none = withTest(row, 'none_of');
     expect(none.asked).toEqual({ values: ['red'], locale: 'sv' });
     expect(withTest(none, 'is_empty').asked).toEqual({ locale: 'sv' });
+    const part = { ...withTest(row, 'contains'), asked: { text: 'red', locale: 'sv' } };
+    expect(withTest(part, 'not_contains').asked).toEqual({ text: 'red', locale: 'sv' });
+    expect(withTest(part, 'at_least').asked).toEqual({ locale: 'sv' });
+    const two = { ...withTest(row, 'at_least'), asked: { count: 2 } };
+    expect(withTest(two, 'at_most').asked).toEqual({ count: 2 });
+    expect(withTest(two, 'any_of').asked.count).toBeUndefined();
     const equals = { ...withTest(row, 'equals'), kept: 'red' };
     expect(withTest(equals, 'not_equals').kept).toBe('red');
     expect(withTest(equals, 'any_of').kept).toBeUndefined();
@@ -89,6 +100,10 @@ describe('the condition of a row', () => {
       { field: 'readiness', channel: 'web', locale: '', value: 'not_ready' },
       { ...about, op: 'range', min: '5', locale: 'sv' },
       { ...about, op: 'not_equals', value: 0 },
+      { ...about, op: 'contains', text: 'merino', locale: 'sv' },
+      { ...about, op: 'not_contains', text: 'TBD' },
+      { ...about, op: 'at_least', count: 3 },
+      { ...about, op: 'at_most', count: 0 },
       { ...about, op: 'is_empty', channel: 'web' }
     ];
     for (const condition of conditions) {
@@ -108,7 +123,10 @@ describe('the condition of a row', () => {
       { key: 1, field: 'readiness', asked: { channel: 'web', locale: 'en' } },
       { key: 1, field: 'completeness', asked: { channel: 'web', locale: 'en' } },
       { ...rowAbout(1, 'attribute', number), asked: { min: '' } },
-      { ...rowAbout(1, 'attribute', number), test: 'equals' }
+      { ...rowAbout(1, 'attribute', number), test: 'equals' },
+      { ...rowAbout(1, 'attribute', number), test: 'contains', asked: { text: ' ab ' } },
+      { ...rowAbout(1, 'attribute', number), test: 'at_least', asked: { count: 0 } },
+      { ...rowAbout(1, 'attribute', number), test: 'at_most' }
     ];
     for (const row of unfinished) expect(conditionOf(row, [number])).toBeNull();
   });

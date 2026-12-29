@@ -267,6 +267,16 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     }
   }
 
+  async listUnindexedRichText() {
+    const rows = await this.sql<{ workspace_id: string; entity_id: string }[]>`
+      SELECT DISTINCT s.workspace_id, s.entity_id FROM attribute a
+      JOIN search_value s ON s.workspace_id = a.workspace_id AND s.attribute_id = a.id
+      WHERE a.type = 'rich_text' AND s.text IS NULL
+        AND (s.value_key IS NULL OR s.value_key <> '')
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
   async deleteAllResolved(workspaceId: string) {
     await this.sql`
       DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId}

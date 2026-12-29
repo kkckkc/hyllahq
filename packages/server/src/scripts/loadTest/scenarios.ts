@@ -172,6 +172,14 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
       matching('all', { ...about('number_0'), op: 'not_equals', value: 1 })
     ),
     searching(
+      'search by condition: contains a text',
+      matching('all', { ...about('description'), op: 'contains', text: 'linen' })
+    ),
+    searching(
+      'search by condition: at most two values',
+      matching('all', { ...about('tags'), op: 'at_most', count: 2 })
+    ),
+    searching(
       'search by condition: any of three conditions',
       matching(
         'any',

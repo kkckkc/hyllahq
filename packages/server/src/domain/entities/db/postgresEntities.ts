@@ -26,6 +26,7 @@ import type {
 } from './entitiesDatabase';
 import {
   facetPlace,
+  leastCount,
   likePattern,
   type FamilyUpdateDb,
   mapPrimaryIdentifier,
@@ -687,6 +688,14 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       SELECT id FROM h)`;
   }
 
+  /** How many entries the value of the row `s` has; an empty one has a row as well. */
+  private entriesOfValue() {
+    return this.sql`SELECT COUNT(*) FROM search_value x
+      WHERE x.workspace_id = s.workspace_id AND x.entity_id = s.entity_id
+        AND x.attribute_id = s.attribute_id AND x.locale = s.locale
+        AND x.catalog = s.catalog AND x.channel = s.channel`;
+  }
+
   /** That the indexed value `s` is what the condition, or the one it is the opposite of, asks. */
   private valueTest(condition: SearchAttributeCondition) {
     const none = this.sql``;
@@ -717,14 +726,18 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               : this.sql`AND s.number <= ${atMost}`
         }`;
       }
+      case 'contains':
+      case 'not_contains':
+        return this.sql`s.text ILIKE ${likePattern(condition.text)}`;
+      case 'at_least':
+      case 'at_most':
+        return this
+          .sql`s.value_key <> '' AND (${this.entriesOfValue()}) >= ${leastCount(condition)}`;
       case 'equals':
       case 'not_equals': {
         const { keys, number, list } = condition.indexed;
         if (keys.length === 0 && number === null) return this.sql`FALSE`;
-        const entries = this.sql`SELECT COUNT(*) FROM search_value x
-          WHERE x.workspace_id = s.workspace_id AND x.entity_id = s.entity_id
-            AND x.attribute_id = s.attribute_id AND x.locale = s.locale
-            AND x.catalog = s.catalog AND x.channel = s.channel`;
+        const entries = this.entriesOfValue();
         return this.sql`TRUE ${number === null ? none : this.sql`AND s.number = ${number}`}
           ${keys.length === 0 ? none : this.sql`AND s.value_key = ${keys[0]!}`}
           ${

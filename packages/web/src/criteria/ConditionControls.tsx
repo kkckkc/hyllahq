@@ -1,5 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { Condition } from '@hyllahq/api-types/recordFilter';
+import { type Condition, MAX_CONTAINED_LENGTH } from '@hyllahq/api-types/recordFilter';
 import type { Family } from '@hyllahq/api-types/entityTypesContract';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { LISTING_STATUSES, SIGNAL_KINDS } from '@hyllahq/api-types/signalsContract';
@@ -7,6 +7,7 @@ import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
+import { NumberField } from '@hyllahq/components/NumberField';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useAccess } from '../auth/workspaceAccess';
@@ -233,6 +234,33 @@ const AttributeValues = ({
             draft={row.value ?? draftFromValue(attribute, row.kept)}
             disabled={false}
             onChange={onValue}
+          />
+        </Field>
+      );
+    case 'contains':
+    case 'not_contains':
+      return (
+        <Field>
+          <FieldLabel className={styles.valueLabel}>{t('conditions.partOfText')}</FieldLabel>
+          <Input
+            value={asked.text ?? ''}
+            maxLength={MAX_CONTAINED_LENGTH}
+            placeholder={t('conditions.partOfTextHint')}
+            onChange={event => onChange({ text: event.target.value })}
+          />
+        </Field>
+      );
+    case 'at_least':
+    case 'at_most':
+      return (
+        <Field>
+          <FieldLabel className={styles.valueLabel}>{t('conditions.numberOfValues')}</FieldLabel>
+          <NumberField
+            min={test === 'at_least' ? 1 : 0}
+            step={1}
+            format={{ maximumFractionDigits: 0 }}
+            value={asked.count ?? null}
+            onValueChange={count => onChange({ count: count ?? undefined })}
           />
         </Field>
       );

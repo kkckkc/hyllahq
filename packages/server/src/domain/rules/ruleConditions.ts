@@ -10,7 +10,7 @@ import {
 import type { RuleFilter } from '@hyllahq/api-types/rulesContract';
 import { isDeepStrictEqual } from 'node:util';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { numericBound } from '../entities/db/entitiesDatabase';
+import { leastCount, numericBound } from '../entities/db/entitiesDatabase';
 
 type Compared = Pick<AttributeDb, 'type' | 'config'>;
 
@@ -34,12 +34,19 @@ export const sameValue = (a: unknown, b: unknown, attribute: Compared) =>
 const numberOf = (value: unknown, { type, config }: Compared) =>
   findAttributeType(type)?.number?.(value, config) ?? null;
 
-/** What a value is found by in a search, which is what lists of values and dates are held against. */
-const keysOf = (value: unknown, attribute: Compared) =>
+/** What a value is found by in a search, which most conditions are held against. */
+const entriesOf = (value: unknown, attribute: Compared) =>
   (findAttributeType(attribute.type)?.searchEntries ?? defaultSearchEntries)(
     value,
     numberOf(value, attribute)
-  ).flatMap(({ key }) => key ?? []);
+  );
+
+const keysOf = (value: unknown, attribute: Compared) =>
+  entriesOf(value, attribute).flatMap(({ key }) => key ?? []);
+
+/** Whether the text has the other in it, ignoring case. */
+const containsText = (text: string, part: string) =>
+  text.toLowerCase().includes(part.toLowerCase());
 
 /** Whether the value is on the right side of a bound, which compares numbers or else texts. */
 const withinBound = (
@@ -78,6 +85,20 @@ export const conditionHolds = (
       return !empty && sameValue(value, condition.value, attribute);
     case 'not_equals':
       return !conditionHolds({ ...condition, op: 'equals' }, attribute, value);
+    case 'contains':
+      return (
+        !empty &&
+        entriesOf(value, attribute).some(
+          ({ text }) => text !== null && containsText(text, condition.text)
+        )
+      );
+    case 'not_contains':
+      return !conditionHolds({ ...condition, op: 'contains' }, attribute, value);
+    case 'at_least':
+    case 'at_most': {
+      const reached = !empty && keysOf(value, attribute).length >= leastCount(condition);
+      return reached === (condition.op === 'at_least');
+    }
     case 'range':
       return (
         !empty &&
@@ -129,7 +150,10 @@ const endsBefore = (max: string | undefined, min: string | undefined) => {
 
 /** Whether what the first asks for is what the second rules out. */
 const rulesOut = (a: AttributeCondition, b: AttributeCondition, attribute: Compared) => {
-  if (a.op === 'is_empty') return !isNegative(b);
+  // Without values nothing holds but what asks for something to be missing
+  if (a.op === 'is_empty' || (a.op === 'at_most' && a.count === 0)) return !isNegative(b);
+  if (a.op === 'at_least' && b.op === 'at_most') return b.count < a.count;
+  if (a.op === 'contains' && b.op === 'not_contains') return containsText(a.text, b.text);
   if (a.op === 'any_of' && b.op === 'none_of' && within(a.values, b.values)) return true;
   if (a.op === 'range' && b.op === 'range') return endsBefore(a.max, b.min);
   const values = valuesMeeting(a, attribute);
