@@ -3,7 +3,12 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { filterProblems, searchFilterOf } from '../filters/filterProblems';
 import { type ChangeSetHandle, openChangeSet, recordChanges } from '../history/historyService';
+import { queueRuleRun } from '../rules/queueRuleRun';
+import { applyCatalogRules } from '../values/valueService';
 import type { CatalogDb } from './db/catalogsDatabase';
+
+/** How many records can move at once before the rules for the catalog run in a job of their own */
+const MAX_INLINE = 50;
 
 type Context = {
   workspaceId: string;
@@ -68,7 +73,9 @@ export const settleRecord = async (
   const changed = included
     ? await tx.catalogs.placeByRule(workspace, entity.id, catalog.code, new Date())
     : await tx.catalogs.removeByRule(workspace, entity.id, catalog.code);
-  if (changed) await recordChanges(tx, context, [ruleChange(entity.id, catalog.code, included)]);
+  if (!changed) return;
+  await recordChanges(tx, context, [ruleChange(entity.id, catalog.code, included)]);
+  await applyCatalogRules(tx, context, entity.id);
 };
 
 /**
@@ -124,6 +131,24 @@ export const handOver = async (
   );
 };
 
+/** Gives products that joined the catalog what rules set for it by default, and takes it from those that left. */
+const runDefaults = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  code: string,
+  moved: readonly string[]
+) => {
+  if (moved.length <= MAX_INLINE) {
+    for (const id of moved) await applyCatalogRules(tx, context, id);
+    return;
+  }
+  for (const rule of await tx.rules.listRules(context.workspaceId)) {
+    const { catalogs, runs } = rule.definition;
+    if (rule.status !== 'active' || runs !== 'on_change' || !catalogs?.includes(code)) continue;
+    await queueRuleRun(tx, rule, context.actor === null ? {} : { createdBy: context.actor });
+  }
+};
+
 /**
  * Puts the products that the conditions of a catalog match in it and takes out those that no longer
  * match, except for those included or excluded by hand, recording each in the history of the
@@ -164,5 +189,6 @@ export const reconcileCatalog = async (
     if (await tx.catalogs.removeByRule(workspace, id, catalog.code))
       await recordChanges(tx, context, [ruleChange(id, catalog.code, false)]);
   }
+  await runDefaults(tx, context, catalog.code, [...added, ...removed]);
   return { added: added.length, removed: removed.length };
 };

@@ -41,7 +41,7 @@ import type {
   GroupLinkDb,
   IdentifierTypeDb
 } from './db/entitiesDatabase';
-import { projectValues, subtree } from '../values/valueService';
+import { applyCatalogRules, projectValues, subtree } from '../values/valueService';
 import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
@@ -1275,7 +1275,8 @@ const router = base.router({
             await tx.entities.getEntity(input.workspace, input.id),
             'Entity not found'
           );
-          await tx.catalogs.lockAssortment(input.workspace, (await rootOf(tx, current)).id);
+          const root = await rootOf(tx, current);
+          await tx.catalogs.lockAssortment(input.workspace, root.id);
           await requireRecordRight(
             tx,
             context.event.context.access!,
@@ -1300,6 +1301,10 @@ const router = base.router({
             undefined,
             { before: catalogs, overridesBefore: overrides }
           );
+          // It may have been what kept those above it in a catalog
+          if (root.id !== current.id) {
+            await applyCatalogRules(tx, { workspaceId: input.workspace }, root.id);
+          }
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {

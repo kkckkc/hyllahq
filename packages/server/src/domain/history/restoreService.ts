@@ -27,6 +27,7 @@ import { validateRelationData } from '../relations/relationRules';
 import { recordRelationChange } from '../relations/relationHistory';
 import type { CandidateState } from '../values/db/valuesDatabase';
 import {
+  applyCatalogRules,
   rebuildProjection,
   removeValue,
   setValue,
@@ -503,6 +504,9 @@ export const restoreEntity = async (
   }
   // Last, as conditions look at what was restored
   for (const catalog of settled) await settleRecord(tx, scoped, updated, catalog);
+  if (settings.length > 0) {
+    await applyCatalogRules(tx, scoped, (await rootOf(tx, updated)).id);
+  }
   // What a channel is delivered counts towards its rules, for the record and below it
   if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
     await refreshCompletenessBelow(tx, workspaceId, [entityId]);

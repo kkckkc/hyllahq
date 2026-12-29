@@ -23,7 +23,7 @@ import { parentsFirst } from './ruleTrial';
 
 type Preview = Omit<RulePreview, 'problem' | 'action_problems'>;
 type Totals = Omit<RuleTotals, 'problem' | 'action_problems'>;
-type Place = { locale: string; channel: string };
+type Place = { locale: string; channel: string; catalog: string };
 type Failure = RulePreview['records'][number]['failures'][number];
 
 /** How many records a preview judges before it looks whether it has enough */
@@ -79,7 +79,8 @@ type Judged = {
 
 const placeOf = (check: Check, locale: string, channel: string): Place => ({
   locale: check.localized ? locale : unscoped,
-  channel
+  channel,
+  catalog: unscoped
 });
 
 /** Judges the records in every channel they are sent to, as far as the user can read them. */

@@ -326,13 +326,19 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
   }
 
   async listCatalogValues(workspaceId: string, code: string) {
-    return this.all<CatalogValueDb>(
-      `SELECT DISTINCT v.entity_id, v.attribute_id, v.locale FROM value_candidate v
+    return this.all(
+      `SELECT DISTINCT v.entity_id, v.attribute_id, v.locale, v.source LIKE 'rule:%' AS by_rule
+       FROM value_candidate v
        JOIN entity e ON e.workspace_id = v.workspace_id AND e.id = v.entity_id
        WHERE v.workspace_id = ? AND v.catalog = ? AND v.state = 'active'
          AND e.status <> 'archived' AND e.id IN (SELECT value FROM json_each(?))`,
       [workspaceId, code, catalogMembers(this.db, workspaceId, [code])],
-      row => row as CatalogValueDb
+      (row): CatalogValueDb => ({
+        entity_id: row['entity_id'] as string,
+        attribute_id: row['attribute_id'] as string,
+        locale: row['locale'] as string,
+        by_rule: Boolean(row['by_rule'])
+      })
     );
   }
 

@@ -48,20 +48,25 @@ export const conditionReads = (
   };
 };
 
-type Place = { locale: string; channel: string };
+type Place = { locale: string; channel: string; catalog: string };
 
-const placeKey = ({ locale, channel }: Place) => `${locale}|${channel}`;
+const placeKey = ({ locale, channel, catalog }: Place) => `${locale}|${channel}|${catalog}`;
 
-/** The languages and channels in which the rule writes at least one of its attributes. */
+/** The languages with the channels or catalogs in which the rule writes at least one of its attributes. */
 export const placesWritten = (
-  { locales, channels }: RuleScopes,
+  { locales, channels, catalogs = [] }: RuleScopes & { catalogs?: string[] | undefined },
   written: readonly Pick<Attribute, 'localizable' | 'scopable'>[]
 ): Place[] => [
   ...new Map(
     written
       .flatMap(({ localizable, scopable }) =>
         (localizable ? locales : [unscoped]).flatMap(locale =>
-          (scopable ? channels : [unscoped]).map(channel => ({ locale, channel }))
+          (!scopable
+            ? [{ channel: unscoped, catalog: unscoped }]
+            : catalogs.length > 0
+              ? catalogs.map(catalog => ({ channel: unscoped, catalog }))
+              : channels.map(channel => ({ channel, catalog: unscoped }))
+          ).map(scope => ({ locale, ...scope }))
         )
       )
       .map(place => [placeKey(place), place])
@@ -81,10 +86,12 @@ export const placesWithoutResult = (
 
 /** The labels of a place, leaving out what the attribute does not vary by. */
 export const placeLabels = (
-  { locale, channel }: Place,
+  { locale, channel, catalog }: Place,
   locales: readonly Named[] | undefined,
-  channels: readonly Named[] | undefined
+  channels: readonly Named[] | undefined,
+  catalogs: readonly Named[] | undefined
 ) => [
   ...(locale === unscoped ? [] : [labelOf(locales, locale)]),
-  ...(channel === unscoped ? [] : [labelOf(channels, channel)])
+  ...(channel === unscoped ? [] : [labelOf(channels, channel)]),
+  ...(catalog === unscoped ? [] : [labelOf(catalogs, catalog)])
 ];

@@ -1,4 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
@@ -21,6 +22,7 @@ import { type FormEvent, useState } from 'react';
 import editorStyles from '../attributes/AttributeEditorPage.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { relativeTime } from '../catalog/relativeTime';
 import { format, t } from '../i18n/i18n';
@@ -31,12 +33,15 @@ import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Choice, identified } from './Choice';
 import {
+  type CatalogDefaultStart,
   draftOf,
+  fitsCatalogs,
   newDraft,
   readByCheck,
   type RuleDraft,
   ruleOf,
   unfinishedOf,
+  withStart,
   withValuesToPair,
   writtenBy
 } from './ruleDraft';
@@ -171,7 +176,9 @@ const Editor = ({
   attributes,
   entityTypes,
   locales,
-  channels
+  channels,
+  catalogs,
+  start
 }: {
   /** Null to create a new rule */
   rule: Rule | null;
@@ -179,6 +186,9 @@ const Editor = ({
   entityTypes: EntityType[];
   locales: Locale[];
   channels: Channel[];
+  catalogs: Catalog[];
+  /** What a new rule was asked for */
+  start: CatalogDefaultStart;
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -186,7 +196,7 @@ const Editor = ({
   // The form as it was opened
   const [opened] = useState<RuleDraft>(() => {
     const starting = startingScopes(locales, channels);
-    return rule ? draftOf(rule, attributes, starting) : newDraft(starting);
+    return rule ? draftOf(rule, attributes, starting) : withStart(newDraft(starting), start);
   });
   const [draft, setDraft] = useState(opened);
   const { code: wholeCode, setCode, locked } = useCodeDraft(draft.name, rule?.code);
@@ -230,6 +240,10 @@ const Editor = ({
   const asked = draft.conditions.map(({ attributeId }) => attributeId);
   const { fixed } = conditionReads(asked, undefined, attributes);
   const localeItems = scopeItems(locales, draft.locales);
+  const catalogItems = scopeItems(catalogs, draft.catalogs);
+  // Once it is for catalogs, that can always be taken back
+  const { forCatalogs } = draft;
+  const canBeForCatalogs = forCatalogs || fitsCatalogs(draft.actions, attributes);
   const channelItems = scopeItems(channels, draft.channels);
   const hasDefault = draft.actions.some(({ kind }) => kind === 'default');
   const onlyDefaults = draft.actions.every(({ kind }) => kind === 'default');
@@ -373,7 +387,31 @@ const Editor = ({
                   />
                 )
               )}
-              {!byChannel ? (
+              {!checks && catalogItems.length > 0 && (
+                <>
+                  <Segments
+                    label={t('rules.forWhat')}
+                    options={[
+                      { value: 'channels', label: t('rules.channels') },
+                      { value: 'catalogs', label: t('rules.catalogs') }
+                    ]}
+                    value={forCatalogs ? 'catalogs' : 'channels'}
+                    disabled={!canBeForCatalogs}
+                    onChange={next => change({ forCatalogs: next === 'catalogs' })}
+                  />
+                  {!canBeForCatalogs && (
+                    <p className={styles.note}>{t('rules.catalogsOnlyDefaults')}</p>
+                  )}
+                </>
+              )}
+              {forCatalogs && !checks ? (
+                <Choices
+                  legend={t('rules.catalogs')}
+                  items={catalogItems}
+                  chosen={draft.catalogs}
+                  onChange={codes => change({ catalogs: codes })}
+                />
+              ) : !byChannel ? (
                 <p className={styles.note}>
                   {written.length === 1
                     ? t('rules.targetWithoutChannels', { name: labels(written) })
@@ -391,7 +429,11 @@ const Editor = ({
               )}
               {(byLocale || byChannel) && (
                 <p className={styles.note}>
-                  {checks ? t('rules.checkForHint') : t('rules.forHint')}
+                  {checks
+                    ? t('rules.checkForHint')
+                    : forCatalogs
+                      ? t('rules.forCatalogsHint')
+                      : t('rules.forHint')}
                 </p>
               )}
             </div>
@@ -497,6 +539,7 @@ const Editor = ({
                     locales={locales}
                     channels={channels}
                     ruleLocales={draft.locales}
+                    forCatalogs={forCatalogs}
                     asked={asked}
                     problemOf={index =>
                       refused?.input === inputKey
@@ -591,6 +634,7 @@ const Editor = ({
             attributes={attributes}
             locales={locales}
             channels={channels}
+            catalogs={catalogs}
             onProblems={refuse}
             onAddPairs={(attributeId, values) =>
               change({ actions: withValuesToPair(draft.actions, attributeId, values, attributes) })
@@ -712,7 +756,14 @@ const Editor = ({
 };
 
 /** Creates a rule, or shows and edits the one with `code`. */
-export const RuleEditorPage = ({ code }: { code?: string }) => {
+export const RuleEditorPage = ({
+  code,
+  start = {}
+}: {
+  code?: string;
+  /** What a new rule was asked for */
+  start?: CatalogDefaultStart;
+}) => {
   const workspace = useWorkspaceId();
   const rules = useQuery(rulesQuery(workspace));
   // The draft of a rule is read with its attribute, so the form waits for them
@@ -721,8 +772,14 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
   // A new rule starts with every language and channel
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const failure =
-    rules.error ?? attributes.error ?? entityTypes.error ?? locales.error ?? channels.error;
+    rules.error ??
+    attributes.error ??
+    entityTypes.error ??
+    locales.error ??
+    channels.error ??
+    catalogs.error;
   if (failure) {
     return (
       <p className={editorStyles.message} role="alert">
@@ -730,7 +787,14 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
       </p>
     );
   }
-  if (!rules.data || !attributes.data || !entityTypes.data || !locales.data || !channels.data) {
+  if (
+    !rules.data ||
+    !attributes.data ||
+    !entityTypes.data ||
+    !locales.data ||
+    !channels.data ||
+    !catalogs.data
+  ) {
     return null;
   }
   const rule = rules.data.find(candidate => candidate.code === code) ?? null;
@@ -753,6 +817,8 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
       entityTypes={entityTypes.data}
       locales={locales.data}
       channels={channels.data}
+      catalogs={catalogs.data}
+      start={start}
     />
   );
 };

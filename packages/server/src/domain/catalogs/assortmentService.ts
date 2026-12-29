@@ -5,6 +5,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { found } from '../../utils/orpcHelpers';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { ChangeSetHandle } from '../history/historyService';
+import { applyCatalogRules } from '../values/valueService';
 import { recordCatalogs, requireRecordRight, rootOf } from '../workspace/recordAccess';
 import { criterionFor, settleRecord } from './catalogRules';
 import type { CatalogDb } from './db/catalogsDatabase';
@@ -87,6 +88,7 @@ export const changeAssortment = async (
     overridesAfter: after
   });
   if (next === null) await settleRecord(tx, audit, entity, catalog);
+  await applyCatalogRules(tx, audit, root.id);
   return catalog;
 };
 

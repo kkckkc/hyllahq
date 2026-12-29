@@ -375,8 +375,15 @@ for (const { driver, create, skip } of databases) {
         await value(archived, 'ui');
         await value(outside, 'ui');
         expect(await db.catalogs.listCatalogValues('default', 'sweden')).toEqual([
-          { entity_id: root, attribute_id: attribute, locale: 'en' }
+          { entity_id: root, attribute_id: attribute, locale: 'en', by_rule: false }
         ]);
+        await value(root, 'rule:returns', { locale: 'sv' });
+        expect(await db.catalogs.listCatalogValues('default', 'sweden')).toContainEqual({
+          entity_id: root,
+          attribute_id: attribute,
+          locale: 'sv',
+          by_rule: true
+        });
       });
 
       it('is in use while an entity is in the catalog', async () => {

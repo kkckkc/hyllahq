@@ -25,7 +25,9 @@ export const ruleTotals = async (
   const records = await recordsToCount(db, access, rule);
   const { counted } = records;
   const mayMatter = ({ id, family_id }: EntityDb) =>
-    trial.holders.has(id) || familyMayMatch(rule.definition.record_filter, family_id);
+    trial.holders.has(id) ||
+    (familyMayMatch(rule.definition.record_filter, family_id) &&
+      trial.units.some(unit => trial.isFor(unit, id)));
 
   const totals = { restricted: false, matched: 0, set: 0, removed: 0, errors: 0 };
   const skipped = new Map<string, RuleTotals['skipped'][number]>();

@@ -898,6 +898,7 @@ const planSteps = ({
       }),
       locales,
       channels,
+      catalogs: item.catalogs,
       mode,
       output: item.output,
       runs: item.runs,

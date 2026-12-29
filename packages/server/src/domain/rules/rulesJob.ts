@@ -80,7 +80,12 @@ const namesFor = async (
 };
 
 const fieldOf = ({ target }: RuleUnitProblem) =>
-  `${target.attributeId}:${target.locale}:${target.channel}`;
+  [
+    target.attributeId,
+    target.locale,
+    target.channel,
+    ...(target.catalog ? [target.catalog] : [])
+  ].join(':');
 
 /**
  * Brings every record in line with a rule after it was created, changed, paused or deleted. What a

@@ -30,11 +30,11 @@ import { plainTemplateValues } from '../channels/channelTransform';
 import type { RuleDb } from './db/rulesDatabase';
 import { conditionHolds, familyHolds, filterHolds } from './ruleConditions';
 
-/** Where a value is, with `''` for one without a locale or channel. */
-export type Address = { attributeId: string; locale: string; channel: string };
+/** Where a value is, with `''` for one without a locale, channel or catalog. */
+export type Address = { attributeId: string; locale: string; channel: string; catalog: string };
 
-export const addressKey = ({ attributeId, locale, channel }: Address) =>
-  `${attributeId}|${locale}|${channel}`;
+export const addressKey = ({ attributeId, locale, channel, catalog }: Address) =>
+  `${attributeId}|${locale}|${channel}|${catalog}`;
 
 /**
  * One rule writing one address. Rules an administrator defined and rules of plugins are both
@@ -44,6 +44,7 @@ export type RuleUnit = {
   /** The rule writes as `rule:<code>` */
   code: string;
   applies: (entity: { entity_type_id: string }) => boolean;
+  /** With a catalog, the rule is only for the records in it */
   target: Address;
   /** What the value and the conditions depend on; a change to one runs the rule */
   inputs: Address[];
@@ -188,7 +189,7 @@ const escapeHtml = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /**
- * The units of one action of a rule, one for each locale and channel of the rule that its attribute
+ * The units of one action of a rule, one for each locale and channel, or catalog, of the rule that its attribute
  * varies by. None when it refers to an attribute that is gone or archived, or the conditions of the
  * rule do or to a family that is not among `families`: without a condition it would write more.
  */
@@ -198,10 +199,12 @@ export const unitsOfAction = (
   attributes: readonly AttributeDb[],
   families: ReadonlySet<string>
 ): RuleUnit[] => {
-  const { record_filter, locales, channels, mode, output, runs } = rule.definition;
+  const { record_filter, locales, channels, catalogs = [], mode, output, runs } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
   const targetAttribute = usable.find(attribute => attribute.id === action.attribute_id);
   if (!targetAttribute) return [];
+  // Written once, it would be shared with what is outside the catalogs
+  if (catalogs.length > 0 && !targetAttribute.scopable) return [];
   const { match, conditions } = record_filter;
   const tests = conditions.flatMap((condition): Test[] => {
     if (condition.field === 'family') {
@@ -218,7 +221,8 @@ export const unitsOfAction = (
   const inputAt = (address: Address, attribute: AttributeDb): Address => ({
     attributeId: attribute.id,
     locale: attribute.localizable ? address.locale : '',
-    channel: attribute.scopable ? address.channel : ''
+    channel: attribute.scopable ? address.channel : '',
+    catalog: attribute.scopable ? address.catalog : ''
   });
 
   /** Where the one attribute of a copy or a table is read for an address, if it is still there */
@@ -280,13 +284,21 @@ export const unitsOfAction = (
     };
   };
 
+  const scopes =
+    catalogs.length > 0
+      ? catalogs.map(catalog => ({ channel: '', catalog }))
+      : (targetAttribute.scopable ? channels : [unscoped]).map(channel => ({
+          channel: stored(channel),
+          catalog: ''
+        }));
+
   // An attribute that varies by neither is written once, whatever the rule runs for
   return (targetAttribute.localizable ? locales : [unscoped]).flatMap(locale =>
-    (targetAttribute.scopable ? channels : [unscoped]).flatMap(channel => {
+    scopes.flatMap(scope => {
       const address = {
         attributeId: targetAttribute.id,
         locale: stored(locale),
-        channel: stored(channel)
+        ...scope
       };
       if (action.kind === 'default') {
         // Without a value for the locale, nothing is written there
@@ -401,14 +413,19 @@ export const unitsOfPluginRule = (
   const inputs = item.inputs.flatMap(input => {
     const attribute = byCode.get(input);
     return attribute
-      ? [{ code: input, address: { attributeId: attribute.id, locale: '', channel: '' } }]
+      ? [
+          {
+            code: input,
+            address: { attributeId: attribute.id, locale: '', channel: '', catalog: '' }
+          }
+        ]
       : [];
   });
   return [
     {
       code,
       applies: () => true,
-      target: { attributeId: target.id, locale: '', channel: '' },
+      target: { attributeId: target.id, locale: '', channel: '', catalog: '' },
       inputs: inputs.map(input => input.address),
       fillEmpty: false,
       compute: read =>

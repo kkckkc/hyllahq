@@ -50,7 +50,14 @@ export const catalogs = {
   openTypeInList: 'Open {{type}} in record list',
   valuesIn: 'Values that differ in {{catalog}}',
   valuesHint:
-    'How many records have a value of their own for this catalog. It is set on the record.',
+    'How many records have a value of their own for this catalog, set on the record. A default, set by a rule, is used for the rest.',
+  default: 'Default',
+  defaultedCount_one: '{{count, num}} with the default',
+  defaultedCount_other: '{{count, num}} with the default',
+  setDefault: 'Set default',
+  setDefaultFor: 'Set default for {{attribute}}',
+  editDefault: 'Edit default',
+  editDefaultOf: 'Edit default: {{rule}}',
   noValuesCanDiffer:
     'No attribute can have a value for one catalog. Allow it on the attribute, under Attributes.',
   readyFor: 'Ready for {{catalog}}',

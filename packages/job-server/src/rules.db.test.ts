@@ -1016,7 +1016,14 @@ describe('previewing a rule', () => {
     expect(result.problem).toBeNull();
     const byId = new Map(result.records.map(record => [record.entity_id, record]));
     expect(byId.get(first)!.changes).toEqual([
-      { attribute_id: title, locale: '*', channel: '*', before: null, after: 'Acme One' }
+      {
+        attribute_id: title,
+        locale: '*',
+        channel: '*',
+        catalog: '*',
+        before: null,
+        after: 'Acme One'
+      }
     ]);
     expect(byId.get(second)!.changes).toEqual([]);
 
@@ -3095,5 +3102,292 @@ describe('nightly and manual rules', () => {
     await runNow(ruleId);
     await runAll();
     expect(await proposed()).toHaveLength(1);
+  });
+});
+
+describe('defaults for catalogs', () => {
+  const inCatalogs = (catalogs: string[], extra: Body = {}, value: unknown = '30 days') => ({
+    name: 'Returns',
+    status: 'active',
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    catalogs,
+    mode: 'fill_empty',
+    actions: [{ kind: 'default', attribute_id: description, value }],
+    ...extra
+  });
+  const catalogOf = (code: string, extra: Body = {}) =>
+    json('POST', '/catalogs', { code, label: code, ...extra });
+  const place = (id: string, catalog: string, mode: string) =>
+    json('PUT', `/entities/${id}/catalogs/${catalog}`, { catalog, mode });
+  const pathOf = (id: string, catalog: string) =>
+    `/entities/${id}/values/${description}/*/${catalog}/*`;
+  /** What the record shows for the catalog, with the source and catalog it came from */
+  const inCatalog = async (id: string, catalog: string) => {
+    const found = await json<{
+      value: unknown;
+      from: { source: string; catalog: string };
+    } | null>('GET', pathOf(id, catalog)).catch(() => null);
+    return found && [found.value, found.from.source, found.from.catalog];
+  };
+  const own = async (id: string) =>
+    (await db.values.listCandidates('default', [id]))
+      .filter(({ attribute_id }) => attribute_id === description)
+      .map(({ source, catalog }) => `${source}@${catalog}`)
+      .toSorted();
+  const byDefault = ['30 days', 'rule:returns', 'germany'];
+  const asks = (op: string, rest: Body = {}, attribute_id = description) => [
+    {
+      entity_type_id: typeId,
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'attribute', attribute_id, op, ...rest }]
+      }
+    }
+  ];
+  const sized = async () =>
+    (
+      await json('POST', `/families/${familyId}/variant-definitions`, {
+        code: 'sizes',
+        label: 'Sizes',
+        levels: [{ axes: [size], attributes: [] }]
+      })
+    ).id;
+
+  beforeEach(async () => {
+    await json('PATCH', `/attributes/${description}`, { overridable: true });
+    await catalogOf('germany');
+    await catalogOf('norway');
+  });
+
+  it('are for the records in the catalogs, before the shared value', async () => {
+    const both = await product(
+      { [description]: 'shared' },
+      { catalog_codes: ['germany', 'norway'] }
+    );
+    const outside = await product();
+    await createRule('returns', inCatalogs(['germany', 'norway']));
+    await runJobs();
+    expect(await inCatalog(both, 'germany')).toEqual(byDefault);
+    expect(await inCatalog(both, 'norway')).toEqual(['30 days', 'rule:returns', 'norway']);
+    expect((await shown(both, description))?.value).toBe('shared');
+    expect(await own(outside)).toEqual([]);
+
+    const created = await product({}, { catalog_codes: ['germany'] });
+    expect(await own(created)).toEqual(['rule:returns@germany']);
+  });
+
+  it('give way to a value set by hand, and come back without it', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    const id = await product({}, { catalog_codes: ['germany'] });
+    await json('PUT', pathOf(id, 'germany'), { value: '14 days' });
+    expect(await own(id)).toEqual(['ui@germany']);
+    await runJobs();
+    expect(await inCatalog(id, 'germany')).toEqual(['14 days', 'ui', 'germany']);
+    await json('DELETE', pathOf(id, 'germany'));
+    expect(await inCatalog(id, 'germany')).toEqual(byDefault);
+  });
+
+  it('come after the value of a channel', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    await json('PATCH', '/channels/web', { catalog_code: 'germany' });
+    const id = await product({}, { catalog_codes: ['germany'] });
+    expect(await shown(id, description, '*', 'web')).toEqual({
+      value: '30 days',
+      source: 'rule:returns'
+    });
+    await set(id, description, 'web only', '*', 'web');
+    expect((await shown(id, description, '*', 'web'))?.value).toBe('web only');
+  });
+
+  it('do not hide the value of a product model on its variants', async () => {
+    const root = await product(
+      {},
+      { variant_definition_id: await sized(), catalog_codes: ['germany'] }
+    );
+    const child = await product({}, { parent_id: root, axis_values: { [size]: 'S' } });
+    await json('PUT', pathOf(root, 'germany'), { value: 'model' });
+    await createRule('returns', inCatalogs(['germany']));
+    await runJobs();
+    expect(await own(child)).toEqual([]);
+    expect(await inCatalog(child, 'germany')).toEqual(['model', 'ui', 'germany']);
+  });
+
+  it('follow a record in and out of the catalog', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    const id = await product();
+    await place(id, 'germany', 'include');
+    expect(await own(id)).toEqual(['rule:returns@germany']);
+    const { items } = await json<{ items: { sequence: number }[] }>(
+      'GET',
+      `/entities/${id}/history`
+    );
+    await place(id, 'germany', 'exclude');
+    expect(await own(id)).toEqual([]);
+
+    await json('POST', `/entities/${id}/history/${items[0]!.sequence}/restore`, {});
+    expect(await own(id)).toEqual(['rule:returns@germany']);
+  });
+
+  it('follow the variant that has a model in the catalog', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    const root = await product({}, { variant_definition_id: await sized() });
+    const child = await product(
+      {},
+      { parent_id: root, axis_values: { [size]: 'S' }, catalog_codes: ['germany'] }
+    );
+    expect(await own(root)).toEqual(['rule:returns@germany']);
+    expect(await own(child)).toEqual([]);
+    await place(child, 'germany', 'exclude');
+    expect(await own(root)).toEqual([]);
+    await place(child, 'germany', 'include');
+    expect(await own(root)).toEqual(['rule:returns@germany']);
+    await json('DELETE', `/entities/${child}`);
+    expect(await own(root)).toEqual([]);
+  });
+
+  it('follow the conditions of the catalog, also for many records at once', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    await runJobs();
+    const few = await product({ [brand]: 'Few' });
+    const many: string[] = [];
+    for (let index = 0; index < 51; index++) many.push(await product({ [brand]: 'Many' }));
+    const is = (value: string) => ({
+      catalog: 'germany',
+      criteria: asks('any_of', { values: [value] }, brand)
+    });
+    await json('PATCH', '/catalogs/germany', is('Few'));
+    expect(await own(few)).toEqual(['rule:returns@germany']);
+
+    await json('PATCH', '/catalogs/germany', is('Many'));
+    await runJobs();
+    expect(await own(few)).toEqual([]);
+    for (const id of many) expect(await own(id)).toEqual(['rule:returns@germany']);
+  });
+
+  it('keep their values while paused, and can be moved to another catalog', async () => {
+    const { id: ruleId } = await createRule('returns', inCatalogs(['germany']));
+    const id = await product({}, { catalog_codes: ['germany', 'norway'] });
+    await json('PUT', `/rules/${ruleId}`, { rule: inCatalogs(['norway']) });
+    await runJobs();
+    expect(await own(id)).toEqual(['rule:returns@norway']);
+
+    await json('POST', `/rules/${ruleId}/status`, { status: 'paused' });
+    await runJobs();
+    expect(await own(id)).toEqual(['rule:returns@norway']);
+    await json('POST', `/rules/${ruleId}/remove-values`);
+    await runJobs();
+    expect(await own(id)).toEqual([]);
+  });
+
+  it('keep the catalogs when a client from before them saves the rule', async () => {
+    const { id } = await createRule('returns', inCatalogs(['germany']));
+    const { catalogs: _left, ...older } = inCatalogs([]);
+    expect((await json('PUT', `/rules/${id}`, { rule: older }))['catalogs']).toEqual(['germany']);
+    const forChannel = { ...older, channels: ['web'] };
+    expect((await json('PUT', `/rules/${id}`, { rule: forChannel }))['catalogs']).toEqual([]);
+  });
+
+  it('are previewed for the records in the catalog only', async () => {
+    const inside = await product({}, { catalog_codes: ['germany'] });
+    const outside = await product();
+    const about = { entity_type_id: typeId, rule: inCatalogs(['germany']) };
+    const { records } = await json<{ records: Body[] }>('POST', '/rules/preview', about);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      entity_id: inside,
+      matches: true,
+      changes: [{ catalog: 'germany', channel: '*', before: null, after: '30 days' }]
+    });
+    const other = await json<{ records: Body[] }>('POST', '/rules/preview', {
+      ...about,
+      entity_ids: [outside]
+    });
+    expect(other.records[0]).toMatchObject({ matches: false, unmet: [], changes: [] });
+    expect(await json('POST', '/rules/preview/totals', about)).toMatchObject({
+      total: 2,
+      matched: 1,
+      set: 1,
+      skipped: []
+    });
+    expect(await own(inside)).toEqual([]);
+  });
+
+  it('are proposed for review', async () => {
+    const evaluator = createRuleProposalEvaluator({ db, pollIntervalMs: 5 });
+    const propose = async () => {
+      while ((await evaluator.tick()) > 0);
+    };
+    await createRule('returns', inCatalogs(['germany'], { output: 'propose' }));
+    await runJobs();
+    const id = await product();
+    const pending = async () =>
+      (await db.changeRequests.listOpen('default', [id])).filter(
+        ({ status }) => status === 'pending'
+      );
+    await propose();
+    expect(await pending()).toEqual([]);
+    await place(id, 'germany', 'include');
+    await propose();
+    const [request] = await pending();
+    expect(await db.changeRequests.listItems(request!.id)).toMatchObject([
+      { catalog: 'germany', channel: '', value: '30 days' }
+    ]);
+    expect(await own(id)).toEqual([]);
+    await json('POST', `/change-requests/${request!.id}/approve`, {});
+    expect(await inCatalog(id, 'germany')).toEqual(byDefault);
+  });
+
+  it('are counted apart from the values set on records', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    await product({}, { catalog_codes: ['germany'] });
+    const byHand = await product({}, { catalog_codes: ['germany'] });
+    await json('PUT', pathOf(byHand, 'germany'), { value: '14 days' });
+    const { attributes } = await json<{ attributes: Body[] }>('GET', '/catalogs/germany/overview');
+    expect(attributes).toEqual([{ attribute_id: description, records: 1, defaulted: 1 }]);
+  });
+
+  it('refuse what a catalog cannot have, and what its conditions look at', async () => {
+    const write = (attribute_id: string) => [{ kind: 'default', attribute_id, value: 'x' }];
+    expect(await refused('bad', inCatalogs(['germany'], { actions: write(brand) }))).toBe(
+      "Attribute 'brand' does not vary by catalog"
+    );
+    expect(await refused('bad', inCatalogs(['gone']))).toBe("Catalog 'gone' not found");
+    await refused('bad', inCatalogs(['germany'], { channels: ['web'] }));
+    await refused(
+      'bad',
+      inCatalogs(['germany'], {
+        actions: [{ kind: 'derive', attribute_id: description, template: '{brand}' }]
+      })
+    );
+
+    const criteria = asks('is_empty');
+    await json('PATCH', '/catalogs/germany', { criteria });
+    expect(await refused('returns', inCatalogs(['germany']))).toContain('entering and leaving');
+    // What one catalog looks at does not depend on another
+    await createRule('returns', inCatalogs(['norway']));
+    const response = await call('PATCH', `${base}/catalogs/norway`, { criteria });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { message: string }).message).toContain(
+      'entering and leaving'
+    );
+  });
+
+  it('refuse conditions that lead back through another catalog', async () => {
+    await createRule('returns', inCatalogs(['germany']));
+    await json('PATCH', '/catalogs/norway', { criteria: asks('is_empty') });
+    const follows = {
+      criteria: [
+        {
+          entity_type_id: typeId,
+          record_filter: {
+            match: 'all',
+            conditions: [{ field: 'catalog', op: 'any_of', values: ['norway'] }]
+          }
+        }
+      ]
+    };
+    expect((await call('PATCH', `${base}/catalogs/germany`, follows)).status).toBe(409);
   });
 });

@@ -14,20 +14,28 @@ export const RuleUnmet = ({
   filter,
   entityTypeId,
   locales,
-  channels
+  channels,
+  catalogs,
+  forCatalogs
 }: {
   record: Tried;
   filter: NewRuleInput['record_filter'];
   entityTypeId: string;
   locales: readonly Named[];
   channels: readonly Named[];
+  catalogs: readonly Named[];
+  forCatalogs: boolean;
 }) => {
   const names = useCriteriaNames({ entity_type_id: entityTypeId, record_filter: filter });
   const { matches, unmet, name } = record;
   if (matches === null) return <p className={styles.muted}>{t('rules.recordUnknown', { name })}</p>;
-  // Only a check, which is about what channels are sent, keeps from a record for no condition
+  // A check is about what channels are sent, and a rule for catalogs about the records in them
   if (!matches && unmet.length === 0) {
-    return <p className={styles.muted}>{t('rules.recordNotSent', { name })}</p>;
+    return (
+      <p className={styles.muted}>
+        {t(forCatalogs ? 'rules.recordNotInCatalog' : 'rules.recordNotSent', { name })}
+      </p>
+    );
   }
   return (
     <>
@@ -43,7 +51,7 @@ export const RuleUnmet = ({
           {unmet.map(({ condition, places }) => {
             const one = filter.conditions[condition];
             const where = places
-              .map(place => placeLabels(place, locales, channels).join(' · '))
+              .map(place => placeLabels(place, locales, channels, catalogs).join(' · '))
               .filter(place => place !== '')
               .join(', ');
             return (

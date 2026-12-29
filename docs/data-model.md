@@ -564,6 +564,19 @@ same records, unless their conditions exclude each other, and cycles.
 - **Locales and channels.** A rule names the locales and channels it runs for, one unit for each combination
   that the attribute of an action varies by; an attribute that varies by neither is written once. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
   or `channel` of its own. A plain list is stored, so ones added later are not included.
+- **Catalogs.** A rule with only `default` actions can have `catalogs`, with `channels: ['*']`. It then has a unit for each
+  catalog and locale, which writes an ordinary catalog value, so resolution, exports and completeness need to know
+  nothing of it: a channel's own value comes before it, the shared value after it. An attribute that is not `scopable` is
+  refused, as its value would be the shared one. `catalogs` is only stored when there are any; a client that leaves
+  it out of an update keeps them as long as the rule could still have them. Resolution goes record by record, so a
+  variant with a shared value of its own shows that rather than the default on its product.
+- **In and out of a catalog.** The units hold for the records in the catalog, by effective membership with variant
+  settings and rollup. What changes membership runs them on the whole variant tree in the same transaction. When
+  the conditions of a catalog move more than 50 records at once, `rules.apply` is queued for its rules instead.
+- **Catalog defaults and conditions.** Conditions of catalogs, smart categories and channels depend on the catalogs whose defaults
+  they can see (`filters/criteriaGraph.ts`): through the attribute written, completeness for a channel of the
+  catalog, or a text search. A default or a condition that closes a circle is refused, since records would enter and
+  leave without end.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
 - **Prices.** A calculation writes a price in the one currency named on the rule. Currencies of

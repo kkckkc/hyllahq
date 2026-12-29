@@ -66232,12 +66232,19 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Records of the catalog that hold a value of their own for it, in any locale"
+                            "description": "Records of the catalog that hold a value of their own for it, in any locale, not counting those of rules"
+                          },
+                          "defaulted": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records of the catalog that hold a value for it that a rule wrote, in any locale"
                           }
                         },
                         "required": [
                           "attribute_id",
-                          "records"
+                          "records",
+                          "defaulted"
                         ]
                       },
                       "description": "Every attribute that can have a value for one catalog, also those without any"
@@ -120951,6 +120958,16 @@
                                   "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 }
                               },
+                              "catalogs": {
+                                "type": "array",
+                                "maxItems": 100,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "description": "As on a rule; none when it is left out"
+                              },
                               "mode": {
                                 "enum": [
                                   "fill_once",
@@ -121451,6 +121468,16 @@
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "description": "As in the input; a draft can have none"
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                       },
                       "mode": {
                         "enum": [
@@ -122369,6 +122396,7 @@
                       "record_filter",
                       "locales",
                       "channels",
+                      "catalogs",
                       "mode",
                       "output",
                       "runs",
@@ -122972,6 +123000,16 @@
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule. Left out, a new rule has none, and one that exists keeps its own while `channels` is ['*']"
                       },
                       "mode": {
                         "enum": [
@@ -124276,6 +124314,16 @@
                                 "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
+                            "catalogs": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "description": "As on a rule; none when it is left out"
+                            },
                             "mode": {
                               "enum": [
                                 "fill_once",
@@ -124776,6 +124824,16 @@
                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "description": "As in the input; a draft can have none"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                     },
                     "mode": {
                       "enum": [
@@ -125694,6 +125752,7 @@
                     "record_filter",
                     "locales",
                     "channels",
+                    "catalogs",
                     "mode",
                     "output",
                     "runs",
@@ -126293,6 +126352,16 @@
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule. Left out, a new rule has none, and one that exists keeps its own while `channels` is ['*']"
                       },
                       "mode": {
                         "enum": [
@@ -127528,6 +127597,12 @@
                                   "maxLength": 64,
                                   "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
                                 "before": {
                                   "description": "The value shown before, or null"
                                 },
@@ -127538,7 +127613,8 @@
                               "required": [
                                 "attribute_id",
                                 "locale",
-                                "channel"
+                                "channel",
+                                "catalog"
                               ]
                             },
                             "description": "The values the rule would change"
@@ -127563,6 +127639,12 @@
                                   "maxLength": 64,
                                   "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
                                 "code": {
                                   "type": "string",
                                   "description": "missing_input, division_by_zero, invalid_result, no_pair or refused"
@@ -127575,6 +127657,7 @@
                                 "attribute_id",
                                 "locale",
                                 "channel",
+                                "catalog",
                                 "code",
                                 "message"
                               ]
@@ -127590,7 +127673,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Whether the record meets the conditions in at least one of the locales and channels; null when that depends on values the user cannot read"
+                            "description": "Whether the record is in a catalog of the rule, if it is for catalogs, and meets the conditions in at least one of the locales, channels and catalogs; null when that depends on values the user cannot read"
                           },
                           "unmet": {
                             "type": "array",
@@ -127619,11 +127702,18 @@
                                         "minLength": 1,
                                         "maxLength": 64,
                                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                      },
+                                      "catalog": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                       }
                                     },
                                     "required": [
                                       "locale",
-                                      "channel"
+                                      "channel",
+                                      "catalog"
                                     ]
                                   },
                                   "description": "Where it does not hold"
@@ -127651,6 +127741,12 @@
                                   "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
@@ -127783,6 +127879,7 @@
                                 "attribute_id",
                                 "locale",
                                 "channel",
+                                "catalog",
                                 "reason",
                                 "message",
                                 "provenance"
@@ -127807,6 +127904,12 @@
                                   "maxLength": 64,
                                   "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
                                 "conditions": {
                                   "type": "array",
                                   "items": {
@@ -127824,6 +127927,7 @@
                               "required": [
                                 "locale",
                                 "channel",
+                                "catalog",
                                 "conditions",
                                 "live"
                               ]
@@ -128443,6 +128547,16 @@
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule. Left out, a new rule has none, and one that exists keeps its own while `channels` is ['*']"
                       },
                       "mode": {
                         "enum": [
@@ -130386,6 +130500,16 @@
                         },
                         "description": "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with channels"
                       },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule. Left out, a new rule has none, and one that exists keeps its own while `channels` is ['*']"
+                      },
                       "mode": {
                         "enum": [
                           "fill_once",
@@ -131687,6 +131811,16 @@
                                 "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
+                            "catalogs": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "description": "As on a rule; none when it is left out"
+                            },
                             "mode": {
                               "enum": [
                                 "fill_once",
@@ -132187,6 +132321,16 @@
                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "description": "As in the input; a draft can have none"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                     },
                     "mode": {
                       "enum": [
@@ -133105,6 +133249,7 @@
                     "record_filter",
                     "locales",
                     "channels",
+                    "catalogs",
                     "mode",
                     "output",
                     "runs",
@@ -133289,6 +133434,16 @@
                           "maxLength": 64,
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         }
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule; none when it is left out"
                       },
                       "mode": {
                         "enum": [
@@ -133713,6 +133868,16 @@
                                 "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
+                            "catalogs": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "description": "As on a rule; none when it is left out"
+                            },
                             "mode": {
                               "enum": [
                                 "fill_once",
@@ -134213,6 +134378,16 @@
                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "description": "As in the input; a draft can have none"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                     },
                     "mode": {
                       "enum": [
@@ -135131,6 +135306,7 @@
                     "record_filter",
                     "locales",
                     "channels",
+                    "catalogs",
                     "mode",
                     "output",
                     "runs",
@@ -135273,6 +135449,16 @@
                           "maxLength": 64,
                           "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         }
+                      },
+                      "catalogs": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "description": "As on a rule; none when it is left out"
                       },
                       "mode": {
                         "enum": [
@@ -135695,6 +135881,16 @@
                                 "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
+                            "catalogs": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "description": "As on a rule; none when it is left out"
+                            },
                             "mode": {
                               "enum": [
                                 "fill_once",
@@ -136195,6 +136391,16 @@
                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "description": "As in the input; a draft can have none"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                     },
                     "mode": {
                       "enum": [
@@ -137113,6 +137319,7 @@
                     "record_filter",
                     "locales",
                     "channels",
+                    "catalogs",
                     "mode",
                     "output",
                     "runs",
@@ -137338,6 +137545,16 @@
                                 "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
+                            "catalogs": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "description": "As on a rule; none when it is left out"
+                            },
                             "mode": {
                               "enum": [
                                 "fill_once",
@@ -137838,6 +138055,16 @@
                         "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "description": "As in the input; a draft can have none"
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "description": "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every action is a default and every attribute one that varies by channel and catalog. Only records in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs"
                     },
                     "mode": {
                       "enum": [
@@ -138756,6 +138983,7 @@
                     "record_filter",
                     "locales",
                     "channels",
+                    "catalogs",
                     "mode",
                     "output",
                     "runs",
@@ -139088,6 +139316,16 @@
                               }
                             ]
                           },
+                          "catalog": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "code": {
                             "type": "string",
                             "description": "missing_input, division_by_zero, invalid_result, no_pair or refused"
@@ -139103,6 +139341,7 @@
                           "attribute_id",
                           "locale",
                           "channel",
+                          "catalog",
                           "code",
                           "message"
                         ]
@@ -184950,6 +185189,13 @@
                               "type": "string"
                             }
                           },
+                          "catalogs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Left out in older documents, as when a rule is updated"
+                          },
                           "mode": {
                             "enum": [
                               "fill_once",
@@ -188918,6 +189164,13 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "catalogs": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Left out in older documents, as when a rule is updated"
                             },
                             "mode": {
                               "enum": [
@@ -194095,6 +194348,13 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "catalogs": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Left out in older documents, as when a rule is updated"
                             },
                             "mode": {
                               "enum": [

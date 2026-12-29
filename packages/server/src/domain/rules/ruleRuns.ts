@@ -83,11 +83,13 @@ export const ruleRunErrors = async (
   const items: RuleRunError[] = [];
   for (const { seq, entity_id, field, code, message } of page) {
     if (entity_id === null || !existing.has(entity_id)) continue;
-    const [attributeId = null, locale = null, channel = null] = field?.split(':') ?? [];
+    // The catalog is only there when there is one
+    const [attributeId = null, locale = null, channel = null, catalog = ''] =
+      field?.split(':') ?? [];
     const unit =
       attributeId === null || locale === null || channel === null
         ? undefined
-        : units.get(addressKey({ attributeId, locale, channel }));
+        : units.get(addressKey({ attributeId, locale, channel, catalog }));
     // What the rule read then is not known once it no longer writes there
     const readable = unit ? isReadable(unit, reachOf(entity_id)) : authorize(access, 'data.view');
     if (!visible.has(entity_id) || !readable) {
@@ -101,6 +103,7 @@ export const ruleRunErrors = async (
       attribute_id: attributeId,
       locale,
       channel,
+      catalog: channel === null ? null : catalog,
       code,
       message
     });

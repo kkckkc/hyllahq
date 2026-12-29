@@ -40,6 +40,8 @@ import type { RuleScopes } from './ruleScopes';
 export type NewRuleInput = RuleActions & {
   name: string;
   record_filter: RuleFilter;
+  /** Left out for a check */
+  catalogs?: string[];
   output: RuleOutput;
   runs: RuleRunTime;
   check?: RuleCheck;
@@ -85,6 +87,9 @@ export type RuleDraft = FilterDraft & {
   checks: boolean;
   locales: string[];
   channels: string[];
+  /** Whether it sets defaults for `catalogs` rather than writing for `channels` */
+  forCatalogs: boolean;
+  catalogs: string[];
   mode: RuleMode;
   output: RuleOutput;
   runs: RuleRunTime;
@@ -122,6 +127,8 @@ export const emptyDraft: RuleDraft = {
   conditions: [],
   locales: [],
   channels: [],
+  forCatalogs: false,
+  catalogs: [],
   mode: 'fill_empty',
   output: 'write',
   runs: 'on_change',
@@ -173,6 +180,28 @@ export const withMovedAction = (
 
 /** The draft of a new rule, which is for these languages and channels until others are chosen. */
 export const newDraft = (starting: RuleScopes): RuleDraft => ({ ...emptyDraft, ...starting });
+
+/** What a new rule was asked for: a default of an attribute in a catalog. */
+export type CatalogDefaultStart = {
+  catalog?: string | undefined;
+  attribute?: string | undefined;
+  type?: string | undefined;
+};
+
+/** The draft with what it was asked for filled in. */
+export const withStart = (
+  draft: RuleDraft,
+  { catalog, attribute = '', type = '' }: CatalogDefaultStart
+): RuleDraft =>
+  catalog === undefined
+    ? draft
+    : {
+        ...draft,
+        entityTypeId: type,
+        forCatalogs: true,
+        catalogs: [catalog],
+        actions: [{ ...emptyAction, attributeId: attribute }]
+      };
 
 const chosen = (scope: string | undefined) =>
   scope === undefined || scope === unscoped ? null : scope;
@@ -321,11 +350,23 @@ const checkDraftOf = (check: RuleCheck | UnfinishedRule['check']): CheckDraft =>
 /** The form of a rule that was saved as a draft, with what was missing still missing. */
 const formOfUnfinished = (
   entityTypeId: string,
-  { record_filter, actions, check, runs = 'on_change', ...rest }: UnfinishedRule,
-  attributes: readonly Attribute[]
+  {
+    record_filter,
+    actions,
+    check,
+    runs = 'on_change',
+    catalogs = [],
+    channels,
+    ...rest
+  }: UnfinishedRule,
+  attributes: readonly Attribute[],
+  starting: RuleScopes
 ): RuleDraft => ({
   ...rest,
   runs,
+  channels: scopesOf(channels, starting.channels),
+  forCatalogs: catalogs.length > 0,
+  catalogs,
   entityTypeId,
   ...filterDraftOf(record_filter),
   ...checkDraftOf(check),
@@ -346,6 +387,8 @@ const formOfFinished = (
   ...checkDraftOf(rule.check),
   locales: scopesOf(rule.locales, starting.locales),
   channels: scopesOf(rule.channels, starting.channels),
+  forCatalogs: rule.catalogs.length > 0,
+  catalogs: rule.catalogs,
   mode: rule.mode,
   output: rule.output,
   runs: rule.runs,
@@ -360,7 +403,7 @@ export const draftOf = (
   starting: RuleScopes
 ): RuleDraft =>
   rule.draft
-    ? formOfUnfinished(rule.entity_type_id, rule.draft, attributes)
+    ? formOfUnfinished(rule.entity_type_id, rule.draft, attributes, starting)
     : formOfFinished(rule, attributes, starting);
 
 /** The scopes to write: those chosen, or none for an attribute that does not vary by them. */
@@ -502,6 +545,14 @@ const checkRuleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRul
   };
 };
 
+/** Whether the actions are ones a rule for catalogs can have: defaults for attributes that vary. */
+export const fitsCatalogs = (
+  actions: readonly Pick<ActionDraft, 'kind' | 'attributeId'>[],
+  attributes: readonly Attribute[]
+) =>
+  actions.every(({ kind }) => kind === 'default') &&
+  writtenBy(actions, attributes).every(({ scopable }) => scopable);
+
 /** The rule a draft stands for; null while something it needs is left out. */
 export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRuleInput | null => {
   if (draft.name.trim() === '') return null;
@@ -513,10 +564,10 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
     written.some(({ localizable }) => localizable),
     draft.locales
   );
-  const channels = scopes(
-    written.some(({ scopable }) => scopable),
-    draft.channels
-  );
+  const { forCatalogs } = draft;
+  if (forCatalogs && !fitsCatalogs(draft.actions, attributes)) return null;
+  if (forCatalogs && draft.catalogs.length === 0) return null;
+  const channels = scopes(!forCatalogs && written.some(({ scopable }) => scopable), draft.channels);
   const record_filter = filterOf(draft, attributes);
   if (!locales || !channels || !record_filter) return null;
   return {
@@ -524,6 +575,8 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
     record_filter,
     locales,
     channels,
+    // Said also when there are none, as leaving it out keeps those of the rule
+    catalogs: forCatalogs ? draft.catalogs : [],
     mode: draft.mode,
     output: draft.output,
     runs: draft.runs,
@@ -607,11 +660,13 @@ export const unfinishedOf = (
   const { checks, requirement, severity, message } = draft;
   const actions = checks ? [] : draft.actions.map(action => unfinishedActionOf(action, attributes));
   if (draft.name.trim() === '' || !actions.every(action => action !== null)) return null;
+  const forCatalogs = !checks && draft.catalogs.length > 0 && draft.forCatalogs;
   return {
     name: draft.name.trim(),
     record_filter: unfinishedFilterOf(draft, attributes),
     locales: draft.locales,
-    channels: draft.channels,
+    channels: forCatalogs ? [unscoped] : draft.channels,
+    ...(forCatalogs && { catalogs: draft.catalogs }),
     mode: draft.mode,
     output: draft.output,
     runs: draft.runs,

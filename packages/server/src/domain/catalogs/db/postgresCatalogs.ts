@@ -284,7 +284,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listCatalogValues(workspaceId: string, code: string) {
     return await this.sql<CatalogValueDb[]>`
-      SELECT DISTINCT v.entity_id, v.attribute_id, v.locale FROM value_candidate v
+      SELECT DISTINCT v.entity_id, v.attribute_id, v.locale, v.source LIKE 'rule:%' AS by_rule
+      FROM value_candidate v
       JOIN entity e ON e.workspace_id = v.workspace_id AND e.id = v.entity_id
       WHERE v.workspace_id = ${workspaceId} AND v.catalog = ${code} AND v.state = 'active'
         AND e.status <> 'archived' ${this.withinCatalogs(workspaceId, [[code]])}

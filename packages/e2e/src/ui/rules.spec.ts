@@ -1011,3 +1011,75 @@ test('sets a default for each language, and names those without one', async ({ p
     await deleteRules(page, code);
   }
 });
+
+test('sets a default for a catalog from its page, for the records in it', async ({ page }) => {
+  const stamp = Date.now();
+  const code = `e2e_terms_${stamp}`;
+  const label = `Return policy ${stamp}`;
+  const get = async <T>(path: string) =>
+    (await (await page.request.get(`${base}${path}`)).json()) as T;
+  const make = async (path: string, data: object) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as { id: string };
+  };
+  const type = (
+    await get<{ id: string; code: string; base_group_ids: string[] }[]>('/entity-types')
+  ).find(one => one.code === 'product')!;
+  const attribute = await make('/attributes', {
+    code,
+    label,
+    type: 'text',
+    config: {},
+    scopable: true,
+    group_ids: [type.base_group_ids[0]]
+  });
+  const catalog = `outlet_${stamp}`;
+  await make('/catalogs', { code: catalog, label: 'Outlet' });
+  try {
+    await page.goto(`/default/channels/catalogs/${catalog}`);
+    const values = page.getByRole('region', { name: 'Values that differ in Outlet' });
+    await values.getByRole('link', { name: `Set default for ${label}` }).click();
+
+    const form = page.getByRole('main');
+    await expect(form.getByRole('radio', { name: 'Catalogs' })).toBeChecked();
+    await expect(form.getByRole('checkbox', { name: 'Outlet', exact: true })).toBeChecked();
+    await form.getByLabel('Name', { exact: true }).fill('Outlet returns');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByLabel('Default value').fill('30 days');
+    await form.getByRole('button', { name: 'Activate' }).click();
+    await expect(
+      page.getByRole('row', { name: new RegExp(`Outlet returns.*${code}`) })
+    ).toContainText('Outlet');
+    await runJobs();
+
+    const inside = await make('/entities', {
+      entity_type_id: type.id,
+      values: [],
+      catalog_codes: [catalog]
+    });
+    const value = `/entities/${inside.id}/values/${attribute.id}/*/${catalog}/*`;
+    expect(await get(value)).toMatchObject({
+      value: '30 days',
+      from: { source: `rule:${code}`, catalog }
+    });
+
+    await page.goto(`/default/channels/catalogs/${catalog}`);
+    const row = values.getByRole('listitem').filter({ hasText: label });
+    await expect(row).toContainText('1 with the default');
+    await expect(row).toContainText('Default: 30 days');
+    await row.getByRole('link', { name: 'Edit default: Outlet returns' }).click();
+    await expect(page).toHaveURL(new RegExp(`/rules/${code}/edit$`));
+    await expect(form.getByLabel('Default value')).toHaveValue('30 days');
+    // Only defaults can be for catalogs
+    await form.getByRole('radio', { name: 'Channels' }).check();
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await expect(page.getByRole('option')).not.toHaveCount(1);
+    await page.keyboard.press('Escape');
+  } finally {
+    await deleteRules(page, code);
+    await runJobs();
+  }
+});

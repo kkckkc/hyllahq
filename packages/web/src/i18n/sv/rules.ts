@@ -38,6 +38,12 @@ export const rules: Translation<typeof en.rules> = {
   target: 'Attribut att skriva',
   locales: 'Språk',
   channels: 'Kanaler',
+  catalogs: 'Kataloger',
+  forWhat: 'Kanaler eller kataloger',
+  catalogsOnlyDefaults:
+    'En regel för kataloger kan bara sätta standardvärden, för attribut som varierar per kanal och katalog.',
+  forCatalogsHint:
+    'Poster i katalogerna får standardvärdet där de saknar ett eget värde för katalogen. Det går före det delade värdet, och en post som lämnar katalogen förlorar det. Villkor läser katalogens värden, utan reservspråk.',
   defaultValue: 'Standardvärde',
   copyFrom: 'Kopiera från',
   fromLocale: 'Från språk',
@@ -266,6 +272,7 @@ export const rules: Translation<typeof en.rules> = {
   totalsFailing: 'Poster som underkänns',
   totalsFailingLive: 'Av dem, redan publicerade',
   recordPasses: 'Posten klarar kontrollen.',
+  recordNotInCatalog: '{{name}} finns inte i regelns kataloger.',
   recordNotSent: '{{name}} skickas inte till kontrollens kanaler.',
   kindMap: 'Slå upp i en tabell',
   lookUp: 'Slå upp',

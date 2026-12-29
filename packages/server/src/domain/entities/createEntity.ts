@@ -6,7 +6,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type ChangeSetHandle, openChangeSet } from '../history/historyService';
 import { toStored } from '../values/valuesOrpc';
-import { applyRules, setValue, ValueError } from '../values/valueService';
+import { applyCatalogRules, applyRules, setValue, ValueError } from '../values/valueService';
 import {
   entityDepth,
   orVariantError,
@@ -15,7 +15,7 @@ import {
 } from '../variants/variantTree';
 import type { EntityDb } from './db/entitiesDatabase';
 import { recordEntityEvent } from './entityAudit';
-import { requireRecordRight } from '../workspace/recordAccess';
+import { requireRecordRight, rootOf } from '../workspace/recordAccess';
 
 /** A record with no parent, as created by the API or an import. */
 export const newRootEntity = (
@@ -279,6 +279,8 @@ export const createRecord = async (
       }
       await writeInitialValues(tx, changeSet, created.id);
       await applyRules(tx, context, created.id);
+      // A variant can bring those above it into a catalog
+      if (parent !== null) await applyCatalogRules(tx, context, (await rootOf(tx, parent)).id);
       await within?.(tx, changeSet, created);
     })
   );

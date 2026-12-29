@@ -1,4 +1,5 @@
 import type { CatalogReadiness } from '@hyllahq/api-types/catalogsContract';
+import type { Rule } from '@hyllahq/api-types/rulesContract';
 import type { CatalogSearch } from '../catalog/catalogSearch';
 
 /**
@@ -23,6 +24,29 @@ export const catalogRecordsSearch = (
     completenessLocale: incomplete.locale
   })
 });
+
+/** A value a rule sets in a catalog where a record has none of its own. */
+export type CatalogDefault = {
+  rule: Pick<Rule, 'id' | 'code' | 'name' | 'status' | 'entity_type_id'>;
+  /** By language when it has one for each; under '' when it is the same for all */
+  values: [locale: string, value: unknown][];
+};
+
+/** The defaults that rules set for the attribute in the catalog, also those that are not active. */
+export const catalogDefaults = (
+  rules: readonly Rule[],
+  catalog: string,
+  attributeId: string
+): CatalogDefault[] =>
+  rules
+    .filter(({ catalogs }) => catalogs.includes(catalog))
+    .flatMap(rule =>
+      rule.actions.flatMap(action =>
+        action.kind === 'default' && action.attribute_id === attributeId
+          ? [{ rule, values: action.values ? Object.entries(action.values) : [['', action.value]] }]
+          : []
+      )
+    );
 
 export type ReadinessLanguage = {
   locale: string;

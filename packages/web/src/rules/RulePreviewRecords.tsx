@@ -8,7 +8,7 @@ import { errorLabel } from './ruleLabels';
 import { skipLabel } from './skipLabels';
 
 type Tried = RulePreview['records'][number];
-type At = { attribute_id: string; locale: string; channel: string };
+type At = { attribute_id: string; locale: string; channel: string; catalog: string };
 
 const Shown = ({ value }: { value: unknown }) =>
   value === null ? (
@@ -17,7 +17,8 @@ const Shown = ({ value }: { value: unknown }) =>
     displayValue(value)
   );
 
-const keyOf = ({ attribute_id, locale, channel }: At) => `${attribute_id}:${locale}:${channel}`;
+const keyOf = ({ attribute_id, locale, channel, catalog }: At) =>
+  `${attribute_id}:${locale}:${channel}:${catalog}`;
 
 /** What the rule changes on each record, could not work out and leaves as it is. */
 export const RulePreviewRecords = ({
@@ -25,7 +26,7 @@ export const RulePreviewRecords = ({
   placeOf
 }: {
   records: readonly Tried[];
-  /** The attribute, language and channel in words */
+  /** The attribute, language and channel or catalog in words */
   placeOf: (at: At) => string;
 }) => {
   const ruleNames = useRuleNames();

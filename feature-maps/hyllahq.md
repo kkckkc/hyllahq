@@ -292,7 +292,8 @@
       exist are updated in the background when a rule is activated, changed, resumed or deleted, unless it runs at
       other times (see hh.model.rules.runs). Values a rule writes
       are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
-      languages and channels chosen before its conditions and runs once for each combination: its conditions, what
+      languages and channels chosen before its conditions (or catalogs, see hh.model.rules.catalog-defaults) and runs
+      once for each combination: its conditions, what
       it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
       reads the same language and channel as it writes, or one fixed one, such as English into Swedish. A rule can also
       check values instead of writing them (see hh.model.rules.checks).
@@ -366,6 +367,13 @@
       - @id:hh.model.rules.default-languages
         A default for an attribute that varies by language can be one value for all languages or one for each. The
         editor says which languages have none; nothing is written there.
+      - @id:hh.model.rules.catalog-defaults
+        A rule that only sets defaults can be for one or more catalogs instead of channels, such as a return policy for
+        one country. Records in the catalogs get the value where they have none of their own for the catalog, before the
+        shared value; one set by hand is kept, and so is that of a product on its variants. A record gets the value when
+        it enters the catalog and loses it when it leaves, by hand or by conditions. The preview, pausing and proposals
+        work as for other rules. A default that the conditions of the catalog look at, also through other catalogs or smart
+        categories, is refused, as records would keep entering and leaving.
       - @id:hh.model.rules.conditions
         A rule can be limited to records that meet all or any of its conditions on families and attributes, with
         the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or
@@ -1313,7 +1321,8 @@
       Attributes that vary by channel and catalog can hold a value for one catalog, per locale where localized, which
       all channels of the catalog use in exports, releases, feeds and completeness. A value set for the channel itself
       comes first and the shared value last. A channel moved to another catalog takes over that catalog's content, and
-      a catalog that values are set for cannot be deleted.
+      a catalog that values are set for cannot be deleted. A rule can set a default for a whole catalog (see
+      hh.model.rules.catalog-defaults).
 
     - @id:hh.catalogs.derived-workspaces
       A workspace can publish records to another workspace, with the data model, variant parents and referenced records
@@ -1466,7 +1475,9 @@
     - @id:hh.integration.catalog-page
       Each catalog has a page, opened from Catalogs & channels and from the breadcrumb of its channels. It shows how
       many records the catalog holds and opens them in the record list, the attributes that can have a value for one
-      catalog with how many records have one, and the channels of the catalog. For each language it shows how many
+      catalog with how many records have one of their own, the defaults that rules set for the catalog with how many
+      records have them, and the channels of the catalog. Administrators set and edit a default from there. For each
+      language it shows how many
       records have everything each channel requires, and opens the products that do not. Only what the user may see is
       counted. Administrators edit and delete the catalog and add channels to it there.
 

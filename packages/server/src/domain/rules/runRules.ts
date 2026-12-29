@@ -72,11 +72,13 @@ type Evaluation = {
 type Policies = Awaited<ReturnType<typeof policiesByAttribute>>;
 
 /** The candidates at exactly the address, so that neither a fallback nor a wider scope counts */
-const candidatesAt = (all: ValueCandidateDb[], { attributeId, locale, channel }: Address) =>
+const candidatesAt = (
+  all: ValueCandidateDb[],
+  { attributeId, locale, channel, catalog }: Address
+) =>
   all.filter(
     candidate =>
-      candidate.attribute_id === attributeId &&
-      sameScope(candidate, { locale, catalog: '', channel })
+      candidate.attribute_id === attributeId && sameScope(candidate, { locale, catalog, channel })
   );
 
 /** What a record shows at the address, as rules read it: without fallbacks. */
@@ -90,7 +92,7 @@ export const shownAt = (
     chain: ancestry,
     candidates: candidatesAt(all, address),
     locale: address.locale,
-    catalog: '',
+    catalog: address.catalog,
     channel: address.channel,
     fallbacks: [],
     sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
@@ -152,6 +154,19 @@ const evaluate = async (
     return loaded;
   };
 
+  let memberships: Set<string> | null = null;
+  /** Whether the rule is for the record: of its type and, for a catalog, in that */
+  const isFor = async (unit: RuleUnit) => {
+    if (!unit.applies(entity)) return false;
+    if (unit.target.catalog === '') return true;
+    memberships ??= new Set(
+      (await tx.catalogs.listEffectiveForEntities(workspaceId, [entityId])).map(
+        row => row.catalog_code
+      )
+    );
+    return memberships.has(unit.target.catalog);
+  };
+
   const at = candidatesAt;
   const shown = (all: ValueCandidateDb[], address: Address) =>
     shownAt(ancestry, all, address, policies);
@@ -159,8 +174,8 @@ const evaluate = async (
   /** Rejects what would be shown instead of the value of the rule; precedence stays as it is */
   const setAsideOthers = async (address: values.ValueAddress) => {
     const now = await tx.values.listCandidates(workspaceId, [entityId]);
-    const { attributeId, locale = '', channel = '', source } = address;
-    const mine = candidatesAt(now, { attributeId, locale, channel }).find(
+    const { attributeId, locale = '', channel = '', catalog = '', source } = address;
+    const mine = candidatesAt(now, { attributeId, locale, channel, catalog }).find(
       candidate => candidate.source === source
     );
     const { sources } = policies.get(attributeId) ?? effectivePolicy(null, []);
@@ -243,12 +258,13 @@ const evaluate = async (
     const read = (input: Address) =>
       allowed.has(input.attributeId) ? shown(all, input)?.value : undefined;
 
+    const concerned = await isFor(unit);
     const traced: UnitTrace | undefined =
       trace && unit.code === forced
         ? {
             target: unit.target,
-            matches: unit.applies(entity) && (unit.matches?.(read, entity) ?? true),
-            unmet: unit.unmet?.(read, entity) ?? [],
+            matches: concerned && (unit.matches?.(read, entity) ?? true),
+            unmet: concerned ? (unit.unmet?.(read, entity) ?? []) : [],
             skip: null,
             inputsHash: createHash('sha256')
               .update(
@@ -280,7 +296,7 @@ const evaluate = async (
 
     let value: unknown;
     if (
-      unit.applies(entity) &&
+      concerned &&
       allowed.has(unit.target.attributeId) &&
       !(unit.fillEmpty && shown(all.filter(isOther), unit.target)) &&
       (unit.matches?.(read, entity) ?? true) &&
@@ -363,7 +379,7 @@ const evaluate = async (
 /**
  * Runs the rules that read the address, on the record and on the variants that inherit from it,
  * in the transaction and change set of the write. A rule never fails that write: a value it may
- * not set, or an error of the rule itself, is left out. Rules do not read values of a catalog.
+ * not set, or an error of the rule itself, is left out.
  */
 export const runRules = async (
   tx: DatabaseAdapter,
@@ -371,7 +387,6 @@ export const runRules = async (
   written: { entity_id: string; attribute_id: string } & ValueScope,
   functions: ValueFunctions
 ) => {
-  if (written.catalog !== '') return;
   const units = await loadUnits(tx, context.workspaceId);
   if (units.length === 0) return;
   const changed = new Set([addressKey({ ...written, attributeId: written.attribute_id })]);
@@ -391,6 +406,27 @@ export const runAllRules = async (
   functions: ValueFunctions
 ) => {
   const units = await loadUnits(tx, context.workspaceId);
+  if (units.length === 0) return;
+  const ids = await functions.subtree(tx, context.workspaceId, entityId);
+  await markRuleProposalsStale(tx, context.workspaceId, ids);
+  for (const id of ids) {
+    await evaluate(tx, context, id, { units, changed: 'all' }, functions);
+  }
+};
+
+/**
+ * Runs the rules for catalogs on the record and its variants, for when it may have entered or left
+ * one. Give it the root of a tree, as the setting of a variant can decide for those above it.
+ */
+export const runCatalogRules = async (
+  tx: DatabaseAdapter,
+  context: values.WriteContext,
+  entityId: string,
+  functions: ValueFunctions
+) => {
+  const units = (await loadUnits(tx, context.workspaceId)).filter(
+    ({ target }) => target.catalog !== ''
+  );
   if (units.length === 0) return;
   const ids = await functions.subtree(tx, context.workspaceId, entityId);
   await markRuleProposalsStale(tx, context.workspaceId, ids);
@@ -425,7 +461,8 @@ export const reconcileRule = async (
     const address = {
       attributeId: candidate.attribute_id,
       locale: candidate.locale,
-      channel: candidate.channel
+      channel: candidate.channel,
+      catalog: candidate.catalog
     };
     if (targets.has(addressKey(address))) continue;
     await functions.remove(tx, context, { entityId, ...address, source });

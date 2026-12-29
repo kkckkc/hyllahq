@@ -1,6 +1,6 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import { compareForTitle } from '@hyllahq/api-types/titleAttribute';
-import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
+import { rootOf, valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { ORPCError } from '@orpc/server';
 import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import type { DatabaseAdapter } from '../../db/database';
@@ -15,6 +15,7 @@ import { policiesByAttribute } from '../attributes/attributePolicy';
 import { ownWinner, reviewOf } from '../values/overrideReview';
 import { loadCatalogOf } from '../values/valueScope';
 import {
+  applyCatalogRules,
   applyRules,
   entityChain,
   rebuildProjection,
@@ -195,6 +196,14 @@ export const moveVariant = async (
     await tx.entities.updateEntity(moved);
     for (const id of below) await rebuildProjection(tx, workspaceId, id);
     await applyRules(tx, { workspaceId }, entityId);
+    // It can take those above it into a catalog, and leave those it was below without one
+    const parents = await tx.entities.getEntities(workspaceId, [
+      parentId,
+      ...(entity.parent_id === null ? [] : [entity.parent_id])
+    ]);
+    const roots = new Set<string>();
+    for (const parent of parents) roots.add((await rootOf(tx, parent)).id);
+    for (const root of roots) await applyCatalogRules(tx, { workspaceId }, root);
     return moved;
   });
 

@@ -45,7 +45,7 @@ export const RuleCheckRecords = ({
             </tr>
             {failures.map(({ conditions, live, ...place }) => (
               <tr key={`${place.locale}|${place.channel}`}>
-                <td>{placeLabels(place, locales, channels).join(' · ')}</td>
+                <td>{placeLabels(place, locales, channels, undefined).join(' · ')}</td>
                 <td className={styles.error}>{unmetOf(conditions)}</td>
                 <td>{live ? t('common.yes') : t('common.no')}</td>
               </tr>

@@ -65,14 +65,9 @@ export const rehearseRule = async (
         const ownOf = (candidates: readonly ValueCandidateDb[]) =>
           new Map(
             candidates
-              .filter(
-                candidate =>
-                  candidate.entity_id === entityId &&
-                  candidate.source === source &&
-                  candidate.catalog === ''
-              )
-              .map(({ attribute_id, locale, channel, value }) => {
-                const target = { attributeId: attribute_id, locale, channel };
+              .filter(candidate => candidate.entity_id === entityId && candidate.source === source)
+              .map(({ attribute_id, locale, channel, catalog, value }) => {
+                const target = { attributeId: attribute_id, locale, channel, catalog };
                 return [addressKey(target), { target, value }] as const;
               })
           );

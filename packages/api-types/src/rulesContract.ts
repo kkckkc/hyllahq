@@ -14,7 +14,12 @@ import {
   ruleFormsAgree
 } from './ruleFilterConversion';
 import { MAX_FILTER_VALUES } from './recordBasics';
-import { checksOrActs, hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
+import {
+  catalogsFit,
+  checksOrActs,
+  hasWholeActions,
+  ruleActionsAgree
+} from './ruleActionConversion';
 import { templateLimitSchema } from './templateLimit';
 import { provenanceSchema, scopeSchema } from './valuesContract';
 
@@ -67,6 +72,16 @@ const scopesSchema = {
       'channels'
   )
 };
+
+const catalogsSchema = z
+  .array(z.string().min(1).max(64))
+  .max(100)
+  .refine(codes => new Set(codes).size === codes.length, 'List each code once')
+  .describe(
+    "The catalogs the rule sets defaults for, in place of channels: `channels` is then ['*'], every " +
+      'action is a default and every attribute one that varies by channel and catalog. Only records ' +
+      'in a catalog get its value; one that leaves loses it. Empty for a rule that is not for catalogs'
+  );
 
 export const ruleFromSchema = z.object({
   attribute_id: z.string(),
@@ -385,6 +400,11 @@ export const ruleInputSchema = z
     record_filter: ruleFilterInputSchema.optional(),
     locales: scopesSchema.locales.optional(),
     channels: scopesSchema.channels.optional(),
+    catalogs: catalogsSchema
+      .optional()
+      .describe(
+        "As on a rule. Left out, a new rule has none, and one that exists keeps its own while `channels` is ['*']"
+      ),
     mode: modeSchema.optional(),
     actions: actionsSchema(ruleActionSchema).optional(),
     check: ruleCheckInputSchema.nullable().optional().describe(CHECK),
@@ -413,6 +433,9 @@ export const ruleInputSchema = z
   })
   .refine(({ check, runs = 'on_change' }) => !check || runs === 'on_change', {
     message: 'A check is always up to date, so it cannot be nightly or manual'
+  })
+  .refine(catalogsFit, {
+    message: "A rule for catalogs has only defaults, no check, and ['*'] for its channels"
   })
   .refine(hasWholeActions, { message: 'Give locales, channels, mode and actions' })
   .refine(ruleActionsAgree, {
@@ -471,6 +494,7 @@ export const ruleDraftSchema = z.object({
   record_filter: ruleDraftFilterSchema,
   locales: draftScopes,
   channels: draftScopes,
+  catalogs: catalogsSchema.optional().describe('As on a rule; none when it is left out'),
   mode: modeSchema,
   output: outputSchema,
   runs: runsSchema.optional().describe('As on a rule; on_change when it is left out'),
@@ -514,6 +538,7 @@ export const ruleSchema = z.object({
   record_filter: ruleFilterSchema,
   locales: z.array(scopeSchema).describe('As in the input; a draft can have none'),
   channels: z.array(scopeSchema).describe('As in the input; a draft can have none'),
+  catalogs: catalogsSchema,
   mode: modeSchema,
   output: outputSchema,
   runs: runsSchema,
@@ -541,6 +566,7 @@ const rulePreviewChangeSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
   channel: scopeSchema,
+  catalog: scopeSchema,
   before: z.unknown().describe('The value shown before, or null'),
   after: z.unknown().describe('The value shown after, or null')
 });
@@ -568,7 +594,11 @@ const skipReasonSchema = z
       'there, such as one that has to be unique'
   );
 
-const placeSchema = z.object({ locale: scopeSchema, channel: scopeSchema });
+const placeSchema = z.object({
+  locale: scopeSchema,
+  channel: scopeSchema,
+  catalog: scopeSchema
+});
 
 const restrictedSchema = z
   .boolean()
@@ -578,6 +608,7 @@ const rulePreviewSkipSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
   channel: scopeSchema,
+  catalog: scopeSchema,
   reason: skipReasonSchema,
   message: z.string().nullable().describe('More about the reason, if there is more to say'),
   provenance: provenanceSchema
@@ -613,6 +644,7 @@ export const rulePreviewSchema = z.object({
             attribute_id: z.string(),
             locale: scopeSchema,
             channel: scopeSchema,
+            catalog: scopeSchema,
             code: errorCode,
             message: z.string()
           })
@@ -622,7 +654,8 @@ export const rulePreviewSchema = z.object({
         .boolean()
         .nullable()
         .describe(
-          'Whether the record meets the conditions in at least one of the locales and channels; ' +
+          'Whether the record is in a catalog of the rule, if it is for catalogs, and meets the ' +
+            'conditions in at least one of the locales, channels and catalogs; ' +
             'null when that depends on values the user cannot read'
         ),
       unmet: z
@@ -732,6 +765,7 @@ export const ruleRunErrorSchema = z.object({
   attribute_id: z.string().nullable(),
   locale: z.string().nullable(),
   channel: z.string().nullable(),
+  catalog: z.string().nullable(),
   code: errorCode,
   message: z.string()
 });

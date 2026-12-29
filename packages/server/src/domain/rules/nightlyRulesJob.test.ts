@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inOrderOfReading } from './nightlyRulesJob';
 
-const at = (attributeId: string) => ({ attributeId, locale: '', channel: '' });
+const at = (attributeId: string) => ({ attributeId, locale: '', channel: '', catalog: '' });
 const unit = (code: string, target: string, ...inputs: string[]) => ({
   code,
   target: at(target),

@@ -475,7 +475,7 @@ describe('trying a check', () => {
 
     const { records } = await preview(jacketCheck());
     const failure = (isLive: boolean) => [
-      { locale: '*', channel: 'web', conditions: [0], live: isLive }
+      { locale: '*', channel: 'web', catalog: '*', conditions: [0], live: isLive }
     ];
     expect(new Map(records.map(one => [one.entity_id, one.failures]))).toEqual(
       new Map([

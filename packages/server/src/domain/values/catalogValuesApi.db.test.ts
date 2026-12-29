@@ -315,7 +315,7 @@ describe('the overview of a catalog', () => {
     const counts = { records: 2, complete: 1, incomplete_products: 1 };
     expect(await overview()).toEqual({
       types: [{ entity_type_id: typeId, products: 2, variants: 0 }],
-      attributes: [{ attribute_id: title, records: 1 }],
+      attributes: [{ attribute_id: title, records: 1, defaulted: 0 }],
       completeness: [
         { ...about, locale: 'en', ...counts },
         { ...about, locale: 'sv-SE', ...counts }
@@ -366,12 +366,12 @@ describe('the overview of a catalog', () => {
     await grant({ catalogs: ['trade'] });
     const limited = await overview(retailer);
     expect(limited.types).toEqual([{ entity_type_id: typeId, products: 1, variants: 0 }]);
-    expect(limited.attributes).toEqual([{ attribute_id: title, records: 1 }]);
+    expect(limited.attributes).toEqual([{ attribute_id: title, records: 1, defaulted: 0 }]);
     expect(limited.completeness.map(row => row.records)).toEqual([1, 1]);
 
     await grant({ locales: ['sv-SE'] });
     const swedish = await overview(retailer);
-    expect(swedish.attributes).toEqual([{ attribute_id: title, records: 0 }]);
+    expect(swedish.attributes).toEqual([{ attribute_id: title, records: 0, defaulted: 0 }]);
     expect(swedish.completeness.map(row => row.locale)).toEqual(['sv-SE']);
 
     const other = await ok('POST', `${base}/attribute-groups`, { code: 'other', label: 'Other' });

@@ -36,6 +36,12 @@ export const rules = {
   target: 'Attribute to write',
   locales: 'Languages',
   channels: 'Channels',
+  catalogs: 'Catalogs',
+  forWhat: 'Channels or catalogs',
+  catalogsOnlyDefaults:
+    'A rule for catalogs can only set defaults, for attributes that vary by channel and catalog.',
+  forCatalogsHint:
+    'Records in the catalogs get the default where they have no value of their own for the catalog. It comes before the shared value, and a record that leaves the catalog loses it. Conditions read the values of the catalog, without fallbacks.',
   defaultValue: 'Default value',
   copyFrom: 'Copy from',
   fromLocale: 'From language',
@@ -263,6 +269,7 @@ export const rules = {
   totalsFailing: 'Records that fail',
   totalsFailingLive: 'Of those, already live',
   recordPasses: 'The record passes the check.',
+  recordNotInCatalog: '{{name}} is not in the catalogs of the rule.',
   recordNotSent: '{{name}} is not sent to the channels of the check.',
   kindMap: 'Look up in a table',
   lookUp: 'Look up',
