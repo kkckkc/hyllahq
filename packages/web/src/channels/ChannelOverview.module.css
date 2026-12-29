@@ -458,3 +458,56 @@
   color: inherit;
   text-underline-offset: 0.1875rem;
 }
+
+/* The validation report of a channel */
+.panel[data-full] {
+  flex: 1 1 100%;
+}
+
+.issueTools,
+.issueFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.issueTools {
+  justify-content: space-between;
+}
+
+.issue {
+  color: var(--color-foreground-strong);
+}
+
+.issue::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: oklch(0.7 0.14 75);
+  content: "";
+}
+
+.issue[data-severity="blocking"]::before {
+  border-radius: 0;
+  background: var(--color-danger-text);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Above the link that covers the card */
+.countLink {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  text-underline-offset: 0.1875rem;
+}

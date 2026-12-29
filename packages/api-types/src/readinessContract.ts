@@ -48,8 +48,11 @@ export const ASSET_REQUIREMENT_STATUSES = ['missing', 'expired', 'expiring'] as 
 export const assetRequirementStatusSchema = z.enum(ASSET_REQUIREMENT_STATUSES);
 export type AssetRequirementStatus = z.infer<typeof assetRequirementStatusSchema>;
 
+export const readinessSeveritySchema = z.enum(['blocking', 'warning']);
+export type ReadinessSeverity = z.infer<typeof readinessSeveritySchema>;
+
 export const readinessIssueSchema = z.object({
-  severity: z.enum(['blocking', 'warning']).describe('A blocking issue keeps the record back'),
+  severity: readinessSeveritySchema.describe('A blocking issue keeps the record back'),
   code: readinessIssueCodeSchema,
   attribute_id: z
     .string()
@@ -120,6 +123,71 @@ export const channelReadinessSchema = z.object({
     .describe('Required values, categories, alt texts and asset rules that are met')
 });
 export type ChannelReadiness = z.infer<typeof channelReadinessSchema>;
+
+/** Above this many lines the issues of a channel are exported by a job. */
+export const CHANNEL_ISSUES_DIRECT_EXPORT_LIMIT = 5_000;
+
+export const CHANNEL_ISSUES_EXPORT_JOB_TYPE = 'channel-issues.export';
+
+export const channelIssuesFilterSchema = z.object({
+  severity: readinessSeveritySchema.optional(),
+  code: readinessIssueCodeSchema.optional().describe('The kind of issue'),
+  locale: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Issues in the locale, and those that apply to every locale')
+});
+export type ChannelIssuesFilter = z.infer<typeof channelIssuesFilterSchema>;
+
+const issueRecordSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  identifier: z.string().nullable().describe('Its primary identifier, when it has one of its own')
+});
+
+export const channelIssueSchema = z.object({
+  issue: readinessIssueSchema,
+  product: issueRecordSchema.extend({ entity_type_id: z.string() }),
+  records: z
+    .array(issueRecordSchema)
+    .describe('The first three of the records in entity_ids, to name them'),
+  asset_name: z.string().nullable().describe('For alt_text: the name of the image'),
+  can_edit: z.boolean().describe('Whether the caller may edit the product')
+});
+export type ChannelIssue = z.infer<typeof channelIssueSchema>;
+
+export const channelIssuesSchema = z.object({
+  items: z.array(channelIssueSchema).describe('Blocking issues first'),
+  total: z.number().int(),
+  counts: z.object({
+    blocking: z.number().int(),
+    warning: z.number().int(),
+    codes: z
+      .array(z.object({ code: readinessIssueCodeSchema, count: z.number().int() }))
+      .describe('The kinds there are, whichever kind is asked for')
+  }),
+  lines: z.number().int().describe('Lines an export has: total, with each record on its own'),
+  pending: z
+    .number()
+    .int()
+    .describe('Products of the workspace that changed and are still to be checked')
+});
+export type ChannelIssues = z.infer<typeof channelIssuesSchema>;
+
+export const channelIssuesExportSchema = z.object({
+  id: z.string(),
+  status: z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']),
+  done: z.number().int(),
+  total: z.number().int().nullable(),
+  file: z.object({ name: z.string(), size: z.number().int() }).nullable()
+});
+export type ChannelIssuesExport = z.infer<typeof channelIssuesExportSchema>;
+
+const channelParams = z.object({ workspace: z.string(), channel: z.string() });
+const issuesInput = channelParams.extend(channelIssuesFilterSchema.shape);
+const issuesRunParams = channelParams.extend({ id: z.string() });
+const viewRecords = access({ capability: 'data.view' });
 
 const entityParams = z.object({ workspace: z.string(), id: z.string() });
 const rejectionInput = z
@@ -210,5 +278,61 @@ export const readinessContract = {
       })
       .input(z.object({ workspace: z.string(), channel: z.string(), entity_id: z.string() }))
       .output(z.array(rejectionSchema))
+  },
+
+  channelIssues: {
+    list: oc
+      .meta(viewRecords)
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/issues',
+        description:
+          'What holds back the records of the channel or warns about them, as `readiness` gives it for one product at a time, with one entry for what several variants of a product share. Changes show shortly after they are made, once the job server has checked the product again. Only records and values the caller can read are reported'
+      })
+      .input(
+        issuesInput.extend({
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(channelIssuesSchema),
+    exportNow: oc
+      .meta(viewRecords)
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/issues/export',
+        description: `The filtered issues as a CSV file, with a line for each record that has one. Refused above ${CHANNEL_ISSUES_DIRECT_EXPORT_LIMIT} lines; start an export job instead.`
+      })
+      .input(issuesInput)
+      .output(z.file()),
+    exports: {
+      create: oc
+        .meta(viewRecords)
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/channels/{channel}/issues/exports',
+          description: 'Starts a job that writes the filtered issues to a CSV file'
+        })
+        .input(issuesInput)
+        .output(channelIssuesExportSchema),
+      get: oc
+        .meta(viewRecords)
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/channels/{channel}/issues/exports/{id}',
+          description: 'An export job you started'
+        })
+        .input(issuesRunParams)
+        .output(channelIssuesExportSchema),
+      download: oc
+        .meta(viewRecords)
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/channels/{channel}/issues/exports/{id}/file',
+          description: 'The file of a finished export you started'
+        })
+        .input(issuesRunParams)
+        .output(z.file())
+    }
   }
 };

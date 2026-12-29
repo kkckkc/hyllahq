@@ -1,4 +1,19 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
+import { e2eEnv } from '../support/env';
+
+/** What the job server does after a change, which does not run here. */
+const evaluateReadiness = async () => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const evaluator = createReadinessEvaluator({ db, pollIntervalMs: 5 });
+  try {
+    while ((await evaluator.tick()) > 0);
+  } finally {
+    await db.core.close();
+  }
+};
 
 test('shows the channels under their catalogs and opens one', async ({ page }) => {
   await page.goto('/');
@@ -289,4 +304,61 @@ test('pauses a channel, resumes it and delivers to all its targets', async ({ pa
   const row = runs.getByRole('row').filter({ hasText: 'Shop feed' });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Live data');
+});
+
+test('lists the issues of a channel, from its rejected count to where they are fixed', async ({
+  page
+}) => {
+  await page.goto('/');
+  const reason = `Image under 800 px ${Date.now()}`;
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  const href = (await page.getByRole('link', { name: 'Trail Backpack 30L' }).getAttribute('href'))!;
+  const entityId = href.split('?')[0]!.split('/').at(-1)!;
+  await expect(
+    await page.request.post('/api/workspaces/default/channels/web/rejections', {
+      data: { rejections: [{ entity_id: entityId, reason }] }
+    })
+  ).toBeOK();
+  await evaluateReadiness();
+
+  await page.goto('/default/channels');
+  const card = page.getByRole('article').filter({ hasText: 'Web shop' });
+  await card.getByRole('link', { name: /^Show \d+ rejected records?$/ }).click();
+  await expect(page).toHaveURL(/\/channels\/web\?issue=rejected/);
+  const report = page.getByRole('region', { name: 'Validation report' });
+  await expect(report).toBeInViewport();
+  const row = report.getByRole('row').filter({ hasText: reason });
+  await expect(row.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    report.getByRole('button', { name: 'Export' }).click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^validation-web-.+\.csv$/);
+  expect(await readFile((await download.path())!, 'utf8')).toContain(reason);
+
+  // About no field, so it is fixed in the settings of the channel, which are here
+  await row.getByRole('button', { name: 'Channel setup' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await report.getByRole('tab', { name: /^Warnings/ }).click();
+  await expect(page).toHaveURL(/severity=warning/);
+  await expect(report.getByText('No issues match what is chosen.')).toBeVisible();
+  await report.getByRole('tab', { name: /^All/ }).click();
+  await row.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(row).toHaveCount(0);
+
+  await report.getByRole('combobox', { name: 'Kind of issue' }).click();
+  await page.getByRole('option', { name: 'All kinds' }).click();
+  await expect(page).not.toHaveURL(/issue=/);
+  await expect(report.getByRole('row').nth(1)).toBeVisible();
+  await report
+    .getByRole('link', { name: /^(Edit value|Open assets|Open categories)$/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/default\/catalog\/.+\/.+/);
 });

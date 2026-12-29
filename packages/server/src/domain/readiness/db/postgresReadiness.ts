@@ -1,9 +1,31 @@
+import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
-import type { ReadinessDatabase, ReadinessSelector, ReadinessStatusRow } from './readinessDatabase';
+import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
+import { asStored, storedIssueColumns } from './issueColumns';
+import type {
+  IssueCountRow,
+  IssueCursor,
+  IssueFilter,
+  IssueReach,
+  ReadinessDatabase,
+  ReadinessSelector,
+  ReadinessStatusRow,
+  StoredIssue
+} from './readinessDatabase';
+
+type Fragment = postgres.PendingQuery<postgres.Row[]>;
+
+/** Rows per statement, as a statement takes a limited number of parameters. */
+const INSERT_ROWS = 1000;
 
 export class PostgresReadinessDatabase extends PostgresDatabaseBase implements ReadinessDatabase {
-  async replaceForRoot(workspaceId: string, rootId: string, rows: ReadinessStatusRow[]) {
+  async replaceForRoot(
+    workspaceId: string,
+    rootId: string,
+    rows: ReadinessStatusRow[],
+    issues: readonly StoredIssue[] = []
+  ) {
     await this.sql`
       DELETE FROM readiness_status WHERE workspace_id = ${workspaceId} AND entity_id = ${rootId}
     `.catch(normalizePostgresError);
@@ -11,6 +33,15 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
       await this.sql`
         INSERT INTO readiness_status (workspace_id, entity_id, channel, locale, status)
         VALUES (${workspaceId}, ${rootId}, ${row.channel}, ${row.locale}, ${row.status})
+      `.catch(normalizePostgresError);
+    }
+    await this.sql`
+      DELETE FROM readiness_issue WHERE workspace_id = ${workspaceId} AND root_id = ${rootId}
+    `.catch(normalizePostgresError);
+    const stored = issues.map(issue => storedIssueColumns(workspaceId, rootId, issue));
+    for (let at = 0; at < stored.length; at += INSERT_ROWS) {
+      await this.sql`
+        INSERT INTO readiness_issue ${this.sql(stored.slice(at, at + INSERT_ROWS))}
       `.catch(normalizePostgresError);
     }
   }
@@ -21,6 +52,139 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
       WHERE workspace_id = ${workspaceId} AND entity_id = ${rootId} ORDER BY channel, locale
     `.catch(normalizePostgresError);
     return [...rows];
+  }
+
+  /** Whether one entry of a filter's reach covers the value of an attribute at a locale. */
+  private covers(
+    workspaceId: string,
+    reach: readonly IssueReach[],
+    attribute: Fragment,
+    at: Fragment
+  ) {
+    return reach
+      .map(
+        ({ catalogs, locales, attributes }) =>
+          this.sql`(${
+            catalogs === undefined
+              ? this.sql`TRUE`
+              : memberOfCatalogs(this.sql, workspaceId, this.sql`r.entity_id`, catalogs)
+          } AND ${
+            locales === undefined
+              ? this.sql`TRUE`
+              : this.sql`(${at} = '' OR ${at} = ANY(${[...locales]}::text[]))`
+          } AND ${
+            attributes === undefined
+              ? this.sql`TRUE`
+              : this.sql`(${attribute} = '' OR ${attribute} = ANY(${[...attributes]}::text[]))`
+          })`
+      )
+      .reduce((all, one) => this.sql`${all} OR ${one}`, this.sql`FALSE`);
+  }
+
+  /**
+   * The issues of the records the user may be told of, with the severity and code as they show to
+   * them, by all that is asked but the severity and code.
+   */
+  private visibleIssues(
+    workspaceId: string,
+    { channel, locale, reach }: IssueFilter,
+    after?: IssueCursor
+  ) {
+    const { sql } = this;
+    const missing =
+      reach === undefined
+        ? sql`FALSE`
+        : sql`r.code = 'fallback' AND NOT (${this.covers(
+            workspaceId,
+            reach,
+            sql`COALESCE(r.attribute_id, '')`,
+            sql`r.fallback_locale`
+          )})`;
+    return sql`
+      SELECT r.root_id, r.issue_key, r.entity_id, r.attribute_id, r.issue,
+        CASE WHEN ${missing} THEN 'blocking' ELSE r.severity END AS severity,
+        CASE WHEN ${missing} THEN 'required' ELSE r.code END AS code
+      FROM readiness_issue r
+      JOIN entity e ON e.workspace_id = r.workspace_id AND e.id = r.entity_id
+      JOIN entity p ON p.workspace_id = r.workspace_id AND p.id = r.root_id
+      WHERE r.workspace_id = ${workspaceId} AND r.channel = ${channel}
+        AND e.status <> 'archived' AND p.status <> 'archived'
+        ${locale === undefined ? sql`` : sql`AND (r.locale IS NULL OR r.locale = ${locale})`}
+        ${
+          reach === undefined
+            ? sql``
+            : sql`AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.reads::jsonb) x(value)
+                WHERE NOT (${this.covers(
+                  workspaceId,
+                  reach,
+                  sql`(x.value ->> 0)`,
+                  sql`(x.value ->> 1)`
+                )}))`
+        }
+        ${
+          after === undefined
+            ? sql``
+            : sql`AND (r.root_id, r.issue_key, r.entity_id)
+                > (${after.root_id}, ${after.issue_key}, ${after.entity_id})`
+        }`;
+  }
+
+  /** What is asked of the severity and code, as they show to the user. */
+  private ofKind({ severity, code }: IssueFilter) {
+    return this.sql`TRUE
+      ${severity === undefined ? this.sql`` : this.sql`AND severity = ${severity}`}
+      ${code === undefined ? this.sql`` : this.sql`AND code = ${code}`}`;
+  }
+
+  async listIssues(workspaceId: string, filter: IssueFilter & { limit: number; offset: number }) {
+    const rows = await this.sql`
+      SELECT root_id, severity, code, MIN(issue) AS issue,
+        array_agg(entity_id) AS entity_ids
+      FROM (${this.visibleIssues(workspaceId, filter)}) v WHERE ${this.ofKind(filter)}
+      GROUP BY severity, code, attribute_id, root_id, issue_key
+      ORDER BY severity, code, attribute_id NULLS FIRST, root_id, issue_key
+      LIMIT ${filter.limit} OFFSET ${filter.offset}
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({
+      root_id: row['root_id'] as string,
+      issue: { ...asStored(row), entity_ids: (row['entity_ids'] as string[]).toSorted() }
+    }));
+  }
+
+  async countIssues(workspaceId: string, filter: IssueFilter) {
+    const rows = await this.sql<IssueCountRow[]>`
+      SELECT severity, code, COUNT(*)::int AS issues, SUM(records)::int AS records FROM (
+        SELECT severity, code, COUNT(*) AS records
+        FROM (${this.visibleIssues(workspaceId, filter)}) v WHERE ${this.ofKind(filter)}
+        GROUP BY severity, code, root_id, issue_key) i
+      GROUP BY severity, code ORDER BY severity, code
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listIssueRecords(
+    workspaceId: string,
+    filter: IssueFilter & { after?: IssueCursor | undefined; limit: number }
+  ) {
+    const rows = await this.sql`
+      SELECT root_id, issue_key, entity_id, severity, code, issue
+      FROM (${this.visibleIssues(workspaceId, filter, filter.after)}) v
+      WHERE ${this.ofKind(filter)}
+      ORDER BY root_id, issue_key, entity_id LIMIT ${filter.limit}
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({
+      root_id: row['root_id'] as string,
+      issue_key: row['issue_key'] as string,
+      entity_id: row['entity_id'] as string,
+      issue: asStored(row)
+    }));
+  }
+
+  async countStale(workspaceId: string) {
+    const [row] = await this.sql<{ waiting: number }[]>`
+      SELECT COUNT(*)::int AS waiting FROM readiness_stale WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return row?.waiting ?? 0;
   }
 
   async markStale(workspaceId: string, { entityIds }: ReadinessSelector, token: string, now: Date) {

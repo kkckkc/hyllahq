@@ -577,9 +577,10 @@ same records, unless their conditions exclude each other, and cycles.
   transactions that would get the same value of a unique attribute both count as set.
 - **Checks.** A rule whose definition has a `check` (a `requirement`, a `severity` and a `message`) writes nothing: it
   has no actions, so it has no units, and saving it marks readiness stale instead of queueing `rules.apply`
-  (`ruleChecks.ts`). What fails is not stored but judged when it is asked for: in readiness, the validation of a
+  (`ruleChecks.ts`). What fails is judged when it is asked for: in readiness, the validation of a
   record, and the shaping of an export (`failed_checks`), where a blocking check has deliveries reject the record and
-  releases leave it out. The fast path drops the mark, so updates of price and stock still go out. Unlike a rule
+  releases leave it out. Only the validation report of a channel goes by what was stored
+  (`readiness_issue`) when the product was last evaluated. The fast path drops the mark, so updates of price and stock still go out. Unlike a rule
   that writes, a check reads what the channel is sent, with fallback locales, on the records it is sent at its
   syndication level. `channels` is always a list of them, and `locales` is `['*']` exactly when nothing it reads is
   localizable. A check that names an attribute or family that is gone is not judged, and its `problem` says why.

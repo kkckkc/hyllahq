@@ -552,6 +552,13 @@
       export uses those field names and holds prices in its currencies only. A channel can require a category, which
       holds back records without one. How values are reshaped is described
       under `hh.integration.channel-transformations`.
+      - @id:hh.localization.channels.validation-report
+        The page of a channel lists what holds back its records or warns about them, as the Readiness tab of each
+        record does, including what the channel rejected: the record and its variants, the issue, the attribute, the
+        language and a link to where it is fixed. It can be limited to errors or warnings, a kind of issue and a
+        language, with counts, and exported as CSV, in the background when it is large. The rejected count on the
+        page and on the overview opens it with only rejections. Users see only records and values they can read.
+        It follows changes shortly after they are made.
 
     - @id:hh.localization.value-addressing
       Localizable and scopable attributes hold separate values per locale and per catalog or channel. A channel shows

@@ -29,6 +29,8 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { ChannelIssues } from './ChannelIssues';
+import type { ChannelIssuesSearch } from './channelIssueQueries';
 import styles from './ChannelOverview.module.css';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { describeTiming } from './channelOverview';
@@ -50,11 +52,21 @@ const SOURCE_LABELS = {
 };
 
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
-export const ChannelPage = ({ code }: { code: string }) => {
+export const ChannelPage = ({
+  code,
+  search,
+  onSearchChange
+}: {
+  code: string;
+  search: ChannelIssuesSearch;
+  onSearchChange: (search: ChannelIssuesSearch) => void;
+}) => {
   const channels = useQuery(channelsQuery(useWorkspaceId()));
   const channel = channels.data?.find(candidate => candidate.code === code);
   if (channel) {
-    return <ChannelDetail key={code} channel={channel} />;
+    return (
+      <ChannelDetail key={code} channel={channel} search={search} onSearchChange={onSearchChange} />
+    );
   }
   return (
     <div className={styles.page}>
@@ -64,7 +76,15 @@ export const ChannelPage = ({ code }: { code: string }) => {
   );
 };
 
-const ChannelDetail = ({ channel }: { channel: Channel }) => {
+const ChannelDetail = ({
+  channel,
+  search,
+  onSearchChange
+}: {
+  channel: Channel;
+  search: ChannelIssuesSearch;
+  onSearchChange: (search: ChannelIssuesSearch) => void;
+}) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -228,7 +248,22 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
           </div>
           <div className={styles.tile}>
             <dt>{t('channels.rejected')}</dt>
-            <dd>{format().number(row.rejected)}</dd>
+            <dd>
+              {row.rejected === 0 ? (
+                format().number(0)
+              ) : (
+                <Link
+                  to="/$workspace/channels/$channel"
+                  params={{ workspace, channel: channel.code }}
+                  search={{ issue: 'rejected' }}
+                  hash="channel-issues"
+                  aria-label={t('channels.rejectedOpen', { count: row.rejected })}
+                  className={styles.countLink}
+                >
+                  {format().number(row.rejected)}
+                </Link>
+              )}
+            </dd>
             <dd>{t('channels.rejectedHint')}</dd>
           </div>
           <div className={styles.tile}>
@@ -251,6 +286,14 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
         </dl>
       )}
       <div className={styles.columns}>
+        {canView && (
+          <ChannelIssues
+            channel={channel}
+            search={search}
+            onSearchChange={onSearchChange}
+            onChannelSetup={() => setDialog('edit')}
+          />
+        )}
         {targets.data && (
           <section aria-labelledby="channel-targets" className={styles.panel} data-wide="true">
             <h2 id="channel-targets">{t('channels.publicationTargets')}</h2>

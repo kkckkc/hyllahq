@@ -169,6 +169,10 @@ export const en = {
     auditExportReady_one: 'Audit log export of {{count, num}} event is ready',
     auditExportReady_other: 'Audit log export of {{count, num}} events is ready',
     auditExportReadyBody: 'Download it from the audit log.',
+    issuesExportReady_one: 'The validation report of {{channel}} with {{count, num}} line is ready',
+    issuesExportReady_other:
+      'The validation report of {{channel}} with {{count, num}} lines is ready',
+    issuesExportReadyBody: 'Download it from the page of the channel.',
     taxonomyNewVersion: 'Google has published a new taxonomy version, {{version}}',
     taxonomyNewVersionBody:
       'The tree {{tree}} holds version {{current}}. Import the new version to update it.',
@@ -195,6 +199,7 @@ export const en = {
     approveRun: 'Approve {{count, num}} proposals: {{run}}',
     rejectRun: 'Reject {{count, num}} proposals: {{run}}',
     auditExport: 'Audit log export',
+    channelIssuesExport: 'Validation report export',
     taxonomyImport: 'Taxonomy import',
     bulkAction: 'Bulk action',
     delivery: 'Delivery',

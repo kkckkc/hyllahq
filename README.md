@@ -476,8 +476,11 @@ and locale (`readiness`, `readiness_channel` and `readiness_locale` of the searc
 a change marks the records it concerns, and the job server evaluates them shortly after; until then
 the last status holds, and without a job server it does not change. Changes to one record go before
 those that concern the whole workspace. The daily `assets.notify-rights` job marks the records whose
-assets or documents expired. Releases and publications check each record again when they run, so
+assets or documents expired or came within the warning period. Releases and publications check each record again when they run, so
 they never rely on the stored status.
+
+The issues found are stored too (`readiness_issue`), for the validation report on the page of a
+channel (`/channels/{channel}/issues`). A record's Readiness tab works them out as it is opened.
 
 A new kind of write that affects readiness must call `markReadinessStale`
 (`packages/server/src/domain/readiness/markStale.ts`), unless it is recorded in the history of the

@@ -28,6 +28,7 @@ export const NOTIFICATION_KINDS = [
   'signal.alert',
   'security.alert',
   'audit.export_ready',
+  'channel.issues_export_ready',
   'taxonomy.new_version'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
@@ -79,6 +80,7 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'live.failed': 'job_failed',
   'security.alert': 'security_alerts',
   'audit.export_ready': 'job_finished',
+  'channel.issues_export_ready': 'job_finished',
   'taxonomy.new_version': 'taxonomy_updates'
 };
 export const eventOfKind = (kind: NotificationKind) => KIND_EVENTS[kind];

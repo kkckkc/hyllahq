@@ -173,6 +173,10 @@ export const sv: Translation<typeof en> = {
     auditExportReady_one: 'Export av ändringsloggen med {{count, num}} händelse är klar',
     auditExportReady_other: 'Export av ändringsloggen med {{count, num}} händelser är klar',
     auditExportReadyBody: 'Ladda ner den från ändringsloggen.',
+    issuesExportReady_one: 'Valideringsrapporten för {{channel}} med {{count, num}} rad är klar',
+    issuesExportReady_other:
+      'Valideringsrapporten för {{channel}} med {{count, num}} rader är klar',
+    issuesExportReadyBody: 'Ladda ner den från kanalens sida.',
     taxonomyNewVersion: 'Google har publicerat en ny version av sin taxonomi, {{version}}',
     taxonomyNewVersionBody:
       'Trädet {{tree}} har version {{current}}. Importera den nya versionen för att uppdatera.',
@@ -199,6 +203,7 @@ export const sv: Translation<typeof en> = {
     approveRun: 'Godkänn {{count, num}} förslag: {{run}}',
     rejectRun: 'Avslå {{count, num}} förslag: {{run}}',
     auditExport: 'Export av ändringsloggen',
+    channelIssuesExport: 'Export av valideringsrapporten',
     taxonomyImport: 'Import av taxonomi',
     bulkAction: 'Massåtgärd',
     delivery: 'Leveransen',

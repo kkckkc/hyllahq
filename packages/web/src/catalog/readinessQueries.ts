@@ -26,12 +26,17 @@ export const readinessPreviewQuery = (
     staleTime: 0
   });
 
-export const useDismissRejection = (workspace: string, entityId: string) => {
+export const useDismissRejection = (workspace: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (rejection: string) =>
-      api.readiness.dismiss({ workspace, id: entityId, rejection }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] })
+    mutationFn: ({ entityId, rejectionId }: { entityId: string; rejectionId: string }) =>
+      api.readiness.dismiss({ workspace, id: entityId, rejection: rejectionId }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] }),
+        queryClient.invalidateQueries({ queryKey: ['channelIssues', workspace] }),
+        queryClient.invalidateQueries({ queryKey: ['home', workspace] })
+      ])
   });
 };
 

@@ -76,6 +76,7 @@ import {
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createRuleProposalEvaluator } from '@hyllahq/server/domain/rules/ruleProposalEvaluator';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
+import { createChannelIssuesExportJob } from '@hyllahq/server/domain/readiness/channelIssuesExportJob';
 import { createReadinessEvaluator } from '@hyllahq/server/domain/readiness/readinessEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
@@ -128,6 +129,7 @@ const main = async () => {
       ...createMaintenanceJobs(db, config),
       ...createTransferJobs(db),
       createAuditExportJob(db),
+      createChannelIssuesExportJob(db),
       createTaxonomyImportJob(db),
       createTaxonomyCheckJob(db),
       createAssetFetchJob(db, storage, config.assets),

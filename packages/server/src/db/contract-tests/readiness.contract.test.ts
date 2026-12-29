@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../database';
+import type { IssueReach, StoredIssue } from '../../domain/readiness/db/readinessDatabase';
+import { issueOf, type RecordIssue, toStoredIssue } from '../../domain/readiness/readinessIssues';
 import { databases } from './databases';
 
 const now = new Date('2026-01-01T12:00:00.000Z');
@@ -119,6 +121,254 @@ for (const { driver, create, skip } of databases) {
       await db.core.transaction(tx => tx.entities.deleteEntity('default', other));
       expect(await db.readiness.listForRoot('default', other)).toEqual([]);
       expect(await claim()).toEqual([]);
+    });
+
+    describe('issues', () => {
+      const issue = (
+        entity_id: string,
+        more: Partial<RecordIssue> = {},
+        channel = 'web'
+      ): StoredIssue =>
+        toStoredIssue(
+          channel,
+          issueOf({ severity: 'blocking', code: 'required', entity_id, attribute_id: 'a', ...more })
+        );
+      const store = (rootId: string, ...issues: StoredIssue[]) =>
+        db.core.transaction(tx => tx.readiness.replaceForRoot('default', rootId, [], issues));
+      const list = async (more: Record<string, unknown> = {}) =>
+        (
+          await db.readiness.listIssues('default', {
+            channel: 'web',
+            limit: 50,
+            offset: 0,
+            ...more
+          })
+        ).map(({ issue: { code, attribute_id, locale, entity_ids } }) => ({
+          code,
+          attribute_id,
+          locale,
+          entity_ids
+        }));
+      const attributesFor = async (...reach: IssueReach[]) =>
+        (await list({ reach })).map(row => row.attribute_id);
+
+      beforeEach(async () => {
+        for (const code of ['web', 'shop']) {
+          await db.locales.createChannel({
+            workspace_id: 'default',
+            code,
+            label: code,
+            locale_codes: [],
+            catalog_code: null,
+            category_trees: [],
+            syndication_level: 0,
+            currency_codes: [],
+            attribute_mappings: [],
+            templates: [],
+            created_at: now
+          });
+        }
+      });
+
+      it('gives one entry for what records of a product share', async () => {
+        await store(root, issue(root), issue(variant), issue(variant, {}, 'shop'));
+        await store(other, issue(other));
+        const rows = await db.readiness.listIssues('default', {
+          channel: 'web',
+          limit: 50,
+          offset: 0
+        });
+        expect(new Map(rows.map(row => [row.root_id, row.issue.entity_ids]))).toEqual(
+          new Map([
+            [root, [root, variant].sort()],
+            [other, [other]]
+          ])
+        );
+        expect(await db.readiness.countIssues('default', { channel: 'web' })).toEqual([
+          { severity: 'blocking', code: 'required', issues: 2, records: 3 }
+        ]);
+        await store(root);
+        expect(await list()).toEqual([
+          { code: 'required', attribute_id: 'a', locale: null, entity_ids: [other] }
+        ]);
+      });
+
+      it('limits by severity, kind and locale, and pages blocking issues first', async () => {
+        await store(
+          root,
+          issue(root, { severity: 'warning', code: 'alt_text', attribute_id: null, locale: 'sv' }),
+          issue(root, { locale: 'en' }),
+          issue(root, { code: 'category', attribute_id: null })
+        );
+        const codes = async (more: Record<string, unknown>) =>
+          (await list(more)).map(row => row.code);
+        expect(await codes({})).toEqual(['category', 'required', 'alt_text']);
+        expect(await codes({ limit: 1, offset: 1 })).toEqual(['required']);
+        expect(await codes({ severity: 'warning' })).toEqual(['alt_text']);
+        expect(await codes({ code: 'category' })).toEqual(['category']);
+        expect(await codes({ locale: 'sv' })).toEqual(['category', 'alt_text']);
+      });
+
+      it('goes through every record once, whatever the size of the page', async () => {
+        await store(root, issue(root), issue(variant), issue(root, { attribute_id: 'b' }));
+        await store(other, issue(other));
+        const seen: string[] = [];
+        for (let after = undefined as Parameters<typeof next>[0]; ; ) {
+          const [row] = await next(after);
+          if (!row) break;
+          seen.push(`${row.entity_id} ${row.issue.attribute_id}`);
+          after = row;
+        }
+        expect(seen.toSorted()).toEqual(
+          [`${root} a`, `${root} b`, `${variant} a`, `${other} a`].sort()
+        );
+        function next(cursor?: { root_id: string; issue_key: string; entity_id: string }) {
+          return db.readiness.listIssueRecords('default', {
+            channel: 'web',
+            after: cursor,
+            limit: 1
+          });
+        }
+      });
+
+      it('needs one entry of the reach to cover the attribute and the locale', async () => {
+        await store(
+          root,
+          issue(root, { attribute_id: 'a', locale: 'en' }),
+          issue(root, { attribute_id: 'b', locale: 'sv' }),
+          issue(root, { attribute_id: null, code: 'category' })
+        );
+        expect(await attributesFor()).toEqual([]);
+        expect(await attributesFor({})).toEqual([null, 'a', 'b']);
+        expect(await attributesFor({ locales: ['en'] })).toEqual([null, 'a']);
+        expect(await attributesFor({ attributes: ['b'] })).toEqual([null, 'b']);
+        // Each covers half of both
+        expect(
+          await attributesFor(
+            { locales: ['sv'], attributes: ['a'] },
+            { locales: ['en'], attributes: ['b'] }
+          )
+        ).toEqual([null]);
+        expect(
+          await db.readiness.countIssues('default', {
+            channel: 'web',
+            reach: [{ locales: ['en'] }]
+          })
+        ).toHaveLength(2);
+      });
+
+      it('needs everything a check was judged on', async () => {
+        await store(
+          root,
+          issue(root, {
+            code: 'check',
+            reads: [
+              ['a', ''],
+              ['b', 'en']
+            ]
+          })
+        );
+        expect(await attributesFor({ attributes: ['a', 'b'] })).toEqual(['a']);
+        expect(await attributesFor({ attributes: ['a'] })).toEqual([]);
+        expect(await attributesFor({ locales: ['sv'] })).toEqual([]);
+        // Unlike what is about one value, this can take several grants
+        expect(await attributesFor({ attributes: ['a'] }, { attributes: ['b'] })).toEqual(['a']);
+      });
+
+      it('leaves out records in catalogs out of reach', async () => {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code: 'eu',
+          label: 'EU',
+          created_at: now
+        });
+        await db.catalogs.addToCatalog('default', other, 'eu', now);
+        await store(root, issue(root));
+        await store(other, issue(other));
+        const reach = [{ catalogs: ['eu'] }];
+        expect((await list({ reach })).map(row => row.entity_ids)).toEqual([[other]]);
+        expect(await db.readiness.countIssues('default', { channel: 'web', reach })).toEqual([
+          { severity: 'blocking', code: 'required', issues: 1, records: 1 }
+        ]);
+      });
+
+      it('shows a fallback out of reach as a missing value', async () => {
+        await store(
+          root,
+          issue(root, {
+            severity: 'warning',
+            code: 'fallback',
+            locale: 'sv',
+            fallback_locale: 'en'
+          })
+        );
+        const asked = { channel: 'web', limit: 5, offset: 0 };
+        const [hidden] = await db.readiness.listIssues('default', {
+          ...asked,
+          severity: 'blocking',
+          reach: [{ locales: ['sv'] }]
+        });
+        expect(hidden!.issue).toMatchObject({
+          severity: 'blocking',
+          code: 'required',
+          fallback_locale: null
+        });
+        const [shown] = await db.readiness.listIssues('default', {
+          ...asked,
+          reach: [{ locales: ['sv', 'en'] }]
+        });
+        expect(shown!.issue).toMatchObject({ code: 'fallback', fallback_locale: 'en' });
+      });
+
+      it('goes with the rejection, the record and the channel, and not for archived ones', async () => {
+        const rejection = {
+          id: randomUUID(),
+          workspace_id: 'default',
+          channel_code: 'web',
+          entity_id: root,
+          locale: '',
+          field: null,
+          code: null,
+          reason: 'No',
+          created_at: now
+        };
+        await db.rejections.createRejections([rejection]);
+        await store(
+          root,
+          issue(root, {
+            code: 'rejected',
+            attribute_id: null,
+            rejection: {
+              id: rejection.id,
+              channel: 'web',
+              entity_id: root,
+              locale: '',
+              field: null,
+              code: null,
+              reason: 'No',
+              created_at: now.toISOString()
+            }
+          }),
+          issue(variant),
+          issue(root, {}, 'shop')
+        );
+        await store(other, issue(other));
+        await db.rejections.deleteRejection('default', rejection.id);
+        expect((await list()).map(row => row.code)).toEqual(['required', 'required']);
+        await db.core.transaction(tx => tx.entities.deleteEntity('default', other));
+        expect((await list()).map(row => row.entity_ids)).toEqual([[variant]]);
+        const product = (await db.entities.getEntity('default', root))!;
+        await db.entities.updateEntity({ ...product, status: 'archived' });
+        expect(await list()).toEqual([]);
+        await db.locales.deleteChannel('default', 'shop');
+        expect(await db.readiness.countIssues('default', { channel: 'shop' })).toEqual([]);
+      });
+
+      it('counts the products that wait', async () => {
+        expect(await db.readiness.countStale('default')).toBe(0);
+        await db.readiness.markStale('default', {}, 'a', now);
+        expect(await db.readiness.countStale('default')).toBe(2);
+      });
     });
   });
 }

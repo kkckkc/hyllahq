@@ -75,7 +75,20 @@ export const ChannelCard = ({
             <div>
               <dt>{t('channels.rejected')}</dt>
               <dd data-attention={health.rejected > 0 ? 'true' : undefined}>
-                {format().number(health.rejected)}
+                {health.rejected === 0 ? (
+                  format().number(0)
+                ) : (
+                  <Link
+                    to="/$workspace/channels/$channel"
+                    params={{ workspace, channel: channel.code }}
+                    search={{ issue: 'rejected' }}
+                    hash="channel-issues"
+                    aria-label={t('channels.rejectedOpen', { count: health.rejected })}
+                    className={styles.countLink}
+                  >
+                    {format().number(health.rejected)}
+                  </Link>
+                )}
               </dd>
             </div>
           </dl>

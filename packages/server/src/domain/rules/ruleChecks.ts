@@ -139,14 +139,25 @@ export const attributeToFix = ({ requirement }: Check, failed: readonly number[]
   return null;
 };
 
+/** All a check was judged on: the attribute and locale of each value, also of those missing. */
+export const judgedOn = (
+  { attributes }: Check,
+  locale: string,
+  values: readonly Pick<ReadValue, 'attribute_id' | 'from'>[]
+): [attributeId: string, locale: string][] => [
+  ...[...attributes.values()].map(({ id, localizable }): [string, string] => [
+    id,
+    localizable ? locale : ''
+  ]),
+  ...values
+    .filter(({ attribute_id }) => attributes.has(attribute_id))
+    .map(({ attribute_id, from }): [string, string] => [attribute_id, from.locale])
+];
+
 /** Whether the user can read all a check was judged on, and so may know how it went. */
 export const mayKnow = (
-  { attributes }: Check,
+  check: Check,
   locale: string,
   values: readonly Pick<ReadValue, 'attribute_id' | 'from'>[],
   reach: ValueReach
-) =>
-  [...attributes.values()].every(({ id, localizable }) => reach(id, localizable ? locale : '')) &&
-  values.every(({ attribute_id, from }) =>
-    attributes.has(attribute_id) ? reach(attribute_id, from.locale) : true
-  );
+) => judgedOn(check, locale, values).every(([id, at]) => reach(id, at));

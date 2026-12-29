@@ -1,11 +1,17 @@
+import { createHash } from 'node:crypto';
 import {
   READINESS_ISSUE_CODES,
   type ReadinessIssue,
   type ReadinessStatus
 } from '@hyllahq/api-types/readinessContract';
+import type { IssueRead, StoredIssue } from './db/readinessDatabase';
 
 /** An issue of one record, before the records that share it are merged. */
-export type RecordIssue = Omit<ReadinessIssue, 'entity_ids'> & { entity_id: string };
+export type RecordIssue = Omit<ReadinessIssue, 'entity_ids'> & {
+  entity_id: string;
+  /** What has to be readable to be told of it, when that is more than the value it is about */
+  reads?: readonly IssueRead[];
+};
 
 /** An issue with nothing set but what it is about. */
 export const issueOf = (
@@ -31,8 +37,24 @@ export const issueOf = (
   ...issue
 });
 
-const keyOf = ({ entity_id: _, rejection, ...rest }: RecordIssue) =>
+const keyOf = ({ entity_id: _, reads: __, rejection, ...rest }: RecordIssue) =>
   JSON.stringify([rest, rejection?.id ?? null]);
+
+/**
+ * An issue as it is kept for the report of a channel. The title of a component is left out, as not
+ * everyone may read it.
+ */
+export const toStoredIssue = (channel: string, found: RecordIssue): StoredIssue => {
+  const bare: RecordIssue = { ...found, component_title: null };
+  const { entity_id, reads, ...issue } = bare;
+  return {
+    channel,
+    issue_key: createHash('sha256').update(keyOf(bare)).digest('hex').slice(0, 32),
+    entity_id,
+    reads: reads ?? [[issue.attribute_id ?? '', issue.locale ?? '']],
+    issue
+  };
+};
 
 const codeRank = new Map<string, number>(READINESS_ISSUE_CODES.map((code, index) => [code, index]));
 
@@ -44,7 +66,7 @@ export const mergeIssues = (issues: readonly RecordIssue[]): ReadinessIssue[] =>
   const merged = new Map<string, ReadinessIssue>();
   for (const issue of issues) {
     const key = keyOf(issue);
-    const { entity_id, ...rest } = issue;
+    const { entity_id, reads: _, ...rest } = issue;
     const existing = merged.get(key);
     if (existing === undefined) merged.set(key, { ...rest, entity_ids: [entity_id] });
     else if (!existing.entity_ids.includes(entity_id)) existing.entity_ids.push(entity_id);

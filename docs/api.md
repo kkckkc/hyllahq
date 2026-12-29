@@ -432,6 +432,17 @@ in `started`, and in `left_out` the other targets with the `reason`: `disabled`,
 `GET …/channels/{channel}/current-releases` gives for each locale the release or rollback that was published last
 (`live`) and the confirmed one to be sent next (`next`).
 
+## The issues of a channel
+
+- `GET /api/workspaces/{workspace}/channels/{channel}/issues` lists what holds back the records of a channel or
+  warns about them, as `GET …/entities/{id}/readiness` does for one product. One item is an issue of a product, with
+  the records it is sent that share it in `issue.entity_ids`. `severity`, `code` and `locale` limit it, and `counts`
+  tells what the other choices of severity and code hold.
+- It is worked out by the job server after each change. `pending` is how many products of the workspace wait for it.
+- `GET …/issues/export` gives the same as CSV with a line for each record, up to 5,000. Above that,
+  `POST …/issues/exports` starts a job; follow it at `…/issues/exports/{id}` and fetch `…/{id}/file` when it has
+  succeeded.
+
 ## Release rollback
 
 A published release is rolled back on all its channels at once, or on some of its targets or for some products.
