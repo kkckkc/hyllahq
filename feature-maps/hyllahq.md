@@ -559,6 +559,13 @@
         language, with counts, and exported as CSV, in the background when it is large. The rejected count on the
         page and on the overview opens it with only rejections. Users see only records and values they can read.
         It follows changes shortly after they are made.
+      - @id:hh.localization.channels.conditions
+        A channel can send only the records of its catalog that match conditions, set per record type in the same
+        editor as those of catalogs. They only narrow the catalog; other record types are still sent and variants
+        follow their product. The editor shows how many records of the catalog match, and the overview and the page
+        of the channel say what it is narrowed to. Exports, deliveries, releases, completeness and readiness leave
+        the rest out, and the Readiness tab of a record says that the channel does not send it. Products that stop
+        matching are taken off the targets with the next delivery. Model export and import include the conditions.
 
     - @id:hh.localization.value-addressing
       Localizable and scopable attributes hold separate values per locale and per catalog or channel. A channel shows

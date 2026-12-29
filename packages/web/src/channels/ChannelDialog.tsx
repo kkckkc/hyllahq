@@ -30,6 +30,9 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { LocaleChecks } from '../locales/LocaleChecks';
+import { catalogCriteriaOf, draftsOf } from '../catalogs/catalogDraft';
+import { isFinished } from '../categories/ruleDraft';
+import { type ChannelConditionsDraft, ChannelConditionsField } from './ChannelConditions';
 import { SettingSourceField } from './SettingSourceField';
 import { ChannelFieldMappings, type MappingRow } from './ChannelFieldMappings';
 import { ChannelContentGeneration, emptyContentGeneration } from './ChannelContentGeneration';
@@ -96,6 +99,13 @@ export const ChannelDialog = ({
     }))
   );
   const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
+  // Null until they are edited, so that saving something else leaves the conditions alone
+  const [changedConditions, setConditions] = useState<ChannelConditionsDraft | null>(null);
+  const [savedConditions] = useState<ChannelConditionsDraft>(() => ({
+    narrowed: Boolean(channel?.criteria),
+    drafts: channel?.criteria ? draftsOf(channel.criteria) : null
+  }));
+  const conditions = changedConditions ?? savedConditions;
   const [requiresCategory, setRequiresCategory] = useState(channel?.requires_category ?? false);
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
   const [currencyText, setCurrencyText] = useState((channel?.currency_codes ?? []).join(', '));
@@ -119,6 +129,15 @@ export const ChannelDialog = ({
   const requiresHintId = useId();
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
+  const criteria = conditions.narrowed
+    ? catalogCriteriaOf(conditions.drafts ?? [], attributes.data ?? [])
+    : null;
+  // Leaving out an unfinished condition would send more than was meant
+  const conditionsReady =
+    changedConditions === null ||
+    criteria === null ||
+    (criteria.length > 0 &&
+      (conditions.drafts ?? []).every(draft => isFinished(draft, attributes.data ?? [])));
   const levelResult = parseSyndicationLevel(levelText);
   const level = levelResult.level;
   const currencies = parseCurrencies(followsCurrencies ? '' : currencyText);
@@ -153,6 +172,7 @@ export const ChannelDialog = ({
           label,
           catalog_code: catalogCode === '' ? null : catalogCode,
           locale_codes: followsLocales ? null : selected,
+          ...(changedConditions && { criteria }),
           category_trees: links,
           requires_category: requiresCategory,
           syndication_level: level,
@@ -169,6 +189,7 @@ export const ChannelDialog = ({
         label,
         catalog_code: catalogCode === '' ? null : catalogCode,
         locale_codes: followsLocales ? null : selected,
+        criteria,
         category_trees: links,
         requires_category: requiresCategory,
         syndication_level: level,
@@ -179,9 +200,18 @@ export const ChannelDialog = ({
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['channels'] });
-      await queryClient.invalidateQueries({ queryKey: ['catalogs'] });
-      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
+      // What a channel sends also decides its figures and what is asked of a record
+      await Promise.all(
+        [
+          ['channels'],
+          ['catalogs'],
+          ['entities', 'search'],
+          ['completeness'],
+          ['home', workspace],
+          ['channelIssues', workspace],
+          ['values', workspace, 'readiness']
+        ].map(queryKey => queryClient.invalidateQueries({ queryKey }))
+      );
       onClose();
     },
     onError: setError
@@ -224,6 +254,7 @@ export const ChannelDialog = ({
                 </select>
               </Field>
             )}
+            <ChannelConditionsField value={conditions} catalog={catalog} onChange={setConditions} />
             <Fieldset>
               <FieldsetLegend>{t('common.locales')}</FieldsetLegend>
               {catalog && (
@@ -403,6 +434,7 @@ export const ChannelDialog = ({
                 // Settings are judged by the types of their attributes
                 !attributes.data ||
                 label.trim() === '' ||
+                !conditionsReady ||
                 (!channel && code === '') ||
                 problem !== null
               }

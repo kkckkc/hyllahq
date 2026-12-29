@@ -13,6 +13,7 @@ import { PostgresEtimDatabase } from '../domain/etim/db/postgresEtim';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
+import { PostgresChannelsDatabase } from '../domain/channels/db/postgresChannels';
 import { PostgresCatalogsDatabase } from '../domain/catalogs/db/postgresCatalogs';
 import { PostgresDeliveriesDatabase } from '../domain/deliveries/db/postgresDeliveries';
 import { PostgresRejectionsDatabase } from '../domain/rejections/db/postgresRejections';
@@ -71,6 +72,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   conflicts: new PostgresConflictsDatabase(sql),
   locales: new PostgresLocalesDatabase(sql),
   catalogs: new PostgresCatalogsDatabase(sql),
+  channels: new PostgresChannelsDatabase(sql),
   deliveries: new PostgresDeliveriesDatabase(sql),
   releases: new PostgresReleasesDatabase(sql),
   recurring: new PostgresRecurringDatabase(sql),
@@ -168,6 +170,7 @@ export const createPostgresDatabase = async (
     conflicts: new PostgresConflictsDatabase(sql),
     locales: new PostgresLocalesDatabase(sql),
     catalogs: new PostgresCatalogsDatabase(sql),
+    channels: new PostgresChannelsDatabase(sql),
     deliveries: new PostgresDeliveriesDatabase(sql),
     releases: new PostgresReleasesDatabase(sql),
     recurring: new PostgresRecurringDatabase(sql),

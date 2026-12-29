@@ -2,7 +2,7 @@ import type { HistoryLiveChannel, HistoryRelease } from '@hyllahq/api-types/hist
 import type { DatabaseAdapter } from '../../db/database';
 import {
   exportedOf,
-  inChannelCatalog,
+  sentToChannel,
   loadRecordTree,
   type RecordTree
 } from '../readiness/readinessService';
@@ -156,7 +156,7 @@ export const liveChannels = async (
     const exported = exportedOf(tree, level).filter(
       entityId => tree.below.get(entityId)?.status !== 'archived'
     );
-    if ((await inChannelCatalog(db, workspace, channel, exported)).length > 0) add('none');
+    if ((await sentToChannel(db, workspace, channel, exported)).length > 0) add('none');
   }
   return result;
 };

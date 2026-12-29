@@ -14,6 +14,7 @@ export const readiness: Translation<typeof en.readiness> = {
   warnings_other: '{{count, num}} varningar',
   ready: 'Redo',
   notInCatalog: 'Inte i katalogen',
+  outsideConditions: 'Skickas inte',
   statusReady: 'Redo',
   statusWarning: 'Redo, med varningar',
   statusBlocked: 'Blockerad',
@@ -27,6 +28,8 @@ export const readiness: Translation<typeof en.readiness> = {
     'Åtgärda de blockerande problemen så skickas posten med nästa leverans. Varje problem länkar till var det åtgärdas.',
   leadReady: 'Posten skickas till {{channel}} med nästa leverans.',
   leadNotIncluded: 'Posten finns inte i katalogen för {{channel}}, så den skickas inte dit.',
+  leadOutsideConditions:
+    'Posten uppfyller inte villkoren för {{channel}}, så kanalen skickar den inte.',
   allGood: 'Alla kontroller går igenom. Inget hindrar posten i den här kanalen.',
   blockingGroup: 'Blockerande · skickas inte förrän de är åtgärdade',
   warningGroup: 'Varningar · skickas ändå',

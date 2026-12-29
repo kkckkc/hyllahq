@@ -11,6 +11,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { availableProviders, type AiDependencies } from '../ai/aiProviders';
 import type { AiProposalDb } from '../ai/db/aiDatabase';
 import { recordNames } from '../bulkActions/runRecords';
+import { channelScope } from '../channels/channelScope';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
@@ -79,10 +80,7 @@ export const createGenerateContentJob = (
       const problem = (field: string | null, message: string, code = 'ai_failed') =>
         errors.push({ entity_id: entityId, field, code, message });
       const catalogs = await recordCatalogs(db, workspaceId, entityId);
-      if (
-        !catalogs ||
-        (channel.catalog_code !== null && !catalogs.includes(channel.catalog_code))
-      ) {
+      if (!catalogs || (await channelScope(db, channel, [entityId]))(entityId, catalogs) !== null) {
         problem(null, 'The record is no longer available in the channel', 'unknown_record');
         return { entityId, proposals, errors };
       }

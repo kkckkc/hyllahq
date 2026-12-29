@@ -1,3 +1,4 @@
+import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type MappingRow,
@@ -76,6 +77,10 @@ const toChannel = (
 });
 
 export class PostgresLocalesDatabase extends PostgresDatabaseBase implements LocalesDatabase {
+  private json(criteria: ChannelDb['criteria']) {
+    return criteria ? this.sql.json(criteria as postgres.JSONValue) : null;
+  }
+
   async lockLocales(workspaceId: string) {
     const key = JSON.stringify(['hyllahq.locales', workspaceId]);
     await this.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.catch(
@@ -224,7 +229,8 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
         content_generation = CASE WHEN ${changes.content_generation !== undefined} THEN ${changes.content_generation == null ? null : JSON.stringify(changes.content_generation)} ELSE content_generation END,
         requires_category = COALESCE(${changes.requires_category ?? null}::boolean, requires_category),
         locales_from_catalog = ${changes.locales_from === 'catalog'},
-        currencies_from_catalog = ${changes.currencies_from === 'catalog'}
+        currencies_from_catalog = ${changes.currencies_from === 'catalog'},
+        criteria = CASE WHEN ${changes.criteria !== undefined} THEN ${this.json(changes.criteria)}::jsonb ELSE criteria END
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -369,6 +375,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       currency_codes: _currencies,
       attribute_mappings: _mappings,
       templates: _templates,
+      criteria,
       content_generation,
       requires_category = false,
       paused: _paused,
@@ -377,7 +384,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       ...row
     } = channel;
     await this
-      .sql`INSERT INTO channel ${this.sql({ ...row, requires_category, locales_from_catalog: locales_from === 'catalog', currencies_from_catalog: currencies_from === 'catalog', content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
+      .sql`INSERT INTO channel ${this.sql({ ...row, criteria: this.json(criteria), requires_category, locales_from_catalog: locales_from === 'catalog', currencies_from_catalog: currencies_from === 'catalog', content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
       normalizePostgresError
     );
     for (const localeCode of ownCodes(locale_codes, locales_from)) {

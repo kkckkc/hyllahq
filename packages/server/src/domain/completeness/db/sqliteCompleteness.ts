@@ -1,4 +1,5 @@
 import { catalogMembers } from '../../catalogs/db/sqliteCatalogMembership';
+import { leftOutSql } from '../../channels/db/sqliteChannelConditions';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   CatalogReadinessRow,
@@ -65,6 +66,14 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
     return this.totals(workspaceId, filter, 'category') as CompletenessCategoryRow[];
   }
 
+  private narrowedChannels(workspaceId: string) {
+    return this.all(
+      'SELECT code, catalog_code FROM channel WHERE workspace_id = ? AND criteria IS NOT NULL',
+      [workspaceId],
+      row => ({ code: row['code'] as string, catalog_code: row['catalog_code'] as string | null })
+    );
+  }
+
   /** Totals per channel and locale, and per family or category when asked. */
   private totals(
     workspaceId: string,
@@ -86,6 +95,15 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
     if (filter.in_catalogs !== undefined) {
       conditions.push(IN_CATALOGS);
       params.push(catalogMembers(this.db, workspaceId, filter.in_catalogs));
+    }
+    for (const { code, catalog_code } of this.narrowedChannels(workspaceId)) {
+      const sent = [`NOT ${leftOutSql('c.workspace_id', 'c.channel', 'e.id')}`];
+      params.push(code);
+      if (catalog_code !== null) {
+        sent.push(IN_CATALOGS);
+        params.push(catalogMembers(this.db, workspaceId, [catalog_code]));
+      }
+      conditions.push(`(c.channel <> ? OR (${sent.join(' AND ')}))`);
     }
     const family = byFamily
       ? 'e.entity_type_id, e.family_id, '
@@ -166,6 +184,7 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
            FROM completeness c
            JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
            WHERE c.workspace_id = ? AND c.channel = ? AND ${conditions.join(' AND ')}
+             AND NOT ${leftOutSql('c.workspace_id', 'c.channel', 'e.id')}
            GROUP BY e.id, c.channel
          )`,
         params,
@@ -194,6 +213,7 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
        JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
        WHERE c.workspace_id = ? AND c.channel IN (SELECT value FROM json_each(?))
          AND e.status <> 'archived' ${within.map(() => `AND ${IN_CATALOGS}`).join(' ')}
+         AND NOT ${leftOutSql('c.workspace_id', 'c.channel', 'e.id')}
        GROUP BY c.channel, c.locale, e.entity_type_id
        ORDER BY c.channel, c.locale, e.entity_type_id`,
       [

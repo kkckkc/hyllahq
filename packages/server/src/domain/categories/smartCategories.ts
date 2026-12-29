@@ -1,7 +1,8 @@
 import type { CategoryReason, SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { reconcileCatalog } from '../catalogs/catalogRules';
-import { listFilled } from '../filters/criteriaGraph';
+import { reconcileChannel } from '../channels/channelCriteria';
+import { type Filled, listFilled } from '../filters/criteriaGraph';
 import { filterProblems, searchFilterOf } from '../filters/filterProblems';
 import { type ChangeSetHandle, openChangeSet, recordChanges } from '../history/historyService';
 import { isCategorizable } from './categorizable';
@@ -165,8 +166,24 @@ export const reconcileCategory = async (
   return { added: added.length, removed: removed.length };
 };
 
+const reconcile = (
+  tx: DatabaseAdapter,
+  workspace: string,
+  filled: Filled,
+  actor: string | null
+) => {
+  switch (filled.kind) {
+    case 'catalog':
+      return reconcileCatalog(tx, workspace, filled.catalog, actor);
+    case 'channel':
+      return reconcileChannel(tx, workspace, filled.channel);
+    case 'category':
+      return reconcileCategory(tx, workspace, filled.category, actor);
+  }
+};
+
 /**
- * Reconciles every catalog and category that conditions fill, each after those that its conditions
+ * Reconciles every catalog and category that conditions fill, and channel that they narrow, each after those that its conditions
  * ask for. `run` gives each what to write with.
  */
 export const reconcileAll = async (
@@ -177,11 +194,7 @@ export const reconcileAll = async (
 ) => {
   let changed = 0;
   for (const filled of await listFilled(db, workspace)) {
-    const { added, removed } = await run(tx =>
-      filled.kind === 'catalog'
-        ? reconcileCatalog(tx, workspace, filled.catalog, actor)
-        : reconcileCategory(tx, workspace, filled.category, actor)
-    );
+    const { added, removed } = await run(tx => reconcile(tx, workspace, filled, actor));
     changed += added + removed;
   }
   return changed;

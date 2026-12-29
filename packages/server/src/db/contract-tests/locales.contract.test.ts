@@ -382,6 +382,7 @@ for (const { driver, create, skip } of databases) {
       expect(await db.locales.getChannel('default', 'web')).toEqual({
         ...channel,
         label: 'Web shop',
+        criteria: null,
         requires_category: false,
         paused: null,
         locale_codes: ['sv-SE'],

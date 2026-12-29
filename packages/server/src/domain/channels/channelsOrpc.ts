@@ -1,4 +1,7 @@
 import { renditionsWithFiles } from '../assets/retiredRenditions';
+import { criteriaProblems, requireCriteria } from '../filters/typedCriteria';
+import { isDeferred } from '../../utils/deferredRefresh';
+import { previewChannelCriteria, reconcileChannel } from './channelCriteria';
 import { requireNoCycle } from '../filters/criteriaGraph';
 import { markReadinessStale } from '../readiness/markStale';
 import { rebuildAllProjections } from '../values/valueService';
@@ -56,6 +59,7 @@ const toChannel = ({
         by: paused.by === null ? null : { id: paused.by, name: paused.by_name ?? paused.by }
       }
     : null,
+  criteria: channel.criteria ?? null,
   content_generation: channel.content_generation ?? null,
   requires_category: channel.requires_category ?? false,
   locales_from: channel.locales_from ?? 'channel',
@@ -302,6 +306,7 @@ const router = base.router({
         code: input.code,
         label: input.label,
         catalog_code: input.catalog_code,
+        criteria: input.criteria,
         category_trees: categoryTrees,
         requires_category: input.requires_category,
         locale_codes: [],
@@ -316,6 +321,7 @@ const router = base.router({
         orUnknownLocale(
           context.db.core.transaction(async tx => {
             const catalog = await requireCatalog(tx, input.workspace, settings.catalog_code);
+            if (input.criteria) await requireCriteria(tx, input.workspace, input.criteria);
             const none: Codes = { codes: [], from: catalog ? 'catalog' : 'channel' };
             const locales = resolveCodes(input.locale_codes, none, catalog?.locale_codes ?? null);
             const currencies = resolveCodes(
@@ -338,6 +344,9 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
             await tx.locales.createChannel(channel);
             await requireNoCycle(tx, input.workspace);
+            if (channel.criteria && !isDeferred('smart_categories')) {
+              await reconcileChannel(tx, input.workspace, channel);
+            }
             await markReadinessStale(tx, input.workspace);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
@@ -366,6 +375,7 @@ const router = base.router({
           const catalogCode =
             input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
           const catalog = await requireCatalog(tx, input.workspace, catalogCode);
+          if (input.criteria) await requireCriteria(tx, input.workspace, input.criteria);
           const locales = resolveCodes(
             input.locale_codes,
             { codes: existing.locale_codes, from: existing.locales_from ?? 'channel' },
@@ -400,6 +410,7 @@ const router = base.router({
             ...existing,
             label: input.label ?? existing.label,
             catalog_code: catalogCode,
+            criteria: input.criteria === undefined ? (existing.criteria ?? null) : input.criteria,
             category_trees: categoryTrees,
             requires_category: input.requires_category ?? existing.requires_category ?? false,
             locale_codes: locales.codes,
@@ -421,8 +432,12 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
           await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
-          if (updated.catalog_code !== existing.catalog_code) {
+          if (updated.catalog_code !== existing.catalog_code || input.criteria) {
             await requireNoCycle(tx, input.workspace);
+          }
+          // Changed conditions apply at once, unless what they look at is still to be rebuilt
+          if (input.criteria === null || (input.criteria && !isDeferred('smart_categories'))) {
+            await reconcileChannel(tx, input.workspace, updated);
           }
           // Its level, category requirement, trees and mappings all decide what is ready
           await markReadinessStale(tx, input.workspace);
@@ -487,6 +502,26 @@ const router = base.router({
       });
       await removeRenditionFiles(context.storage, input.workspace, renditions);
       return { ok: true };
+    }),
+
+    previewCriteria: channels.previewCriteria.handler(async ({ input, context }) => {
+      const { workspace, catalog_code, criteria } = input;
+      const { db } = context;
+      await requireWorkspace(db, workspace);
+      if (catalog_code !== null) {
+        found(await db.catalogs.getCatalog(workspace, catalog_code), 'Catalog not found');
+      }
+      await requireCriteria(db, workspace, criteria, false);
+      const access = context.event.context.access!;
+      return previewChannelCriteria(db, access, workspace, catalog_code, criteria);
+    }),
+
+    problems: channels.problems.handler(async ({ input, context }) => {
+      const { criteria } = found(
+        await context.db.locales.getChannel(input.workspace, input.channel),
+        'Channel not found'
+      );
+      return criteriaProblems(context.db, input.workspace, criteria);
     }),
 
     pause: channels.pause.handler(({ input, context }) =>

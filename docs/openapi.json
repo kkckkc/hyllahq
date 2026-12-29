@@ -355,7 +355,7 @@
                         "field",
                         "channel"
                       ],
-                      "description": "In the channel's catalog, which is every record when it has none"
+                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                     },
                     {
                       "type": "object",
@@ -872,7 +872,7 @@
                         "field",
                         "channel"
                       ],
-                      "description": "In the channel's catalog, which is every record when it has none"
+                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                     },
                     {
                       "type": "object",
@@ -64585,7 +64585,7 @@
                                               "field",
                                               "channel"
                                             ],
-                                            "description": "In the channel's catalog, which is every record when it has none"
+                                            "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                           },
                                           {
                                             "type": "object",
@@ -65559,7 +65559,7 @@
                                               "field",
                                               "channel"
                                             ],
-                                            "description": "In the channel's catalog, which is every record when it has none"
+                                            "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                           },
                                           {
                                             "type": "object",
@@ -66410,7 +66410,7 @@
                                           "field",
                                           "channel"
                                         ],
-                                        "description": "In the channel's catalog, which is every record when it has none"
+                                        "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                       },
                                       {
                                         "type": "object",
@@ -67315,6 +67315,33 @@
                         ],
                         "description": "The catalog the channel belongs to, if any"
                       },
+                      "criteria": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "entity_type_id": {
+                                  "type": "string",
+                                  "description": "The record type the conditions are about"
+                                },
+                                "record_filter": {
+                                  "$ref": "#/components/schemas/RecordFilter"
+                                }
+                              },
+                              "required": [
+                                "entity_type_id",
+                                "record_filter"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The conditions that records of its catalog must also meet to be sent, for each record type that has any. They are held against products, which their variants follow. Records of other types are all sent. Null when the channel sends everything in its catalog"
+                      },
                       "locale_codes": {
                         "type": "array",
                         "items": {
@@ -67710,6 +67737,7 @@
                       "code",
                       "label",
                       "catalog_code",
+                      "criteria",
                       "locale_codes",
                       "locales_from",
                       "category_trees",
@@ -67768,6 +67796,549 @@
                         "type": "null"
                       }
                     ],
+                    "default": null
+                  },
+                  "criteria": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity_type_id": {
+                              "type": "string",
+                              "description": "The record type the conditions are about"
+                            },
+                            "record_filter": {
+                              "type": "object",
+                              "properties": {
+                                "match": {
+                                  "enum": [
+                                    "all",
+                                    "any"
+                                  ],
+                                  "type": "string",
+                                  "description": "Whether every condition must hold, or at least one"
+                                },
+                                "conditions": {
+                                  "type": "array",
+                                  "maxItems": 40,
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "any_of"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries. Without values it matches nothing"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "none_of"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "equals",
+                                                  "not_equals"
+                                                ]
+                                              },
+                                              "value": {
+                                                "description": "A whole value, as the value API has it; a list has no order"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "range"
+                                              },
+                                              "min": {
+                                                "type": "string",
+                                                "description": "At least this: a number, a measurement in its base unit, or a date"
+                                              },
+                                              "max": {
+                                                "type": "string",
+                                                "description": "At most this, as `min`"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "is_empty",
+                                                  "is_not_empty"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "family"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "status"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "enum": [
+                                                    "draft",
+                                                    "active",
+                                                    "archived"
+                                                  ],
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "category"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ],
+                                            "description": "Placed in one of the categories or one below them"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "uncategorized"
+                                              },
+                                              "tree": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "tree"
+                                            ],
+                                            "description": "In no category of the tree"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "catalog"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "channel"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel"
+                                            ],
+                                            "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "identifier"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "is_empty",
+                                                  "is_not_empty"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "system": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "system"
+                                            ],
+                                            "description": "Has an external identifier in the system, or none"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "text"
+                                              },
+                                              "text": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "text"
+                                            ],
+                                            "description": "In the id, external identifiers or text values; at least 3 characters"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "outdated"
+                                              },
+                                              "locale": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "locale"
+                                            ],
+                                            "description": "Has an outdated translation into the locale"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "completeness"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for a channel without an enabled locale"
+                                              },
+                                              "min": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "max": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "locale"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "readiness"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for a channel without an enabled locale"
+                                              },
+                                              "value": {
+                                                "enum": [
+                                                  "ready",
+                                                  "not_ready"
+                                                ],
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "locale",
+                                              "value"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "signal"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "enum": [
+                                                  "listing_status",
+                                                  "rating",
+                                                  "review_count",
+                                                  "search_rank",
+                                                  "return_rate",
+                                                  "content_score"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for one about the whole channel; any when left out"
+                                              },
+                                              "statuses": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "enum": [
+                                                    "live",
+                                                    "inactive",
+                                                    "suppressed",
+                                                    "missing"
+                                                  ],
+                                                  "type": "string"
+                                                },
+                                                "description": "For `listing_status`"
+                                              },
+                                              "min": {
+                                                "type": "number"
+                                              },
+                                              "max": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "kind"
+                                            ],
+                                            "description": "By the latest value, of the record or a variant below it"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "match",
+                                "conditions"
+                              ],
+                              "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
+                            }
+                          },
+                          "required": [
+                            "entity_type_id",
+                            "record_filter"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The conditions of all record types that have any; null to send the whole catalog",
                     "default": null
                   },
                   "locale_codes": {
@@ -68152,6 +68723,33 @@
                       ],
                       "description": "The catalog the channel belongs to, if any"
                     },
+                    "criteria": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "entity_type_id": {
+                                "type": "string",
+                                "description": "The record type the conditions are about"
+                              },
+                              "record_filter": {
+                                "$ref": "#/components/schemas/RecordFilter"
+                              }
+                            },
+                            "required": [
+                              "entity_type_id",
+                              "record_filter"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The conditions that records of its catalog must also meet to be sent, for each record type that has any. They are held against products, which their variants follow. Records of other types are all sent. Null when the channel sends everything in its catalog"
+                    },
                     "locale_codes": {
                       "type": "array",
                       "items": {
@@ -68547,6 +69145,7 @@
                     "code",
                     "label",
                     "catalog_code",
+                    "criteria",
                     "locale_codes",
                     "locales_from",
                     "category_trees",
@@ -68568,7 +69167,7 @@
     "/workspaces/{workspace}/channels/{channel}": {
       "patch": {
         "operationId": "channels.update",
-        "description": "The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template. Changed conditions apply at once, and what a target holds that the channel no longer sends is taken off it after its next delivery\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -68609,6 +69208,548 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "criteria": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity_type_id": {
+                              "type": "string",
+                              "description": "The record type the conditions are about"
+                            },
+                            "record_filter": {
+                              "type": "object",
+                              "properties": {
+                                "match": {
+                                  "enum": [
+                                    "all",
+                                    "any"
+                                  ],
+                                  "type": "string",
+                                  "description": "Whether every condition must hold, or at least one"
+                                },
+                                "conditions": {
+                                  "type": "array",
+                                  "maxItems": 40,
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "any_of"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries. Without values it matches nothing"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "none_of"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "equals",
+                                                  "not_equals"
+                                                ]
+                                              },
+                                              "value": {
+                                                "description": "A whole value, as the value API has it; a list has no order"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "const": "range"
+                                              },
+                                              "min": {
+                                                "type": "string",
+                                                "description": "At least this: a number, a measurement in its base unit, or a date"
+                                              },
+                                              "max": {
+                                                "type": "string",
+                                                "description": "At most this, as `min`"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "attribute"
+                                              },
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "The locale localised values are read in; any when left out"
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "is_empty",
+                                                  "is_not_empty"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "attribute_id",
+                                              "op"
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "family"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "status"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "enum": [
+                                                    "draft",
+                                                    "active",
+                                                    "archived"
+                                                  ],
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "category"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ],
+                                            "description": "Placed in one of the categories or one below them"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "uncategorized"
+                                              },
+                                              "tree": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "tree"
+                                            ],
+                                            "description": "In no category of the tree"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "catalog"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "any_of",
+                                                  "none_of"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "values"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "channel"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel"
+                                            ],
+                                            "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "identifier"
+                                              },
+                                              "op": {
+                                                "enum": [
+                                                  "is_empty",
+                                                  "is_not_empty"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "system": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "op",
+                                              "system"
+                                            ],
+                                            "description": "Has an external identifier in the system, or none"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "text"
+                                              },
+                                              "text": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "text"
+                                            ],
+                                            "description": "In the id, external identifiers or text values; at least 3 characters"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "outdated"
+                                              },
+                                              "locale": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "locale"
+                                            ],
+                                            "description": "Has an outdated translation into the locale"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "completeness"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for a channel without an enabled locale"
+                                              },
+                                              "min": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "max": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "locale"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "readiness"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for a channel without an enabled locale"
+                                              },
+                                              "value": {
+                                                "enum": [
+                                                  "ready",
+                                                  "not_ready"
+                                                ],
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "locale",
+                                              "value"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "field": {
+                                                "const": "signal"
+                                              },
+                                              "channel": {
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "enum": [
+                                                  "listing_status",
+                                                  "rating",
+                                                  "review_count",
+                                                  "search_rank",
+                                                  "return_rate",
+                                                  "content_score"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "locale": {
+                                                "type": "string",
+                                                "description": "'' for one about the whole channel; any when left out"
+                                              },
+                                              "statuses": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "items": {
+                                                  "enum": [
+                                                    "live",
+                                                    "inactive",
+                                                    "suppressed",
+                                                    "missing"
+                                                  ],
+                                                  "type": "string"
+                                                },
+                                                "description": "For `listing_status`"
+                                              },
+                                              "min": {
+                                                "type": "number"
+                                              },
+                                              "max": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "field",
+                                              "channel",
+                                              "kind"
+                                            ],
+                                            "description": "By the latest value, of the record or a variant below it"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "match",
+                                "conditions"
+                              ],
+                              "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
+                            }
+                          },
+                          "required": [
+                            "entity_type_id",
+                            "record_filter"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The conditions of all record types that have any; null to send the whole catalog"
                   },
                   "locale_codes": {
                     "anyOf": [
@@ -68982,6 +70123,33 @@
                       ],
                       "description": "The catalog the channel belongs to, if any"
                     },
+                    "criteria": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "entity_type_id": {
+                                "type": "string",
+                                "description": "The record type the conditions are about"
+                              },
+                              "record_filter": {
+                                "$ref": "#/components/schemas/RecordFilter"
+                              }
+                            },
+                            "required": [
+                              "entity_type_id",
+                              "record_filter"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The conditions that records of its catalog must also meet to be sent, for each record type that has any. They are held against products, which their variants follow. Records of other types are all sent. Null when the channel sends everything in its catalog"
+                    },
                     "locale_codes": {
                       "type": "array",
                       "items": {
@@ -69377,6 +70545,7 @@
                     "code",
                     "label",
                     "catalog_code",
+                    "criteria",
                     "locale_codes",
                     "locales_from",
                     "category_trees",
@@ -69437,6 +70606,770 @@
         }
       }
     },
+    "/workspaces/{workspace}/channel-criteria-preview": {
+      "post": {
+        "operationId": "channels.previewCriteria",
+        "description": "How many records of a catalog conditions of a channel match now. Counts only what the caller can view\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "catalog_code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The catalog of the channel; null for the whole workspace"
+                  },
+                  "criteria": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "entity_type_id": {
+                          "type": "string",
+                          "description": "The record type the conditions are about"
+                        },
+                        "record_filter": {
+                          "type": "object",
+                          "properties": {
+                            "match": {
+                              "enum": [
+                                "all",
+                                "any"
+                              ],
+                              "type": "string",
+                              "description": "Whether every condition must hold, or at least one"
+                            },
+                            "conditions": {
+                              "type": "array",
+                              "maxItems": 40,
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "attribute"
+                                          },
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "The locale localised values are read in; any when left out"
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                          },
+                                          "op": {
+                                            "const": "any_of"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries. Without values it matches nothing"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "attribute_id",
+                                          "op",
+                                          "values"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "attribute"
+                                          },
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "The locale localised values are read in; any when left out"
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                          },
+                                          "op": {
+                                            "const": "none_of"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "attribute_id",
+                                          "op",
+                                          "values"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "attribute"
+                                          },
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "The locale localised values are read in; any when left out"
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "equals",
+                                              "not_equals"
+                                            ]
+                                          },
+                                          "value": {
+                                            "description": "A whole value, as the value API has it; a list has no order"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "attribute_id",
+                                          "op"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "attribute"
+                                          },
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "The locale localised values are read in; any when left out"
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                          },
+                                          "op": {
+                                            "const": "range"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "attribute_id",
+                                          "op"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "attribute"
+                                          },
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "The locale localised values are read in; any when left out"
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "description": "The channel whose values are read, those of its catalog included; any when left out"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "is_empty",
+                                              "is_not_empty"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "attribute_id",
+                                          "op"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "family"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "any_of",
+                                              "none_of"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "op",
+                                          "values"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "status"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "any_of",
+                                              "none_of"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "draft",
+                                                "active",
+                                                "archived"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "op",
+                                          "values"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "category"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "any_of",
+                                              "none_of"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "op",
+                                          "values"
+                                        ],
+                                        "description": "Placed in one of the categories or one below them"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "uncategorized"
+                                          },
+                                          "tree": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "tree"
+                                        ],
+                                        "description": "In no category of the tree"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "catalog"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "any_of",
+                                              "none_of"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "op",
+                                          "values"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "channel"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "channel"
+                                        ],
+                                        "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "identifier"
+                                          },
+                                          "op": {
+                                            "enum": [
+                                              "is_empty",
+                                              "is_not_empty"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "system": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "op",
+                                          "system"
+                                        ],
+                                        "description": "Has an external identifier in the system, or none"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "text"
+                                          },
+                                          "text": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "text"
+                                        ],
+                                        "description": "In the id, external identifiers or text values; at least 3 characters"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "outdated"
+                                          },
+                                          "locale": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "locale"
+                                        ],
+                                        "description": "Has an outdated translation into the locale"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "completeness"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "'' for a channel without an enabled locale"
+                                          },
+                                          "min": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "max": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "channel",
+                                          "locale"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "readiness"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "'' for a channel without an enabled locale"
+                                          },
+                                          "value": {
+                                            "enum": [
+                                              "ready",
+                                              "not_ready"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "channel",
+                                          "locale",
+                                          "value"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "const": "signal"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          },
+                                          "kind": {
+                                            "enum": [
+                                              "listing_status",
+                                              "rating",
+                                              "review_count",
+                                              "search_rank",
+                                              "return_rate",
+                                              "content_score"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "locale": {
+                                            "type": "string",
+                                            "description": "'' for one about the whole channel; any when left out"
+                                          },
+                                          "statuses": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "live",
+                                                "inactive",
+                                                "suppressed",
+                                                "missing"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            "description": "For `listing_status`"
+                                          },
+                                          "min": {
+                                            "type": "number"
+                                          },
+                                          "max": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "channel",
+                                          "kind"
+                                        ],
+                                        "description": "By the latest value, of the record or a variant below it"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "match",
+                            "conditions"
+                          ],
+                          "description": "Conditions on records; none matches every record. On a record with variants a condition holds when the record or a variant matches, and a negative one when none of them does. Where all must hold, conditions on a catalog or channel also limit which variants count"
+                        }
+                      },
+                      "required": [
+                        "entity_type_id",
+                        "record_filter"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "catalog_code",
+                  "criteria"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status_counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "draft",
+                          "active",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many of the matches have each status; together the total"
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "condition_counts": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "description": "How many records each condition matches alone, in order"
+                          }
+                        },
+                        "required": [
+                          "entity_type_id",
+                          "total",
+                          "condition_counts"
+                        ]
+                      },
+                      "description": "The matches of each record type, in the order given"
+                    },
+                    "sample": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The title of the record; null when none"
+                          },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
+                          "family_label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "family_label"
+                        ]
+                      },
+                      "description": "The first matches, as far as the user may see them"
+                    },
+                    "in_catalog": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records in the catalog of the types that have conditions, variants included, without archived ones"
+                    },
+                    "matching": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Of those, records of products that match"
+                    },
+                    "products": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The products that match, archived ones included"
+                    }
+                  },
+                  "required": [
+                    "status_counts",
+                    "types",
+                    "sample",
+                    "in_catalog",
+                    "matching",
+                    "products"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/problems": {
+      "get": {
+        "operationId": "channels.problems",
+        "description": "The conditions of the channel that cannot be used. It then goes on sending the products of their type that matched last\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "condition": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Its place among the conditions, from 0"
+                      },
+                      "kind": {
+                        "enum": [
+                          "missing",
+                          "unsupported"
+                        ],
+                        "type": "string",
+                        "description": "It refers to something that is gone, or tests an attribute in a way it cannot be"
+                      },
+                      "entity_type_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "condition",
+                      "kind",
+                      "entity_type_id"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/pause": {
       "post": {
         "operationId": "channels.pause",
@@ -69486,6 +71419,33 @@
                         }
                       ],
                       "description": "The catalog the channel belongs to, if any"
+                    },
+                    "criteria": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "entity_type_id": {
+                                "type": "string",
+                                "description": "The record type the conditions are about"
+                              },
+                              "record_filter": {
+                                "$ref": "#/components/schemas/RecordFilter"
+                              }
+                            },
+                            "required": [
+                              "entity_type_id",
+                              "record_filter"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The conditions that records of its catalog must also meet to be sent, for each record type that has any. They are held against products, which their variants follow. Records of other types are all sent. Null when the channel sends everything in its catalog"
                     },
                     "locale_codes": {
                       "type": "array",
@@ -69882,6 +71842,7 @@
                     "code",
                     "label",
                     "catalog_code",
+                    "criteria",
                     "locale_codes",
                     "locales_from",
                     "category_trees",
@@ -69950,6 +71911,33 @@
                       ],
                       "description": "The catalog the channel belongs to, if any"
                     },
+                    "criteria": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "entity_type_id": {
+                                "type": "string",
+                                "description": "The record type the conditions are about"
+                              },
+                              "record_filter": {
+                                "$ref": "#/components/schemas/RecordFilter"
+                              }
+                            },
+                            "required": [
+                              "entity_type_id",
+                              "record_filter"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The conditions that records of its catalog must also meet to be sent, for each record type that has any. They are held against products, which their variants follow. Records of other types are all sent. Null when the channel sends everything in its catalog"
+                    },
                     "locale_codes": {
                       "type": "array",
                       "items": {
@@ -70345,6 +72333,7 @@
                     "code",
                     "label",
                     "catalog_code",
+                    "criteria",
                     "locale_codes",
                     "locales_from",
                     "category_trees",
@@ -70366,7 +72355,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel that requires a category leaves out the records without one\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -83078,6 +85067,18 @@
                                 "type": "object",
                                 "properties": {
                                   "kind": {
+                                    "const": "outside_conditions"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "description": "The product does not meet the conditions of the channel"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
                                     "const": "excluded"
                                   }
                                 },
@@ -94943,6 +96944,18 @@
                                 "type": "object",
                                 "properties": {
                                   "kind": {
+                                    "const": "outside_conditions"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "description": "The product does not meet the conditions of the channel"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
                                     "const": "excluded"
                                   }
                                 },
@@ -97621,6 +99634,18 @@
                                   "kind"
                                 ],
                                 "description": "The product is not in the catalog of the channel"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "outside_conditions"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "description": "The product does not meet the conditions of the channel"
                               },
                               {
                                 "type": "object",
@@ -107857,7 +109882,7 @@
                                             "field",
                                             "channel"
                                           ],
-                                          "description": "In the channel's catalog, which is every record when it has none"
+                                          "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                         },
                                         {
                                           "type": "object",
@@ -110306,7 +112331,7 @@
                                             "field",
                                             "channel"
                                           ],
-                                          "description": "In the channel's catalog, which is every record when it has none"
+                                          "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                         },
                                         {
                                           "type": "object",
@@ -112808,7 +114833,7 @@
                                         "field",
                                         "channel"
                                       ],
-                                      "description": "In the channel's catalog, which is every record when it has none"
+                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                     },
                                     {
                                       "type": "object",
@@ -119550,7 +121575,7 @@
                                         "field",
                                         "channel"
                                       ],
-                                      "description": "In the channel's catalog, which is every record when it has none"
+                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                     },
                                     {
                                       "type": "object",
@@ -120318,7 +122343,7 @@
                                                 "field",
                                                 "channel"
                                               ],
-                                              "description": "In the channel's catalog, which is every record when it has none"
+                                              "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                             },
                                             {
                                               "type": "object",
@@ -122871,7 +124896,7 @@
                                         "field",
                                         "channel"
                                       ],
-                                      "description": "In the channel's catalog, which is every record when it has none"
+                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                     },
                                     {
                                       "type": "object",
@@ -123639,7 +125664,7 @@
                                                 "field",
                                                 "channel"
                                               ],
-                                              "description": "In the channel's catalog, which is every record when it has none"
+                                              "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                             },
                                             {
                                               "type": "object",
@@ -125021,7 +127046,7 @@
                                         "field",
                                         "channel"
                                       ],
-                                      "description": "In the channel's catalog, which is every record when it has none"
+                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                     },
                                     {
                                       "type": "object",
@@ -125789,7 +127814,7 @@
                                                 "field",
                                                 "channel"
                                               ],
-                                              "description": "In the channel's catalog, which is every record when it has none"
+                                              "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                             },
                                             {
                                               "type": "object",
@@ -126963,7 +128988,7 @@
                                         "field",
                                         "channel"
                                       ],
-                                      "description": "In the channel's catalog, which is every record when it has none"
+                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                     },
                                     {
                                       "type": "object",
@@ -127731,7 +129756,7 @@
                                                 "field",
                                                 "channel"
                                               ],
-                                              "description": "In the channel's catalog, which is every record when it has none"
+                                              "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                             },
                                             {
                                               "type": "object",
@@ -137037,7 +139062,22 @@
                           },
                           "included": {
                             "type": "boolean",
-                            "description": "False when the record is not in the catalog of the channel, which never sends it"
+                            "description": "False when the channel never sends the record"
+                          },
+                          "left_out_by": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "catalog",
+                                  "conditions"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the channel does not send the record: it is not in the catalog of the channel, or its product does not meet the conditions of the channel. Null when it is included"
                           },
                           "status": {
                             "enum": [
@@ -137425,6 +139465,7 @@
                         "required": [
                           "channel",
                           "included",
+                          "left_out_by",
                           "status",
                           "level",
                           "locales",
@@ -165104,7 +167145,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -165605,7 +167646,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -166419,7 +168460,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -166920,7 +168961,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -178672,7 +180713,7 @@
                                                           "field": {},
                                                           "channel": {}
                                                         },
-                                                        "description": "In the channel's catalog, which is every record when it has none"
+                                                        "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                       },
                                                       {
                                                         "type": "object",
@@ -180068,7 +182109,7 @@
                                                     "field",
                                                     "channel"
                                                   ],
-                                                  "description": "In the channel's catalog, which is every record when it has none"
+                                                  "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                 },
                                                 {
                                                   "type": "object",
@@ -180266,6 +182307,250 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "criteria": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "entity_type": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "record_filter": {
+                                      "type": "object",
+                                      "properties": {
+                                        "match": {
+                                          "enum": [
+                                            "all",
+                                            "any"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "conditions": {
+                                          "type": "array",
+                                          "maxItems": 40,
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "attribute": {},
+                                                          "locale": {},
+                                                          "channel": {},
+                                                          "op": {},
+                                                          "values": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "attribute": {},
+                                                          "locale": {},
+                                                          "channel": {},
+                                                          "op": {},
+                                                          "values": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "attribute": {},
+                                                          "locale": {},
+                                                          "channel": {},
+                                                          "op": {},
+                                                          "value": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "attribute": {},
+                                                          "locale": {},
+                                                          "channel": {},
+                                                          "op": {},
+                                                          "min": {},
+                                                          "max": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "attribute": {},
+                                                          "locale": {},
+                                                          "channel": {},
+                                                          "op": {}
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "op": {},
+                                                          "values": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "op": {},
+                                                          "values": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "op": {},
+                                                          "values": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "channel": {}
+                                                        },
+                                                        "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "op": {},
+                                                          "system": {}
+                                                        },
+                                                        "description": "Has an external identifier in the system, or none"
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "text": {}
+                                                        },
+                                                        "description": "In the id, external identifiers or text values; at least 3 characters"
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "locale": {}
+                                                        },
+                                                        "description": "Has an outdated translation into the locale"
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "channel": {},
+                                                          "locale": {},
+                                                          "min": {},
+                                                          "max": {}
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "field": {},
+                                                          "channel": {},
+                                                          "kind": {},
+                                                          "locale": {},
+                                                          "statuses": {},
+                                                          "min": {},
+                                                          "max": {}
+                                                        },
+                                                        "description": "By the latest value, of the record or a variant below it"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "field": {
+                                                    "const": "category"
+                                                  },
+                                                  "op": {
+                                                    "enum": [
+                                                      "any_of",
+                                                      "none_of"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "values": {
+                                                    "type": "array",
+                                                    "minItems": 1,
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "tree": {},
+                                                        "code": {}
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "field",
+                                                  "op",
+                                                  "values"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "field": {
+                                                    "const": "uncategorized"
+                                                  },
+                                                  "tree": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "field",
+                                                  "tree"
+                                                ],
+                                                "description": "In no category of the tree"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "match",
+                                        "conditions"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "entity_type",
+                                    "record_filter"
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The conditions that narrow what the channel sends of its catalog, by record type, with codes in place of ids; null for none. Left as they are when left out"
                           },
                           "locales": {
                             "anyOf": [
@@ -183872,7 +186157,7 @@
                                                       "field",
                                                       "channel"
                                                     ],
-                                                    "description": "In the channel's catalog, which is every record when it has none"
+                                                    "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                   },
                                                   {
                                                     "type": "object",
@@ -184062,6 +186347,123 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "criteria": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "entity_type": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "record_filter": {
+                                        "type": "object",
+                                        "properties": {
+                                          "match": {
+                                            "enum": [
+                                              "all",
+                                              "any"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "conditions": {
+                                            "type": "array",
+                                            "maxItems": 40,
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "anyOf": [
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {}
+                                                      ]
+                                                    },
+                                                    {
+                                                      "anyOf": [
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {}
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "field": {
+                                                      "const": "category"
+                                                    },
+                                                    "op": {
+                                                      "enum": [
+                                                        "any_of",
+                                                        "none_of"
+                                                      ],
+                                                      "type": "string"
+                                                    },
+                                                    "values": {
+                                                      "type": "array",
+                                                      "minItems": 1,
+                                                      "items": {}
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "field",
+                                                    "op",
+                                                    "values"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "field": {
+                                                      "const": "uncategorized"
+                                                    },
+                                                    "tree": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "field",
+                                                    "tree"
+                                                  ],
+                                                  "description": "In no category of the tree"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "match",
+                                          "conditions"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "entity_type",
+                                      "record_filter"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The conditions that narrow what the channel sends of its catalog, by record type, with codes in place of ids; null for none. Left as they are when left out"
                             },
                             "locales": {
                               "anyOf": [
@@ -186655,7 +189057,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -187156,7 +189558,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -188876,7 +191278,7 @@
                                                       "field",
                                                       "channel"
                                                     ],
-                                                    "description": "In the channel's catalog, which is every record when it has none"
+                                                    "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                   },
                                                   {
                                                     "type": "object",
@@ -189066,6 +191468,123 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "criteria": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "entity_type": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "record_filter": {
+                                        "type": "object",
+                                        "properties": {
+                                          "match": {
+                                            "enum": [
+                                              "all",
+                                              "any"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "conditions": {
+                                            "type": "array",
+                                            "maxItems": 40,
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "anyOf": [
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {}
+                                                      ]
+                                                    },
+                                                    {
+                                                      "anyOf": [
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {},
+                                                        {}
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "field": {
+                                                      "const": "category"
+                                                    },
+                                                    "op": {
+                                                      "enum": [
+                                                        "any_of",
+                                                        "none_of"
+                                                      ],
+                                                      "type": "string"
+                                                    },
+                                                    "values": {
+                                                      "type": "array",
+                                                      "minItems": 1,
+                                                      "items": {}
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "field",
+                                                    "op",
+                                                    "values"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "field": {
+                                                      "const": "uncategorized"
+                                                    },
+                                                    "tree": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "field",
+                                                    "tree"
+                                                  ],
+                                                  "description": "In no category of the tree"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "match",
+                                          "conditions"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "entity_type",
+                                      "record_filter"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The conditions that narrow what the channel sends of its catalog, by record type, with codes in place of ids; null for none. Left as they are when left out"
                             },
                             "locales": {
                               "anyOf": [
@@ -191669,7 +194188,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -192170,7 +194689,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -193726,7 +196245,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -194227,7 +196746,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -195328,7 +197847,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -195829,7 +198348,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -204397,7 +206916,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",
@@ -204898,7 +207417,7 @@
                                                         "field",
                                                         "channel"
                                                       ],
-                                                      "description": "In the channel's catalog, which is every record when it has none"
+                                                      "description": "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
                                                     },
                                                     {
                                                       "type": "object",

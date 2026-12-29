@@ -1683,6 +1683,48 @@ describe('copying the model between workspaces', () => {
       expect((await preview('target', document)).changes).toEqual([]);
     });
 
+    it('copies the conditions of a channel after what they ask for, and leaves them out alone', async () => {
+      const { document, type, shirt } = await setup();
+      const channel = document.channels![0]!;
+      expect(channel.criteria).toBeNull();
+      const [red, blue] = [await shirt('red'), await shirt('blue')];
+      const inCategory = (code: string) => [
+        {
+          entity_type: 'product',
+          record_filter: {
+            match: 'all' as const,
+            conditions: [
+              { field: 'category' as const, op: 'any_of' as const, values: [{ tree: 'web', code }] }
+            ]
+          }
+        }
+      ];
+      channel.criteria = inCategory('red');
+      expect((await preview('target', document)).changes).toMatchObject([
+        { section: 'channels', fields: ['criteria'], note: expect.stringContaining('conditions') }
+      ]);
+      expect((await apply('target', document)).applied).toBe(true);
+      const products = await db.channels.listProducts('target', channel.code);
+      expect(products).toContain(red);
+      expect(products).not.toContain(blue);
+      const stored = (await db.locales.getChannel('target', channel.code))!;
+      expect(stored.criteria![0]!.entity_type_id).toBe(type.id);
+      const copied = (await exportOf('target')).channels!.find(one => one.code === channel.code);
+      expect(copied!.criteria).toEqual(channel.criteria);
+
+      channel.criteria = inCategory('gone');
+      expect((await preview('target', document)).problems).toMatchObject([
+        { section: 'channels', message: expect.stringContaining("Category 'web/gone'") }
+      ]);
+      // An older document says nothing of conditions
+      delete channel.criteria;
+      expect((await preview('target', document)).changes).toEqual([]);
+      channel.criteria = null;
+      expect((await apply('target', document)).applied).toBe(true);
+      expect((await db.locales.getChannel('target', channel.code))!.criteria).toBeNull();
+      expect(await db.channels.listProducts('target', channel.code)).toEqual([]);
+    });
+
     it('keeps the pins and exclusions of the target, and copies none', async () => {
       const { document, red, category, members, shirt } = await setup();
       const [matching, pinned, excluded] = [

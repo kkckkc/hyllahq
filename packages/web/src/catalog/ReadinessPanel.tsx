@@ -48,7 +48,11 @@ export const warningCount = (channels: readonly ChannelReadiness[]) =>
     );
 
 const badgeText = (channel: ChannelReadiness) => {
-  if (!channel.included) return t('readiness.notInCatalog');
+  if (!channel.included) {
+    return channel.left_out_by === 'conditions'
+      ? t('readiness.outsideConditions')
+      : t('readiness.notInCatalog');
+  }
   const blocking = channel.issues.filter(issue => issue.severity === 'blocking').length;
   if (blocking > 0) return t('readiness.blocking', { count: blocking });
   const warnings = channel.issues.length;
@@ -241,7 +245,9 @@ const Issues = ({
         : t('readiness.titleReady', { channel: channelLabel })
     : t('readiness.titleNotIncluded', { channel: channelLabel });
   const lead = !readiness.included
-    ? t('readiness.leadNotIncluded', { channel: channelLabel })
+    ? readiness.left_out_by === 'conditions'
+      ? t('readiness.leadOutsideConditions', { channel: channelLabel })
+      : t('readiness.leadNotIncluded', { channel: channelLabel })
     : blocking.length > 0
       ? t('readiness.leadBlocked')
       : t('readiness.leadReady', { channel: channelLabel });

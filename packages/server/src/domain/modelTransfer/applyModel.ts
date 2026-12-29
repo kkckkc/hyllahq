@@ -2,6 +2,7 @@ import { markReadinessStale } from '../readiness/markStale';
 import type {
   ModelDocument,
   ModelImportReport,
+  ModelCatalogCriterion,
   ModelItem,
   ModelSection
 } from '@hyllahq/api-types/modelTransferContract';
@@ -1076,33 +1077,49 @@ const planSteps = ({
       }
     });
   });
+  /** Conditions of a catalog or channel, with ids in place of codes. */
+  const typedCriteria = async (
+    db: DatabaseAdapter,
+    criteria: readonly ModelCatalogCriterion[] | null
+  ) => {
+    if (criteria === null) return null;
+    const absent = [];
+    for (const one of criteria) absent.push(...(await missingReferences(db, workspace, one)));
+    if (absent.length > 0) throw new Problem([...new Set(absent)].join('; '));
+    const lookup = createLookup(db, workspace);
+    return Promise.all(
+      criteria.map(async ({ entity_type, record_filter }) => ({
+        entity_type_id: await lookup.typeId(entity_type),
+        record_filter: await catalogFilterFromCodes(record_filter, {
+          attribute: lookup.attributeId,
+          family: family => lookup.familyId(entity_type, family),
+          category: async ({ tree, code }) => {
+            const category = await findCategory(db, tree, code);
+            if (!category) throw missing('Category', `${tree}/${code}`);
+            return category.id;
+          }
+        })
+      }))
+    );
+  };
   // After those of categories, as these can ask for categories
   upserts('catalogs', async ({ db, api }, item) => {
     const criteria = item.criteria ?? null;
     if (isDeepStrictEqual(criteria, mineCatalogs.get(item.code)?.criteria ?? null)) return;
-    const absent = [];
-    for (const one of criteria ?? []) absent.push(...(await missingReferences(db, workspace, one)));
-    if (absent.length > 0) throw new Problem([...new Set(absent)].join('; '));
-    const lookup = createLookup(db, workspace);
     await api.catalogs.update({
       workspace,
       catalog: item.code,
-      criteria:
-        criteria &&
-        (await Promise.all(
-          criteria.map(async ({ entity_type, record_filter }) => ({
-            entity_type_id: await lookup.typeId(entity_type),
-            record_filter: await catalogFilterFromCodes(record_filter, {
-              attribute: lookup.attributeId,
-              family: family => lookup.familyId(entity_type, family),
-              category: async ({ tree, code }) => {
-                const category = await findCategory(db, tree, code);
-                if (!category) throw missing('Category', `${tree}/${code}`);
-                return category.id;
-              }
-            })
-          }))
-        ))
+      criteria: await typedCriteria(db, criteria)
+    });
+  });
+  const mineChannels = keyed(current, 'channels');
+  upserts('channels', async ({ db, api }, item) => {
+    const criteria = item.criteria ?? null;
+    if (isDeepStrictEqual(criteria, mineChannels.get(item.code)?.criteria ?? null)) return;
+    await api.channels.update({
+      workspace,
+      channel: item.code,
+      criteria: await typedCriteria(db, criteria)
     });
   });
 

@@ -5,6 +5,7 @@ import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { channelScope } from '../channels/channelScope';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { familyAttributes } from '../records/bulkRead';
@@ -122,6 +123,7 @@ export const createContentPlanner = async (
       await db.catalogs.listEffectiveForEntities(workspace, ids),
       row => row.entity_id
     );
+    const leftOutBy = await channelScope(db, channel, ids);
     const open = new Map<string, Set<string>>();
     for (const id of wanted) {
       open.set(
@@ -148,7 +150,7 @@ export const createContentPlanner = async (
       if (
         !editable ||
         !readable(locale) ||
-        (channel.catalog_code !== null && !catalogs.includes(channel.catalog_code)) ||
+        leftOutBy(entity.id, catalogs) !== null ||
         !allowedOf(entity).has(attribute.id) ||
         !mayWrite(sourcesOf(attribute.id), aiSource(BUILT_IN_AI_PROVIDER)) ||
         !isAtLevel(entity, chain.length - 1, attribute)

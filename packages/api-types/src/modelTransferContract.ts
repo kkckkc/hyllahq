@@ -290,6 +290,15 @@ export const modelSectionSchemas = {
     code,
     label,
     catalog: code.nullable(),
+    criteria: z
+      .array(modelCatalogCriterionSchema)
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'The conditions that narrow what the channel sends of its catalog, by record type, with ' +
+          'codes in place of ids; null for none. Left as they are when left out'
+      ),
     locales: codes.nullable().describe('Null follows the catalog of the channel'),
     category_trees: z.array(
       z.object({ tree: code, role: z.enum(['navigation', 'classification']) })

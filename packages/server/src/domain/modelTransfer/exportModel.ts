@@ -1,3 +1,4 @@
+import type { CatalogDb } from '../catalogs/db/catalogsDatabase';
 import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { applicableMapping, overridesFor } from '@hyllahq/api-types/channelMappings';
 import {
@@ -218,6 +219,20 @@ export const exportModel = async (
     };
   });
 
+  /** The conditions of a catalog or channel. */
+  const typedCriteriaOf = (criteria: CatalogDb['criteria'] | undefined) =>
+    criteria?.map(({ entity_type_id, record_filter }) => ({
+      entity_type: typeCode(entity_type_id),
+      record_filter: catalogFilterToCodes(record_filter, {
+        ...codesFor(entity_type_id),
+        category: id => {
+          const category = categoryById.get(id);
+          // One that is gone is not found in the target either
+          return { tree: category?.tree_code ?? '', code: category?.code ?? id };
+        }
+      })
+    })) ?? null;
+
   const channelItems: ModelItem<'channels'>[] = [];
   for (const channel of channels) {
     const assets = await db.assetDelivery.getChannelConfig(workspace, channel.code);
@@ -225,6 +240,7 @@ export const exportModel = async (
       code: channel.code,
       label: channel.label,
       catalog: channel.catalog_code,
+      criteria: typedCriteriaOf(channel.criteria),
       // What it follows comes with the catalog
       locales: channel.locales_from === 'catalog' ? null : channel.locale_codes,
       category_trees: channel.category_trees.map(link => ({
@@ -290,18 +306,7 @@ export const exportModel = async (
       size_system: market.size_system,
       locales: market.locale_codes,
       currencies: market.currency_codes,
-      criteria:
-        criteria?.map(({ entity_type_id, record_filter }) => ({
-          entity_type: typeCode(entity_type_id),
-          record_filter: catalogFilterToCodes(record_filter, {
-            ...codesFor(entity_type_id),
-            category: id => {
-              const category = categoryById.get(id);
-              // One that is gone is not found in the target either
-              return { tree: category?.tree_code ?? '', code: category?.code ?? id };
-            }
-          })
-        })) ?? null
+      criteria: typedCriteriaOf(criteria)
     })),
     locales: locales.map(({ code, label, fallback_code, enabled, review_translations }) => ({
       code,

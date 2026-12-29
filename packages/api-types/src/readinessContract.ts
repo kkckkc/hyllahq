@@ -107,9 +107,14 @@ export type ReadinessIssue = z.infer<typeof readinessIssueSchema>;
 
 export const channelReadinessSchema = z.object({
   channel: z.string(),
-  included: z
-    .boolean()
-    .describe('False when the record is not in the catalog of the channel, which never sends it'),
+  included: z.boolean().describe('False when the channel never sends the record'),
+  left_out_by: z
+    .enum(['catalog', 'conditions'])
+    .nullable()
+    .describe(
+      'Why the channel does not send the record: it is not in the catalog of the channel, or its ' +
+        'product does not meet the conditions of the channel. Null when it is included'
+    ),
   status: readinessStatusSchema,
   level: z.number().int().describe('The variant level the channel is sent at'),
   locales: z.array(z.object({ locale: z.string(), status: readinessStatusSchema })),

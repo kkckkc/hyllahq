@@ -13,6 +13,7 @@ import { SqliteEtimDatabase } from '../domain/etim/db/sqliteEtim';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
+import { SqliteChannelsDatabase } from '../domain/channels/db/sqliteChannels';
 import { SqliteCatalogsDatabase } from '../domain/catalogs/db/sqliteCatalogs';
 import { SqliteDeliveriesDatabase } from '../domain/deliveries/db/sqliteDeliveries';
 import { SqliteRejectionsDatabase } from '../domain/rejections/db/sqliteRejections';
@@ -71,6 +72,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   conflicts: new SqliteConflictsDatabase(db),
   locales: new SqliteLocalesDatabase(db),
   catalogs: new SqliteCatalogsDatabase(db),
+  channels: new SqliteChannelsDatabase(db),
   deliveries: new SqliteDeliveriesDatabase(db),
   rejections: new SqliteRejectionsDatabase(db),
   signals: new SqliteSignalsDatabase(db),

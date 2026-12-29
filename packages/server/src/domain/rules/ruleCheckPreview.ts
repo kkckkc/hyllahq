@@ -10,7 +10,7 @@ import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
 import { recordNames } from '../bulkActions/runRecords';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
-import { inChannelCatalog } from '../readiness/readinessService';
+import { sentToChannel } from '../readiness/readinessService';
 import { readValues } from '../values/valueService';
 import { entitiesAtLevel } from '../variants/flattenExport';
 import { valueReachOf } from '../workspace/recordAccess';
@@ -96,7 +96,7 @@ const judgeRecords = async (
   for (const [index, { channel, locales }] of channels.entries()) {
     const ids = about.flatMap(({ id }) => (sent[index]!.has(id) ? [id] : []));
     if (ids.length === 0) continue;
-    const held = new Set((await inChannelCatalog(db, workspace, channel, ids)).map(({ id }) => id));
+    const held = new Set((await sentToChannel(db, workspace, channel, ids)).map(({ id }) => id));
     for (const record of about) {
       if (!held.has(record.id)) continue;
       const judged = result.get(record.id)!;

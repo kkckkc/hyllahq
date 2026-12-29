@@ -918,6 +918,13 @@ or operate directly in the workspace.
   share the Sweden assortment, while a Nordic wholesale catalog can serve channels across
   several countries. The current export selects by variant depth and resolves the values. A
   catalog-aware export applies assortment membership before selecting the rows to syndicate.
+  A channel can also send part of its catalog (#690): `channel.criteria` holds conditions per entity type, as
+  those of a catalog do. A record is sent when it is in the catalog of the channel **and** its product either is
+  of a type without conditions or is in `channel_product`, which holds the products that meet them. So conditions
+  only ever narrow, and a new product is held back until it is known to match. `reconcileChannel` fills
+  `channel_product` when conditions are saved and in the job of the smart categories; when conditions of a type
+  cannot be used, its products stay. Code asks `channelScope` (`server/src/domain/channels/channelScope.ts`)
+  and SQL the fragments in `channels/db/`; nothing should compare `catalog_code` alone to tell what a channel sends.
 - **Classification.** A category tree belongs to a catalog or to the workspace, and the channels
   of a catalog use the trees of their catalog and of the workspace (built, see
   [Channels and category trees](#channels-and-category-trees)). Existing `entity_category`

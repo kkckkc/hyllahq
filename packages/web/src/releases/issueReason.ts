@@ -12,6 +12,8 @@ export const issueReason = ({ reason }: PublicationIssue) => {
       return t('channels.publicationIneligible');
     case 'outside_catalog':
       return t('channels.publicationOutsideCatalog');
+    case 'outside_conditions':
+      return t('channels.publicationOutsideConditions');
     case 'validation':
       return `${reason.rejection.field} · ${reasonLabel(reason.rejection.reason)}`;
     case 'readiness': {

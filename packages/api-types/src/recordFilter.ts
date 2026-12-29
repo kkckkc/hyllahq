@@ -85,7 +85,9 @@ const statusCondition = z.object({
 const catalogCondition = z.object({ field: z.literal('catalog'), op: listOp, values: ids });
 const channelCondition = z
   .object({ field: z.literal('channel'), channel: z.string() })
-  .describe("In the channel's catalog, which is every record when it has none");
+  .describe(
+    "In the channel's catalog, which is every record when it has none, and meeting the conditions of the channel"
+  );
 const identifierCondition = z
   .object({
     field: z.literal('identifier'),

@@ -1,3 +1,4 @@
+import { channelScope, type LeftOutBy, outsideKind } from '../channels/channelScope';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { fingerprint, stableJson } from './fingerprint';
 import { setImmediate } from 'node:timers/promises';
@@ -264,10 +265,13 @@ export const buildPublication = async (
   );
   const catalogsOf = (entity: EntityDb) =>
     (memberships.get(entity.id) ?? []).map(row => row.catalog_code);
-  const inCatalog = (entity: EntityDb) =>
-    channel.catalog_code === null || catalogsOf(entity).includes(channel.catalog_code);
-  /** Products with a record that only the catalog of the channel keeps out. */
-  const outsideCatalog = new Set<string>();
+  const leftOutBy = await channelScope(
+    db,
+    channel,
+    entities.map(entity => entity.id)
+  );
+  /** Products with a record that only the catalog or the conditions of the channel keep out. */
+  const outside = new Map<string, LeftOutBy>();
   const parents = new Set(entities.map(entity => entity.parent_id));
   const shaping = await loadExportShaping(db, channel, locale);
   const issues: PublicationIssue[] = [];
@@ -282,8 +286,10 @@ export const buildPublication = async (
       !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))
     )
       continue;
-    if (!inCatalog(entity)) {
-      outsideCatalog.add(root);
+    const reason = leftOutBy(entity.id, catalogsOf(entity));
+    if (reason !== null) {
+      // A product with a variant in the catalog is kept out by the conditions
+      if (reason === 'conditions' || !outside.has(root)) outside.set(root, reason);
       continue;
     }
     const group = exported.get(root) ?? [];
@@ -327,11 +333,7 @@ export const buildPublication = async (
         entity_id: product,
         target_id: null,
         reason: {
-          kind: excluded.has(product)
-            ? 'excluded'
-            : outsideCatalog.has(product)
-              ? 'outside_catalog'
-              : 'ineligible'
+          kind: excluded.has(product) ? 'excluded' : outsideKind(outside.get(product) ?? null)
         }
       });
       continue;

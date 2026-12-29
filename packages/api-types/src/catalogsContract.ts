@@ -16,7 +16,7 @@ const catalogNameSchema = z.object({
 /** What the conditions of a catalog cannot ask about: it depends on which catalogs a record is in. */
 export const NOT_IN_CATALOGS: readonly Condition['field'][] = ['readiness'];
 
-const catalogCriterionSchema = z.object({
+export const catalogCriterionSchema = z.object({
   entity_type_id: z.string().describe('The record type the conditions are about'),
   record_filter: recordFilterSchema
 });
@@ -24,12 +24,13 @@ const catalogCriterionSchema = z.object({
 /** The conditions a catalog follows for the records of one type. */
 export type CatalogCriterion = z.infer<typeof catalogCriterionSchema>;
 
-const criteriaInputSchema = z
+/** The conditions of a catalog, or of a channel that narrows one, as they are given. */
+export const criteriaInputSchema = z
   .array(
     catalogCriterionSchema.extend({
       record_filter: recordFilterInputSchema.refine(
         ({ conditions }) => conditions.every(({ field }) => !NOT_IN_CATALOGS.includes(field)),
-        { message: 'A catalog cannot ask about readiness' }
+        { message: 'These conditions cannot ask about readiness' }
       )
     })
   )
@@ -119,7 +120,7 @@ const exceptionsSchema = z
   );
 export type CatalogExceptionInput = z.infer<typeof exceptionsSchema>[number];
 
-const catalogRecordSchema = z.object({
+export const catalogRecordSchema = z.object({
   id: z.string(),
   title: z.string().nullable().describe('The title of the record; null when none'),
   identifier: identifierSchema,
@@ -155,7 +156,7 @@ const catalogExceptionSchema = catalogRecordSchema
   .extend({ entity_type_id: z.string(), mode: z.enum(['include', 'exclude']) });
 export type CatalogException = z.infer<typeof catalogExceptionSchema>;
 
-const catalogProblemSchema = filterProblemSchema.extend({ entity_type_id: z.string() });
+export const catalogProblemSchema = filterProblemSchema.extend({ entity_type_id: z.string() });
 export type CatalogProblem = z.infer<typeof catalogProblemSchema>;
 
 export const catalogSizesSchema = z.object({

@@ -112,5 +112,18 @@ export const leaveOutRecordCriteria = async (
         (myCatalogs.has(code) ? 'It stays as it is here' : 'It becomes a catalog filled by hand')
     );
   }
+  const myChannels = keyed(current, 'channels');
+  for (const channel of incoming.channels ?? []) {
+    const { criteria, code } = channel;
+    if (!criteria || isDeepStrictEqual(criteria, myChannels.get(code)?.criteria)) continue;
+    const missing = await Promise.all(criteria.map(asksMissingRecords));
+    if (!missing.includes(true)) continue;
+    delete channel.criteria;
+    notes.push(
+      `The conditions of the channel '${channel.label}' (${code}) are not imported, as they ask ` +
+        'for records that this workspace does not have. ' +
+        (myChannels.has(code) ? 'It stays as it is here' : 'It sends everything in its catalog')
+    );
+  }
   return notes;
 };

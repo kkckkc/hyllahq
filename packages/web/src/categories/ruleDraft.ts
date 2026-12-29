@@ -47,6 +47,10 @@ export const finishedRows = (draft: RuleDraft, attributes: readonly Attribute[])
     return condition === null ? [] : [{ row, condition }];
   });
 
+/** Whether every row asks something, so that none is lost when the draft is saved. */
+export const isFinished = (draft: RuleDraft, attributes: readonly Attribute[]) =>
+  finishedRows(draft, attributes).length === draft.rows.length;
+
 /** The criteria the draft stands for; rows that are unfinished are left out. */
 export const criteriaOf = (draft: RuleDraft, attributes: readonly Attribute[]): SmartCriteria => ({
   entity_type_id: draft.entityTypeId,
