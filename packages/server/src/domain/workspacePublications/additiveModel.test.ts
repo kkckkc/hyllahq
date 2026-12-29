@@ -66,6 +66,34 @@ describe('additiveModel', () => {
     expect(document).toEqual(published);
   });
 
+  it('names what it adds in the model language here, and leaves the names here alone', () => {
+    const upstream = model({
+      ...published,
+      locales: [
+        { ...locale('en'), is_model_language: true },
+        { ...locale('sv', 'en'), is_model_language: false }
+      ],
+      attribute_groups: [
+        { ...group('basic'), label: 'Basics', labels: { sv: 'Grunder' } },
+        { ...group('extra'), label: 'Extra', labels: { sv: 'Tillägg', de: 'Zusatz' } }
+      ]
+    });
+    const here = model({
+      ...empty,
+      locales: [{ ...locale('sv'), is_model_language: true }],
+      attribute_groups: [{ ...group('basic'), label: 'Bas', labels: {} }]
+    });
+    const { document } = additiveModel(here, upstream, null);
+    expect(find(document.attribute_groups, 'basic')).toMatchObject({ label: 'Bas', labels: {} });
+    expect(find(document.attribute_groups, 'extra')).toMatchObject({
+      label: 'Tillägg',
+      labels: { en: 'Extra' }
+    });
+    expect(document.locales?.filter(item => item.is_model_language).map(item => item.code)).toEqual(
+      ['sv']
+    );
+  });
+
   it('changes nothing when all is there', () => {
     expect(additiveModel(published, published, null)).toEqual({
       document: published,

@@ -15,6 +15,7 @@ const base = {
   workspace: 'default',
   code: 'c',
   label: 'C',
+  labels: {},
   description: '',
   group_ids: [],
   scope: { kind: 'global' as const },
@@ -183,11 +184,11 @@ describe('attribute draft', () => {
     };
     const draft = draftFrom(attribute);
     expect(draft).toMatchObject({ localizable: true, scopable: true });
-    expect(createPayload(draft)).toMatchObject({
+    expect(createPayload(draft, null)).toMatchObject({
       localizable: true,
       scopable: true
     });
-    expect(createPayload(emptyDraft())).toMatchObject({
+    expect(createPayload(emptyDraft(), null)).toMatchObject({
       localizable: false,
       scopable: false
     });
@@ -217,7 +218,7 @@ describe('attribute draft', () => {
 
   it('carries the ownership policy through the draft and the payload', () => {
     // A new attribute inherits
-    expect(createPayload(emptyDraft())).toMatchObject({ sources: null });
+    expect(createPayload(emptyDraft(), null)).toMatchObject({ sources: null });
     expect(draftFrom({ ...base, type: 'text', config: {} }).sources).toBeNull();
     const attribute: Attribute = {
       ...base,
@@ -229,7 +230,7 @@ describe('attribute draft', () => {
     };
     const draft = draftFrom(attribute);
     expect(draft.sources).toEqual(['import:erp', 'ui']);
-    expect(createPayload(draft)).toMatchObject({
+    expect(createPayload(draft, null)).toMatchObject({
       sources: ['import:erp', 'ui']
     });
   });

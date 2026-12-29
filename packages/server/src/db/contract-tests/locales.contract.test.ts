@@ -64,13 +64,44 @@ for (const { driver, create, skip } of databases) {
       await db.locales.createLocale(locale('sv-SE', 'en'));
       await db.locales.createLocale(locale('sv-FI', 'sv-SE'));
 
-      expect(await db.locales.getLocale('default', 'sv-FI')).toEqual(locale('sv-FI', 'sv-SE'));
+      expect(await db.locales.getLocale('default', 'sv-FI')).toEqual({
+        ...locale('sv-FI', 'sv-SE'),
+        is_model_language: false
+      });
       expect(await db.locales.getLocale('default', 'de')).toBeNull();
       const all = await db.locales.listLocales('default');
       expect(all.map(l => l.code)).toEqual(['en', 'sv-FI', 'sv-SE']);
       expect(fallbackChain(all, 'sv-FI')).toEqual(['sv-SE', 'en']);
       expect(fallbackChain(all, 'en')).toEqual([]);
       expect(fallbackChain(all, 'de')).toEqual([]);
+    });
+
+    it('has one model language, the first locale until another is chosen', async () => {
+      expect(await db.locales.getModelLanguage('default')).toBeNull();
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('sv-SE', 'en'));
+      expect(await db.locales.getModelLanguage('default')).toBe('en');
+      await db.attributes.createAttribute({
+        ...attribute('a', 'name'),
+        label: 'Name',
+        labels: { 'sv-SE': 'Namn' }
+      });
+      await db.attributes.createAttribute({ ...attribute('b', 'size'), label: 'Size' });
+
+      await db.locales.setModelLanguage('default', 'sv-SE');
+
+      expect(await db.locales.getModelLanguage('default')).toBe('sv-SE');
+      const names = async () =>
+        (await db.attributes.listAttributes('default', false))
+          .map(({ code, label, labels }) => ({ code, label, labels }))
+          .sort((a, b) => a.code.localeCompare(b.code));
+      expect(await names()).toEqual([
+        { code: 'name', label: 'Namn', labels: { en: 'Name' } },
+        { code: 'size', label: 'Size', labels: {} }
+      ]);
+
+      await db.locales.deleteModelLabels('default', 'en');
+      expect((await names())[0]).toEqual({ code: 'name', label: 'Namn', labels: {} });
     });
 
     it('rejects duplicate codes and unknown fallbacks', async () => {
@@ -92,7 +123,8 @@ for (const { driver, create, skip } of databases) {
       ).toBe(true);
       expect(await db.locales.getLocale('default', 'sv-SE')).toEqual({
         ...locale('sv-SE'),
-        label: 'Swedish'
+        label: 'Swedish',
+        is_model_language: false
       });
       expect(
         await db.locales.updateLocale('default', 'de', {

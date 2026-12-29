@@ -2,6 +2,7 @@ import { translationsContract } from '@hyllahq/api-types/translationsContract';
 import { implement } from '@orpc/server';
 import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { enforceAccess } from '../../utils/access';
@@ -52,7 +53,13 @@ const router = base.router({
 
     queue: base.translations.queue.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      return listQueue(context.db, context.event.context.access!, input.workspace, input);
+      return listQueue(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input,
+        await modelLabeller(context.db, input.workspace, context.event)
+      );
     }),
 
     save: base.translations.save.handler(async ({ input, context }) => {
@@ -73,7 +80,8 @@ const router = base.router({
         context.db,
         context.event.context.access!,
         input.workspace,
-        input
+        input,
+        await modelLabeller(context.db, input.workspace, context.event)
       );
     }),
 

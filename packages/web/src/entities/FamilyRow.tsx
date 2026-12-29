@@ -1,4 +1,5 @@
-import { t } from '../i18n/i18n';
+import { nameLocales, t } from '../i18n/i18n';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -11,8 +12,9 @@ import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../lib/apiClient';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
+import { mainName, nameInput, namesChanged, namesOf, shownName } from '../locales/labelsDraft';
+import { useModelLanguage } from '../locales/localeQueries';
+import { LocalizedTextField } from '../locales/LocalizedTextField';
 import { PageHeader } from '../routes/PageHeader';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -65,7 +67,7 @@ export const FamilyRow = ({
   const editable = canEdit && entityType.plugin === null;
 
   // Everything is edited as a draft, and written when the family is saved
-  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  const [namesDraft, setNamesDraft] = useState<Labels | null>(null);
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
@@ -80,7 +82,10 @@ export const FamilyRow = ({
   const definitions = useQuery(variantDefinitionsQuery(workspace, family.id));
   const definition = definitions.data?.[0];
 
-  const label = labelDraft ?? family.label;
+  const modelLanguage = useModelLanguage();
+  const savedNames = namesOf(family);
+  const names = namesDraft ?? savedNames;
+  const label = mainName(names, modelLanguage ?? null);
   const ownGroupIds = groupDraft ?? family.group_ids;
   const groupIds = effectiveGroupIds(entityType.base_group_ids, ownGroupIds);
   const requirements = requirementDraft ?? own.data ?? [];
@@ -88,7 +93,8 @@ export const FamilyRow = ({
   const savedLevels: Levels = definition?.levels ?? [];
   const levels = levelDraft ?? savedLevels;
 
-  const labelChanged = label.trim() !== '' && label !== family.label;
+  const labelChanged = namesDraft !== null && namesChanged(savedNames, namesDraft);
+  const nameMissing = labelChanged && label.trim() === '';
   const groupsChanged = !sameOrder(ownGroupIds, family.group_ids);
   // Another order of the same groups leaves the attributes as they are
   const regrouped = !sameOrder([...ownGroupIds].sort(), [...family.group_ids].sort());
@@ -149,7 +155,7 @@ export const FamilyRow = ({
       queryClient.invalidateQueries({ queryKey: ['variantDefinitions'] })
     ]);
   const discard = () => {
-    setLabelDraft(null);
+    setNamesDraft(null);
     setGroupDraft(null);
     setHiddenDraft(null);
     setRequirementDraft(null);
@@ -163,7 +169,7 @@ export const FamilyRow = ({
         await api.families.update({
           workspace,
           id: family.id,
-          ...(labelChanged && { label }),
+          ...(labelChanged && nameInput(names, modelLanguage ?? null)),
           ...(groupsChanged && { group_ids: ownGroupIds })
         });
       }
@@ -215,12 +221,12 @@ export const FamilyRow = ({
       return null;
     },
     onSuccess: async preview => {
-      // Nearly every page shows attributes
-      if (hiddenChanged) await queryClient.invalidateQueries();
+      // Nearly every page shows attributes, and many the names of families
+      if (hiddenChanged || labelChanged) await queryClient.invalidateQueries();
       else await refresh();
       if (preview) {
         // The rest is saved; the levels wait for the migration to be applied
-        setLabelDraft(null);
+        setNamesDraft(null);
         setGroupDraft(null);
         setHiddenDraft(null);
         setRequirementDraft(null);
@@ -268,7 +274,11 @@ export const FamilyRow = ({
     <div className={styles.family}>
       <PageHeader
         eyebrow={eyebrow}
-        title={label.trim() === '' ? family.label : label}
+        title={
+          label.trim() === ''
+            ? family.label
+            : shownName(names, modelLanguage ?? null, nameLocales())
+        }
         subtitle={
           <>
             <code>{family.code}</code>
@@ -318,14 +328,13 @@ export const FamilyRow = ({
         </p>
       ))}
       <div className={styles.identity}>
-        <Field disabled={!editable || save.isPending}>
-          <FieldLabel>{t('common.name')}</FieldLabel>
-          <Input
-            value={label}
-            aria-label={t('common.name')}
-            onChange={event => setLabelDraft(event.target.value)}
-          />
-        </Field>
+        <LocalizedTextField
+          label={t('common.name')}
+          value={names}
+          saved={savedNames}
+          disabled={!editable || save.isPending}
+          onChange={setNamesDraft}
+        />
       </div>
       <section aria-label={t('entities.variantLevels')} className={styles.section}>
         <VariantLevels
@@ -434,7 +443,11 @@ export const FamilyRow = ({
               {t('common.discard')}
             </Button>
           )}
-          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+          <Button
+            type="button"
+            disabled={!dirty || nameMissing || save.isPending}
+            onClick={() => save.mutate()}
+          >
             {t('entities.saveFamily')}
           </Button>
         </footer>

@@ -1,6 +1,8 @@
 import { t } from '../i18n/i18n';
+import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { inUserLanguage } from '../locales/modelNames';
 
 /** Workspaces cannot be managed yet, so everything happens in the seeded one. */
 export const workspace = 'default';
@@ -13,13 +15,15 @@ export const attributesQuery = (workspace: string) =>
         workspace,
         include_archived: 'true',
         include_local: 'true'
-      })
+      }),
+    select: inUserLanguage<Attribute>
   });
 
 export const attributeGroupsQuery = (workspace: string) =>
   queryOptions({
     queryKey: ['attributeGroups', workspace],
-    queryFn: () => api.attributeGroups.list({ workspace, include_local: 'true' })
+    queryFn: () => api.attributeGroups.list({ workspace, include_local: 'true' }),
+    select: inUserLanguage<AttributeGroup>
   });
 
 /** The message of a failed request, including what was wrong with the input. */

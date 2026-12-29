@@ -43,11 +43,19 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
   const locales = useQuery(localesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Locale | null>(null);
+  const [choosing, setChoosing] = useState<Locale | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
     mutationFn: (code: string) => api.locales.delete({ workspace, locale: code }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
+    // The names of the data model lose the language too
+    onSuccess: () => queryClient.invalidateQueries()
+  });
+
+  const choose = useMutation({
+    mutationFn: (code: string) =>
+      api.locales.update({ workspace, locale: code, is_model_language: true }),
+    onSuccess: () => queryClient.invalidateQueries()
   });
 
   const toggle = useMutation({
@@ -60,7 +68,7 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
   });
 
-  const failure = locales.error ?? remove.error ?? toggle.error;
+  const failure = locales.error ?? remove.error ?? toggle.error ?? choose.error;
   const localeList = locales.data ?? [];
 
   const baseLocales = localeList.filter(locale => locale.enabled && locale.fallback_code === null);
@@ -115,6 +123,9 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
                 </TableCell>
                 <TableCell>
                   {locale.label}
+                  {locale.is_model_language && (
+                    <span className={styles.reviewed}>{t('locales.modelLanguage')}</span>
+                  )}
                   {locale.review_translations && (
                     <span className={styles.reviewed}>{t('locales.reviewed')}</span>
                   )}
@@ -137,7 +148,8 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
                     className={styles.toggle}
                     aria-label={t('locales.enabled', { locale: locale.label })}
                     checked={locale.enabled}
-                    disabled={!canEdit || toggle.isPending}
+                    disabled={!canEdit || toggle.isPending || locale.is_model_language}
+                    title={locale.is_model_language ? t('locales.modelLanguageStaysOn') : undefined}
                     onCheckedChange={enabled => {
                       toggle.reset();
                       toggle.mutate({ code: locale.code, enabled });
@@ -164,6 +176,17 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
                           <MenuItem onClick={() => setDialog({ locale })}>
                             {t('common.edit')}
                           </MenuItem>
+                          {!locale.is_model_language && (
+                            <MenuItem
+                              disabled={!locale.enabled || choose.isPending}
+                              onClick={() => {
+                                choose.reset();
+                                setChoosing(locale);
+                              }}
+                            >
+                              {t('locales.makeModelLanguage')}
+                            </MenuItem>
+                          )}
                           <MenuItem
                             tone="danger"
                             icon={<TrashIcon />}
@@ -193,6 +216,23 @@ export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
           onClose={() => setDialog(null)}
         />
       )}
+      <AlertDialog open={choosing !== null} onOpenChange={open => !open && setChoosing(null)}>
+        <AlertDialogContent>
+          <AlertDialogTitle>
+            {t('locales.makeModelLanguageTitle', { locale: choosing?.label })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('locales.makeModelLanguageHint')}</AlertDialogDescription>
+          <AlertDialogActions>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+            <AlertDialogClose
+              render={<DialogConfirm />}
+              onClick={() => choosing && choose.mutate(choosing.code)}
+            >
+              {t('locales.makeModelLanguage')}
+            </AlertDialogClose>
+          </AlertDialogActions>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>

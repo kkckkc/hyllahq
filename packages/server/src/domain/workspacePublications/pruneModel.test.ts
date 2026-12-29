@@ -22,6 +22,28 @@ const prune = (document: ModelDocument, families: string[], definitions: string[
   });
 const codes = (items: { code: string }[] | undefined) => items?.map(item => item.code);
 
+describe('names by locale', () => {
+  it('keeps the translations into the locales that are published', () => {
+    const labels = { sv: 'Namn', de: 'Name' };
+    const pruned = prune(
+      model({
+        locales: [locale('en'), locale('sv', 'en'), locale('de')],
+        attribute_groups: [{ ...group('basic'), labels }],
+        attributes: [{ ...attribute('name', ['basic']), labels }],
+        entity_types: [{ ...type('product', ['basic']), labels }],
+        families: [{ ...family('product', 'default'), labels }],
+        asset_roles: [],
+        relation_types: [],
+        variant_definitions: []
+      }),
+      ['product/default']
+    );
+    for (const section of ['attribute_groups', 'attributes', 'entity_types', 'families'] as const) {
+      expect(pruned[section]?.[0]?.labels, section).toEqual({ sv: 'Namn' });
+    }
+  });
+});
+
 const document = model({
   relation_types: [
     relationType('made_of', ['product', 'material'], ['brand']),

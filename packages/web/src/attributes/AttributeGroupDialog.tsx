@@ -12,14 +12,16 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import { Switch } from '@hyllahq/components/Switch';
 import { DEFAULT_SOURCES } from '@hyllahq/api-types/attributeOwnership';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { mainName, nameInput, namesChanged, namesOf } from '../locales/labelsDraft';
+import { useModelLanguage } from '../locales/localeQueries';
+import { LocalizedTextField } from '../locales/LocalizedTextField';
 import styles from './AttributeDialog.module.css';
 import { errorMessage } from './attributeQueries';
 import { canPromote, scopeLabel } from './scopeLabel';
@@ -42,7 +44,10 @@ export const AttributeGroupDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const [label, setLabel] = useState(group?.label ?? '');
+  const savedNames = namesOf(group);
+  const [names, setNames] = useState<Labels>(savedNames);
+  const modelLanguage = useModelLanguage();
+  const label = mainName(names, modelLanguage ?? null);
   const [sources, setSources] = useState<string[] | null>(group?.sources ?? null);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, group?.code);
@@ -55,19 +60,22 @@ export const AttributeGroupDialog = ({
 
   const save = useMutation({
     mutationFn: async () => {
+      const named = nameInput(names, modelLanguage ?? null);
       if (group) {
         await api.attributeGroups.update({
           workspace,
           id: group.id,
-          label,
+          ...named,
           sources
         });
         return null;
       }
-      return api.attributeGroups.create({ workspace, code, label, sources });
+      return api.attributeGroups.create({ workspace, code, ...named, sources });
     },
     onSuccess: async created => {
-      await refresh();
+      // Many pages show the names of groups
+      if (namesChanged(savedNames, names)) await queryClient.invalidateQueries();
+      else await refresh();
       if (created) onCreated?.(created);
       onClose();
     },
@@ -104,10 +112,12 @@ export const AttributeGroupDialog = ({
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            <Field>
-              <FieldLabel>{t('common.name')}</FieldLabel>
-              <Input required value={label} onChange={event => setLabel(event.target.value)} />
-            </Field>
+            <LocalizedTextField
+              label={t('common.name')}
+              value={names}
+              saved={savedNames}
+              onChange={setNames}
+            />
             <CodeField code={code} locked={locked} onChange={setCode} />
             <Switch
               size="sm"
@@ -149,7 +159,12 @@ export const AttributeGroupDialog = ({
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
             <DialogConfirm
               type="submit"
-              disabled={save.isPending || label.trim() === '' || (!group && code === '')}
+              disabled={
+                save.isPending ||
+                modelLanguage === undefined ||
+                label.trim() === '' ||
+                (!group && code === '')
+              }
             >
               {group ? t('common.save') : t('common.create')}
             </DialogConfirm>

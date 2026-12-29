@@ -1,5 +1,6 @@
 import type { CommentThread } from '@hyllahq/api-types/commentsContract';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ModelLabeller } from '../locales/modelLabels';
 import { entityChain, type ReadValue } from '../values/valueService';
 
 type Sits = NonNullable<NonNullable<CommentThread['current_value']>['sits']>;
@@ -15,7 +16,8 @@ export const whereItSits = async (
   db: DatabaseAdapter,
   workspaceId: string,
   current: ReadValue,
-  attributeId: string
+  attributeId: string,
+  nameOf: ModelLabeller
 ): Promise<Sits | null> => {
   const holderId = current.from.entity_id;
   const chain = await entityChain(db, workspaceId, holderId);
@@ -27,7 +29,7 @@ export const whereItSits = async (
   const attributes = new Map(
     (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
       attribute.id,
-      attribute.label
+      nameOf(attribute)
     ])
   );
   const levels = definition.levels.map(

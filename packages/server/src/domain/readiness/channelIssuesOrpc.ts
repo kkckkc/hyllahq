@@ -1,3 +1,4 @@
+import { modelLabeller } from '../locales/modelLabels';
 import {
   CHANNEL_ISSUES_DIRECT_EXPORT_LIMIT,
   CHANNEL_ISSUES_EXPORT_JOB_TYPE,
@@ -141,7 +142,12 @@ const createRouter = (db: DatabaseAdapter) => {
             message: `The report has more than ${CHANNEL_ISSUES_DIRECT_EXPORT_LIMIT} lines; start an export job`
           });
         }
-        const write = createIssuesWriter(access, input.workspace, filter);
+        const write = createIssuesWriter(
+          access,
+          input.workspace,
+          filter,
+          await modelLabeller(context.db, input.workspace, context.event)
+        );
         return new File(
           [issuesHeader + (await write(context.db, rows))],
           issuesFileName(channel.code),

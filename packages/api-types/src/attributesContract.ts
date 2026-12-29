@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
 import { isValidPattern, textFormats } from './validation';
 import { policyOriginSchema, sourcesSchema } from './attributeOwnership';
+import { modelLabelsInputSchema, modelLabelsSchema } from './modelLabels';
 
 /** Codes are permanent, so keep them simple and portable. */
 const codeSchema = z
@@ -419,6 +420,7 @@ const attributeSchema = variants({
   workspace: z.string(),
   code: namespacedCodeSchema,
   label: z.string(),
+  labels: modelLabelsSchema,
   description: z.string(),
   group_ids: z.array(z.string()),
   scope: scopeSchema,
@@ -450,6 +452,7 @@ const attributeSchema = variants({
 const createAttributeSchema = variants({
   code: codeSchema,
   label: z.string().min(1).max(200),
+  labels: modelLabelsInputSchema.optional(),
   description: descriptionSchema.default(''),
   group_ids: z.array(z.string()).default([]),
   scope: scopeSchema.default({ kind: 'global' }),
@@ -491,6 +494,7 @@ const attributeGroupSchema = z.object({
   workspace: z.string(),
   code: namespacedCodeSchema,
   label: z.string(),
+  labels: modelLabelsSchema,
   scope: scopeSchema,
   sort_order: z.number().int(),
   sources: groupSourcesSchema,
@@ -555,6 +559,7 @@ export const attributesContract = {
       .input(
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
+          labels: modelLabelsInputSchema.optional(),
           description: descriptionSchema.optional(),
           group_ids: z.array(z.string()).optional(),
           localizable: z.boolean().optional(),
@@ -650,6 +655,7 @@ export const attributesContract = {
         workspaceParam.extend({
           code: codeSchema,
           label: z.string().min(1).max(200),
+          labels: modelLabelsInputSchema.optional(),
           scope: scopeSchema.default({ kind: 'global' }),
           sort_order: z.number().int().optional(),
           sources: groupSourcesSchema.default(null)
@@ -665,6 +671,7 @@ export const attributesContract = {
       .input(
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
+          labels: modelLabelsInputSchema.optional(),
           sort_order: z.number().int().optional(),
           sources: groupSourcesSchema.optional()
         })

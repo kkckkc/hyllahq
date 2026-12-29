@@ -1,6 +1,7 @@
 import { validationContract } from '@hyllahq/api-types/validationContract';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -84,6 +85,7 @@ const router = base.router({
         return loaded;
       };
 
+      const nameOf = await modelLabeller(db, input.workspace, context.event);
       const issues: Issue[] = [];
       for (const requirement of requirements) {
         const attribute = attributes.get(requirement.attribute_id);
@@ -101,7 +103,7 @@ const router = base.router({
             catalog: null,
             channel: channel.code,
             code: 'required',
-            message: `${attribute.label} is required for ${channel.label}${locale ? ` (${locale})` : ''}`
+            message: `${nameOf(attribute)} is required for ${channel.label}${locale ? ` (${locale})` : ''}`
           });
         }
       }
@@ -118,7 +120,7 @@ const router = base.router({
             catalog: candidate.catalog === '' ? null : candidate.catalog,
             channel: candidate.channel === '' ? null : candidate.channel,
             code: 'invalid',
-            message: `${attribute.label}: ${message}`
+            message: `${nameOf(attribute)}: ${message}`
           });
         }
       }

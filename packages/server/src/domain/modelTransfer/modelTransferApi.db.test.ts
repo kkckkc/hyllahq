@@ -1028,6 +1028,58 @@ describe('copying the model between workspaces', () => {
     expect(await requiredIn('target')).toEqual([[gallery], []]);
   });
 
+  it('carries translated names and the model language, which older documents leave alone', async () => {
+    const setUp = async (workspace: string) => {
+      await post(workspace, '/locales', { code: 'en', label: 'English' });
+      await post(workspace, '/locales', { code: 'sv-SE', label: 'Swedish', fallback_code: 'en' });
+    };
+    const [source, target] = ['default', 'target'];
+    await setUp(source);
+    await setUp(target);
+    const names = { label: 'Product', labels: { 'sv-SE': 'Produkt' } };
+    const type = await post(source, '/entity-types', { code: 'product', ...names });
+    await post(source, `/entity-types/${type.id}/families`, { code: 'shirt', ...names });
+    const group = await post(source, '/attribute-groups', { code: 'basics', ...names });
+    await post(source, '/attributes', { code: 'name', type: 'text', config: {}, ...names });
+
+    await apply(target, await exportOf(source));
+    const document = await exportOf(target);
+    expect(document).toEqual(await exportOf(source));
+    expect(document.attribute_groups?.[0]).toMatchObject(names);
+
+    // Only a translation differs
+    await send('PATCH', `/workspaces/${source}/attribute-groups/${group.id}`, {
+      labels: { 'sv-SE': 'Grunder' }
+    });
+    const changed = await exportOf(source);
+    expect((await preview(target, changed)).changes).toMatchObject([
+      { section: 'attribute_groups', fields: ['labels'] }
+    ]);
+    await apply(target, changed);
+    expect(await exportOf(target)).toEqual(changed);
+
+    // Another model language takes the names along, and the old one can be switched off with it
+    await send('PATCH', `/workspaces/${source}/locales/sv-SE`, {
+      is_model_language: true,
+      fallback_code: null
+    });
+    await send('PATCH', `/workspaces/${source}/locales/en`, { enabled: false });
+    const swapped = await exportOf(source);
+    expect(swapped.attribute_groups?.[0]).toMatchObject({
+      label: 'Grunder',
+      labels: { en: 'Product' }
+    });
+    await apply(target, swapped);
+    expect(await exportOf(target)).toEqual(swapped);
+
+    const older = {
+      ...swapped,
+      locales: swapped.locales!.map(({ is_model_language: _, ...locale }) => locale),
+      attribute_groups: swapped.attribute_groups!.map(({ labels: _, ...item }) => item)
+    };
+    expect((await preview(target, older)).changes).toEqual([]);
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

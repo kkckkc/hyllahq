@@ -22,5 +22,16 @@ export const locales: Translation<typeof en.locales> = {
     'Ett språk som en kanal, ett annat språk, ett värde, en medlemsbehörighet eller lokaliserade resursdata fortfarande använder kan inte raderas.',
   invalidCode: 'Ogiltig kod',
   reviewTranslations: 'Översättningar i översättningskön måste godkännas',
-  reviewed: 'kräver granskning'
+  reviewed: 'kräver granskning',
+  modelLanguage: 'modellspråk',
+  modelLanguageStaysOn:
+    'Namnen på entitetstyper, familjer och attribut är på det här språket, så det kan inte stängas av.',
+  makeModelLanguage: 'Använd som modellspråk',
+  makeModelLanguageTitle: 'Använda {{locale}} som modellspråk?',
+  makeModelLanguageHint:
+    'Namn på entitetstyper, familjer, attributgrupper och attribut visas på modellspråket när de saknar översättning. Namn som redan är översatta till det nya språket byts, och de gamla namnen behålls som översättningar. Namn utan översättning behåller sin text, som då räknas som det nya språket.',
+  nameRequiredIn: 'Fyll även i {{locale}}: det är modellspråket och obligatoriskt',
+  allLanguages: 'Alla språk',
+  inAllLanguages: '{{field}} på alla språk',
+  withUnsavedChange: '{{language}}, inte sparat'
 };

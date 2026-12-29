@@ -27,7 +27,9 @@ import type {
 import {
   facetPlace,
   likePattern,
+  type FamilyUpdateDb,
   mapPrimaryIdentifier,
+  type NewFamilyDb,
   type Membership,
   membershipOf,
   numericBound,
@@ -130,6 +132,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   async createEntityType(entityType: NewEntityTypeDb) {
     const row = {
       ...entityType,
+      labels: this.sql.json(entityType.labels ?? {}),
       icon: entityType.icon ?? null,
       asset_roles: JSON.stringify(entityType.asset_roles ?? [])
     };
@@ -139,6 +142,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   async updateEntityType(update: EntityTypeUpdateDb) {
     const result = await this.sql`
       UPDATE entity_type SET label = COALESCE(${update.label ?? null}, label),
+        labels = COALESCE(${update.labels ? this.sql.json(update.labels) : null}::jsonb, labels),
         sort_order = COALESCE(${update.sort_order ?? null}, sort_order),
         icon = CASE WHEN ${update.icon !== undefined} THEN ${update.icon ?? null} ELSE icon END,
         asset_roles = CASE WHEN ${update.asset_roles !== undefined}
@@ -364,15 +368,16 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows[0]?.next ?? 0;
   }
 
-  async createFamily(family: FamilyDb) {
-    await this.sql`INSERT INTO family ${this.sql(family)}`.catch(normalizePostgresError);
+  async createFamily(family: NewFamilyDb) {
+    const row = { ...family, labels: this.sql.json(family.labels ?? {}) };
+    await this.sql`INSERT INTO family ${this.sql(row)}`.catch(normalizePostgresError);
   }
 
-  async updateFamily(
-    update: Pick<FamilyDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ) {
+  async updateFamily(update: FamilyUpdateDb) {
     const result = await this.sql`
-      UPDATE family SET label = ${update.label}, sort_order = ${update.sort_order},
+      UPDATE family SET label = ${update.label},
+        labels = COALESCE(${update.labels ? this.sql.json(update.labels) : null}::jsonb, labels),
+        sort_order = ${update.sort_order},
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);

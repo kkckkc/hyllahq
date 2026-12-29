@@ -11,6 +11,7 @@ import {
   type ChannelDb,
   type ChannelPause,
   type ChannelTreeLink,
+  LABELLED_TABLES,
   type LocaleChanges,
   type LocaleDb,
   type LocaleInput,
@@ -22,6 +23,7 @@ const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
   ...(row as LocaleDb),
   enabled: row['enabled'] === 1,
   review_translations: row['review_translations'] === 1,
+  is_model_language: row['is_model_language'] === 1,
   created_at: new Date(row['created_at'] as string)
 });
 
@@ -63,8 +65,9 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
   async createLocale(locale: LocaleInput) {
     this.run(
       `INSERT INTO locale (workspace_id, code, label, fallback_code, enabled, review_translations,
-         created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         created_at, is_model_language)
+       VALUES (?, ?, ?, ?, ?, ?, ?,
+         NOT EXISTS (SELECT 1 FROM locale WHERE workspace_id = ? AND is_model_language))`,
       [
         locale.workspace_id,
         locale.code,
@@ -72,7 +75,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         locale.fallback_code,
         locale.enabled ? 1 : 0,
         (locale.review_translations ?? false) ? 1 : 0,
-        locale.created_at.toISOString()
+        locale.created_at.toISOString(),
+        locale.workspace_id
       ]
     );
   }
@@ -140,6 +144,50 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       code
     ]);
     return result.changes === 1;
+  }
+
+  async getModelLanguage(workspaceId: string) {
+    const row = this.get<{ code: string }>(
+      'SELECT code FROM locale WHERE workspace_id = ? AND is_model_language',
+      [workspaceId]
+    );
+    return row?.code ?? null;
+  }
+
+  async setModelLanguage(workspaceId: string, code: string) {
+    const before = await this.getModelLanguage(workspaceId);
+    if (before === code) return;
+    // Quoted, as a code can hold a hyphen
+    const to = `$."${code}"`;
+    for (const table of LABELLED_TABLES) {
+      this.run(
+        `UPDATE ${table} SET label = json_extract(labels, ?),
+           labels = CASE WHEN ? IS NULL THEN json_remove(labels, ?)
+             ELSE json_set(json_remove(labels, ?), ?, label) END
+         WHERE workspace_id = ? AND json_extract(labels, ?) IS NOT NULL`,
+        [to, before, to, to, `$."${before}"`, workspaceId, to]
+      );
+    }
+    // Cleared first, as there can be only one
+    this.run('UPDATE locale SET is_model_language = 0 WHERE workspace_id = ? AND code = ?', [
+      workspaceId,
+      before
+    ]);
+    this.run('UPDATE locale SET is_model_language = 1 WHERE workspace_id = ? AND code = ?', [
+      workspaceId,
+      code
+    ]);
+  }
+
+  async deleteModelLabels(workspaceId: string, code: string) {
+    const path = `$."${code}"`;
+    for (const table of LABELLED_TABLES) {
+      this.run(
+        `UPDATE ${table} SET labels = json_remove(labels, ?)
+         WHERE workspace_id = ? AND json_extract(labels, ?) IS NOT NULL`,
+        [path, workspaceId, path]
+      );
+    }
   }
 
   async listChannels(workspaceId: string) {

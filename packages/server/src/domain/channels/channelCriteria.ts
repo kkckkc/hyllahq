@@ -2,6 +2,7 @@ import type { CatalogCriterion } from '@hyllahq/api-types/catalogsContract';
 import type { ChannelCriteriaPreview } from '@hyllahq/api-types/channelsContract';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ModelLabeller } from '../locales/modelLabels';
 import { matchesOf } from '../catalogs/catalogRules';
 import { reachedSearch } from '../entities/searchReach';
 import { previewFilter } from '../filters/previewFilter';
@@ -49,7 +50,8 @@ export const previewChannelCriteria = async (
   access: Access,
   workspace: string,
   catalog: string | null,
-  criteria: readonly CatalogCriterion[]
+  criteria: readonly CatalogCriterion[],
+  nameOf: ModelLabeller
 ): Promise<ChannelCriteriaPreview> => {
   const within = catalog === null ? {} : { within_catalogs: [[catalog]] };
   const preview: ChannelCriteriaPreview = {
@@ -62,7 +64,7 @@ export const previewChannelCriteria = async (
   };
   for (const { entity_type_id, record_filter } of criteria) {
     const among = { entity_type_id, ...within };
-    const found = await previewFilter(db, access, workspace, among, record_filter);
+    const found = await previewFilter(db, access, workspace, among, record_filter, nameOf);
     // Variants count when they are in the catalog themselves, below a product that matches
     const countBelow = async (search: Parameters<typeof reachedSearch>[3]) => {
       const matching_roots = await reachedSearch(db, access, workspace, { ...among, ...search });

@@ -5,7 +5,7 @@ import { Fragment, type ReactNode, useEffect, useRef } from 'react';
 import { currentUserQuery } from '../auth/session';
 import { api } from '../lib/apiClient';
 import { componentLabels } from './componentLabels';
-import { applyPreferences } from './i18n';
+import { applyPreferences, nameLocales } from './i18n';
 import { effectivePreferences, rememberLanguage } from './browserPreferences';
 
 /**
@@ -37,6 +37,17 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     document.documentElement.lang = ui_language;
     if (user) rememberLanguage(ui_language);
   }, [ui_language, user]);
+
+  // The server names parts of the data model in the language of the user
+  const names = nameLocales().join();
+  const loadedNames = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    if (loadedNames.current !== null && loadedNames.current !== names) {
+      void queryClient.invalidateQueries();
+    }
+    loadedNames.current = names;
+  }, [names, user, queryClient]);
 
   return (
     <Fragment key={`${ui_language} ${time_zone} ${format_locale}`}>

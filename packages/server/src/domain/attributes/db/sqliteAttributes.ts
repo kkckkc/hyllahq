@@ -3,13 +3,17 @@ import type {
   AttributeDb,
   AttributeDbUpdate,
   AttributeGroupDb,
+  AttributeGroupDbUpdate,
   AttributeMembershipDb,
   AttributesDatabase,
+  NewAttributeDb,
+  NewAttributeGroupDb,
   ScopeDb
 } from './attributesDatabase';
 
 const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
   ...(row as AttributeDb),
+  labels: JSON.parse(row['labels'] as string),
   config: JSON.parse(row['config'] as string),
   sources: JSON.parse(row['sources'] as string),
   localizable: row['localizable'] === 1,
@@ -23,6 +27,7 @@ const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
 
 const mapGroup = (row: Record<string, unknown>): AttributeGroupDb => ({
   ...(row as AttributeGroupDb),
+  labels: JSON.parse(row['labels'] as string),
   sources: row['sources'] === null ? null : JSON.parse(row['sources'] as string),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
@@ -59,17 +64,18 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     return row?.next ?? 0;
   }
 
-  async createAttribute(attribute: AttributeDb) {
+  async createAttribute(attribute: NewAttributeDb) {
     this.run(
-      `INSERT INTO attribute (id, workspace_id, code, label, description, type, config,
+      `INSERT INTO attribute (id, workspace_id, code, label, labels, description, type, config,
          sort_order, archived, localizable, scopable, key_attribute, overridable,
          sources, scope_kind, scope_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         attribute.id,
         attribute.workspace_id,
         attribute.code,
         attribute.label,
+        JSON.stringify(attribute.labels ?? {}),
         attribute.description,
         attribute.type,
         JSON.stringify(attribute.config),
@@ -104,12 +110,13 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
 
   async updateAttribute(update: AttributeDbUpdate) {
     const result = this.run(
-      `UPDATE attribute SET label = ?, description = ?, config = ?, sort_order = ?,
+      `UPDATE attribute SET label = ?, labels = COALESCE(?, labels), description = ?, config = ?, sort_order = ?,
          archived = ?, localizable = ?, scopable = ?, key_attribute = ?,
          overridable = ?, sources = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
+        update.labels === undefined ? null : JSON.stringify(update.labels),
         update.description,
         JSON.stringify(update.config),
         update.sort_order,
@@ -183,16 +190,17 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     return row?.next ?? 0;
   }
 
-  async createGroup(group: AttributeGroupDb) {
+  async createGroup(group: NewAttributeGroupDb) {
     this.run(
-      `INSERT INTO attribute_group (id, workspace_id, code, label, sort_order, scope_kind, scope_id,
-         sources, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO attribute_group (id, workspace_id, code, label, labels, sort_order, scope_kind,
+         scope_id, sources, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         group.id,
         group.workspace_id,
         group.code,
         group.label,
+        JSON.stringify(group.labels ?? {}),
         group.sort_order,
         group.scope_kind,
         group.scope_id,
@@ -203,17 +211,13 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     );
   }
 
-  async updateGroup(
-    update: Pick<
-      AttributeGroupDb,
-      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
-    >
-  ) {
+  async updateGroup(update: AttributeGroupDbUpdate) {
     const result = this.run(
-      `UPDATE attribute_group SET label = ?, sort_order = ?, sources = ?, updated_at = ?
+      `UPDATE attribute_group SET label = ?, labels = COALESCE(?, labels), sort_order = ?, sources = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
+        update.labels === undefined ? null : JSON.stringify(update.labels),
         update.sort_order,
         update.sources === null ? null : JSON.stringify(update.sources),
         update.updated_at.toISOString(),

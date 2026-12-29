@@ -72,6 +72,8 @@ export const LocaleDialog = ({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['locales'] });
+      // The first language becomes that of the names of the data model
+      if (locales.length === 0) await queryClient.invalidateQueries();
       onClose();
     },
     onError: setError

@@ -18,12 +18,11 @@ import { widgetOf } from '../attributeTypes/registry';
 import type { DraftAttribute } from './proposalDraft';
 
 /** Nothing is saved yet, so options can still be given other codes and be removed. */
-const draftOf = ({ type, code, label, config }: DraftAttribute): Draft => {
+const draftOf = ({ type, code, config }: DraftAttribute): Draft => {
   const draft: Draft = {
     ...emptyDraft(),
     type: type as AttributeType,
     code,
-    label,
     severity: config['severity'] === 'warning' ? 'warning' : 'error',
     ...widgetOf(type).settings.fromConfig(config)
   };

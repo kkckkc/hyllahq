@@ -44,6 +44,7 @@ for (const { driver, create, skip } of databases) {
         workspace_id: 'default',
         code: 'description',
         label: 'Description',
+        labels: {},
         description: '',
         type: 'text',
         config: {},

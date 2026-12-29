@@ -45,6 +45,10 @@ export const MODEL_VERSION = 1;
 /** Everything in a model document is named by code, never by the id it has in one workspace. */
 const code = z.string().min(1).max(200);
 const label = z.string().max(400);
+const labels = z
+  .record(code, label)
+  .optional()
+  .describe('The name in other locales than the model language; left as it is when left out');
 const codes = z.array(code);
 const sortOrder = z.number().int();
 
@@ -176,11 +180,16 @@ export const modelSectionSchemas = {
     label,
     fallback_code: code.nullable(),
     enabled: z.boolean(),
-    review_translations: z.boolean().optional()
+    review_translations: z.boolean().optional(),
+    is_model_language: z
+      .boolean()
+      .optional()
+      .describe('Whether every `label` with `labels` is in this locale')
   }),
   attribute_groups: z.object({
     code,
     label,
+    labels,
     scope: modelScopeSchema,
     sort_order: sortOrder,
     sources: sourcesSchema.nullable()
@@ -188,6 +197,7 @@ export const modelSectionSchemas = {
   attributes: z.object({
     code,
     label,
+    labels,
     description: z.string(),
     type: code,
     config,
@@ -204,6 +214,7 @@ export const modelSectionSchemas = {
   entity_types: z.object({
     code,
     label,
+    labels,
     icon: entityTypeIconSchema.nullable().optional(),
     sort_order: sortOrder,
     plugin: z.string().nullable(),
@@ -237,6 +248,7 @@ export const modelSectionSchemas = {
     entity_type: code,
     code,
     label,
+    labels,
     sort_order: sortOrder,
     groups: codes,
     hidden_attributes: codes

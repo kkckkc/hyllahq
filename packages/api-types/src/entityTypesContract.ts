@@ -3,6 +3,7 @@ import { access } from './accessMeta';
 import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
+import { modelLabelsInputSchema, modelLabelsSchema } from './modelLabels';
 import { criterionInputSchema } from './qualityContract';
 import { assetRequirementSchema, requirementSchema } from './requirementsContract';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ const entityTypeSchema = z.object({
   workspace: z.string(),
   code: entityTypeCodeSchema,
   label: z.string(),
+  labels: modelLabelsSchema,
   icon: entityTypeIconSchema.nullable().describe('Navigation icon; null uses the default icon'),
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
   base_group_ids: z
@@ -79,6 +81,7 @@ const familySchema = z.object({
   entity_type_id: z.string(),
   code: familyCodeSchema,
   label: z.string(),
+  labels: modelLabelsSchema,
   is_default: z.boolean(),
   group_ids: z
     .array(z.string())
@@ -109,6 +112,7 @@ const identifierTypeParams = workspaceParam.extend({
 const createTypeSchema = z.object({
   code: entityTypeCodeSchema,
   label,
+  labels: modelLabelsInputSchema.optional(),
   icon: entityTypeIconSchema.nullable().optional(),
   base_group_ids: z
     .array(z.string())
@@ -126,6 +130,7 @@ const createTypeSchema = z.object({
 
 const updateTypeSchema = z.object({
   label: label.optional(),
+  labels: modelLabelsInputSchema.optional(),
   icon: entityTypeIconSchema.nullable().optional().describe('Use null to reset the icon'),
   base_group_ids: z
     .array(z.string())
@@ -345,6 +350,7 @@ export const entityTypesContract = {
           entity_type_id: z.string(),
           code: familyCodeSchema,
           label,
+          labels: modelLabelsInputSchema.optional(),
           group_ids: z.array(z.string()).default([]),
           sort_order: z.number().int().optional()
         })
@@ -356,6 +362,7 @@ export const entityTypesContract = {
       .input(
         idParams.extend({
           label: label.optional(),
+          labels: modelLabelsInputSchema.optional(),
           group_ids: z.array(z.string()).optional(),
           sort_order: z.number().int().optional()
         })

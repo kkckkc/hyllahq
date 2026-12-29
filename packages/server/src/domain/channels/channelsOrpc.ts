@@ -15,6 +15,7 @@ import {
 } from '@hyllahq/api-types/channelsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -513,7 +514,14 @@ const router = base.router({
       }
       await requireCriteria(db, workspace, criteria, false);
       const access = context.event.context.access!;
-      return previewChannelCriteria(db, access, workspace, catalog_code, criteria);
+      return previewChannelCriteria(
+        db,
+        access,
+        workspace,
+        catalog_code,
+        criteria,
+        await modelLabeller(db, workspace, context.event)
+      );
     }),
 
     problems: channels.problems.handler(async ({ input, context }) => {

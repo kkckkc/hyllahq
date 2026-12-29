@@ -21,6 +21,7 @@ import { inNewSearch } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { allLabels, labelsToStore, modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
@@ -59,6 +60,7 @@ import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { readMainImages } from './mainImages';
 import { dropUnmetRequirements, typeRolesProblem } from './typeAssetRoles';
+import { familyNames } from './familyNames';
 import { createEntityTypeWithDefaultFamily, hasOtherGroups } from './entityTypeService';
 import { requireNotFromPlugin, requireTypeNotFromPlugin } from './pluginTypes';
 import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
@@ -91,12 +93,14 @@ const toEntityType = (
   baseGroupIds: string[],
   hiddenAttributeIds: string[],
   defaultFamilyId: string,
+  modelLanguage: string | null,
   identifierTypes: IdentifierType[],
   primaryIdentifier: PrimaryIdentifier | null,
   titleAttributeId: string | null,
   warnings: string[] = []
 ): EntityType => ({
   ...entityType,
+  labels: allLabels(entityType, modelLanguage),
   workspace: workspace_id,
   base_group_ids: baseGroupIds,
   hidden_attribute_ids: hiddenAttributeIds,
@@ -113,9 +117,11 @@ const toFamily = (
   { workspace_id, ...family }: FamilyDb,
   groupIds: string[],
   hiddenAttributeIds: string[],
+  modelLanguage: string | null,
   warnings: string[] = []
 ): Family => ({
   ...family,
+  labels: allLabels(family, modelLanguage),
   ...(warnings.length > 0 ? { warnings } : {}),
   workspace: workspace_id,
   group_ids: groupIds,
@@ -165,6 +171,7 @@ const loadFamily = async (
     family,
     groupIdsByOwner(await db.entities.listFamilyGroups(workspace)).get(family.id) ?? [],
     await familyHiddenAttributeIdsOf(db, workspace, family.id),
+    await db.locales.getModelLanguage(workspace),
     warnings
   );
 
@@ -183,6 +190,7 @@ const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType
     groupIdsByOwner(groups).get(entityType.id) ?? [],
     hidden,
     found(defaultFamily, 'Default family not found').id,
+    await db.locales.getModelLanguage(workspace),
     identifierTypes.map(toIdentifierType),
     primaryIdentifier,
     titleAttributeId
@@ -348,12 +356,14 @@ const router = base.router({
       const defaults = new Map(
         allFamilies.filter(family => family.is_default).map(f => [f.entity_type_id, f.id])
       );
+      const modelLanguage = await context.db.locales.getModelLanguage(input.workspace);
       return list.map(entityType =>
         toEntityType(
           entityType,
           groupIds.get(entityType.id) ?? [],
           (hiddenByOwner.get(entityType.id) ?? []).map(row => row.attribute_id),
           defaults.get(entityType.id) ?? '',
+          modelLanguage,
           (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType),
           primaryByOwner.get(entityType.id) ?? null,
           titleByOwner.get(entityType.id) ?? null
@@ -404,6 +414,7 @@ const router = base.router({
             workspaceId: input.workspace,
             code: input.code,
             label: input.label,
+            labels: await labelsToStore(tx, input.workspace, input.label, input.labels),
             icon: input.icon,
             plugin: null,
             baseGroupIds: input.base_group_ids,
@@ -440,6 +451,7 @@ const router = base.router({
         [...new Set(input.base_group_ids)],
         [],
         family.id,
+        await context.db.locales.getModelLanguage(input.workspace),
         input.identifier_types,
         null,
         null,
@@ -495,6 +507,12 @@ const router = base.router({
           id: current.id,
           workspace_id: input.workspace,
           label: input.label,
+          labels: await labelsToStore(
+            tx,
+            input.workspace,
+            input.label ?? current.label,
+            input.labels
+          ),
           sort_order: input.sort_order,
           icon: input.icon,
           asset_roles: input.asset_roles,
@@ -701,11 +719,13 @@ const router = base.router({
       ]);
       const groupIds = groupIdsByOwner(groups);
       const hiddenByFamily = Map.groupBy(hidden, row => row.family_id);
+      const modelLanguage = await context.db.locales.getModelLanguage(input.workspace);
       return list.map(family =>
         toFamily(
           family,
           groupIds.get(family.id) ?? [],
-          (hiddenByFamily.get(family.id) ?? []).map(row => row.attribute_id)
+          (hiddenByFamily.get(family.id) ?? []).map(row => row.attribute_id),
+          modelLanguage
         )
       );
     }),
@@ -731,6 +751,7 @@ const router = base.router({
             entity_type_id: input.entity_type_id,
             code: input.code,
             label: input.label,
+            labels: (await labelsToStore(tx, input.workspace, input.label, input.labels)) ?? {},
             is_default: false,
             sort_order:
               input.sort_order ??
@@ -755,7 +776,13 @@ const router = base.router({
         }),
         'Family'
       );
-      return toFamily(family, [...new Set(input.group_ids)], [], warnings);
+      return toFamily(
+        family,
+        [...new Set(input.group_ids)],
+        [],
+        await context.db.locales.getModelLanguage(input.workspace),
+        warnings
+      );
     }),
 
     update: families.update.handler(async ({ input, context }) => {
@@ -773,9 +800,12 @@ const router = base.router({
         });
       }
 
+      const label = input.label ?? current.label;
       const updated: FamilyDb = {
         ...current,
-        label: input.label ?? current.label,
+        label,
+        labels:
+          (await labelsToStore(context.db, input.workspace, label, input.labels)) ?? current.labels,
         sort_order: input.sort_order ?? current.sort_order,
         updated_at: new Date()
       };
@@ -909,8 +939,9 @@ const router = base.router({
           reached
         )
       ]);
-      const typeLabels = new Map(types.map(type => [type.id, type.label]));
-      const attributeLabels = new Map(attributes.map(({ id, label }) => [id, label]));
+      const nameOf = await modelLabeller(db, workspace, context.event);
+      const typeLabels = new Map(types.map(type => [type.id, nameOf(type)]));
+      const attributeLabels = new Map(attributes.map(one => [one.id, nameOf(one)]));
       return {
         more: rows.length > limit,
         items: rows.slice(0, limit).map(({ title, match, ...row }) => ({
@@ -1021,15 +1052,17 @@ const router = base.router({
         workspace,
         items.map(({ entity }) => entity.id)
       );
+      const nameOf = await modelLabeller(db, workspace, context.event);
+      const families = await familyNames(db, workspace, filter.entity_type_id, nameOf);
       return {
         total,
-        columns: columnAttributes.map(({ id, label }) => ({
-          attribute_id: id,
-          label
+        columns: columnAttributes.map(attribute => ({
+          attribute_id: attribute.id,
+          label: nameOf(attribute)
         })),
-        items: items.map(({ entity, family_label, title, completeness, signal }, index) => ({
+        items: items.map(({ entity, title, completeness, signal }, index) => ({
           entity: toEntity(entity),
-          family_label,
+          family_label: families.get(entity.family_id) ?? '',
           title: title ?? entity.id,
           ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
           ...(mainImages.has(entity.id) ? { main_image: mainImages.get(entity.id) } : {}),

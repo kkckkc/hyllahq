@@ -7125,6 +7125,16 @@
                               "label": {
                                 "type": "string"
                               },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                              },
                               "description": {
                                 "type": "string"
                               },
@@ -7351,6 +7361,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -7385,6 +7396,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -7592,6 +7613,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -7626,6 +7648,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -7838,6 +7870,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -7872,6 +7905,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -8098,6 +8141,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -8132,6 +8176,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -8350,6 +8404,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -8384,6 +8439,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -8620,6 +8685,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -8654,6 +8720,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -8840,6 +8916,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -8874,6 +8951,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -9081,6 +9168,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -9115,6 +9203,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -9329,6 +9427,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -9363,6 +9462,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -9549,6 +9658,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -9583,6 +9693,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -9873,6 +9993,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -9907,6 +10028,16 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                               },
                               "description": {
                                 "type": "string"
@@ -10120,6 +10251,7 @@
                               "workspace",
                               "code",
                               "label",
+                              "labels",
                               "description",
                               "group_ids",
                               "scope",
@@ -10156,6 +10288,16 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "labels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                           },
                           "description": {
                             "type": "string"
@@ -10347,6 +10489,7 @@
                           "workspace",
                           "code",
                           "label",
+                          "labels",
                           "description",
                           "group_ids",
                           "scope",
@@ -10402,6 +10545,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "description": {
                     "type": "string",
@@ -11042,6 +11198,16 @@
                             "label": {
                               "type": "string"
                             },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -11268,6 +11434,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -11302,6 +11469,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -11509,6 +11686,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -11543,6 +11721,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -11755,6 +11943,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -11789,6 +11978,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -12015,6 +12214,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -12049,6 +12249,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -12267,6 +12477,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -12301,6 +12512,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -12537,6 +12758,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -12571,6 +12793,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -12757,6 +12989,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -12791,6 +13024,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -12998,6 +13241,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -13032,6 +13276,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -13246,6 +13500,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -13280,6 +13535,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -13466,6 +13731,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -13500,6 +13766,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -13790,6 +14066,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -13824,6 +14101,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -14037,6 +14324,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -14073,6 +14361,16 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "labels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                         },
                         "description": {
                           "type": "string"
@@ -14264,6 +14562,7 @@
                         "workspace",
                         "code",
                         "label",
+                        "labels",
                         "description",
                         "group_ids",
                         "scope",
@@ -14338,6 +14637,16 @@
                             "label": {
                               "type": "string"
                             },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -14564,6 +14873,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -14598,6 +14908,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -14805,6 +15125,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -14839,6 +15160,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -15051,6 +15382,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -15085,6 +15417,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -15311,6 +15653,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -15345,6 +15688,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -15563,6 +15916,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -15597,6 +15951,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -15833,6 +16197,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -15867,6 +16232,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -16053,6 +16428,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -16087,6 +16463,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -16294,6 +16680,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -16328,6 +16715,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -16542,6 +16939,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -16576,6 +16974,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -16762,6 +17170,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -16796,6 +17205,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -17086,6 +17505,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -17120,6 +17540,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -17333,6 +17763,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -17369,6 +17800,16 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "labels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                         },
                         "description": {
                           "type": "string"
@@ -17560,6 +18001,7 @@
                         "workspace",
                         "code",
                         "label",
+                        "labels",
                         "description",
                         "group_ids",
                         "scope",
@@ -17617,6 +18059,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "description": {
                     "type": "string",
@@ -17718,6 +18173,16 @@
                             "label": {
                               "type": "string"
                             },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -17944,6 +18409,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -17978,6 +18444,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -18185,6 +18661,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -18219,6 +18696,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -18431,6 +18918,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -18465,6 +18953,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -18691,6 +19189,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -18725,6 +19224,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -18943,6 +19452,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -18977,6 +19487,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -19213,6 +19733,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -19247,6 +19768,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -19433,6 +19964,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -19467,6 +19999,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -19674,6 +20216,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -19708,6 +20251,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -19922,6 +20475,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -19956,6 +20510,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -20142,6 +20706,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -20176,6 +20741,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -20466,6 +21041,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -20500,6 +21076,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -20713,6 +21299,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -20749,6 +21336,16 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "labels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                         },
                         "description": {
                           "type": "string"
@@ -20940,6 +21537,7 @@
                         "workspace",
                         "code",
                         "label",
+                        "labels",
                         "description",
                         "group_ids",
                         "scope",
@@ -21400,6 +21998,16 @@
                             "label": {
                               "type": "string"
                             },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -21626,6 +22234,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -21660,6 +22269,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -21867,6 +22486,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -21901,6 +22521,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -22113,6 +22743,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -22147,6 +22778,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -22373,6 +23014,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -22407,6 +23049,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -22625,6 +23277,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -22659,6 +23312,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -22895,6 +23558,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -22929,6 +23593,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -23115,6 +23789,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -23149,6 +23824,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -23356,6 +24041,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -23390,6 +24076,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -23604,6 +24300,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -23638,6 +24335,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -23824,6 +24531,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -23858,6 +24566,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -24148,6 +24866,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -24182,6 +24901,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -24395,6 +25124,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -24431,6 +25161,16 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "labels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                         },
                         "description": {
                           "type": "string"
@@ -24622,6 +25362,7 @@
                         "workspace",
                         "code",
                         "label",
+                        "labels",
                         "description",
                         "group_ids",
                         "scope",
@@ -24771,6 +25512,16 @@
                             "label": {
                               "type": "string"
                             },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -24997,6 +25748,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -25031,6 +25783,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -25238,6 +26000,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -25272,6 +26035,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -25484,6 +26257,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -25518,6 +26292,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -25744,6 +26528,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -25778,6 +26563,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -25996,6 +26791,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -26030,6 +26826,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -26266,6 +27072,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -26300,6 +27107,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -26486,6 +27303,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -26520,6 +27338,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -26727,6 +27555,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -26761,6 +27590,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -26975,6 +27814,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -27009,6 +27849,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -27195,6 +28045,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -27229,6 +28080,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -27519,6 +28380,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -27553,6 +28415,16 @@
                             },
                             "label": {
                               "type": "string"
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                             },
                             "description": {
                               "type": "string"
@@ -27766,6 +28638,7 @@
                             "workspace",
                             "code",
                             "label",
+                            "labels",
                             "description",
                             "group_ids",
                             "scope",
@@ -27802,6 +28675,16 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "labels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                         },
                         "description": {
                           "type": "string"
@@ -27993,6 +28876,7 @@
                         "workspace",
                         "code",
                         "label",
+                        "labels",
                         "description",
                         "group_ids",
                         "scope",
@@ -28079,6 +28963,16 @@
                       },
                       "label": {
                         "type": "string"
+                      },
+                      "labels": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                       },
                       "scope": {
                         "anyOf": [
@@ -28175,6 +29069,7 @@
                       "workspace",
                       "code",
                       "label",
+                      "labels",
                       "scope",
                       "sort_order",
                       "sources",
@@ -28217,6 +29112,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "scope": {
                     "anyOf": [
@@ -28336,6 +29244,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "scope": {
                       "anyOf": [
                         {
@@ -28431,6 +29349,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "scope",
                     "sort_order",
                     "sources",
@@ -28477,6 +29396,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -28528,6 +29460,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "scope": {
                       "anyOf": [
                         {
@@ -28623,6 +29565,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "scope",
                     "sort_order",
                     "sources",
@@ -28863,6 +29806,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "scope": {
                       "anyOf": [
                         {
@@ -28958,6 +29911,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "scope",
                     "sort_order",
                     "sources",
@@ -29090,6 +30044,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "scope": {
                       "anyOf": [
                         {
@@ -29185,6 +30149,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "scope",
                     "sort_order",
                     "sources",
@@ -31902,6 +32867,16 @@
                       "label": {
                         "type": "string"
                       },
+                      "labels": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                      },
                       "icon": {
                         "anyOf": [
                           {
@@ -32127,6 +33102,7 @@
                       "workspace",
                       "code",
                       "label",
+                      "labels",
                       "icon",
                       "plugin",
                       "base_group_ids",
@@ -32177,6 +33153,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "icon": {
                     "anyOf": [
@@ -32340,6 +33329,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -32565,6 +33564,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -32630,6 +33630,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -32855,6 +33865,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -32907,6 +33918,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                   },
                   "icon": {
                     "anyOf": [
@@ -33031,6 +34055,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -33256,6 +34290,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -33381,6 +34416,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -33606,6 +34651,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -33693,6 +34739,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -33918,6 +34974,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -34009,6 +35066,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -34234,6 +35301,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -34622,6 +35690,16 @@
                       "label": {
                         "type": "string"
                       },
+                      "labels": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                      },
                       "is_default": {
                         "type": "boolean"
                       },
@@ -34664,6 +35742,7 @@
                       "entity_type_id",
                       "code",
                       "label",
+                      "labels",
                       "is_default",
                       "group_ids",
                       "hidden_attribute_ids",
@@ -34716,6 +35795,19 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
+                  },
                   "group_ids": {
                     "type": "array",
                     "items": {
@@ -34762,6 +35854,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "is_default": {
                       "type": "boolean"
                     },
@@ -34804,6 +35906,7 @@
                     "entity_type_id",
                     "code",
                     "label",
+                    "labels",
                     "is_default",
                     "group_ids",
                     "hidden_attribute_ids",
@@ -34852,6 +35955,19 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "labels": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 32,
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
+                  },
                   "group_ids": {
                     "type": "array",
                     "items": {
@@ -34892,6 +36008,16 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
                     },
                     "is_default": {
                       "type": "boolean"
@@ -34935,6 +36061,7 @@
                     "entity_type_id",
                     "code",
                     "label",
+                    "labels",
                     "is_default",
                     "group_ids",
                     "hidden_attribute_ids",
@@ -35060,6 +36187,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "is_default": {
                       "type": "boolean"
                     },
@@ -35102,6 +36239,7 @@
                     "entity_type_id",
                     "code",
                     "label",
+                    "labels",
                     "is_default",
                     "group_ids",
                     "hidden_attribute_ids",
@@ -35157,6 +36295,19 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 200
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "maxLength": 32,
+                                  "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                               },
                               "icon": {
                                 "anyOf": [
@@ -35317,6 +36468,19 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 200
+                              },
+                              "labels": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "maxLength": 32,
+                                  "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "description": "Replaces the translations of the name, by locale; blank ones are dropped. The name in the model language is `label`, and may only be repeated here"
                               },
                               "icon": {
                                 "anyOf": [
@@ -36279,6 +37443,16 @@
                     "label": {
                       "type": "string"
                     },
+                    "labels": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The name by locale, with that of the model language, which is also `label`. Empty in a workspace without locales"
+                    },
                     "icon": {
                       "anyOf": [
                         {
@@ -36504,6 +37678,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "labels",
                     "icon",
                     "plugin",
                     "base_group_ids",
@@ -108224,6 +109399,10 @@
                         "type": "boolean",
                         "description": "Translations saved in the translation queue are submitted for review instead of applied"
                       },
+                      "is_model_language": {
+                        "type": "boolean",
+                        "description": "Whether `label` of entity types, families, attribute groups and attributes is in this locale. Exactly one is, when there are any"
+                      },
                       "created_at": {
                         "type": "string"
                       }
@@ -108235,6 +109414,7 @@
                       "fallback_code",
                       "enabled",
                       "review_translations",
+                      "is_model_language",
                       "created_at"
                     ]
                   }
@@ -108340,6 +109520,10 @@
                       "type": "boolean",
                       "description": "Translations saved in the translation queue are submitted for review instead of applied"
                     },
+                    "is_model_language": {
+                      "type": "boolean",
+                      "description": "Whether `label` of entity types, families, attribute groups and attributes is in this locale. Exactly one is, when there are any"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -108351,6 +109535,7 @@
                     "fallback_code",
                     "enabled",
                     "review_translations",
+                    "is_model_language",
                     "created_at"
                   ]
                 }
@@ -108363,7 +109548,7 @@
     "/workspaces/{workspace}/locales/{locale}": {
       "patch": {
         "operationId": "locales.update",
-        "description": "The code is fixed. A fallback cannot lead back to the locale itself\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. A fallback cannot lead back to the locale itself. The model language cannot be switched off\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -108413,6 +109598,10 @@
                   },
                   "review_translations": {
                     "type": "boolean"
+                  },
+                  "is_model_language": {
+                    "const": true,
+                    "description": "Makes it the model language in place of the current one. Names translated into it become the `label`, and what was there becomes a translation; other names keep their text"
                   }
                 }
               }
@@ -108459,6 +109648,10 @@
                       "type": "boolean",
                       "description": "Translations saved in the translation queue are submitted for review instead of applied"
                     },
+                    "is_model_language": {
+                      "type": "boolean",
+                      "description": "Whether `label` of entity types, families, attribute groups and attributes is in this locale. Exactly one is, when there are any"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -108470,6 +109663,7 @@
                     "fallback_code",
                     "enabled",
                     "review_translations",
+                    "is_model_language",
                     "created_at"
                   ]
                 }
@@ -108480,7 +109674,7 @@
       },
       "delete": {
         "operationId": "locales.delete",
-        "description": "Only a locale that no channel, fallback, value, member grant or localized asset data uses can be deleted\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Only a locale that no channel, fallback, value, member grant or localized asset data uses can be deleted. Names translated into it go with it. The model language can only be deleted last\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -180926,6 +182120,10 @@
                           },
                           "review_translations": {
                             "type": "boolean"
+                          },
+                          "is_model_language": {
+                            "type": "boolean",
+                            "description": "Whether every `label` with `labels` is in this locale"
                           }
                         },
                         "required": [
@@ -180949,6 +182147,19 @@
                           "label": {
                             "type": "string",
                             "maxLength": 400
+                          },
+                          "labels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "description": "The name in other locales than the model language; left as it is when left out"
                           },
                           "scope": {
                             "anyOf": [
@@ -181067,6 +182278,19 @@
                           "label": {
                             "type": "string",
                             "maxLength": 400
+                          },
+                          "labels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "description": "The name in other locales than the model language; left as it is when left out"
                           },
                           "description": {
                             "type": "string"
@@ -181232,6 +182456,19 @@
                           "label": {
                             "type": "string",
                             "maxLength": 400
+                          },
+                          "labels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "description": "The name in other locales than the model language; left as it is when left out"
                           },
                           "icon": {
                             "anyOf": [
@@ -181532,6 +182769,19 @@
                           "label": {
                             "type": "string",
                             "maxLength": 400
+                          },
+                          "labels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "description": "The name in other locales than the model language; left as it is when left out"
                           },
                           "sort_order": {
                             "type": "integer",
@@ -184989,6 +186239,10 @@
                             },
                             "review_translations": {
                               "type": "boolean"
+                            },
+                            "is_model_language": {
+                              "type": "boolean",
+                              "description": "Whether every `label` with `labels` is in this locale"
                             }
                           },
                           "required": [
@@ -185012,6 +186266,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "scope": {
                               "anyOf": [
@@ -185130,6 +186397,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "description": {
                               "type": "string"
@@ -185295,6 +186575,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "icon": {
                               "anyOf": [
@@ -185595,6 +186888,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "sort_order": {
                               "type": "integer",
@@ -190110,6 +191416,10 @@
                             },
                             "review_translations": {
                               "type": "boolean"
+                            },
+                            "is_model_language": {
+                              "type": "boolean",
+                              "description": "Whether every `label` with `labels` is in this locale"
                             }
                           },
                           "required": [
@@ -190133,6 +191443,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "scope": {
                               "anyOf": [
@@ -190251,6 +191574,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "description": {
                               "type": "string"
@@ -190416,6 +191752,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "icon": {
                               "anyOf": [
@@ -190716,6 +192065,19 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "labels": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 400
+                              },
+                              "description": "The name in other locales than the model language; left as it is when left out"
                             },
                             "sort_order": {
                               "type": "integer",

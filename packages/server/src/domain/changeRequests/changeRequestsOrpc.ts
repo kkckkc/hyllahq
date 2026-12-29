@@ -12,6 +12,7 @@ import {
 import { authorize } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { labellerIn, nameLocalesOf } from '../locales/modelLabels';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -54,7 +55,8 @@ const actorOf = (context: Context, workspace: string): Actor => ({
   userId: context.event.context.user.id,
   token: tokenIdOf(context.event),
   source: auditSourceOf(context.event),
-  access: context.event.context.access!
+  access: context.event.context.access!,
+  nameLocales: nameLocalesOf(context.event)
 });
 
 const ruleNames = async (db: DatabaseAdapter, workspace: string) =>
@@ -80,6 +82,7 @@ const toApiRequests = async (
     entities.flatMap(entity => (entity ? [[entity.id, entity.entity_type_id] as const] : []))
   );
   const attributeById = new Map(attributes.map(attribute => [attribute.id, attribute]));
+  const nameOf = await labellerIn(db, workspace, actor.nameLocales ?? []);
   const rules = rows.some(({ request }) => request.rule_code !== null)
     ? await ruleNames(db, workspace)
     : new Map<string, string>();
@@ -129,7 +132,7 @@ const toApiRequests = async (
           attribute: {
             id: item.attribute_id,
             code: attribute?.code ?? item.attribute_id,
-            label: attribute?.label ?? attribute?.code ?? item.attribute_id
+            label: attribute ? nameOf(attribute) : item.attribute_id
           },
           base_value: item.base_value,
           source: item.source,

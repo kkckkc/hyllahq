@@ -54,6 +54,8 @@ export type Actor = {
   token?: string | null;
   source?: string;
   access: Access;
+  /** The locales they want the names of attributes in; the model language when left out. */
+  nameLocales?: readonly string[];
 };
 
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Change request not found' });

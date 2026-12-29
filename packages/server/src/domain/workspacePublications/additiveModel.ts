@@ -1,3 +1,4 @@
+import { relabel } from '@hyllahq/api-types/modelLabels';
 import { canBePrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
 import { canBeTitleAttribute } from '@hyllahq/api-types/titleAttribute';
@@ -101,6 +102,32 @@ export const additiveModel = (
   const newRoles = added('asset_roles');
   const roles = codesWith(current.asset_roles, newRoles);
   const locales = codesWith(current.locales, newLocales);
+
+  const isModelLanguage = (item: ModelItem<'locales'>) => item.is_model_language === true;
+  const languageThere = published.locales?.find(isModelLanguage)?.code ?? null;
+  const languageHere =
+    current.locales?.find(isModelLanguage)?.code ??
+    newLocales.find(isModelLanguage)?.code ??
+    newLocales.map(codeOf).sort()[0] ??
+    null;
+  /** An item of upstream named in the model language here, with what else is in a language here. */
+  const named = <T extends { label: string; labels?: Record<string, string> | undefined }>(
+    item: T
+  ): T => {
+    if (item.labels === undefined) return item;
+    const { label, labels } = relabel(
+      { label: item.label, labels: item.labels },
+      languageThere,
+      languageHere
+    );
+    return {
+      ...item,
+      label,
+      labels: Object.fromEntries(
+        Object.entries(labels).filter(([code]) => locales.has(code) && code !== languageHere)
+      )
+    };
+  };
   const groups = codesWith(current.attribute_groups, newGroups);
   const attributes = codesWith(current.attributes, newAttributes);
   const types = codesWith(current.entity_types, newTypes);
@@ -198,13 +225,17 @@ export const additiveModel = (
       ...(current.locales ?? []),
       ...newLocales.map(item => ({
         ...item,
+        // The names here stay in the language they are in
+        ...(item.is_model_language !== undefined && {
+          is_model_language: item.code === languageHere
+        }),
         fallback_code:
           item.fallback_code !== null && locales.has(item.fallback_code) ? item.fallback_code : null
       }))
     ],
     attribute_groups: [
       ...(current.attribute_groups ?? []),
-      ...newGroups.map(item => ({ ...item, scope: scopeOf(item.scope) }))
+      ...newGroups.map(item => ({ ...named(item), scope: scopeOf(item.scope) }))
     ],
     attributes: [
       ...(current.attributes ?? []).map(mine => {
@@ -225,7 +256,7 @@ export const additiveModel = (
         return { ...mine, groups, config: config as Record<string, unknown> };
       }),
       ...newAttributes.map(item => ({
-        ...item,
+        ...named(item),
         scope: scopeOf(item.scope),
         groups: known(item.groups, groups),
         config:
@@ -269,7 +300,7 @@ export const additiveModel = (
         };
       }),
       ...newTypes.map(item => ({
-        ...item,
+        ...named(item),
         ...(item.asset_roles && { asset_roles: fitting(item.asset_roles) }),
         base_groups: known(item.base_groups, groups)
       }))
@@ -284,7 +315,7 @@ export const additiveModel = (
           groups: withGroups(mine.groups, published.groups, earlier.families.get(key)?.groups)
         };
       }),
-      ...newFamilies.map(item => ({ ...item, groups: known(item.groups, groups) }))
+      ...newFamilies.map(item => ({ ...named(item), groups: known(item.groups, groups) }))
     ],
     variant_definitions: [
       ...(current.variant_definitions ?? []),

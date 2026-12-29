@@ -7,6 +7,7 @@ const attribute = (overrides: Partial<AttributeDb>): AttributeDb => ({
   workspace_id: 'default',
   code: 'a',
   label: 'A',
+  labels: {},
   description: '',
   type: 'text',
   config: {},

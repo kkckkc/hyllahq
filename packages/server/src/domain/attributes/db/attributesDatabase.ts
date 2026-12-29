@@ -1,4 +1,5 @@
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 
 export type ScopeKind = 'global' | 'entity_type' | 'family' | 'plugin';
 
@@ -10,6 +11,8 @@ export type AttributeGroupDb = {
   workspace_id: string;
   code: string;
   label: string;
+  /** The name in other locales than the model language, which is what `label` is in. */
+  labels: Labels;
   scope_kind: ScopeKind;
   scope_id: string | null;
   sort_order: number;
@@ -24,6 +27,8 @@ export type AttributeDb = {
   workspace_id: string;
   code: string;
   label: string;
+  /** The name in other locales than the model language, which is what `label` is in. */
+  labels: Labels;
   description: string;
   type: AttributeType;
   config: Record<string, unknown>;
@@ -46,7 +51,19 @@ export type AttributeDb = {
   updated_at: Date;
 };
 
-/** Code and type are fixed when the attribute is created. */
+/** To store; it has no translations unless they are given. */
+export type NewAttributeDb = Omit<AttributeDb, 'labels'> & Partial<Pick<AttributeDb, 'labels'>>;
+export type NewAttributeGroupDb = Omit<AttributeGroupDb, 'labels'> &
+  Partial<Pick<AttributeGroupDb, 'labels'>>;
+
+/** Translations are kept when left out. */
+export type AttributeGroupDbUpdate = Pick<
+  AttributeGroupDb,
+  'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
+> &
+  Partial<Pick<AttributeGroupDb, 'labels'>>;
+
+/** Code and type are fixed when the attribute is created. Translations are kept when left out. */
 export type AttributeDbUpdate = Pick<
   AttributeDb,
   | 'id'
@@ -61,7 +78,8 @@ export type AttributeDbUpdate = Pick<
   | 'sources'
   | 'sort_order'
   | 'archived'
-> & { updated_at: Date };
+> &
+  Partial<Pick<AttributeDb, 'labels'>> & { updated_at: Date };
 
 export type AttributeMembershipDb = { attribute_id: string; group_id: string };
 
@@ -72,7 +90,7 @@ export type AttributesDatabase = {
   getAttributeForUpdate(workspaceId: string, id: string): Promise<AttributeDb | null>;
   nextAttributeSortOrder(workspaceId: string): Promise<number>;
   /** Throws a DatabaseError with code `unique` when the code is taken. */
-  createAttribute(attribute: AttributeDb): Promise<void>;
+  createAttribute(attribute: NewAttributeDb): Promise<void>;
   updateAttribute(update: AttributeDbUpdate): Promise<boolean>;
   /** Changes only the place of an attribute, so it does not undo other edits. */
   setAttributeSortOrder(
@@ -104,13 +122,8 @@ export type AttributesDatabase = {
   getGroup(workspaceId: string, id: string): Promise<AttributeGroupDb | null>;
   nextGroupSortOrder(workspaceId: string): Promise<number>;
   /** Throws a DatabaseError with code `unique` when the code is taken. */
-  createGroup(group: AttributeGroupDb): Promise<void>;
-  updateGroup(
-    update: Pick<
-      AttributeGroupDb,
-      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
-    >
-  ): Promise<boolean>;
+  createGroup(group: NewAttributeGroupDb): Promise<void>;
+  updateGroup(update: AttributeGroupDbUpdate): Promise<boolean>;
   /**
    * Attributes leave the group. A group used by an entity type or family cannot be deleted and
    * throws a `foreign` DatabaseError. Run in a transaction.

@@ -4,8 +4,11 @@ import type {
   AttributeDb,
   AttributeDbUpdate,
   AttributeGroupDb,
+  AttributeGroupDbUpdate,
   AttributeMembershipDb,
   AttributesDatabase,
+  NewAttributeDb,
+  NewAttributeGroupDb,
   ScopeDb
 } from './attributesDatabase';
 
@@ -49,11 +52,12 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     return rows[0]?.next ?? 0;
   }
 
-  async createAttribute(attribute: AttributeDb) {
-    const { config, sources, ...rest } = attribute;
+  async createAttribute(attribute: NewAttributeDb) {
+    const { config, labels, sources, ...rest } = attribute;
     await this.sql`
       INSERT INTO attribute ${this.sql({
         ...rest,
+        labels: this.sql.json(labels ?? {}),
         config: this.sql.json(config as postgres.JSONValue),
         sources: this.jsonSources(sources)
       })}
@@ -77,7 +81,9 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
 
   async updateAttribute(update: AttributeDbUpdate) {
     const result = await this.sql`
-      UPDATE attribute SET label = ${update.label}, description = ${update.description},
+      UPDATE attribute SET label = ${update.label},
+        labels = COALESCE(${update.labels ? this.sql.json(update.labels) : null}::jsonb, labels),
+        description = ${update.description},
         config = ${this.sql.json(update.config as postgres.JSONValue)},
         sort_order = ${update.sort_order},
         archived = ${update.archived}, localizable = ${update.localizable},
@@ -140,25 +146,23 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     return rows[0]?.next ?? 0;
   }
 
-  async createGroup(group: AttributeGroupDb) {
-    const { sources, ...rest } = group;
+  async createGroup(group: NewAttributeGroupDb) {
+    const { labels, sources, ...rest } = group;
     await this.sql`
       INSERT INTO attribute_group ${this.sql({
         ...rest,
+        labels: this.sql.json(labels ?? {}),
         sources: sources === null ? null : this.sql.json(sources)
       })}
     `.catch(normalizePostgresError);
   }
 
-  async updateGroup(
-    update: Pick<
-      AttributeGroupDb,
-      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
-    >
-  ) {
+  async updateGroup(update: AttributeGroupDbUpdate) {
     const sources = update.sources === null ? null : this.sql.json(update.sources);
     const result = await this.sql`
-      UPDATE attribute_group SET label = ${update.label}, sort_order = ${update.sort_order},
+      UPDATE attribute_group SET label = ${update.label},
+        labels = COALESCE(${update.labels ? this.sql.json(update.labels) : null}::jsonb, labels),
+        sort_order = ${update.sort_order},
         sources = ${sources}, updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);

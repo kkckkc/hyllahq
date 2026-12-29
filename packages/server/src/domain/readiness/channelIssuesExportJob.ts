@@ -7,6 +7,9 @@ import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import { grantSchema } from '@hyllahq/api-types/transfersContract';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
+import { resolvePreferences } from '@hyllahq/api-types/preferences';
+import { labelLocalesOf } from '@hyllahq/api-types/modelLabels';
+import { labellerIn } from '../locales/modelLabels';
 import { english } from '../../i18n/translator';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
@@ -57,7 +60,13 @@ export const createChannelIssuesExportJob = (
     const channel = await db.locales.getChannel(workspaceId, payload.channel);
     if (channel === null) throw new PermanentJobError('The channel is gone');
     const filter = await issueFilterFor(db, access, workspaceId, channel.code, payload.filter);
-    const write = createIssuesWriter(access, workspaceId, filter);
+    const user = await db.auth.getUser(userId);
+    const nameOf = await labellerIn(
+      db,
+      workspaceId,
+      labelLocalesOf(resolvePreferences(user ?? {}))
+    );
+    const write = createIssuesWriter(access, workspaceId, filter, nameOf);
 
     let checkpoint = (context.checkpoint as Checkpoint | null) ?? null;
     if (checkpoint === null) {

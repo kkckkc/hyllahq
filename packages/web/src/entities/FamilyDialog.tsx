@@ -11,14 +11,16 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { mainName, nameInput } from '../locales/labelsDraft';
+import { useModelLanguage } from '../locales/localeQueries';
+import { LocalizedTextField } from '../locales/LocalizedTextField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a family of an entity type. */
@@ -33,7 +35,9 @@ export const FamilyDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const [label, setLabel] = useState('');
+  const [names, setNames] = useState<Labels>({});
+  const modelLanguage = useModelLanguage() ?? null;
+  const label = mainName(names, modelLanguage);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label);
 
@@ -43,7 +47,7 @@ export const FamilyDialog = ({
         workspace,
         entity_type_id: entityTypeId,
         code,
-        label
+        ...nameInput(names, modelLanguage)
       }),
     onSuccess: async family => {
       await queryClient.invalidateQueries({ queryKey: ['families'] });
@@ -67,10 +71,12 @@ export const FamilyDialog = ({
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            <Field>
-              <FieldLabel>{t('common.name')}</FieldLabel>
-              <Input required value={label} onChange={event => setLabel(event.target.value)} />
-            </Field>
+            <LocalizedTextField
+              label={t('common.name')}
+              value={names}
+              saved={{}}
+              onChange={setNames}
+            />
             <CodeField code={code} locked={locked} onChange={setCode} />
             {error !== null && (
               <p className={dialogStyles.error} role="alert">

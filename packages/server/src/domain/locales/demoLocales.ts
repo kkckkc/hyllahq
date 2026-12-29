@@ -50,3 +50,10 @@ export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'defaul
     }
     return { locales: demoLocales.length, channels: demoChannels.length };
   });
+
+/** Names the demo model in Swedish as well, in a workspace that has the language. */
+export const swedishNames = async (db: DatabaseAdapter, workspaceId: string) => {
+  const locale = await db.locales.getLocale(workspaceId, 'sv-SE');
+  return (name: string | undefined): Record<string, string> =>
+    locale === null || locale.is_model_language || name === undefined ? {} : { 'sv-SE': name };
+};

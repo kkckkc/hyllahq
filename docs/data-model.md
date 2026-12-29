@@ -308,6 +308,13 @@ Implementation (#85), in `006_values.*.sql` and `server/src/domain/values/`:
 Implementation (#5), in `007_locales_channels.*.sql`, `server/src/domain/locales/` and
 `server/src/domain/values/valuesOrpc.ts`:
 
+- Names of the model (#631). `entity_type`, `family`, `attribute_group` and `attribute` have a `label` in the
+  _model language_ of the workspace, the locale with `is_model_language`, and their translations into the other
+  locales in `labels`, a JSON object by locale. The first locale of a workspace becomes the model language; it
+  cannot be switched off, or deleted while there are others. Choosing another one swaps the texts, and an item
+  without a translation keeps its text. Responses that name one of the four use the language of the signed in
+  user (`labelFor` in `api-types/src/modelLabels.ts`), while calls with an API token always get the `label`.
+  Text that is stored, such as the title of a task, is in the model language.
 - `locale` (each with one fallback locale), `channel` and `channel_locale`, per workspace. The
   fallback chain is followed from the locale table; `value_candidate` keeps `''` and has no foreign
   key to them, so the service checks that a locale or channel exists.

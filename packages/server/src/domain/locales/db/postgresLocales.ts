@@ -12,6 +12,7 @@ import {
   type ChannelDb,
   type ChannelPause,
   type ChannelTreeLink,
+  LABELLED_TABLES,
   type LocaleChanges,
   type LocaleDb,
   type LocaleInput,
@@ -102,10 +103,14 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
   }
 
   async createLocale(locale: LocaleInput) {
-    await this
-      .sql`INSERT INTO locale ${this.sql({ ...locale, review_translations: locale.review_translations ?? false })}`.catch(
-      normalizePostgresError
-    );
+    await this.sql`
+      INSERT INTO locale (workspace_id, code, label, fallback_code, enabled, review_translations,
+        created_at, is_model_language)
+      VALUES (${locale.workspace_id}, ${locale.code}, ${locale.label}, ${locale.fallback_code},
+        ${locale.enabled}, ${locale.review_translations ?? false}, ${locale.created_at},
+        NOT EXISTS (
+          SELECT 1 FROM locale WHERE workspace_id = ${locale.workspace_id} AND is_model_language))
+    `.catch(normalizePostgresError);
   }
 
   async updateLocale(workspaceId: string, code: string, changes: LocaleChanges) {
@@ -144,6 +149,46 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       DELETE FROM locale WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     return result.count === 1;
+  }
+
+  async getModelLanguage(workspaceId: string) {
+    const rows = await this.sql<{ code: string }[]>`
+      SELECT code FROM locale WHERE workspace_id = ${workspaceId} AND is_model_language
+    `.catch(normalizePostgresError);
+    return rows[0]?.code ?? null;
+  }
+
+  async setModelLanguage(workspaceId: string, code: string) {
+    const before = await this.getModelLanguage(workspaceId);
+    if (before === code) return;
+    for (const table of LABELLED_TABLES) {
+      const kept =
+        before === null
+          ? this.sql`labels - ${code}::text`
+          : this.sql`(labels - ${code}::text) || jsonb_build_object(${before}::text, label)`;
+      await this.sql`
+        UPDATE ${this.sql(table)} SET label = labels ->> ${code}::text, labels = ${kept}
+        WHERE workspace_id = ${workspaceId} AND labels ->> ${code}::text IS NOT NULL
+      `.catch(normalizePostgresError);
+    }
+    // Cleared first, as there can be only one
+    await this.sql`
+      UPDATE locale SET is_model_language = FALSE
+      WHERE workspace_id = ${workspaceId} AND is_model_language
+    `.catch(normalizePostgresError);
+    await this.sql`
+      UPDATE locale SET is_model_language = TRUE
+      WHERE workspace_id = ${workspaceId} AND code = ${code}
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteModelLabels(workspaceId: string, code: string) {
+    for (const table of LABELLED_TABLES) {
+      await this.sql`
+        UPDATE ${this.sql(table)} SET labels = labels - ${code}::text
+        WHERE workspace_id = ${workspaceId} AND labels ->> ${code}::text IS NOT NULL
+      `.catch(normalizePostgresError);
+    }
   }
 
   async listChannels(workspaceId: string) {

@@ -5,6 +5,7 @@ import type {
 } from '@hyllahq/api-types/catalogsContract';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ModelLabeller } from '../locales/modelLabels';
 import { catalogReach } from '../entities/searchReach';
 import { previewFilter } from '../filters/previewFilter';
 import { criterionFor, matchesOf } from './catalogRules';
@@ -33,7 +34,8 @@ export const previewCatalogRules = async (
   /** Null for a catalog that is not made yet */
   catalog: CatalogDb | null,
   criteria: readonly CatalogCriterion[],
-  exceptions: readonly CatalogExceptionInput[]
+  exceptions: readonly CatalogExceptionInput[],
+  nameOf: ModelLabeller
 ): Promise<CatalogRulePreview> => {
   const settings = catalog === null ? [] : await db.catalogs.listSettings(workspace, catalog.code);
   const typeOf = new Map(
@@ -56,7 +58,14 @@ export const previewCatalogRules = async (
   };
   for (const criterion of criteria) {
     const { entity_type_id, record_filter } = criterion;
-    const found = await previewFilter(db, access, workspace, { entity_type_id }, record_filter);
+    const found = await previewFilter(
+      db,
+      access,
+      workspace,
+      { entity_type_id },
+      record_filter,
+      nameOf
+    );
     preview.total += found.total;
     preview.status_counts.draft += found.status_counts.draft;
     preview.status_counts.active += found.status_counts.active;
