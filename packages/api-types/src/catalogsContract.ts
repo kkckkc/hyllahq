@@ -147,6 +147,44 @@ export const catalogSizesSchema = z.object({
   )
 });
 
+const catalogTypeSchema = z.object({
+  entity_type_id: z.string(),
+  products: z.number().int().describe('Records that are not a variant'),
+  variants: z.number().int()
+});
+
+const catalogAttributeSchema = z.object({
+  attribute_id: z.string(),
+  records: z
+    .number()
+    .int()
+    .describe('Records of the catalog that hold a value of their own for it, in any locale')
+});
+
+const catalogReadinessSchema = z.object({
+  channel: z.string(),
+  locale: z.string().describe("'' when the channel has no enabled locale"),
+  entity_type_id: z.string(),
+  records: z.number().int().describe('Records something is required of, variants included'),
+  complete: z.number().int().describe('Of those, records with every required value'),
+  incomplete_products: z
+    .number()
+    .int()
+    .describe('Records that lack a required value and are not a variant')
+});
+export type CatalogReadiness = z.infer<typeof catalogReadinessSchema>;
+
+export const catalogOverviewSchema = z.object({
+  types: z.array(catalogTypeSchema).describe('The record types with records in the catalog'),
+  attributes: z
+    .array(catalogAttributeSchema)
+    .describe('Every attribute that can have a value for one catalog, also those without any'),
+  completeness: z
+    .array(catalogReadinessSchema)
+    .describe('How complete the records are, for each channel of the catalog')
+});
+export type CatalogOverview = z.infer<typeof catalogOverviewSchema>;
+
 export const catalogsContract = {
   catalogs: {
     list: oc
@@ -164,6 +202,17 @@ export const catalogsContract = {
       })
       .input(workspaceParam)
       .output(catalogSizesSchema),
+    overview: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/catalogs/{catalog}/overview',
+        description:
+          'What a catalog holds, which attributes have values for it and how complete its records ' +
+          'are. Leaves out archived records and counts only what the caller can view'
+      })
+      .input(catalogParams)
+      .output(catalogOverviewSchema),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

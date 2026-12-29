@@ -23,6 +23,24 @@ export const catalogs = {
   leaveOnSave_other: '{{count}} leave on save',
   filledBy: 'Filled by',
   filledByConditions: 'Conditions',
+  variantCount_one: '{{count, num}} variant',
+  variantCount_other: '{{count, num}} variants',
+  recordCount_one: '{{count, num}} record',
+  recordCount_other: '{{count, num}} records',
+  openInList: 'Open in record list',
+  openTypeInList: 'Open {{type}} in record list',
+  valuesIn: 'Values that differ in {{catalog}}',
+  valuesHint:
+    'How many records have a value of their own for this catalog. It is set on the record.',
+  noValuesCanDiffer:
+    'No attribute can have a value for one catalog. Allow it on the attribute, under Attributes.',
+  readyFor: 'Ready for {{catalog}}',
+  readyHint: 'Records with every value that a channel requires, in each of its languages.',
+  readyNoChannels: 'The catalog has no channels yet. What they require decides what is complete.',
+  readyNothingRequired: 'The channels of the catalog require nothing of its records.',
+  completeOf: '{{share}} · {{complete}} of {{records}} complete',
+  incompleteOfType_one: '{{type}}: {{count, num}} incomplete',
+  incompleteOfType_other: '{{type}}: {{count, num}} incomplete',
   conditionsBroken:
     'Some conditions of this catalog cannot be used, so its products stay as they are:'
 };

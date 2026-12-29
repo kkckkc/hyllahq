@@ -527,8 +527,6 @@ export const channels: Translation<typeof en.channels> = {
   allRecords_one: 'Alla {{count, num}} poster',
   allRecords_other: 'Alla {{count, num}} poster',
   recordsOfTotal: '{{records}} av {{total}} poster',
-  editCatalog: 'Redigera katalog',
-  deleteCatalog: 'Radera katalog',
   addChannelTo: '+ Lägg till kanal i {{catalog}}',
   noChannelsHere: 'Inga kanaler',
   notDelivered: 'Inga leveransmål',

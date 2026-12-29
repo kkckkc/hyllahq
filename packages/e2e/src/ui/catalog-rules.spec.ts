@@ -42,7 +42,8 @@ test('fills a catalog by conditions and keeps a product out of it', async ({ pag
   await expect(section).toContainText('Conditions');
 
   // Reopened, it shows what was saved, and saving again moves nothing
-  await section.getByRole('button', { name: 'Edit catalog' }).click();
+  await section.getByRole('link', { name: label, exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const edit = page.getByRole('dialog', { name: label });
   await expect(edit.getByRole('list', { name: 'Never include' })).toContainText(names[1]!);
   await expect(edit.getByText('0 join on save · 0 leave on save')).toBeVisible();

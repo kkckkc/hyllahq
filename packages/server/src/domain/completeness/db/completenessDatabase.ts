@@ -45,6 +45,18 @@ export type ChannelValidityRow = {
   rejected: number;
 };
 
+export type CatalogReadinessRow = {
+  channel: string;
+  locale: string;
+  entity_type_id: string;
+  /** Scored, non-archived records */
+  records: number;
+  /** Of those, the ones with every required value filled */
+  complete: number;
+  /** Of those, the ones that lack a value and are no variant */
+  incomplete_products: number;
+};
+
 export type CompletenessDatabase = {
   /** Replaces every row of the entity. Run in a transaction. */
   replaceForEntity(workspaceId: string, entityId: string, rows: CompletenessRow[]): Promise<void>;
@@ -77,5 +89,14 @@ export type CompletenessDatabase = {
     channels: readonly { code: string; catalog_code: string | null }[],
     filter: Pick<CompletenessOverviewFilter, 'in_catalogs'>
   ): Promise<ChannelValidityRow[]>;
+  /**
+   * How complete records are for these channels, by locale and record type: those that are in every
+   * one of the sets of catalogs, as `countRecords` of the catalogs takes them.
+   */
+  catalogReadiness(
+    workspaceId: string,
+    channels: readonly string[],
+    within: readonly (readonly string[])[]
+  ): Promise<CatalogReadinessRow[]>;
   deleteAll(workspaceId: string): Promise<void>;
 };

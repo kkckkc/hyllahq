@@ -83,6 +83,18 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
     channel.catalog_code === null
       ? t('catalog.globalCatalog')
       : nameIn(catalogs.data, channel.catalog_code);
+  const catalogLink =
+    channel.catalog_code === null ? (
+      catalogName
+    ) : (
+      <Link
+        to="/$workspace/channels/catalogs/$catalog"
+        params={{ workspace, catalog: channel.catalog_code }}
+        className={styles.link}
+      >
+        {catalogName}
+      </Link>
+    );
   const mapped = channel.attribute_mappings.length + channel.templates.length;
 
   const remove = useMutation({
@@ -130,7 +142,7 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
               {t('common.catalogsChannels')}
             </Link>
             <span aria-hidden="true">/</span>
-            <span>{catalogName}</span>
+            <span>{catalogLink}</span>
           </nav>
         }
         title={channel.label}
@@ -274,7 +286,7 @@ const ChannelDetail = ({ channel }: { channel: Channel }) => {
           <h2 id="channel-scope">{t('channels.scope')}</h2>
           <dl className={styles.facts}>
             <dt>{t('common.catalog')}</dt>
-            <dd>{catalogName}</dd>
+            <dd>{catalogLink}</dd>
             <dt>{t('common.languages')}</dt>
             <dd>
               {channel.locale_codes.length === 0

@@ -287,6 +287,96 @@ for (const { driver, create, skip } of databases) {
         );
       });
 
+      it('counts records by type and lists the values set for a catalog', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        await db.catalogs.createCatalog(catalog('norway'));
+        const root = await makeEntity();
+        const outside = await makeEntity();
+        const entity = (await db.entities.getEntity('default', root))!;
+        const below = async (status: 'active' | 'archived') => {
+          const id = randomUUID();
+          await db.entities.createEntity({ ...entity, id, parent_id: root, status });
+          return id;
+        };
+        const variant = await below('active');
+        const archived = await below('archived');
+        await db.catalogs.addToCatalog('default', root, 'sweden', now);
+        await db.catalogs.addToCatalog('default', variant, 'norway', now);
+
+        const type = entity.entity_type_id;
+        expect(await db.catalogs.countByType('default', [])).toHaveLength(2);
+        expect(await db.catalogs.countByType('default', [['sweden']])).toEqual([
+          { entity_type_id: type, products: 1, variants: 1 }
+        ]);
+        expect(await db.catalogs.countByType('default', [['sweden'], []])).toEqual([]);
+        await db.catalogs.setOverride('default', root, 'sweden', null);
+        await db.catalogs.addToCatalog('default', archived, 'sweden', now);
+        // What a variant is in, its product is in too
+        expect(await db.catalogs.countByType('default', [['sweden'], ['norway']])).toEqual([
+          { entity_type_id: type, products: 1, variants: 0 }
+        ]);
+
+        const attribute = randomUUID();
+        await db.attributes.createAttribute({
+          id: attribute,
+          workspace_id: 'default',
+          code: 'title',
+          label: 'Title',
+          description: '',
+          type: 'text',
+          config: {},
+          localizable: true,
+          scopable: true,
+          scope_kind: 'global',
+          scope_id: null,
+          archived: false,
+          sort_order: 0,
+          created_at: now,
+          updated_at: now,
+          key_attribute: false,
+          overridable: true,
+          sources: null
+        });
+        const value = (
+          entity_id: string,
+          source: string,
+          extra: { catalog?: string; state?: 'active' | 'proposed'; locale?: string } = {}
+        ) =>
+          db.values.upsertCandidate({
+            workspace_id: 'default',
+            entity_id,
+            attribute_id: attribute,
+            locale: 'en',
+            catalog: 'sweden',
+            channel: '',
+            source,
+            state: 'active',
+            value: 'x',
+            number: null,
+            actor: null,
+            token: null,
+            job: null,
+            raw_ref: null,
+            source_locale: null,
+            source_sequence: null,
+            updated_at: now,
+            reviewed_by: null,
+            reviewed_at: null,
+            reviewed_over: null,
+            ...extra
+          });
+        // Twice from different sources is one value
+        await value(root, 'ui');
+        await value(root, 'import:erp');
+        await value(root, 'ui', { locale: 'sv', state: 'proposed' });
+        await value(root, 'ui', { catalog: 'norway' });
+        await value(archived, 'ui');
+        await value(outside, 'ui');
+        expect(await db.catalogs.listCatalogValues('default', 'sweden')).toEqual([
+          { entity_id: root, attribute_id: attribute, locale: 'en' }
+        ]);
+      });
+
       it('is in use while an entity is in the catalog', async () => {
         await db.catalogs.createCatalog(catalog('sweden'));
         const id = await makeEntity();

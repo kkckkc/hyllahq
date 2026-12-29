@@ -46,9 +46,88 @@ test('adds a catalog and a channel in it, and removes both', async ({ page }) =>
   await expect(page).toHaveURL(/\/default\/channels$/);
   await expect(catalog.getByRole('link', { name: 'Overview outlet' })).toHaveCount(0);
 
-  await catalog.getByRole('button', { name: 'Delete catalog' }).click();
+  await catalog.getByRole('link', { name: 'Overview market' }).click();
+  await expect(page).toHaveURL(/\/default\/channels\/catalogs\/overview_market$/);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(catalog).toHaveCount(0);
+});
+
+test('shows a catalog on a page of its own', async ({ page, browser }) => {
+  const stamp = Date.now();
+  await page.goto('/default/channels');
+  await page
+    .getByRole('region', { name: 'Retail' })
+    .getByRole('link', { name: 'Retail', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/default\/channels\/catalogs\/retail$/);
+  await expect(page.getByRole('heading', { name: 'Retail', level: 1 })).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Catalogs & channels' })
+  ).toHaveAttribute('data-status', 'active');
+
+  // From one of its channels, and back
+  const channels = page.getByRole('region', { name: 'Channels', exact: true });
+  await channels.getByRole('link', { name: 'Web shop' }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Retail' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Retail', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Values that differ in Retail' })).toBeVisible();
+
+  // A link opens as many records as it says
+  const link = page
+    .getByRole('region', { name: 'Ready for Retail' })
+    .getByRole('link', { name: /incomplete$/ })
+    .first();
+  const count = Number((await link.innerText()).match(/(\d+) incomplete$/)?.[1]);
+  expect(count).toBeGreaterThan(0);
+  const response = page.waitForResponse(
+    one => one.url().includes('/entities/search') && one.url().includes('completeness')
+  );
+  await link.click();
+  expect((await (await response).json()).total).toBe(count);
+  await page.goBack();
+
+  const outlet = `Catalog outlet ${stamp}`;
+  await channels.getByRole('button', { name: 'Add channel to Retail' }).click();
+  const creation = page.getByRole('dialog');
+  await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveValue('retail');
+  await creation.getByRole('textbox', { name: 'Name', exact: true }).fill(outlet);
+  await creation.getByRole('button', { name: 'Create' }).click();
+  await expect(channels.getByRole('link', { name: outlet })).toBeVisible();
+  await channels.getByRole('link', { name: outlet }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL(/\/default\/channels$/);
+
+  // Someone who may only look sees the page, and nothing to change it with
+  const username = `catalog-viewer-${stamp}`;
+  const password = 'orange-kettle-42';
+  const created = await page.request.post('/api/users', {
+    data: { username, display_name: 'Catalog viewer', password }
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  await expect(
+    await page.request.put(`/api/workspaces/default/members/${id}`, { data: { roles: ['viewer'] } })
+  ).toBeOK();
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const viewer = await context.newPage();
+  await viewer.goto('/login');
+  await viewer.getByLabel('Username or email').fill(username);
+  await viewer.getByLabel('Password', { exact: true }).fill(password);
+  await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(viewer).toHaveURL(/\/default$/);
+  await viewer.goto('/default/channels/catalogs/retail');
+  await expect(viewer.getByRole('region', { name: 'Ready for Retail' })).toBeVisible();
+  await expect(
+    viewer.getByRole('main').getByRole('button', { name: /^(Edit|Delete|\+ Add channel)/ })
+  ).toHaveCount(0);
+  await context.close();
 });
 
 test('keeps links to the pages it replaced working', async ({ page }) => {

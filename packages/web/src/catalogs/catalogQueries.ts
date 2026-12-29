@@ -19,6 +19,13 @@ export const catalogSizesQuery = (workspace: string) =>
     queryFn: () => api.catalogs.sizes({ workspace })
   });
 
+/** What a catalog holds, what differs in it and how complete it is. */
+export const catalogOverviewQuery = (workspace: string, code: string) =>
+  queryOptions({
+    queryKey: ['catalogs', workspace, 'overview', code],
+    queryFn: () => api.catalogs.overview({ workspace, catalog: code })
+  });
+
 /** The conditions of a catalog that cannot be used. */
 export const catalogProblemsQuery = ({ workspace, code, criteria }: Catalog) =>
   queryOptions({

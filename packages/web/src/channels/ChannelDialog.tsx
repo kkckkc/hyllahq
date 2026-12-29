@@ -169,6 +169,7 @@ export const ChannelDialog = ({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['channels'] });
+      await queryClient.invalidateQueries({ queryKey: ['catalogs'] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       onClose();
     },

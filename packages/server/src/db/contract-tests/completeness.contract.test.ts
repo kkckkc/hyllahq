@@ -238,6 +238,53 @@ for (const { driver, create, skip } of databases) {
       ]);
     });
 
+    it('tells how complete the records of a catalog are for its channels, by type', async () => {
+      const variant = randomUUID();
+      const parent = (await db.entities.getEntity('default', first))!;
+      await db.entities.createEntity({ ...parent, id: variant, parent_id: first });
+      const archived = await entity('archived');
+      for (const code of ['shop', 'outlet']) {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code,
+          label: code,
+          created_at: now
+        });
+      }
+      for (const id of [first, second, archived]) {
+        await db.catalogs.addToCatalog('default', id, 'shop', now);
+      }
+      await db.catalogs.addToCatalog('default', second, 'outlet', now);
+      for (const [id, filled] of [
+        [first, 1],
+        [second, 0],
+        [variant, 0],
+        [archived, 0]
+      ] as const) {
+        await db.completeness.replaceForEntity(
+          'default',
+          id,
+          ['web', 'other'].map(channel => ({
+            channel,
+            locale: 'en',
+            required: 1,
+            filled,
+            missing: []
+          }))
+        );
+      }
+      const about = { channel: 'web', locale: 'en', entity_type_id: typeId };
+      const readiness = (channels: string[], within: string[][]) =>
+        db.completeness.catalogReadiness('default', channels, within);
+      expect(await readiness(['web'], [['shop']])).toEqual([
+        { ...about, records: 3, complete: 1, incomplete_products: 1 }
+      ]);
+      expect(await readiness(['web'], [['shop'], ['outlet']])).toEqual([
+        { ...about, records: 1, complete: 0, incomplete_products: 1 }
+      ]);
+      expect(await readiness([], [['shop']])).toEqual([]);
+    });
+
     it('splits the totals by family', async () => {
       const otherFamily = randomUUID();
       await db.entities.createFamily({
