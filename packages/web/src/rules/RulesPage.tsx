@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery, entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -50,6 +51,7 @@ export const RulesPage = () => {
   const types = useQuery(entityTypesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [emptying, setEmptying] = useState<Rule | null>(null);
@@ -66,11 +68,12 @@ export const RulesPage = () => {
   const failure = rules.error ?? activity.error ?? remove.error ?? setStatus.error ?? run.error;
   const label = (items: { id: string; label: string }[] | undefined, id: string) =>
     items?.find(item => item.id === id)?.label ?? '';
-  /** The languages and then the channels a rule is for; a dash when what it writes has neither */
+  /** The languages and then the channels or catalogs a rule is for; a dash when what it writes has neither */
   const scope = (rule: Rule) =>
     [
       rule.locales.map(code => (code === unscoped ? '' : labelOf(locales.data, code))),
-      rule.channels.map(code => (code === unscoped ? '' : labelOf(channels.data, code)))
+      rule.channels.map(code => (code === unscoped ? '' : labelOf(channels.data, code))),
+      rule.catalogs.map(code => labelOf(catalogs.data, code))
     ]
       .map(names => names.join(', '))
       .filter(names => names !== '')

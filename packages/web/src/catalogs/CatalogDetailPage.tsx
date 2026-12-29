@@ -14,6 +14,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
+import { displayValue } from '../catalog/levelAttributes';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { ChannelCards } from '../channels/ChannelCards';
 import { ChannelDialog } from '../channels/ChannelDialog';
@@ -26,11 +27,14 @@ import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
+import { labelOf } from '../rules/ruleScopes';
+import { rulesQuery } from '../rules/ruleQueries';
+import { RuleStatusBadge } from '../rules/RuleStatusBadge';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CatalogDialog } from './CatalogDialog';
 import { CatalogMarketDialog } from './CatalogMarketDialog';
 import { CatalogMarketPanel } from './CatalogMarketPanel';
-import { catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
+import { catalogDefaults, catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
 import { CatalogProblems } from './CatalogProblems';
 import { catalogOverviewQuery, catalogSizesQuery, catalogsQuery } from './catalogQueries';
 
@@ -144,7 +148,13 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
             hasChannels={own.length > 0}
           />
         )}
-        {overview.data && <ValuesPanel catalog={catalog} attributes={overview.data.attributes} />}
+        {overview.data && (
+          <ValuesPanel
+            catalog={catalog}
+            attributes={overview.data.attributes}
+            types={overview.data.types}
+          />
+        )}
       </div>
       {dialog === 'edit' && <CatalogDialog catalog={catalog} onClose={close} />}
       {dialog === 'market' && own && locales.data && (
@@ -259,12 +269,18 @@ const AssortmentPanel = ({
 /** The attributes that can have a value for the catalog, those that have any first. */
 const ValuesPanel = ({
   catalog,
-  attributes
+  attributes,
+  types
 }: {
   catalog: Catalog;
   attributes: CatalogOverview['attributes'];
+  types: CatalogOverview['types'];
 }) => {
-  const all = useQuery(attributesQuery(useWorkspaceId())).data;
+  const workspace = useWorkspaceId();
+  const all = useQuery(attributesQuery(workspace)).data;
+  const locales = useQuery(localesQuery(workspace)).data;
+  const rules = useQuery(rulesQuery(workspace)).data ?? [];
+  const canEdit = useCan('schema.edit');
   return (
     <section aria-labelledby="catalog-values" className={styles.panel}>
       <h2 id="catalog-values">{t('catalogs.valuesIn', { catalog: catalog.label })}</h2>
@@ -274,13 +290,71 @@ const ValuesPanel = ({
       {all && attributes.length > 0 && (
         <ul className={styles.rows}>
           {attributes
-            .toSorted((a, b) => b.records - a.records)
-            .map(({ attribute_id: id, records }) => (
+            .map(one => ({
+              ...one,
+              attribute: all.find(({ id }) => id === one.attribute_id),
+              defaults: catalogDefaults(rules, catalog.code, one.attribute_id)
+            }))
+            .toSorted(
+              (a, b) =>
+                Number(b.defaults.length > 0) - Number(a.defaults.length > 0) ||
+                b.records - a.records
+            )
+            .map(({ attribute_id: id, attribute, records, defaulted, defaults }) => (
               <li key={id}>
-                <span>{all.find(attribute => attribute.id === id)?.label ?? id}</span>
+                <span>{attribute?.label ?? id}</span>
                 <span>
-                  {records === 0 ? t('common.none') : t('catalogs.recordCount', { count: records })}
+                  {[
+                    records === 0
+                      ? t('common.none')
+                      : t('catalogs.recordCount', { count: records }),
+                    ...(defaulted > 0 ? [t('catalogs.defaultedCount', { count: defaulted })] : [])
+                  ].join(' · ')}
                 </span>
+                {canEdit && defaults.length === 0 && (
+                  <Link
+                    to="/$workspace/rules/new"
+                    params={{ workspace }}
+                    search={{
+                      catalog: catalog.code,
+                      attribute: id,
+                      ...(types.length === 1 ? { type: types[0]!.entity_type_id } : {})
+                    }}
+                    className={styles.link}
+                    aria-label={t('catalogs.setDefaultFor', { attribute: attribute?.label ?? id })}
+                  >
+                    {t('catalogs.setDefault')}
+                  </Link>
+                )}
+                {defaults.map(({ rule, values }) => (
+                  <div key={rule.id} className={styles.default}>
+                    <span>
+                      {t('catalogs.default')}
+                      {': '}
+                      {values
+                        .map(([locale, value]) =>
+                          [
+                            ...(locale === '' ? [] : [labelOf(locales, locale)]),
+                            displayValue(value, attribute)
+                          ].join(': ')
+                        )
+                        .join(' · ')}
+                    </span>
+                    {rule.status !== 'active' && <RuleStatusBadge status={rule.status} />}
+                    {canEdit ? (
+                      <Link
+                        to="/$workspace/rules/$code/edit"
+                        params={{ workspace, code: rule.code }}
+                        className={styles.link}
+                        aria-label={t('catalogs.editDefaultOf', { rule: rule.name })}
+                      >
+                        {t('catalogs.editDefault')}
+                      </Link>
+                    ) : (
+                      <span>{rule.name}</span>
+                    )}
+                  </div>
+                ))}
               </li>
             ))}
         </ul>

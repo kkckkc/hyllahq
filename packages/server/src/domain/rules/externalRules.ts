@@ -71,7 +71,9 @@ const unitsOfSet = (
     const inputs = rule.inputs.flatMap(code => {
       const attribute = byCode.get(code);
       if (!attribute || attribute.localizable || attribute.scopable) return [];
-      return [{ code, address: { attributeId: attribute.id, locale: '', channel: '' } }];
+      return [
+        { code, address: { attributeId: attribute.id, locale: '', channel: '', catalog: '' } }
+      ];
     });
     if (inputs.length === 0) return [];
     const code = externalRuleCode(set.installation, rule.code);
@@ -79,7 +81,7 @@ const unitsOfSet = (
       {
         code,
         applies: () => true,
-        target: { attributeId: target.id, locale: '', channel: '' },
+        target: { attributeId: target.id, locale: '', channel: '', catalog: '' },
         inputs: inputs.map(input => input.address),
         fillEmpty: false,
         compute: read => {

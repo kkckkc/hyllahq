@@ -18,6 +18,7 @@ import { listRules } from '../../plugins/extensions';
 import { policyOf } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { numericBound } from '../entities/db/entitiesDatabase';
+import { catalogFollowingDefaults } from '../filters/criteriaGraph';
 import { filterProblems } from '../filters/filterProblems';
 import { parseForAttribute, ValueError } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
@@ -39,7 +40,7 @@ const TEMPLATE_TARGETS = ['text', 'rich_text'];
 const CALCULATED_TARGETS = ['number', 'measurement', 'price'];
 const CURRENCY = /^[A-Z]{3}$/;
 
-type Scopes = { locales: Set<string>; channels: Set<string> };
+type Scopes = { locales: Set<string>; channels: Set<string>; catalogs: Set<string> };
 
 /** Why the locales or channels do not fit an attribute that does or does not vary by them. */
 const scopeProblem = (
@@ -415,7 +416,7 @@ const familyProblem = async (db: DatabaseAdapter, rule: RuleDb): Promise<string 
 
 /** Why the locales and channels of the rule are not those of what it writes. */
 const ruleScopeProblem = (
-  { locales, channels, actions }: RuleDefinition,
+  { locales, channels, catalogs, actions }: RuleDefinition,
   attributes: readonly AttributeDb[],
   scopes: Scopes
 ): string | null => {
@@ -435,10 +436,11 @@ const ruleScopeProblem = (
       (targets.length === actions.length ? targets[0] : undefined);
     return target ? scopeProblem(codes, target[varies], known, kind, target) : null;
   };
-  return (
-    problemOf(locales, 'localizable', scopes.locales, 'locale') ??
-    problemOf(channels, 'scopable', scopes.channels, 'channel')
-  );
+  const refused = problemOf(locales, 'localizable', scopes.locales, 'locale');
+  if (refused !== null) return refused;
+  if (!catalogs) return problemOf(channels, 'scopable', scopes.channels, 'channel');
+  const missing = catalogs.find(code => !scopes.catalogs.has(code));
+  return missing === undefined ? null : `Catalog '${missing}' not found`;
 };
 
 const keysOf = (units: readonly RuleUnit[]) => new Set(units.map(unit => addressKey(unit.target)));
@@ -553,7 +555,8 @@ export const ruleProblems = async (db: DatabaseAdapter, rule: RuleDb): Promise<R
   const attributes = await db.attributes.listAttributes(workspace, true);
   const scopes = {
     locales: new Set((await db.locales.listLocales(workspace)).map(locale => locale.code)),
-    channels: new Set((await db.locales.listChannels(workspace)).map(channel => channel.code))
+    channels: new Set((await db.locales.listChannels(workspace)).map(channel => channel.code)),
+    catalogs: new Set((await db.catalogs.listCatalogs(workspace)).map(catalog => catalog.code))
   };
   const refused =
     (definition.check
@@ -564,10 +567,22 @@ export const ruleProblems = async (db: DatabaseAdapter, rule: RuleDb): Promise<R
   // It writes nothing, so it clashes with nothing
   if (definition.check) return { rule: null, actions: [] };
 
+  if (definition.catalogs) {
+    const following = await catalogFollowingDefaults(db, rule);
+    if (following !== null) {
+      return whole(
+        `The conditions of the catalog '${following}' look at a value this rule sets, so records would keep entering and leaving it`
+      );
+    }
+  }
+
   const clashes = await loadClashes(db, rule, attributes);
   const problemOf = async (action: RuleAction, index: number): Promise<string | null> => {
     const attribute = attributes.find(candidate => candidate.id === action.attribute_id);
     if (!attribute || attribute.archived) return 'The attribute to write is gone or archived';
+    if (definition.catalogs && !attribute.scopable) {
+      return `Attribute '${attribute.code}' does not vary by catalog`;
+    }
     const policy = await policyOf(db, workspace, attribute);
     if (!mayWrite(policy.sources, ruleSource(rule.code))) {
       return `The source precedence of '${attribute.code}' does not let this rule write it`;

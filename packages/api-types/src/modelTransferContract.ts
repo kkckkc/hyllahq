@@ -24,7 +24,7 @@ import {
   MAX_FILTER_CONDITIONS,
   uncategorizedConditionSchema
 } from './recordFilter';
-import { checksOrActs, hasWholeActions } from './ruleActionConversion';
+import { catalogsFit, checksOrActs, hasWholeActions } from './ruleActionConversion';
 import {
   MAX_CHECK_MESSAGE,
   MAX_RULE_ACTIONS,
@@ -414,6 +414,10 @@ export const modelSectionSchemas = {
       .meta({ deprecated: true }),
     locales: z.array(z.string()).optional(),
     channels: z.array(z.string()).optional(),
+    catalogs: z
+      .array(z.string())
+      .optional()
+      .describe('Left out in older documents, as when a rule is updated'),
     mode: z.enum(ruleModes).optional(),
     output: z
       .enum(ruleOutputs)
@@ -505,6 +509,9 @@ export const modelDocumentSchema = z.object({
       })
       .refine(checksOrActs, {
         message: 'A check needs locales and the channels it is for, and has no actions'
+      })
+      .refine(catalogsFit, {
+        message: "A rule for catalogs has only defaults, no check, and ['*'] for its channels"
       })
   ),
   import_sources: section(modelSectionSchemas.import_sources),

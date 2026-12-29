@@ -422,7 +422,7 @@ export const exportModel = async (
         name,
         status,
         entity_type_id,
-        definition: { record_filter, check, actions, ...scopes }
+        definition: { record_filter, check, actions, catalogs = [], ...scopes }
       }) =>
         status === 'draft'
           ? []
@@ -438,6 +438,7 @@ export const exportModel = async (
                   check: { ...check, requirement: filterToCodes(check.requirement, ruleCodes) }
                 }),
                 ...scopes,
+                ...(check ? {} : { catalogs }),
                 actions: actions.map(({ attribute_id, ...action }) => ({
                   ...(action.kind === 'copy' || action.kind === 'map'
                     ? {

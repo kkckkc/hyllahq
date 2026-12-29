@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
 import {
+  catalogsKept,
   noActions,
   ruleActionsOf,
   toOldRuleActions
@@ -66,6 +67,7 @@ const toApi = (
   updated_by: (rule.updated_by !== null && editors.get(rule.updated_by)) || null,
   draft: rule.draft,
   ...rule.definition,
+  catalogs: rule.definition.catalogs ?? [],
   check: rule.definition.check ?? null,
   // Left out when it cannot say the same
   ...toOldRule(rule.definition.record_filter),
@@ -102,9 +104,11 @@ const definitionOf = (
       check
     };
   }
+  const catalogs = catalogsKept(rule, current?.catalogs);
   return {
     record_filter: filter,
     ...ruleActionsOf(rule),
+    ...(catalogs.length > 0 && { catalogs }),
     // A client from before these does not change them by leaving them out
     output: output ?? current?.output ?? 'write',
     runs: runs ?? current?.runs ?? 'on_change'

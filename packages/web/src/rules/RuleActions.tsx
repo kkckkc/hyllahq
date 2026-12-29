@@ -26,6 +26,7 @@ export const RuleActions = ({
   locales,
   channels,
   ruleLocales,
+  forCatalogs,
   asked,
   problemOf,
   onChange
@@ -36,6 +37,8 @@ export const RuleActions = ({
   channels: readonly Channel[];
   /** The languages the rule is for */
   ruleLocales: readonly string[];
+  /** Whether it sets defaults for catalogs, which is all it can do then */
+  forCatalogs: boolean;
   /** The attributes the conditions of the rule are about */
   asked: readonly (string | undefined)[];
   /** What the server said is wrong with the action at a place, as the rule stands now */
@@ -85,6 +88,7 @@ export const RuleActions = ({
             locales={locales}
             channels={channels}
             ruleLocales={ruleLocales}
+            forCatalogs={forCatalogs}
             asked={asked}
             varies={varies}
             problem={problemOf(index) ?? action.problem}

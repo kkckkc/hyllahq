@@ -64,7 +64,7 @@ export const syncRuleProposals = async (
       const address = {
         attribute_id: target.attributeId,
         locale: target.locale,
-        catalog: '',
+        catalog: target.catalog,
         channel: target.channel
       };
       const refused = rejected.get(valueKey(address));

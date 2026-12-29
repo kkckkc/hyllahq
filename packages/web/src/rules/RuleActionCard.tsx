@@ -98,6 +98,7 @@ export const RuleActionCard = ({
   locales,
   channels,
   ruleLocales,
+  forCatalogs,
   asked,
   varies,
   problem,
@@ -116,6 +117,8 @@ export const RuleActionCard = ({
   channels: readonly Channel[];
   /** The languages the rule is for */
   ruleLocales: readonly string[];
+  /** Whether the rule sets defaults for catalogs, for attributes that vary by them */
+  forCatalogs: boolean;
   /** The attributes the conditions of the rule are about */
   asked: readonly (string | undefined)[];
   /** What some action of the rule varies by, which the others may not */
@@ -132,7 +135,8 @@ export const RuleActionCard = ({
   const { unreadable } = conditionReads(asked, target, attributes);
   const targetTypes = TARGET_TYPES[action.kind];
   const targets = usable.filter(
-    ({ id, type }) => (targetTypes?.includes(type) ?? true) && !taken.includes(id)
+    ({ id, type, scopable }) =>
+      (targetTypes?.includes(type) ?? true) && !taken.includes(id) && (scopable || !forCatalogs)
   );
   const accepted = currenciesOf(target);
   // One that is no longer accepted stays in the list, so that it can be seen and changed
@@ -191,7 +195,9 @@ export const RuleActionCard = ({
         <Choice
           inline
           label={t('rules.kind')}
-          items={ruleKinds.map(kind => ({ value: kind, label: kindLabel(kind) }))}
+          items={ruleKinds
+            .filter(kind => kind === 'default' || !forCatalogs)
+            .map(kind => ({ value: kind, label: kindLabel(kind) }))}
           value={action.kind}
           onChange={kind =>
             onChange({

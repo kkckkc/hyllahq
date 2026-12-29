@@ -1,4 +1,5 @@
 import type { Rule } from '@hyllahq/api-types/rulesContract';
+import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -13,6 +14,7 @@ import {
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
@@ -28,6 +30,7 @@ const ErrorList = ({ rule, at }: { rule: Rule; at: string }) => {
   const attributes = useQuery(attributesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   if (errors.error) return <p role="alert">{errorMessage(errors.error)}</p>;
   if (!errors.data) return null;
   const items = errors.data.pages.flatMap(page => page.items);
@@ -46,13 +49,18 @@ const ErrorList = ({ rule, at }: { rule: Rule; at: string }) => {
             >
               {errors[0]!.name}
             </Link>
-            {errors.map(({ seq, attribute_id, locale, channel, code, message }) => (
+            {errors.map(({ seq, attribute_id, locale, channel, catalog, code, message }) => (
               <span key={seq} className={styles.why}>
                 {[
                   attributes.data?.find(({ id }) => id === attribute_id)?.label,
                   ...(locale === null || channel === null
                     ? []
-                    : placeLabels({ locale, channel }, locales.data, channels.data)),
+                    : placeLabels(
+                        { locale, channel, catalog: catalog || unscoped },
+                        locales.data,
+                        channels.data,
+                        catalogs.data
+                      )),
                   errorLabel(code) === message ? message : `${errorLabel(code)}: ${message}`
                 ]
                   .filter(Boolean)

@@ -37,6 +37,7 @@ export const finishedPartOf = ({
   record_filter,
   locales,
   channels,
+  catalogs = [],
   mode,
   output,
   runs = 'on_change',
@@ -59,6 +60,7 @@ export const finishedPartOf = ({
   }
   return {
     record_filter: filter,
+    ...(catalogs.length > 0 && { catalogs }),
     output,
     runs,
     ...withUsedMode({

@@ -1,7 +1,8 @@
 import { recordFilterInputSchema } from '@hyllahq/api-types/recordFilter';
+import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import { validateCatalogSearch } from '../catalog/catalogSearch';
-import { catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
+import { catalogDefaults, catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
 
 describe('catalogRecordsSearch', () => {
   it('gives a search that the record list takes as it is', () => {
@@ -58,5 +59,27 @@ describe('readinessByLanguage', () => {
         ]
       }
     ]);
+  });
+});
+
+describe('catalogDefaults', () => {
+  const rule = (code: string, catalogs: string[], action: object) =>
+    ({ code, catalogs, actions: [{ kind: 'default', attribute_id: 'terms', ...action }] }) as Rule;
+
+  it('finds the rules for the catalog, with the value of each language', () => {
+    const one = rule('one', ['germany', 'norway'], { value: '30 days' });
+    const each = rule('each', ['germany'], { values: { en: 'Yes', sv: 'Ja' } });
+    const rules = [one, each, rule('other', ['norway'], { value: 'x' }), rule('none', [], {})];
+    expect(catalogDefaults(rules, 'germany', 'terms')).toEqual([
+      { rule: one, values: [['', '30 days']] },
+      {
+        rule: each,
+        values: [
+          ['en', 'Yes'],
+          ['sv', 'Ja']
+        ]
+      }
+    ]);
+    expect(catalogDefaults(rules, 'germany', 'brand')).toEqual([]);
   });
 });

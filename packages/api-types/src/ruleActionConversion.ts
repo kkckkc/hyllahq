@@ -40,15 +40,16 @@ export const withUsedMode = <Rule extends { mode: RuleMode; actions: { kind: str
 ): Rule =>
   rule.actions.every(({ kind }) => kind === 'default') ? { ...rule, mode: 'fill_empty' } : rule;
 
-/** The old form, or null for several actions, which it cannot say. */
+/** The old form, or null for several actions or for catalogs, which it cannot say. */
 export const toOldRuleActions = ({
   locales,
   channels,
+  catalogs = [],
   mode,
   actions
-}: RuleActions): OldRuleActions | null => {
+}: RuleActions & { catalogs?: readonly string[] }): OldRuleActions | null => {
   const [only, ...others] = actions;
-  if (only === undefined || others.length > 0) return null;
+  if (only === undefined || others.length > 0 || catalogs.length > 0) return null;
   const { attribute_id, ...action } = only;
   return {
     target: { attribute_id, locales, channels },
@@ -101,6 +102,41 @@ export const checksOrActs = (
     (rule.actions?.length ?? 0) === 0 &&
     rule.target === undefined &&
     rule.action === undefined);
+
+/** For `refine`: that a rule for catalogs only sets defaults, and for no channels. */
+export const catalogsFit = (
+  rule: WithCheck & {
+    catalogs?: string[] | undefined;
+    channels?: string[] | undefined;
+    actions?: { kind: string }[] | undefined;
+    target?: unknown;
+    action?: unknown;
+  }
+) =>
+  !rule.catalogs?.length ||
+  (!isCheck(rule) &&
+    isForNoChannel(rule.channels) &&
+    rule.target === undefined &&
+    rule.action === undefined &&
+    (rule.actions?.every(({ kind }) => kind === 'default') ?? false));
+
+const isForNoChannel = (channels: readonly string[] | undefined) =>
+  channels?.length === 1 && channels[0] === unscoped;
+
+/**
+ * The catalogs of a rule that is changed. A client from before there were any leaves them out, and
+ * does not change them by that unless it makes the rule one for channels, or for something else.
+ */
+export const catalogsKept = (
+  rule: { catalogs?: string[] | undefined; channels?: string[] | undefined } & {
+    actions?: { kind: string }[] | undefined;
+  },
+  current: readonly string[] | undefined
+): string[] =>
+  rule.catalogs ??
+  (isForNoChannel(rule.channels) && rule.actions?.every(({ kind }) => kind === 'default')
+    ? [...(current ?? [])]
+    : []);
 
 /** For `refine`: that a rule has all of one form, and nothing of one it only has a part of. */
 export const hasWholeActions = (rule: WithCheck & { [K in keyof InEitherForm]?: unknown }) => {

@@ -180,7 +180,13 @@ const catalogAttributeSchema = z.object({
   records: z
     .number()
     .int()
-    .describe('Records of the catalog that hold a value of their own for it, in any locale')
+    .describe(
+      'Records of the catalog that hold a value of their own for it, in any locale, not counting those of rules'
+    ),
+  defaulted: z
+    .number()
+    .int()
+    .describe('Records of the catalog that hold a value for it that a rule wrote, in any locale')
 });
 
 const catalogReadinessSchema = z.object({

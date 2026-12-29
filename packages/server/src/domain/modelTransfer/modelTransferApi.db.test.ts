@@ -664,6 +664,95 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).rules).toMatchObject([{ name: 'Renamed', runs: 'nightly' }]);
   });
 
+  it('carries the catalogs of a default, which a document from before them leaves alone', async () => {
+    const { type, group } = await buildModel('default');
+    const terms = await post('default', '/attributes', {
+      code: 'terms',
+      label: 'Terms',
+      type: 'text',
+      config: {},
+      scopable: true,
+      group_ids: [group.id]
+    });
+    await post('default', '/rules', {
+      code: 'returns',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Returns',
+        status: 'active',
+        record_filter: { match: 'all', conditions: [] },
+        locales: ['*'],
+        channels: ['*'],
+        catalogs: ['retail'],
+        mode: 'fill_empty',
+        actions: [{ kind: 'default', attribute_id: terms.id, value: '30 days' }]
+      }
+    });
+    const document = await exportOf('default');
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    const returns = async () =>
+      (await exportOf('target')).rules!.find(({ code }) => code === 'returns');
+    expect(await returns()).toMatchObject({ catalogs: ['retail'], channels: ['*'] });
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    const older = document.rules!.map(({ catalogs: _left, ...rule }) => rule);
+    expect((await preview('target', { ...document, rules: older })).changes).toEqual([]);
+    const none = document.rules!.map(rule =>
+      rule.code === 'returns' ? { ...rule, channels: ['shop'], catalogs: [] } : rule
+    );
+    expect(await apply('target', { ...document, rules: none })).toMatchObject({ applied: true });
+    expect(await returns()).toMatchObject({ catalogs: [] });
+  });
+
+  it('removes a default together with its catalog, unless records are in it', async () => {
+    const { type, group } = await buildModel('default');
+    const before = await exportOf('default');
+    await post('default', '/catalogs', { code: 'outlet', label: 'Outlet' });
+    const terms = await post('default', '/attributes', {
+      code: 'terms',
+      label: 'Terms',
+      type: 'text',
+      config: {},
+      scopable: true,
+      group_ids: [group.id]
+    });
+    await post('default', '/rules', {
+      code: 'returns',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Returns',
+        status: 'active',
+        record_filter: { match: 'all', conditions: [] },
+        locales: ['*'],
+        channels: ['*'],
+        catalogs: ['outlet'],
+        mode: 'fill_empty',
+        actions: [{ kind: 'default', attribute_id: terms.id, value: '30 days' }]
+      }
+    });
+    const { id } = await post('default', '/entities', {
+      entity_type_id: type.id,
+      values: [],
+      catalog_codes: ['outlet']
+    });
+    const without = {
+      ...(await exportOf('default')),
+      rules: before.rules!,
+      catalogs: before.catalogs!
+    };
+    expect(await apply('default', without, { remove: true })).toMatchObject({
+      applied: false,
+      problems: [{ section: 'catalogs', key: 'outlet' }]
+    });
+    expect((await exportOf('default')).rules).toHaveLength(before.rules!.length + 1);
+
+    await send('DELETE', `/workspaces/default/entities/${id}`);
+    expect(await apply('default', without, { remove: true })).toMatchObject({
+      applied: true,
+      problems: []
+    });
+  });
+
   it('carries whether a rule is paused, leaves drafts out, and reads documents from before', async () => {
     await buildModel('default');
     const document = await exportOf('default');

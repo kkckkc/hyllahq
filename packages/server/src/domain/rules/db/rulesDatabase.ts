@@ -19,6 +19,8 @@ import type { StaleEntity } from '../../../utils/staleEvaluator';
 export type RuleDefinition = RuleActions & {
   /** Which records the rule writes to */
   record_filter: RuleFilter;
+  /** Set for a rule for catalogs, whose channels are then `['*']` */
+  catalogs?: string[];
   /** Whether its values are written or proposed for review */
   output: RuleOutput;
   /** Always on change for a check */

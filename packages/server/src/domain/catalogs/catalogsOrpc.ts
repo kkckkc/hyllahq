@@ -103,7 +103,8 @@ const refreshFollowers = async (
 
 const catalogInUse = () =>
   new ORPCError('CONFLICT', {
-    message: 'A channel, category tree, record, value or member still belongs to the catalog'
+    message:
+      'A channel, category tree, record, value or member still belongs to the catalog, or a rule sets defaults for it'
   });
 
 const assortmentContext = (context: Context, workspace: string) => ({

@@ -33,6 +33,8 @@ export type RuleTrial = {
   /** The records that hold a value of the rule as it is saved */
   holders: ReadonlySet<string>;
   policies: Awaited<ReturnType<typeof policiesByAttribute>>;
+  /** Whether the record is where the unit writes: in its catalog, if it has one */
+  isFor: (unit: Pick<RuleUnit, 'target'>, id: string) => boolean;
   /** Which values of a record the user can read */
   reachOf: (id: string) => Promise<ValueReach>;
 };
@@ -48,6 +50,10 @@ export const startTrial = async (
   const families = await familiesAskedFor(db, workspace, existing ? [rule, existing] : [rule]);
   const units = unitsOfRule(rule, attributes, families);
   const before = existing ? unitsOfRule(existing, attributes, families) : [];
+  const members = new Map<string, ReadonlySet<string>>();
+  for (const code of rule.definition.catalogs ?? []) {
+    members.set(code, new Set(await db.catalogs.listEntityIds(workspace, code)));
+  }
   return {
     db,
     rule,
@@ -58,6 +64,8 @@ export const startTrial = async (
     ],
     holders: new Set(await db.values.listEntityIdsBySource(workspace, ruleSource(rule.code))),
     policies: await policiesByAttribute(db, workspace),
+    isFor: ({ target: { catalog } }, id) =>
+      catalog === '' || (members.get(catalog)?.has(id) ?? false),
     reachOf: await valueReachOf(db, access, workspace)
   };
 };
@@ -96,7 +104,7 @@ export const matchesNow = async (
   const ancestry = await entityChain(db, rule.workspace_id, record.id);
   const candidates = await db.values.listCandidates(rule.workspace_id, ancestry);
   const read = await readerOf(db, trial, record.id, ancestry, candidates);
-  return units.some(unit => unit.matches?.(read, record) ?? true);
+  return units.some(unit => trial.isFor(unit, record.id) && (unit.matches?.(read, record) ?? true));
 };
 
 export type TriedSkip = RuleUnitSkip & { target: Address };
@@ -171,14 +179,15 @@ export const tryRule = async (
         const was = before.get(record.id)!;
         const now = was.ancestry.some(id => touched.has(id)) ? await load(record.id) : was;
         const read = await readerOf(tx, trial, record.id, now.ancestry, now.candidates);
-        const judged = units.map(
-          (unit): UnitTrace => ({
+        const judged = units.map((unit): UnitTrace => {
+          const concerned = trial.isFor(unit, record.id);
+          return {
             target: unit.target,
-            matches: unit.matches?.(read, record) ?? true,
-            unmet: unit.unmet?.(read, record) ?? [],
+            matches: concerned && (unit.matches?.(read, record) ?? true),
+            unmet: concerned ? (unit.unmet?.(read, record) ?? []) : [],
             skip: null
-          })
-        );
+          };
+        });
         // Most records of a rule with conditions: it has nothing to write or take back
         if (!holders.has(record.id) && !judged.some(({ matches }) => matches)) {
           return { after: now, traces: judged, problems: [] };
@@ -211,11 +220,11 @@ export const tryRule = async (
               candidate.entity_id === record.id &&
               candidate.source === source &&
               candidate.state === 'active' &&
-              candidate.catalog === '' &&
               addressKey({
                 attributeId: candidate.attribute_id,
                 locale: candidate.locale,
-                channel: candidate.channel
+                channel: candidate.channel,
+                catalog: candidate.catalog
               }) === addressKey(target)
           );
           return own && winner && winner.source !== source

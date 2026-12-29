@@ -454,6 +454,16 @@
   overflow-wrap: anywhere;
 }
 
+/* What a rule sets in a catalog, on a line of its own below the attribute */
+.default {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .link {
   color: inherit;
   text-underline-offset: 0.1875rem;

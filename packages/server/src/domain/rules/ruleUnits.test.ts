@@ -64,3 +64,38 @@ describe('the conditions of a unit', () => {
     expect(judge('any', {}, 'shoes')).toEqual({ matches: true, unmet: [] });
   });
 });
+
+describe('the units of a rule for catalogs', () => {
+  const addressesOf = (scopable: boolean) =>
+    unitsOfRule(
+      {
+        code: 'terms',
+        entity_type_id: 'product',
+        definition: {
+          record_filter: { match: 'all', conditions: [] },
+          locales: ['en', 'sv'],
+          channels: ['*'],
+          catalogs: ['germany', 'norway'],
+          mode: 'fill_empty',
+          output: 'write',
+          runs: 'on_change',
+          actions: [{ kind: 'default', attribute_id: 'terms', value: 'x' }]
+        }
+      },
+      [{ ...attribute('terms'), localizable: true, scopable }],
+      new Set()
+    ).map(({ target: { locale, channel, catalog } }) => [locale, channel, catalog]);
+
+  it('are one for each language and catalog', () => {
+    expect(addressesOf(true)).toEqual([
+      ['en', '', 'germany'],
+      ['en', '', 'norway'],
+      ['sv', '', 'germany'],
+      ['sv', '', 'norway']
+    ]);
+  });
+
+  it('are none for an attribute that does not vary, as that is the shared value', () => {
+    expect(addressesOf(false)).toEqual([]);
+  });
+});

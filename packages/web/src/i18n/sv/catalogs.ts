@@ -51,7 +51,15 @@ export const catalogs: Translation<typeof en.catalogs> = {
   openInList: 'Öppna i postlistan',
   openTypeInList: 'Öppna {{type}} i postlistan',
   valuesIn: 'Värden som skiljer sig i {{catalog}}',
-  valuesHint: 'Hur många poster som har ett eget värde för katalogen. Det anges på posten.',
+  valuesHint:
+    'Hur många poster som har ett eget värde för katalogen, angivet på posten. För övriga används ett standardvärde, som sätts av en regel.',
+  default: 'Standardvärde',
+  defaultedCount_one: '{{count, num}} med standardvärdet',
+  defaultedCount_other: '{{count, num}} med standardvärdet',
+  setDefault: 'Sätt standardvärde',
+  setDefaultFor: 'Sätt standardvärde för {{attribute}}',
+  editDefault: 'Redigera standardvärde',
+  editDefaultOf: 'Redigera standardvärde: {{rule}}',
   noValuesCanDiffer:
     'Inget attribut kan ha ett värde för en katalog. Tillåt det på attributet, under Attribut.',
   readyFor: 'Redo för {{catalog}}',

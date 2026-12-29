@@ -6,7 +6,9 @@ import {
   type ActionDraft,
   draftOf,
   emptyDraft,
+  fitsCatalogs,
   newDraft,
+  withStart,
   type RuleDraft,
   ruleOf,
   testsOf,
@@ -184,6 +186,7 @@ describe('ruleOf', () => {
       record_filter: { match: 'all', conditions: [] },
       locales: ['en', 'sv'],
       channels: ['*'],
+      catalogs: [],
       mode: 'fill_empty',
       actions: [
         {
@@ -225,6 +228,7 @@ describe('ruleOf', () => {
       record_filter: { match: 'all', conditions: [] },
       locales: ['sv'],
       channels: ['*'],
+      catalogs: [],
       mode: 'fill_empty',
       actions: [
         {
@@ -271,6 +275,7 @@ describe('ruleOf', () => {
       record_filter: { match: 'all', conditions: [] },
       locales: ['*'],
       channels: ['*'],
+      catalogs: [],
       mode: 'keep_in_sync',
       actions: [
         {
@@ -307,6 +312,7 @@ describe('ruleOf', () => {
       record_filter: { match: 'all', conditions: [] },
       locales: ['*'],
       channels: ['*'],
+      catalogs: [],
       mode: 'keep_in_sync',
       actions: [
         {
@@ -354,6 +360,7 @@ describe('ruleOf', () => {
       },
       locales: ['*'],
       channels: ['*'],
+      catalogs: [],
       mode: 'fill_empty',
       actions: [{ kind: 'default', attribute_id: 'season', value: 'x', problem: null }],
       problem: null
@@ -428,6 +435,7 @@ describe('ruleOf', () => {
       },
       locales: ['*'],
       channels: ['*'],
+      catalogs: [],
       mode: 'fill_empty',
       actions: [{ kind: 'default', attribute_id: 'season', value: 'x', problem: null }],
       problem: null
@@ -531,6 +539,7 @@ describe('a check', () => {
       record_filter,
       ...input,
       actions: [],
+      catalogs: [],
       check: input.check!,
       status: 'active',
       enabled: true,
@@ -576,6 +585,7 @@ describe('unfinishedOf', () => {
         record_filter: { match: 'all', conditions: [] },
         locales: [],
         channels: [],
+        catalogs: [],
         mode: draft.mode,
         output: draft.output,
         runs: draft.runs,
@@ -622,6 +632,7 @@ describe('unfinishedOf', () => {
       match: 'any',
       locales: ['sv'],
       channels: [],
+      catalogs: [],
       mode: 'fill_once',
       output: 'propose',
       runs: 'nightly',
@@ -653,5 +664,49 @@ describe('unfinishedOf', () => {
     expect(unfinishedOf(named, attributes)).not.toBeNull();
     const limited = withAction(named, { kind: 'derive', limit: { max: 'x', unit: 'bytes' } });
     expect(unfinishedOf(limited, attributes)).toBeNull();
+  });
+});
+
+describe('a default for catalogs', () => {
+  const attributes = [attribute('terms', { scopable: true }), attribute('brand')];
+  const start = { catalog: 'germany', attribute: 'terms', type: 'product' };
+  const asked = withStart({ ...newDraft(starting), name: 'Returns' }, start);
+  const value = { kind: 'text', text: '30 days' } as const;
+
+  it('starts with what was asked for', () => {
+    expect(asked).toMatchObject({
+      entityTypeId: 'product',
+      forCatalogs: true,
+      catalogs: ['germany'],
+      actions: [{ kind: 'default', attributeId: 'terms' }]
+    });
+    expect(withStart(emptyDraft, {})).toBe(emptyDraft);
+  });
+
+  it('is for no channel, and for channels again when that is chosen', () => {
+    const draft = withAction(asked, { value });
+    expect(ruleOf(draft, attributes)).toMatchObject({ channels: ['*'], catalogs: ['germany'] });
+    expect(ruleOf({ ...draft, forCatalogs: false }, attributes)).toMatchObject({
+      channels: ['web'],
+      catalogs: []
+    });
+  });
+
+  it('needs a catalog, and only defaults that vary by it', () => {
+    const draft = withAction(asked, { value });
+    expect(ruleOf({ ...draft, catalogs: [] }, attributes)).toBeNull();
+    expect(ruleOf(withAction(draft, { attributeId: 'brand' }), attributes)).toBeNull();
+    expect(fitsCatalogs([{ kind: 'derive', attributeId: 'terms' }], attributes)).toBe(false);
+    expect(fitsCatalogs([{ kind: 'default', attributeId: '' }], attributes)).toBe(true);
+  });
+
+  it('is kept while unfinished', () => {
+    expect(unfinishedOf(asked, attributes)).toMatchObject({
+      channels: ['*'],
+      catalogs: ['germany']
+    });
+    expect(unfinishedOf({ ...asked, forCatalogs: false }, attributes)).not.toHaveProperty(
+      'catalogs'
+    );
   });
 });

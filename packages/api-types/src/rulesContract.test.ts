@@ -29,6 +29,17 @@ describe('the input of a rule', () => {
     expect(accepts(base)).toBe(false);
   });
 
+  it('is for channels or for catalogs, which only take defaults', () => {
+    const forCatalogs = { ...writes, catalogs: ['germany'] };
+    expect(accepts(forCatalogs)).toBe(true);
+    expect(accepts({ ...writes, catalogs: [] })).toBe(true);
+    expect(accepts({ ...forCatalogs, channels: ['web'] })).toBe(false);
+    const actions = [{ kind: 'derive', attribute_id: 'a', template: '{b}' }];
+    expect(accepts({ ...writes, actions })).toBe(true);
+    expect(accepts({ ...forCatalogs, actions })).toBe(false);
+    expect(accepts({ ...judged, catalogs: ['germany'] })).toBe(false);
+  });
+
   it('has a table with at least one pair, or a default for each language', () => {
     const table = (pairs: object[]) => ({
       ...writes,

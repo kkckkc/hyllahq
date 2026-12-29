@@ -45,8 +45,13 @@ export type CatalogSettingDb = Omit<OverrideDb, 'catalog_code'> & {
 /** How many records of a type there are, variants apart. */
 export type CatalogTypeCountDb = { entity_type_id: string; products: number; variants: number };
 
-/** That a record holds a value for one catalog, in a locale ('' for none). */
-export type CatalogValueDb = { entity_id: string; attribute_id: string; locale: string };
+/** That a record holds a value for one catalog, in a locale ('' for none), from a rule or not. */
+export type CatalogValueDb = {
+  entity_id: string;
+  attribute_id: string;
+  locale: string;
+  by_rule: boolean;
+};
 
 export type CatalogsDatabase = {
   listCatalogs(workspaceId: string): Promise<CatalogDb[]>;
@@ -118,7 +123,7 @@ export type CatalogsDatabase = {
     workspaceId: string,
     within: readonly (readonly string[])[]
   ): Promise<CatalogTypeCountDb[]>;
-  /** The active values for the catalog of records in it that are not archived, each once. */
+  /** The active values for the catalog of records in it that are not archived, each once from rules and once from others. */
   listCatalogValues(workspaceId: string, code: string): Promise<CatalogValueDb[]>;
   /** False when already a member by hand. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
   addToCatalog(

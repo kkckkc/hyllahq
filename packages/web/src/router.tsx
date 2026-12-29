@@ -28,6 +28,7 @@ import { LiveDeliveryPage } from './liveDeliveries/LiveDeliveryPage';
 import { NewReleasePage } from './releases/NewReleasePage';
 import { ReleasePage } from './releases/ReleasePage';
 import { ReleasesPage } from './releases/ReleasesPage';
+import type { CatalogDefaultStart } from './rules/ruleDraft';
 import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
@@ -507,7 +508,12 @@ const newRuleRoute = createRoute({
   beforeLoad: requireCan('schema.edit'),
   getParentRoute: () => workspaceRoute,
   path: 'rules/new',
-  component: () => <RuleEditorPage />
+  validateSearch: (search: Record<string, unknown>): CatalogDefaultStart => ({
+    ...(typeof search['catalog'] === 'string' ? { catalog: search['catalog'] } : {}),
+    ...(typeof search['attribute'] === 'string' ? { attribute: search['attribute'] } : {}),
+    ...(typeof search['type'] === 'string' ? { type: search['type'] } : {})
+  }),
+  component: () => <RuleEditorPage start={newRuleRoute.useSearch()} />
 });
 
 const editRuleRoute = createRoute({

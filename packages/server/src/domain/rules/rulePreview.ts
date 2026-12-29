@@ -26,9 +26,10 @@ import type { Address } from './ruleUnits';
 
 const apiScope = (scope: string) => (scope === '' ? unscoped : scope);
 
-const placeOf = ({ locale, channel }: Address) => ({
+const placeOf = ({ locale, channel, catalog }: Address) => ({
   locale: apiScope(locale),
-  channel: apiScope(channel)
+  channel: apiScope(channel),
+  catalog: apiScope(catalog)
 });
 
 const scoped = (address: Address) => ({
@@ -77,7 +78,10 @@ const recordsToTry = async (
   const candidates =
     ids === undefined
       ? all.filter(
-          entity => entity.status !== 'archived' && familyMayMatch(record_filter, entity.family_id)
+          entity =>
+            entity.status !== 'archived' &&
+            familyMayMatch(record_filter, entity.family_id) &&
+            (trial.holders.has(entity.id) || trial.units.some(unit => trial.isFor(unit, entity.id)))
         )
       : all.filter(entity => ids.includes(entity.id));
   const visible = await visibleTo(trial.db, access, parentsFirst(candidates, all));
@@ -109,7 +113,10 @@ const unmetOf = (unmet: TriedRecord['unmet']) =>
       condition,
       places: [
         ...new Map(
-          found.map(({ target }) => [`${target.locale}|${target.channel}`, placeOf(target)])
+          found.map(({ target }) => [
+            `${target.locale}|${target.channel}|${target.catalog}`,
+            placeOf(target)
+          ])
         ).values()
       ]
     }));

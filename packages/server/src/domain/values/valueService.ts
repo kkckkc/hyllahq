@@ -43,6 +43,7 @@ import { findServerAttributeType } from '../attributes/serverAttributeTypes';
 import {
   reconcileRule,
   runAllRules,
+  runCatalogRules,
   runRules,
   type UnitTrace,
   type ValueFunctions
@@ -614,8 +615,7 @@ const applyChange = async (
     if (!context.byRules && (context.approved || !isRuleSource(key.source))) {
       await runRules(tx, ruleContext(context, changeSet), key, ruleFunctions);
     }
-    // Rules do not read values of a catalog
-    if (key.catalog === '') await markRuleProposalsStale(tx, context.workspaceId, below);
+    await markRuleProposalsStale(tx, context.workspaceId, below);
     return true;
   });
 
@@ -1045,6 +1045,13 @@ const ruleFunctions: ValueFunctions = {
  */
 export const applyRules = (tx: DatabaseAdapter, context: WriteContext, entityId: string) =>
   runAllRules(tx, ruleContext(context), entityId, ruleFunctions);
+
+/**
+ * Runs the rules for catalogs on a variant tree in which a record may have entered or left one.
+ * Give it the root. Call in a transaction.
+ */
+export const applyCatalogRules = (tx: DatabaseAdapter, context: WriteContext, rootId: string) =>
+  runCatalogRules(tx, ruleContext(context), rootId, ruleFunctions);
 
 /** Brings one record in line with a rule that was added, changed or removed. */
 export const applyRule = (

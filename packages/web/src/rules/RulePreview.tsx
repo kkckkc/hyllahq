@@ -36,7 +36,8 @@ const readAt = (
   rule: NewRuleInput,
   attributes: readonly Attribute[],
   locales: readonly Named[],
-  channels: readonly Named[]
+  channels: readonly Named[],
+  catalogs: readonly Named[]
 ): { names: string; places: string } | null => {
   const { byLocale, byChannel } = conditionReads(
     rule.record_filter.conditions.map(one =>
@@ -49,7 +50,11 @@ const readAt = (
   if (varying.length === 0) return null;
   const places = [
     ...(byLocale.length > 0 ? rule.locales.map(code => labelOf(locales, code)) : []),
-    ...(byChannel.length > 0 ? rule.channels.map(code => labelOf(channels, code)) : [])
+    ...(byChannel.length === 0
+      ? []
+      : rule.catalogs?.length
+        ? rule.catalogs.map(code => labelOf(catalogs, code))
+        : rule.channels.map(code => labelOf(channels, code)))
   ];
   return { names: varying.map(({ label }) => label).join(', '), places: places.join(', ') };
 };
@@ -69,6 +74,7 @@ export const RulePreview = ({
   attributes,
   locales,
   channels,
+  catalogs,
   onProblems,
   onAddPairs
 }: {
@@ -81,6 +87,7 @@ export const RulePreview = ({
   attributes: readonly Attribute[];
   locales: readonly Named[];
   channels: readonly Named[];
+  catalogs: readonly Named[];
   /** Told which actions could not be tried */
   onProblems: (problems: ActionProblem[]) => void;
   /** Adds values to the table that writes the attribute, to say what is written for them */
@@ -113,7 +120,7 @@ export const RulePreview = ({
   const check = input?.check;
   const read =
     result?.records.length === 0 && input && !check && !chosen
-      ? readAt(input, attributes, locales, channels)
+      ? readAt(input, attributes, locales, channels, catalogs)
       : null;
   // Records there is nothing to say about are only counted
   const affected = (result?.records ?? []).filter(
@@ -122,10 +129,15 @@ export const RulePreview = ({
   );
   const total = (count: (record: (typeof affected)[number]) => number) =>
     affected.reduce((sum, record) => sum + count(record), 0);
-  const placeOf = (at: { attribute_id: string; locale: string; channel: string }) =>
+  const placeOf = (at: {
+    attribute_id: string;
+    locale: string;
+    channel: string;
+    catalog: string;
+  }) =>
     [
       attributes.find(({ id }) => id === at.attribute_id)?.label ?? at.attribute_id,
-      ...placeLabels(at, locales, channels)
+      ...placeLabels(at, locales, channels, catalogs)
     ].join(' · ');
   const left = result?.problem === null ? result.action_problems : [];
   const without =
@@ -142,7 +154,7 @@ export const RulePreview = ({
           ),
           affected
         )
-          .map(place => placeLabels(place, locales, channels).join(' · '))
+          .map(place => placeLabels(place, locales, channels, catalogs).join(' · '))
           // One that varies by neither has no place to name
           .filter(place => place !== '')
       : [];
@@ -233,6 +245,8 @@ export const RulePreview = ({
                 entityTypeId={entityTypeId}
                 locales={locales}
                 channels={channels}
+                catalogs={catalogs}
+                forCatalogs={(input.catalogs?.length ?? 0) > 0}
               />
             ))}
           {result.records.some(({ matches }) => matches) && affected.length === 0 && (

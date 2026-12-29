@@ -7,8 +7,10 @@ import {
   viewableAttributesAnywhere
 } from '../workspace/recordAccess';
 
+type ValueCounts = { records: number; defaulted: number };
+
 /**
- * How many records have a value for the catalog, by attribute. As for the values themselves, one
+ * How many records have a value for the catalog, by attribute, set on them or written by a rule. As for the values themselves, one
  * grant has to cover the catalogs of the record, the locale and the groups of the attribute.
  */
 const countValues = async (
@@ -16,7 +18,7 @@ const countValues = async (
   access: Access,
   workspace: string,
   code: string
-): Promise<Map<string, number>> => {
+): Promise<Map<string, ValueCounts>> => {
   const all = await db.catalogs.listCatalogValues(workspace, code);
   let readable = all;
   if (!authorize(access, 'data.view')) {
@@ -33,10 +35,14 @@ const countValues = async (
       })
     );
   }
+  const recordsIn = (rows: typeof all) => new Set(rows.map(row => row.entity_id)).size;
   return new Map(
     [...Map.groupBy(readable, row => row.attribute_id)].map(([id, rows]) => [
       id,
-      new Set(rows.map(row => row.entity_id)).size
+      {
+        records: recordsIn(rows.filter(row => !row.by_rule)),
+        defaulted: recordsIn(rows.filter(row => row.by_rule))
+      }
     ])
   );
 };
@@ -69,7 +75,7 @@ export const catalogOverview = async (
     types,
     attributes: attributes
       .filter(attribute => attribute.scopable && reaches(attribute.id))
-      .map(({ id }) => ({ attribute_id: id, records: values.get(id) ?? 0 })),
+      .map(({ id }) => ({ attribute_id: id, ...(values.get(id) ?? { records: 0, defaulted: 0 }) })),
     completeness: completeness.filter(row => isViewable(locales, row.locale))
   };
 };

@@ -9,6 +9,7 @@ import {
 } from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAttributeConfig } from '../attributes/attributeConfig';
+import { catalogsKept } from '@hyllahq/api-types/ruleActionConversion';
 import { filterOfOldItem, ruleActionsOfItem } from './filterCodes';
 
 export type ModelProblem = { section: ModelSection; key: string; message: string };
@@ -210,6 +211,7 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     }),
     ...(item.locales && { locales: sorted(item.locales) }),
     ...(item.channels && { channels: sorted(item.channels) }),
+    ...(item.catalogs && { catalogs: sorted(item.catalogs) }),
     ...(item.target && {
       target: {
         ...item.target,
@@ -672,6 +674,9 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     // Older documents have no filter or list of actions, which is not a difference in itself
     result.rules = result.rules.map(({ families, conditions, target, action, ...rule }) => ({
       ...rule,
+      ...(!rule.check && {
+        catalogs: catalogsKept(rule, mineByCode.get(rule.code)?.catalogs)
+      }),
       ...ruleStatusOfItem(rule, mineByCode.get(rule.code)),
       ...ruleActionsOfItem({ ...rule, target, action }),
       output: rule.output ?? mineByCode.get(rule.code)?.output ?? 'write',
