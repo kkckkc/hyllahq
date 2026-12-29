@@ -1,6 +1,6 @@
 import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
 import { typeHint } from '../i18n/labels';
-import { t } from '../i18n/i18n';
+import { nameLocales, t } from '../i18n/i18n';
 import type {
   Attribute,
   AttributeGroup,
@@ -15,6 +15,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api } from '../lib/apiClient';
+import { mainName, nameInput, namesChanged, namesOf, shownName } from '../locales/labelsDraft';
+import { useModelLanguage } from '../locales/localeQueries';
+import { LocalizedTextField } from '../locales/LocalizedTextField';
 import styles from './AttributeEditorPage.module.css';
 import {
   configFrom,
@@ -66,6 +69,8 @@ const Editor = ({
       ? draftFrom(attribute)
       : { ...emptyDraft(), groupIds: defaultGroupId ? [defaultGroupId] : [] }
   );
+  const savedNames = namesOf(attribute);
+  const modelLanguage = useModelLanguage() ?? null;
   const [codeEdited, setCodeEdited] = useState(editing);
   // A change of the locale or channel settings of an attribute with values is previewed first
   const [preview, setPreview] = useState<{ draft: Draft; report: AttributeMigrationReport } | null>(
@@ -90,7 +95,7 @@ const Editor = ({
   const save = useMutation({
     mutationFn: async (confirmed: AttributeMigrationReport | null) => {
       if (!attribute) {
-        await api.attributes.create({ workspace, ...createPayload(draft) });
+        await api.attributes.create({ workspace, ...createPayload(draft, modelLanguage) });
         return 'saved' as const;
       }
 
@@ -122,7 +127,7 @@ const Editor = ({
 
       await api.attributes.update({
         ...target,
-        label: draft.label,
+        ...nameInput(draft.names, modelLanguage),
         description: draft.description,
         group_ids: draft.groupIds,
         key_attribute: draft.keyAttribute,
@@ -142,8 +147,12 @@ const Editor = ({
     onError: () => setPreview(null),
     onSuccess: async result => {
       if (result === 'review') return;
-      await queryClient.invalidateQueries({ queryKey: ['attributes'] });
-      await queryClient.invalidateQueries({ queryKey: ['audit'] });
+      // Many pages show the names of attributes
+      if (namesChanged(savedNames, draft.names)) await queryClient.invalidateQueries();
+      else {
+        await queryClient.invalidateQueries({ queryKey: ['attributes'] });
+        await queryClient.invalidateQueries({ queryKey: ['audit'] });
+      }
       await leave();
     }
   });
@@ -159,7 +168,10 @@ const Editor = ({
       : [t('attributes.ownedBy', { owner: ownerOf(policy.sources) })])
   ];
   const groupLabel = groups.find(group => group.id === draft.groupIds[0])?.label;
-  const label = draft.label.trim() === '' ? t('attributes.untitledAttribute') : draft.label;
+  const label =
+    mainName(draft.names, modelLanguage).trim() === ''
+      ? t('attributes.untitledAttribute')
+      : shownName(draft.names, modelLanguage, nameLocales());
 
   return (
     <form
@@ -194,15 +206,14 @@ const Editor = ({
         <section aria-label={t('attributes.definition')} className={styles.definition}>
           <div className={styles.identity}>
             <div className={styles.group} inert={fromPlugin}>
-              <span className={styles.fieldLabel}>{t('common.label')}</span>
-              <Input
-                aria-label={t('common.label')}
-                required
-                value={draft.label}
-                onChange={event =>
+              <LocalizedTextField
+                label={t('common.label')}
+                value={draft.names}
+                saved={savedNames}
+                onChange={names =>
                   change({
-                    label: event.target.value,
-                    ...(codeEdited ? {} : { code: codeFromLabel(event.target.value) })
+                    names,
+                    ...(codeEdited ? {} : { code: codeFromLabel(mainName(names, modelLanguage)) })
                   })
                 }
               />

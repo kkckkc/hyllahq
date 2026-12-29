@@ -1,5 +1,6 @@
 import { createFormatter, type Formatter } from '@hyllahq/api-types/formatting';
 import { detectPreferences, type Preferences } from '@hyllahq/api-types/preferences';
+import { labelLocalesOf } from '@hyllahq/api-types/modelLabels';
 import { createInstance, type TFunction } from 'i18next';
 import { en } from './en/messages';
 import { sv } from './sv/messages';
@@ -10,7 +11,9 @@ declare module 'i18next' {
   }
 }
 
-let formatter = createFormatter(detectPreferences(['en-GB'], 'UTC'));
+const defaults = detectPreferences(['en-GB'], 'UTC');
+let formatter = createFormatter(defaults);
+let wantedNames = labelLocalesOf(defaults);
 
 const i18n = createInstance();
 void i18n.init({
@@ -50,7 +53,11 @@ export const uiLanguage = () => i18n.language;
 /** The dates and numbers of the signed in user. */
 export const format = (): Formatter => formatter;
 
+/** The locales to show the names of the data model in, most wanted first; see `labelFor`. */
+export const nameLocales = (): readonly string[] => wantedNames;
+
 export const applyPreferences = (preferences: Preferences) => {
+  wantedNames = labelLocalesOf(preferences);
   formatter = createFormatter(preferences);
   if (i18n.language !== preferences.ui_language) void i18n.changeLanguage(preferences.ui_language);
 };

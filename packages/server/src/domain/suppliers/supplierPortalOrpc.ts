@@ -1,4 +1,5 @@
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { modelLabeller } from '../locales/modelLabels';
 import {
   type PortalFileSubmissionResult,
   supplierPortalContract
@@ -81,6 +82,7 @@ const router = base.router({
         entities.map(entity => entity.entity_id)
       );
 
+      const nameOf = await modelLabeller(db, ws, context.event);
       const products = [];
       for (const entity of entities) {
         const submission: ChangeRequestDb | undefined = submissions.get(entity.entity_id);
@@ -164,7 +166,7 @@ const router = base.router({
         attributes: attributes.map(attribute => ({
           id: attribute.id,
           code: attribute.code,
-          label: attribute.label,
+          label: nameOf(attribute),
           description: attribute.description,
           type: attribute.type,
           config: attribute.config,

@@ -110,6 +110,15 @@ const canonicalCriteria = (criteria: readonly ModelCatalogCriterion[]): ModelCat
     }
   }));
 
+const withSortedLabels = <T extends { labels?: Record<string, string> | undefined }>(
+  item: T
+): T => ({
+  ...item,
+  ...(item.labels && {
+    labels: Object.fromEntries(sortedBy(Object.entries(item.labels), ([locale]) => locale))
+  })
+});
+
 /** Puts what is a set into one order, so that only real differences show. */
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
   catalogs: item => ({
@@ -118,16 +127,17 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     ...(item.currencies && { currencies: sorted(item.currencies) }),
     ...(item.criteria && { criteria: canonicalCriteria(item.criteria) })
   }),
+  attribute_groups: withSortedLabels,
   attributes: item => {
     const parsed = parseAttributeConfig(item.type, item.config);
     return {
-      ...item,
+      ...withSortedLabels(item),
       config: 'config' in parsed ? parsed.config : item.config,
       groups: sorted(item.groups)
     };
   },
   entity_types: item => ({
-    ...item,
+    ...withSortedLabels(item),
     asset_roles:
       item.asset_roles &&
       sortedBy(item.asset_roles, entry => entry.role).map(({ role, kinds }) => ({
@@ -144,7 +154,7 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     })
   }),
   families: item => ({
-    ...item,
+    ...withSortedLabels(item),
     ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
     requirements: sortedBy(item.requirements, requirementKey),
     ...(item.asset_requirements && {
@@ -333,10 +343,29 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     });
   };
 
+  // Documents exported before names had translations leave the model language of the target alone;
+  // without one, the first locale that is added gets to be it
+  const modelLanguage = (
+    result.locales?.find(locale => locale.is_model_language) ??
+    current.locales?.find(locale => locale.is_model_language)
+  )?.code;
+  /** Those documents leave the translations of names alone as well. */
+  const labelsOf = (
+    item: { labels?: Record<string, string> | undefined },
+    mine: { labels?: Record<string, string> | undefined } | undefined
+  ) => {
+    const labels = item.labels ?? mine?.labels;
+    if (labels === undefined) return {};
+    return {
+      labels: Object.fromEntries(Object.entries(labels).filter(([code]) => code !== modelLanguage))
+    };
+  };
+
   if (result.locales) {
     const mineByCode = keyed(current, 'locales');
     result.locales = result.locales.map(locale => ({
       ...locale,
+      ...(modelLanguage !== undefined && { is_model_language: locale.code === modelLanguage }),
       // Documents exported before this was added leave the target's choice alone.
       review_translations:
         locale.review_translations ?? mineByCode.get(locale.code)?.review_translations ?? false
@@ -346,7 +375,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     result.attribute_groups = result.attribute_groups.flatMap(group => {
       const mine = existing.groups.get(group.code);
       if (mine?.scope.kind === 'plugin') return [mine];
-      if (group.scope.kind !== 'plugin') return [group];
+      if (group.scope.kind !== 'plugin') return [{ ...group, ...labelsOf(group, mine) }];
       needsPlugin('attribute_groups', group.code);
       return [];
     });
@@ -367,14 +396,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         needsPlugin('attributes', attribute.code);
         return [];
       }
-      if (!mine || mine.type !== attribute.type) return [{ ...attribute, groups }];
+      const labels = labelsOf(attribute, mine);
+      if (!mine || mine.type !== attribute.type) return [{ ...attribute, ...labels, groups }];
       const { config, note } = keepConfigParts(
         mine.config as Config,
         attribute.config as Config,
         remove
       );
       if (note) notes.set(`attributes/${attribute.code}`, note);
-      return [{ ...attribute, config, groups }];
+      return [{ ...attribute, ...labels, config, groups }];
     });
   }
 
@@ -436,6 +466,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       return [
         {
           ...type,
+          ...labelsOf(type, mine),
           // Documents exported before icons were added leave the target's choice alone.
           icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
           // So do those from before asset roles were; a new type then accepts none.
@@ -474,6 +505,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       return [
         {
           ...family,
+          ...labelsOf(family, mine),
           groups: withLocal(family.groups, mine?.groups, local.groups),
           ...(hidden_attributes === undefined ? {} : { hidden_attributes }),
           requirements: localRequirements(mine?.requirements, family.requirements),

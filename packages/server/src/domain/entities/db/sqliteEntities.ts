@@ -27,7 +27,9 @@ import type {
 import {
   facetPlace,
   likePattern,
+  type FamilyUpdateDb,
   mapPrimaryIdentifier,
+  type NewFamilyDb,
   type Membership,
   membershipOf,
   MIN_INDEXED_QUERY,
@@ -50,6 +52,7 @@ const dates = (row: Record<string, unknown>) => ({
 
 const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
   ...(row as EntityTypeDb),
+  labels: JSON.parse(row['labels'] as string),
   asset_roles: JSON.parse((row['asset_roles'] as string | null) ?? '[]'),
   can_be_categorized: row['can_be_categorized'] === 1,
   ...dates(row)
@@ -57,6 +60,7 @@ const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
 
 const mapFamily = (row: Record<string, unknown>): FamilyDb => ({
   ...(row as FamilyDb),
+  labels: JSON.parse(row['labels'] as string),
   is_default: row['is_default'] === 1,
   ...dates(row)
 });
@@ -108,14 +112,15 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async createEntityType(entityType: NewEntityTypeDb) {
     this.run(
-      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, asset_roles,
+      `INSERT INTO entity_type (id, workspace_id, code, label, labels, icon, plugin, asset_roles,
          can_be_categorized, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entityType.id,
         entityType.workspace_id,
         entityType.code,
         entityType.label,
+        JSON.stringify(entityType.labels ?? {}),
         entityType.icon ?? null,
         entityType.plugin,
         JSON.stringify(entityType.asset_roles ?? []),
@@ -130,13 +135,15 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   async updateEntityType(update: EntityTypeUpdateDb) {
     const result = this.run(
       `UPDATE entity_type
-       SET label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
+       SET label = COALESCE(?, label), labels = COALESCE(?, labels),
+           sort_order = COALESCE(?, sort_order),
            icon = CASE WHEN ? THEN ? ELSE icon END,
            asset_roles = CASE WHEN ? THEN ? ELSE asset_roles END,
            can_be_categorized = COALESCE(?, can_be_categorized), updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label ?? null,
+        update.labels === undefined ? null : JSON.stringify(update.labels),
         update.sort_order ?? null,
         update.icon === undefined ? 0 : 1,
         update.icon ?? null,
@@ -383,17 +390,18 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return row?.next ?? 0;
   }
 
-  async createFamily(family: FamilyDb) {
+  async createFamily(family: NewFamilyDb) {
     this.run(
-      `INSERT INTO family (id, workspace_id, entity_type_id, code, label, is_default, sort_order,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO family (id, workspace_id, entity_type_id, code, label, labels, is_default,
+         sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         family.id,
         family.workspace_id,
         family.entity_type_id,
         family.code,
         family.label,
+        JSON.stringify(family.labels ?? {}),
         family.is_default ? 1 : 0,
         family.sort_order,
         family.created_at.toISOString(),
@@ -402,14 +410,13 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
-  async updateFamily(
-    update: Pick<FamilyDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ) {
+  async updateFamily(update: FamilyUpdateDb) {
     const result = this.run(
-      `UPDATE family SET label = ?, sort_order = ?, updated_at = ?
+      `UPDATE family SET label = ?, labels = COALESCE(?, labels), sort_order = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
+        update.labels === undefined ? null : JSON.stringify(update.labels),
         update.sort_order,
         update.updated_at.toISOString(),
         update.workspace_id,

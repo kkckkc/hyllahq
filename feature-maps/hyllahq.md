@@ -253,7 +253,7 @@
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
       entity types and families with their hidden and required attributes and required assets, variant levels, locales
-      with whether their translations need approval, catalogs with their market, channels, category trees, relation types, asset roles, quality criteria, ignored words,
+      with whether their translations need approval, the names in each language and the model language, catalogs with their market, channels, category trees, relation types, asset roles, quality criteria, ignored words,
       import sources and custom roles; records, members and secrets are not included. Smart categories and catalogs keep their
       conditions, and their records follow after the import; which records are pinned or excluded is not copied. The
       preview shows changed conditions in words. Conditions that ask for certain records are left out, with a note, as
@@ -544,6 +544,15 @@
       (see `hh.localization.translation-queue.review`).
       A locale cannot be deleted while localized asset alt text (of a link or an image's default), video captions or document language versions
       still reference it.
+
+    - @id:hh.localization.model-names
+      Administrators can name entity types, families, attribute groups and attributes in every language of the
+      workspace. The name field has a badge per language that shows which have a name and switches to it, and a
+      dialog that lists the name in every language; all languages are saved at once. Users see the names in their interface language, in lists, forms, filters and
+      reviews; exports name variant options in the language of the channel. API tokens always read the main names.
+      - @id:hh.localization.model-names.model-language
+        One locale is the model language, whose names are required and show where there is no translation. It can
+        be changed on the Languages page, which switches over the names that are translated.
 
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, or have it follow the locales and

@@ -1,5 +1,7 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import type { ModelLabeller } from '../locales/modelLabels';
 import { cell, exportHeaderOf } from '../audit/auditExport';
 import { formatCsvRecord } from '../transfers/csv';
 import { componentTitles, linkedAssetNames, nameRecords } from './channelIssues';
@@ -40,8 +42,13 @@ const COLUMNS = [
 export const issuesHeader = exportHeaderOf(COLUMNS);
 
 /** Writes the lines of a page of issues: one for each record that has an issue. */
-export const createIssuesWriter = (access: Access, workspace: string, filter: IssueFilter) => {
-  let attributes: Map<string, { code: string; label: string }> | undefined;
+export const createIssuesWriter = (
+  access: Access,
+  workspace: string,
+  filter: IssueFilter,
+  nameOfAttribute: ModelLabeller
+) => {
+  let attributes: Map<string, AttributeDb> | undefined;
   return async (db: DatabaseAdapter, rows: readonly IssueRecordRow[]) => {
     attributes ??= new Map(
       (await db.attributes.listAttributes(workspace, true)).map(attribute => [
@@ -71,7 +78,7 @@ export const createIssuesWriter = (access: Access, workspace: string, filter: Is
         severity: issue.severity,
         issue: issue.code,
         attribute: attribute?.code,
-        attribute_label: attribute?.label,
+        attribute_label: attribute && nameOfAttribute(attribute),
         locale: issue.locale,
         fallback_locale: issue.fallback_locale,
         message: issue.message,

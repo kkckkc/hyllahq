@@ -6,6 +6,7 @@ import type {
   CreateAttribute
 } from '@hyllahq/api-types/attributesContract';
 import type { tableColumnKinds } from '@hyllahq/api-types/attributesContract';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import type { MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
 import type { TextFormat } from '@hyllahq/api-types/validation';
 import {
@@ -14,6 +15,7 @@ import {
   policyOverlap
 } from '@hyllahq/api-types/attributeOwnership';
 import { widgetOf } from '../attributeTypes/registry';
+import { nameInput, namesOf } from '../locales/labelsDraft';
 
 export type ColumnKind = (typeof tableColumnKinds)[number];
 
@@ -47,7 +49,8 @@ export type OptionDraft = {
 export type Draft = {
   type: AttributeType;
   code: string;
-  label: string;
+  /** By locale; see `namesOf` */
+  names: Labels;
   description: string;
   /** An attribute can be in several groups; the form edits the first and keeps the rest */
   groupIds: string[];
@@ -99,7 +102,7 @@ export type Draft = {
 export const emptyDraft = (): Draft => ({
   type: 'text',
   code: '',
-  label: '',
+  names: {},
   description: '',
   groupIds: [],
   localizable: false,
@@ -139,7 +142,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     ...emptyDraft(),
     type: attribute.type,
     code: attribute.code,
-    label: attribute.label,
+    names: namesOf(attribute),
     description: attribute.description,
     groupIds: attribute.group_ids,
     localizable: attribute.localizable,
@@ -165,10 +168,10 @@ export const withPrimaryGroup = (groupIds: string[], groupId: string | null) => 
   return groupId === null ? rest : [groupId, ...rest];
 };
 
-export const createPayload = (draft: Draft): CreateAttribute =>
+export const createPayload = (draft: Draft, modelLanguage: string | null): CreateAttribute =>
   ({
     code: draft.code,
-    label: draft.label,
+    ...nameInput(draft.names, modelLanguage),
     description: draft.description,
     group_ids: draft.groupIds,
     localizable: draft.localizable,

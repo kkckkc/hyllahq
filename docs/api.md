@@ -19,6 +19,10 @@ The API is REST over JSON, under `/api`. It is not GraphQL, and there are no pla
   use `POST` (create, or an action such as `…/move`), `PUT` (replace), `PATCH` (change the fields
   given) and `DELETE`.
 - **Names** are `snake_case` in JSON and query parameters. Times are ISO 8601 strings in UTC.
+- **Names of the model**, of entity types, families, attribute groups and attributes are given as `label`, in the model
+  language of the workspace (the locale with `is_model_language`), and as `labels`, by locale. To translate one,
+  send `labels` when it is created or changed: it replaces all translations, and leaving it out keeps them.
+  Names inside other responses, such as `family_label`, are in the model language for API tokens.
 - **Values** are addressed by attribute, locale and channel. `*` means "not localised" or "not
   channel specific", and it is never `null`.
 

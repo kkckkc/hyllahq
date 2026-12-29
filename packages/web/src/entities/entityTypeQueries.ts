@@ -1,10 +1,13 @@
+import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { inUserLanguage } from '../locales/modelNames';
 
 export const entityTypesQuery = (workspace: string) =>
   queryOptions({
     queryKey: ['entityTypes', workspace],
-    queryFn: () => api.entityTypes.list({ workspace })
+    queryFn: () => api.entityTypes.list({ workspace }),
+    select: inUserLanguage<EntityType>
   });
 
 /** With how many records use each; refreshed with the entity types. */
@@ -18,7 +21,8 @@ export const identifierTypesQuery = (workspace: string, entityTypeId: string) =>
 export const familiesQuery = (workspace: string, entityTypeId: string) =>
   queryOptions({
     queryKey: ['families', workspace, entityTypeId],
-    queryFn: () => api.families.list({ workspace, entity_type_id: entityTypeId })
+    queryFn: () => api.families.list({ workspace, entity_type_id: entityTypeId }),
+    select: inUserLanguage<Family>
   });
 
 export const channelsQuery = (workspace: string) =>

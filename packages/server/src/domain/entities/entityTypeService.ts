@@ -7,6 +7,8 @@ export type NewEntityType = {
   workspaceId: string;
   code: string;
   label: string;
+  /** The name in other locales than the model language. */
+  labels?: EntityTypeDb['labels'] | undefined;
   icon?: EntityTypeDb['icon'];
   plugin: string | null;
   baseGroupIds: string[];
@@ -37,6 +39,7 @@ export const createEntityTypeWithDefaultFamily = async (
     workspace_id: input.workspaceId,
     code: input.code,
     label: input.label,
+    labels: input.labels ?? {},
     icon: input.icon ?? null,
     plugin: input.plugin,
     asset_roles: input.assetRoles,
@@ -70,6 +73,7 @@ export const createEntityTypeWithDefaultFamily = async (
     entity_type_id: entityType.id,
     code: 'default',
     label: input.label,
+    labels: input.labels ?? {},
     is_default: true,
     sort_order: 0,
     created_at: now,

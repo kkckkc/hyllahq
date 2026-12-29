@@ -9,7 +9,7 @@ import { registerAttributeWidget, widgetOf } from './registry';
 import { typeLabel } from '../i18n/labels';
 
 const attribute = (type: string, config: Record<string, unknown> = {}) =>
-  ({ type, config, group_ids: [], own_sources: null }) as unknown as Attribute;
+  ({ type, config, labels: {}, group_ids: [], own_sources: null }) as unknown as Attribute;
 
 registerAttributeWidget('dpp', carbonFootprintType, {
   Input: () => null,

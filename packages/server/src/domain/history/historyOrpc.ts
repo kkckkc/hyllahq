@@ -6,6 +6,7 @@ import {
 } from '@hyllahq/api-types/historyContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -109,15 +110,16 @@ const releasesOnPage = async (
   });
 };
 
-const attributeLabels = async (db: DatabaseAdapter, workspace: string) => {
+const attributeLabels = async ({ db, event }: Context, workspace: string) => {
+  const nameOf = await modelLabeller(db, workspace, event);
   const attributes = await db.attributes.listAttributes(workspace, true);
-  const labels = new Map(attributes.map(attribute => [attribute.id, attribute.label]));
+  const labels = new Map(attributes.map(attribute => [attribute.id, nameOf(attribute)]));
   return (id: string) => labels.get(id);
 };
 
 /** Tells which changes a filter keeps; null when it has nothing to leave out. */
-const matcherOf = async (db: DatabaseAdapter, workspace: string, filter: HistoryFilter) =>
-  createMatcher(filter, filter.field ? await attributeLabels(db, workspace) : () => undefined);
+const matcherOf = async (context: Context, workspace: string, filter: HistoryFilter) =>
+  createMatcher(filter, filter.field ? await attributeLabels(context, workspace) : () => undefined);
 
 /**
  * The versions of the record and those merged into it, with the changes the user can read and the
@@ -128,7 +130,7 @@ const readVersions = async (
   input: { workspace: string; id: string } & HistoryFilter,
   ids: string[]
 ) => {
-  const matches = await matcherOf(context.db, input.workspace, input);
+  const matches = await matcherOf(context, input.workspace, input);
   const log = await context.db.history.listChangeLog(
     input.workspace,
     ids,
@@ -223,7 +225,7 @@ const router = base.router({
         ),
         'Version not found'
       );
-      const matches = await matcherOf(context.db, input.workspace, input);
+      const matches = await matcherOf(context, input.workspace, input);
       const changes = (await readable(context, input.workspace, input.id, result.changes)).filter(
         change => matches === null || matches(change, result.version)
       );
@@ -277,7 +279,7 @@ const router = base.router({
       }
       const to = input.to ?? NEWEST;
       const locales = await readableLocales(context, input);
-      const matches = await matcherOf(context.db, input.workspace, input);
+      const matches = await matcherOf(context, input.workspace, input);
       const changes = await context.db.history.listChangesBetween(
         input.workspace,
         input.id,
@@ -327,7 +329,7 @@ const router = base.router({
         }
       }
       const text = historyFile(input.format, changes, {
-        attribute: await attributeLabels(db, input.workspace),
+        attribute: await attributeLabels(context, input.workspace),
         actor: id => actors.get(id)
       });
       const day = new Date().toISOString().slice(0, 10);

@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { CoreAttributeType } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { swedishNames } from '../locales/demoLocales';
 
 type Option = [code: string, label: string];
 
 type DemoAttribute = {
   code: string;
   label: string;
+  /** The name in Swedish */
+  sv?: string;
   type: CoreAttributeType;
   config?: Record<string, unknown>;
   description?: string;
@@ -16,7 +19,7 @@ type DemoAttribute = {
   overridable?: boolean;
 };
 
-type DemoGroup = { code: string; label: string; attributes: DemoAttribute[] };
+type DemoGroup = { code: string; label: string; sv?: string; attributes: DemoAttribute[] };
 
 const options = (list: Option[]) => ({
   options: list.map(([code, label]) => ({ code, label, retired: false }))
@@ -29,10 +32,12 @@ export const demoGroups: DemoGroup[] = [
   {
     code: 'general',
     label: 'General',
+    sv: 'Allmänt',
     attributes: [
       {
         code: 'name',
         label: 'Name',
+        sv: 'Namn',
         type: 'text',
         config: { max_length: 120 },
         localizable: true,
@@ -41,6 +46,7 @@ export const demoGroups: DemoGroup[] = [
       {
         code: 'short_description',
         label: 'Short description',
+        sv: 'Kort beskrivning',
         type: 'text',
         config: { max_length: 300 },
         localizable: true,
@@ -50,6 +56,7 @@ export const demoGroups: DemoGroup[] = [
       {
         code: 'description',
         label: 'Description',
+        sv: 'Beskrivning',
         type: 'rich_text',
         localizable: true,
         scopable: true,
@@ -58,6 +65,7 @@ export const demoGroups: DemoGroup[] = [
       {
         code: 'brand',
         label: 'Brand',
+        sv: 'Varumärke',
         type: 'text',
         config: { max_length: 80 },
         key_attribute: true
@@ -69,10 +77,12 @@ export const demoGroups: DemoGroup[] = [
   {
     code: 'pricing',
     label: 'Pricing',
+    sv: 'Priser',
     attributes: [
       {
         code: 'list_price',
         label: 'List price',
+        sv: 'Listpris',
         type: 'price',
         config: { currencies: ['EUR', 'SEK', 'USD'] },
         scopable: true
@@ -90,40 +100,47 @@ export const demoGroups: DemoGroup[] = [
   {
     code: 'dimensions',
     label: 'Dimensions',
+    sv: 'Mått',
     attributes: [
       {
         code: 'width',
         label: 'Width',
+        sv: 'Bredd',
         type: 'measurement',
         config: length('cm')
       },
       {
         code: 'height',
         label: 'Height',
+        sv: 'Höjd',
         type: 'measurement',
         config: length('cm')
       },
       {
         code: 'depth',
         label: 'Depth',
+        sv: 'Djup',
         type: 'measurement',
         config: length('cm')
       },
       {
         code: 'net_weight',
         label: 'Net weight',
+        sv: 'Nettovikt',
         type: 'measurement',
         config: weight('kg')
       },
       {
         code: 'gross_weight',
         label: 'Gross weight',
+        sv: 'Bruttovikt',
         type: 'measurement',
         config: weight('kg')
       },
       {
         code: 'volume',
         label: 'Volume',
+        sv: 'Volym',
         type: 'measurement',
         config: { family: 'volume', default_unit: 'l' }
       }
@@ -132,10 +149,12 @@ export const demoGroups: DemoGroup[] = [
   {
     code: 'product_features',
     label: 'Product features',
+    sv: 'Produktegenskaper',
     attributes: [
       {
         code: 'colour',
         label: 'Colour',
+        sv: 'Färg',
         type: 'select',
         config: options([
           ['black', 'Black'],
@@ -148,6 +167,7 @@ export const demoGroups: DemoGroup[] = [
       {
         code: 'material',
         label: 'Materials',
+        sv: 'Material',
         type: 'multi_select',
         config: options([
           ['cotton', 'Cotton'],
@@ -163,6 +183,7 @@ export const demoGroups: DemoGroup[] = [
       {
         code: 'size',
         label: 'Size',
+        sv: 'Storlek',
         type: 'select',
         config: options([
           ['xs', 'XS'],
@@ -230,11 +251,13 @@ export const demoGroups: DemoGroup[] = [
   {
     code: 'logistics',
     label: 'Logistics',
+    sv: 'Logistik',
     attributes: [
       { code: 'gtin', label: 'GTIN', type: 'text', config: { max_length: 14 } },
       {
         code: 'country_of_origin',
         label: 'Country of origin',
+        sv: 'Ursprungsland',
         type: 'text',
         config: { max_length: 2 }
       },
@@ -281,6 +304,8 @@ export const seedDemoAttributes = async (
     let attributeOrder = await tx.attributes.nextAttributeSortOrder(workspaceId);
     let groupOrder = await tx.attributes.nextGroupSortOrder(workspaceId);
 
+    const swedish = await swedishNames(tx, workspaceId);
+
     for (const group of demoGroups) {
       let groupId = existingGroups.get(group.code);
       if (groupId === undefined) {
@@ -290,6 +315,7 @@ export const seedDemoAttributes = async (
           workspace_id: workspaceId,
           code: group.code,
           label: group.label,
+          labels: swedish(group.sv),
           scope_kind: 'global',
           scope_id: null,
           sort_order: groupOrder++,
@@ -311,6 +337,7 @@ export const seedDemoAttributes = async (
           workspace_id: workspaceId,
           code: attribute.code,
           label: attribute.label,
+          labels: swedish(attribute.sv),
           description: attribute.description ?? '',
           type: attribute.type,
           config: attribute.config ?? {},

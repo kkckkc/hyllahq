@@ -1,6 +1,7 @@
 import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { publishedLabeller } from '../locales/modelLabels';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
@@ -96,6 +97,8 @@ export const loadExportShaping = async (
     channel,
     locale,
     attributes,
+    /** Names attributes in the language published */
+    nameOf: await publishedLabeller(db, workspaceId, locale),
     locales,
     images,
     feed,
@@ -137,7 +140,7 @@ export const publicImagesOf = async (
  */
 const variantOptionsOf = async (
   db: DatabaseAdapter,
-  { channel, locale, attributes, locales }: ExportShaping,
+  { channel, locale, attributes, locales, nameOf }: ExportShaping,
   entityId: string,
   rootId: string,
   readable?: ValueReach
@@ -170,7 +173,7 @@ const variantOptionsOf = async (
       const value = values.get(attributeId);
       if (attribute === undefined || value === undefined) return [];
       const text = channelText(value, channel, attributeId, attribute, locales);
-      return text === '' ? [] : [{ name: attribute.label, value: text }];
+      return text === '' ? [] : [{ name: nameOf(attribute), value: text }];
     });
 };
 

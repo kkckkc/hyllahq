@@ -16,6 +16,7 @@ import {
 } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -718,6 +719,7 @@ const router = base.router({
         input.workspace,
         levelOf(criteria),
         criteria.record_filter,
+        await modelLabeller(context.db, input.workspace, context.event),
         // The old form lists what to count apart, as its criteria are not a list
         input.criteria === undefined
           ? input.conditions.map(one => fromFlatFilter(one).record_filter)

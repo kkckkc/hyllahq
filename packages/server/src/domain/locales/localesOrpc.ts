@@ -9,7 +9,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { rebuildAllProjections } from '../values/valueService';
-import { fallbackChain, type LocaleDb } from './db/localesDatabase';
+import { fallbackChain, type LocaleDb, type LocaleInput } from './db/localesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -88,7 +88,7 @@ const router = base.router({
 
     create: base.locales.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const locale: LocaleDb = {
+      const locale: LocaleInput = {
         workspace_id: input.workspace,
         code: input.code,
         label: input.label,
@@ -97,7 +97,7 @@ const router = base.router({
         review_translations: input.review_translations,
         created_at: new Date()
       };
-      await orConflict(
+      return orConflict(
         changeLocales(context, input.workspace, async tx => {
           // A new locale has nothing pointing at it, so its fallback cannot make a cycle
           checkFallback(
@@ -106,11 +106,12 @@ const router = base.router({
             input.fallback_code
           );
           await tx.locales.createLocale(locale);
-          await auditLocale(tx, context, input.workspace, 'create', undefined, locale);
+          const created = await requireLocale(tx, input.workspace, input.code);
+          await auditLocale(tx, context, input.workspace, 'create', undefined, created);
+          return toLocale(created);
         }),
         'Locale'
       );
-      return toLocale(locale);
     }),
 
     update: base.locales.update.handler(({ input, context }) =>
@@ -119,14 +120,23 @@ const router = base.router({
         const fallback =
           input.fallback_code === undefined ? existing.fallback_code : input.fallback_code;
         checkFallback(await tx.locales.listLocales(input.workspace), existing.code, fallback);
+        const isModelLanguage = input.is_model_language ?? existing.is_model_language;
+        const enabled = input.enabled ?? existing.enabled;
+        if (isModelLanguage && !enabled) {
+          throw badRequest('The model language cannot be switched off');
+        }
         const updated = {
           ...existing,
           label: input.label ?? existing.label,
           fallback_code: fallback,
-          enabled: input.enabled ?? existing.enabled,
-          review_translations: input.review_translations ?? existing.review_translations
+          enabled,
+          review_translations: input.review_translations ?? existing.review_translations,
+          is_model_language: isModelLanguage
         };
         await tx.locales.updateLocale(input.workspace, existing.code, updated);
+        if (isModelLanguage && !existing.is_model_language) {
+          await tx.locales.setModelLanguage(input.workspace, existing.code);
+        }
         await auditLocale(tx, context, input.workspace, 'update', existing, updated);
         // The stored projection bakes in fallbacks, so a changed chain makes it stale. Rebuilt under
         // the lock, so that a rebuild with an older chain cannot overwrite a newer one.
@@ -144,6 +154,16 @@ const router = base.router({
         await changeLocales(context, input.workspace, async tx => {
           const existing = await requireLocale(tx, input.workspace, input.locale);
           if (await tx.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
+          if (
+            existing.is_model_language &&
+            (await tx.locales.listLocales(input.workspace)).length > 1
+          ) {
+            throw new ORPCError('CONFLICT', {
+              message:
+                'The names of the data model are in this locale. Choose another model language first'
+            });
+          }
+          await tx.locales.deleteModelLabels(input.workspace, input.locale);
           await tx.locales.deleteLocale(input.workspace, input.locale);
           await tx.glossary.deleteTermsOfLocale(input.workspace, input.locale);
           await tx.translationMemory.deleteLocale(input.workspace, input.locale);

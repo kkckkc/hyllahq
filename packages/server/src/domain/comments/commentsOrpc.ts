@@ -1,6 +1,7 @@
 import { commentsContract } from '@hyllahq/api-types/commentsContract';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { nameLocalesOf } from '../locales/modelLabels';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -31,7 +32,8 @@ const viewerOf = async (context: Context, workspace: string): Promise<Viewer> =>
   return {
     workspaceId: workspace,
     userId: context.event.context.user.id,
-    access: context.event.context.access!
+    access: context.event.context.access!,
+    nameLocales: nameLocalesOf(context.event)
   };
 };
 

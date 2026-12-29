@@ -9,6 +9,7 @@ import type {
 } from '@hyllahq/api-types/translationsContract';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ModelLabeller } from '../locales/modelLabels';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { type Actor, createRequest } from '../changeRequests/changeRequestService';
 import type { LocaleDb } from '../locales/db/localesDatabase';
@@ -162,7 +163,8 @@ export const listQueue = async (
     entity_type_id?: string | undefined;
     cursor?: string | undefined;
     limit: number;
-  }
+  },
+  nameOf: ModelLabeller
 ): Promise<{ items: TranslationItem[]; next_cursor: string | null }> => {
   const locale = await requireTranslatable(db, workspace, input.locale);
   const scope = await scopeFor(db, access, workspace, locale, input.entity_type_id);
@@ -179,7 +181,7 @@ export const listQueue = async (
     limit: input.limit + 1
   });
   const page = rows.slice(0, input.limit);
-  const items = await describe(db, access, workspace, locale, page);
+  const items = await describe(db, access, workspace, locale, page, nameOf);
   return {
     items,
     next_cursor: rows.length > input.limit ? encodeCursor(page.at(-1)!) : null
@@ -192,7 +194,8 @@ export const describe = async (
   access: Access,
   workspace: string,
   locale: LocaleDb & { fallback_code: string },
-  rows: TranslationWorkRow[]
+  rows: TranslationWorkRow[],
+  nameOf: ModelLabeller
 ): Promise<TranslationItem[]> => {
   const entityIds = [...new Set(rows.map(row => row.entity_id))];
   const reaches = await valueReachesOf(db, access, workspace, entityIds);
@@ -255,7 +258,7 @@ export const describe = async (
       attribute: {
         id: attribute.id,
         code: attribute.code,
-        label: attribute.label,
+        label: nameOf(attribute),
         type: attribute.type as 'text' | 'rich_text',
         max_length: config.max_length ?? null
       },
@@ -334,7 +337,8 @@ export const translationAssistance = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  input: { entity_id: string; attribute_id: string } & ValueScope
+  input: { entity_id: string; attribute_id: string } & ValueScope,
+  nameOf: ModelLabeller
 ): Promise<TranslationAssistance> => {
   const locale = await requireTranslatable(db, workspace, input.locale);
   const catalog = toStored(input.catalog);
@@ -378,6 +382,7 @@ export const translationAssistance = async (
     glossary: assistant.glossary(source),
     matches: hits.map(({ score, entry }) => {
       const entity = entities.get(entry.entity_id);
+      const attribute = attributes.find(one => one.id === entry.attribute_id);
       return {
         score,
         source: entry.source_text,
@@ -390,8 +395,7 @@ export const translationAssistance = async (
               title: titles.get(entity.id) ?? entity.id
             }
           : null,
-        attribute_label:
-          attributes.find(attribute => attribute.id === entry.attribute_id)?.label ?? null
+        attribute_label: attribute ? nameOf(attribute) : null
       };
     })
   };

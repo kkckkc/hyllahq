@@ -3,6 +3,8 @@ import { type EntityStatus, entityStatusSchema } from '@hyllahq/api-types/record
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ModelLabeller } from '../locales/modelLabels';
+import { familyNames } from '../entities/familyNames';
 import { asksUnreadableLocale, reachedSearch } from '../entities/searchReach';
 import { rootOf } from '../workspace/recordAccess';
 import { searchFilterOf } from './filterProblems';
@@ -22,6 +24,7 @@ export const previewFilter = async (
     within_catalogs?: readonly (readonly string[])[];
   },
   record_filter: RecordFilter,
+  nameOf: ModelLabeller,
   /** What to count the matches of one by one */
   counted: readonly RecordFilter[] = record_filter.conditions.map(one => ({
     match: 'all',
@@ -70,6 +73,7 @@ export const previewFilter = async (
       reached
     )
   ]);
+  const families = await familyNames(db, workspace, among.entity_type_id, nameOf);
   // The facet leaves out what the filter asks of the status itself, where all must hold
   const canHave = (value: EntityStatus) =>
     record_filter.match === 'any' ||
@@ -86,11 +90,11 @@ export const previewFilter = async (
     status_counts: Object.fromEntries(
       entityStatusSchema.options.map(value => [value, countOf(value)])
     ) as Record<EntityStatus, number>,
-    sample: items.map(({ entity, title, family_label }) => ({
+    sample: items.map(({ entity, title }) => ({
       id: entity.id,
       title: roots.has(entity.id) ? (rootTitles.get(roots.get(entity.id)!) ?? title) : title,
       ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
-      family_label
+      family_label: families.get(entity.family_id) ?? ''
     }))
   };
 };

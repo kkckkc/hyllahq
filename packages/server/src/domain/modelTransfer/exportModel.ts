@@ -308,16 +308,20 @@ export const exportModel = async (
       currencies: market.currency_codes,
       criteria: typedCriteriaOf(criteria)
     })),
-    locales: locales.map(({ code, label, fallback_code, enabled, review_translations }) => ({
-      code,
-      label,
-      fallback_code,
-      enabled,
-      review_translations
-    })),
+    locales: locales.map(
+      ({ code, label, fallback_code, enabled, review_translations, is_model_language }) => ({
+        code,
+        label,
+        fallback_code,
+        enabled,
+        review_translations,
+        is_model_language
+      })
+    ),
     attribute_groups: groups.map(group => ({
       code: group.code,
       label: group.label,
+      labels: group.labels,
       scope: scopeOf(group),
       sort_order: group.sort_order,
       sources: group.sources
@@ -325,6 +329,7 @@ export const exportModel = async (
     attributes: attributes.map(attribute => ({
       code: attribute.code,
       label: attribute.label,
+      labels: attribute.labels,
       description: attribute.description,
       type: attribute.type,
       config: attribute.config,
@@ -343,6 +348,7 @@ export const exportModel = async (
     entity_types: types.map(type => ({
       code: type.code,
       label: type.label,
+      labels: type.labels,
       icon: type.icon,
       sort_order: type.sort_order,
       plugin: type.plugin,
@@ -366,6 +372,7 @@ export const exportModel = async (
       entity_type: typeCode(family.entity_type_id),
       code: family.code,
       label: family.label,
+      labels: family.labels,
       sort_order: family.sort_order,
       groups: (familyGroups.get(family.id) ?? []).map(groupCode),
       hidden_attributes: (familyHidden.get(family.id) ?? []).map(row =>

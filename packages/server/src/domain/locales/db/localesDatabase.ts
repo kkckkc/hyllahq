@@ -13,11 +13,13 @@ export type LocaleDb = {
   enabled: boolean;
   /** Translations saved in the translation queue are submitted for review instead of applied */
   review_translations: boolean;
+  /** `label` of the parts of the data model is in this locale. Exactly one is, if there are any. */
+  is_model_language: boolean;
   created_at: Date;
 };
 
-/** A locale to store; it does not require review unless it says so. */
-export type LocaleInput = Omit<LocaleDb, 'review_translations'> &
+/** A locale to store; it does not require review unless it says so. The first is the model language. */
+export type LocaleInput = Omit<LocaleDb, 'review_translations' | 'is_model_language'> &
   Partial<Pick<LocaleDb, 'review_translations'>>;
 
 /** What an update changes; whether translations need review stays as it is when left out. */
@@ -99,6 +101,9 @@ export const ownCodes = (codes: readonly string[], from: SettingSource | undefin
 
 export type ChannelPause = { at: Date; by: string | null; by_name: string | null };
 
+/** The tables whose rows have a `label` and translations of it in `labels`. */
+export const LABELLED_TABLES = ['entity_type', 'family', 'attribute_group', 'attribute'] as const;
+
 export type LocalesDatabase = {
   /** Locks the workspace's locales against other changes until the transaction ends. Call inside a transaction, before reading what the change depends on. */
   lockLocales(workspaceId: string): Promise<void>;
@@ -112,6 +117,15 @@ export type LocalesDatabase = {
   isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a foreign key prevents its deletion, including localized asset data. */
   deleteLocale(workspaceId: string, code: string): Promise<boolean>;
+  /** The locale that `label` of the parts of the data model is in; null when there are no locales. */
+  getModelLanguage(workspaceId: string): Promise<string | null>;
+  /**
+   * Makes a locale the model language. Names with a translation into it get that as `label`, and
+   * what was there becomes a translation; the rest keep their text. Run in a transaction.
+   */
+  setModelLanguage(workspaceId: string, code: string): Promise<void>;
+  /** Removes the translations of names into the locale. Run in a transaction. */
+  deleteModelLabels(workspaceId: string, code: string): Promise<void>;
 
   listChannels(workspaceId: string): Promise<ChannelDb[]>;
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;

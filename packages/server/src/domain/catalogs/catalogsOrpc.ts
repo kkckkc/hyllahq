@@ -6,6 +6,7 @@ import {
 import { scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -268,7 +269,8 @@ const router = base.router({
         workspace,
         catalog === undefined ? null : await requireCatalog(context.db, workspace, catalog),
         criteria,
-        exceptions
+        exceptions,
+        await modelLabeller(context.db, workspace, context.event)
       );
     }),
 

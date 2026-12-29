@@ -146,6 +146,12 @@ const scopeInput = async (
   return scope.kind === 'plugin' ? { kind: scope.kind, id: scope.code } : { kind: scope.kind };
 };
 
+/** Whether the translations of a name are those of the document, which may leave them out. */
+const sameLabels = (
+  mine: { labels: Readonly<Record<string, string>> },
+  item: { labels?: Readonly<Record<string, string>> | undefined }
+) => item.labels === undefined || isDeepStrictEqual(mine.labels, item.labels);
+
 const SCOPE_WIDTH = { family: 0, entity_type: 1, global: 2, plugin: 3 } as const;
 
 /** Depth of a category under its root, as the document has it, so that parents come first. */
@@ -221,15 +227,26 @@ const planSteps = ({
 
   // Fallbacks are set once all locales exist, after those that change have been let go of
   upserts('locales', async ({ db, api }, item) => {
+    if (await db.locales.getLocale(workspace, item.code)) return;
+    await api.locales.create({
+      workspace,
+      code: item.code,
+      label: item.label,
+      fallback_code: null
+    });
+  });
+  // Before the one it replaces can be switched off, and before the names that are in it
+  upserts('locales', async ({ api }, item) => {
+    if (!item.is_model_language) return;
+    await api.locales.update({
+      workspace,
+      locale: item.code,
+      enabled: item.enabled,
+      is_model_language: true
+    });
+  });
+  upserts('locales', async ({ db, api }, item) => {
     const mine = await db.locales.getLocale(workspace, item.code);
-    if (!mine) {
-      await api.locales.create({
-        workspace,
-        code: item.code,
-        label: item.label,
-        fallback_code: null
-      });
-    }
     await api.locales.update({
       workspace,
       locale: item.code,
@@ -271,12 +288,14 @@ const planSteps = ({
         workspace,
         code: item.code,
         label: item.label,
+        labels: item.labels,
         icon: item.icon,
         can_be_categorized: item.can_be_categorized,
         sort_order: item.sort_order
       });
     } else if (
       mine.label !== item.label ||
+      !sameLabels(mine, item) ||
       mine.sort_order !== item.sort_order ||
       (item.icon !== undefined && mine.icon !== item.icon) ||
       (item.can_be_categorized !== undefined && mine.can_be_categorized !== item.can_be_categorized)
@@ -285,6 +304,7 @@ const planSteps = ({
         workspace,
         id: mine.id,
         label: item.label,
+        labels: item.labels,
         icon: item.icon,
         can_be_categorized: item.can_be_categorized,
         sort_order: item.sort_order
@@ -301,13 +321,19 @@ const planSteps = ({
         entity_type_id,
         code: item.code,
         label: item.label,
+        labels: item.labels,
         sort_order: item.sort_order
       });
-    } else if (mine.label !== item.label || mine.sort_order !== item.sort_order) {
+    } else if (
+      mine.label !== item.label ||
+      !sameLabels(mine, item) ||
+      mine.sort_order !== item.sort_order
+    ) {
       await api.families.update({
         workspace,
         id: mine.id,
         label: item.label,
+        labels: item.labels,
         sort_order: item.sort_order
       });
     }
@@ -321,6 +347,7 @@ const planSteps = ({
         workspace,
         code: item.code,
         label: item.label,
+        labels: item.labels,
         scope,
         sort_order: item.sort_order,
         sources: item.sources
@@ -329,6 +356,7 @@ const planSteps = ({
     }
     if (
       mine.label !== item.label ||
+      !sameLabels(mine, item) ||
       mine.sort_order !== item.sort_order ||
       !isDeepStrictEqual(mine.sources, item.sources)
     ) {
@@ -336,6 +364,7 @@ const planSteps = ({
         workspace,
         id: mine.id,
         label: item.label,
+        labels: item.labels,
         sort_order: item.sort_order,
         sources: item.sources
       });
@@ -400,6 +429,7 @@ const planSteps = ({
     const scope = await scopeInput(db, workspace, item.scope);
     const definition = {
       label: item.label,
+      labels: item.labels,
       description: item.description,
       localizable: item.localizable,
       scopable: item.scopable,

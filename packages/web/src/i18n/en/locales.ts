@@ -19,5 +19,16 @@ export const locales = {
     'A locale that a channel, another locale, a value, a member grant or localized asset data still uses cannot be deleted.',
   invalidCode: 'Invalid code',
   reviewTranslations: 'Translations made in the translation queue need approval',
-  reviewed: 'needs review'
+  reviewed: 'needs review',
+  modelLanguage: 'model language',
+  modelLanguageStaysOn:
+    'The names of entity types, families and attributes are in this language, so it cannot be switched off.',
+  makeModelLanguage: 'Use as model language',
+  makeModelLanguageTitle: 'Use {{locale}} as the model language?',
+  makeModelLanguageHint:
+    'Names of entity types, families, attribute groups and attributes show in the model language where they have no translation. Names already translated into the new language switch over, and the old names are kept as translations. Names without a translation keep their text, which then counts as the new language.',
+  nameRequiredIn: 'Fill in {{locale}} too: it is the model language, and required',
+  allLanguages: 'All languages',
+  inAllLanguages: '{{field}} in all languages',
+  withUnsavedChange: '{{language}}, not saved'
 };

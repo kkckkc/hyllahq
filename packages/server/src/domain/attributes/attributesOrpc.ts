@@ -42,6 +42,7 @@ import { markQualityStale } from '../quality/markStale';
 import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
 import { reorderAmong } from '@hyllahq/api-types/attributeOrder';
 import { effectivePolicy, type PolicyGroup } from '@hyllahq/api-types/attributeOwnership';
+import { allLabels, labelsToStore } from '../locales/modelLabels';
 import { overlapMessage, policyGroupsByAttribute } from './attributePolicy';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -55,11 +56,13 @@ const base = implement(attributesContract).$context<Context>().use(enforceAccess
 const toAttribute = (
   { workspace_id, scope_kind, scope_id, sources, ...attribute }: AttributeDb,
   groupIds: string[],
-  groups: readonly PolicyGroup[]
+  groups: readonly PolicyGroup[],
+  modelLanguage: string | null
 ): Attribute => {
   const policy = effectivePolicy(sources, groups);
   return {
     ...attribute,
+    labels: allLabels(attribute, modelLanguage),
     sources: [...policy.sources],
     own_sources: sources,
     sources_from: policy.from,
@@ -127,13 +130,12 @@ const policiesBefore = async (db: DatabaseAdapter, workspace: string, ids: Set<s
   );
 };
 
-const toGroup = ({
-  workspace_id,
-  scope_kind,
-  scope_id,
-  ...group
-}: AttributeGroupDb): AttributeGroup => ({
+const toGroup = (
+  { workspace_id, scope_kind, scope_id, ...group }: AttributeGroupDb,
+  modelLanguage: string | null
+): AttributeGroup => ({
   ...group,
+  labels: allLabels(group, modelLanguage),
   scope: toScope({ scope_kind, scope_id }),
   workspace: workspace_id,
   created_at: group.created_at.toISOString(),
@@ -267,7 +269,7 @@ const changeAttributeScope = async (
         new: snapshot(changed)
       }
     ]);
-    return toAttribute(changed, groupIds, groups);
+    return toAttribute(changed, groupIds, groups, await tx.locales.getModelLanguage(workspace));
   });
 };
 
@@ -292,7 +294,7 @@ const changeGroupScope = async (
         new: snapshot(changed)
       }
     ]);
-    return toGroup(changed);
+    return toGroup(changed, await tx.locales.getModelLanguage(workspace));
   });
 };
 
@@ -314,13 +316,19 @@ const router = base.router({
         await context.db.attributes.listMemberships(input.workspace)
       );
       const groupsOf = await policyGroupsOf(context.db, input.workspace);
+      const modelLanguage = await context.db.locales.getModelLanguage(input.workspace);
       // Local items are hidden from global views, but a search finds them too
       const showLocal = input.include_local === 'true' || !!input.q?.trim();
       return list
         .filter(a => showLocal || !isLocal(toScope(a)))
-        .filter(a => matchesQuery(input.q, a.code, a.label))
+        .filter(a => matchesQuery(input.q, a.code, a.label, ...Object.values(a.labels)))
         .map(attribute =>
-          toAttribute(attribute, groupIds.get(attribute.id) ?? [], groupsOf.get(attribute.id) ?? [])
+          toAttribute(
+            attribute,
+            groupIds.get(attribute.id) ?? [],
+            groupsOf.get(attribute.id) ?? [],
+            modelLanguage
+          )
         );
     }),
 
@@ -331,7 +339,8 @@ const router = base.router({
           'Attribute not found'
         ),
         await groupIdsOf(context.db, input.workspace, input.id),
-        (await policyGroupsOf(context.db, input.workspace)).get(input.id) ?? []
+        (await policyGroupsOf(context.db, input.workspace)).get(input.id) ?? [],
+        await context.db.locales.getModelLanguage(input.workspace)
       )
     ),
 
@@ -343,6 +352,7 @@ const router = base.router({
       await requireSamePluginGroups(context.db, input.workspace, [], input.group_ids);
       const groups = await policyGroupsFor(context.db, input.workspace, input.group_ids);
       requireNoOverlap(input.code, input.sources, groups);
+      const labels = await labelsToStore(context.db, input.workspace, input.label, input.labels);
       const now = new Date();
 
       const attribute = await orConflict(
@@ -352,6 +362,7 @@ const router = base.router({
             workspace_id: input.workspace,
             code: input.code,
             label: input.label,
+            labels: labels ?? {},
             description: input.description,
             type: input.type,
             config,
@@ -384,7 +395,12 @@ const router = base.router({
         }),
         'Attribute'
       );
-      return toAttribute(attribute, [...new Set(input.group_ids)], groups);
+      return toAttribute(
+        attribute,
+        [...new Set(input.group_ids)],
+        groups,
+        await context.db.locales.getModelLanguage(input.workspace)
+      );
     }),
 
     update: attributes.update.handler(({ input, context }) =>
@@ -467,11 +483,13 @@ const router = base.router({
         const nextGroups = await policyGroupsFor(tx, input.workspace, input.group_ids ?? before);
         requireNoOverlap(current.code, sources, nextGroups);
 
+        const label = input.label ?? current.label;
         const updated: AttributeDb = {
           ...beforeUpdate,
           overridable,
           sources,
-          label: input.label ?? current.label,
+          label,
+          labels: (await labelsToStore(tx, input.workspace, label, input.labels)) ?? current.labels,
           description: input.description ?? current.description,
           config,
           localizable,
@@ -508,7 +526,12 @@ const router = base.router({
             new: snapshot(updated, { group_ids: after })
           }
         ]);
-        return toAttribute(updated, after, nextGroups);
+        return toAttribute(
+          updated,
+          after,
+          nextGroups,
+          await tx.locales.getModelLanguage(input.workspace)
+        );
       })
     ),
 
@@ -593,15 +616,17 @@ const router = base.router({
     list: groups.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const showLocal = input.include_local === 'true' || !!input.q?.trim();
+      const modelLanguage = await context.db.locales.getModelLanguage(input.workspace);
       return (await context.db.attributes.listGroups(input.workspace))
         .filter(g => showLocal || !isLocal(toScope(g)))
-        .filter(g => matchesQuery(input.q, g.code, g.label))
-        .map(toGroup);
+        .filter(g => matchesQuery(input.q, g.code, g.label, ...Object.values(g.labels)))
+        .map(group => toGroup(group, modelLanguage));
     }),
 
     create: groups.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireScope(context.db, input.workspace, input.scope);
+      const labels = await labelsToStore(context.db, input.workspace, input.label, input.labels);
       const now = new Date();
       const group = await orConflict(
         context.db.core.transaction(async tx => {
@@ -610,6 +635,7 @@ const router = base.router({
             workspace_id: input.workspace,
             code: input.code,
             label: input.label,
+            labels: labels ?? {},
             ...toScopeDb(input.scope),
             sort_order:
               input.sort_order ?? (await tx.attributes.nextGroupSortOrder(input.workspace)),
@@ -631,7 +657,7 @@ const router = base.router({
         }),
         'Group'
       );
-      return toGroup(group);
+      return toGroup(group, await context.db.locales.getModelLanguage(input.workspace));
     }),
 
     update: groups.update.handler(async ({ input, context }) => {
@@ -640,9 +666,12 @@ const router = base.router({
         'Group not found'
       );
       requireNotFromPlugin(current);
+      const label = input.label ?? current.label;
       const updated: AttributeGroupDb = {
         ...current,
-        label: input.label ?? current.label,
+        label,
+        labels:
+          (await labelsToStore(context.db, input.workspace, label, input.labels)) ?? current.labels,
         sort_order: input.sort_order ?? current.sort_order,
         sources: input.sources === undefined ? current.sources : input.sources,
         updated_at: new Date()
@@ -676,7 +705,7 @@ const router = base.router({
           }
         ]);
       });
-      return toGroup(updated);
+      return toGroup(updated, await context.db.locales.getModelLanguage(input.workspace));
     }),
 
     reorderAttributes: groups.reorderAttributes.handler(({ input, context }) =>

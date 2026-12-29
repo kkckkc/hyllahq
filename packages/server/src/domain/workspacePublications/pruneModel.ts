@@ -93,6 +93,12 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
     return scope;
   };
 
+  /** Names in the languages that are published along. */
+  const labelsOf = ({ labels }: { labels?: Record<string, string> | undefined }) =>
+    labels && {
+      labels: Object.fromEntries(Object.entries(labels).filter(([code]) => locales.has(code)))
+    };
+
   return {
     format: MODEL_FORMAT,
     version: MODEL_VERSION,
@@ -108,11 +114,17 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       })),
     attribute_groups: (document.attribute_groups ?? [])
       .filter(item => groups.has(item.code))
-      .map(item => ({ ...item, scope: scopeOf(item.scope), sources: null })),
+      .map(item => ({
+        ...item,
+        ...labelsOf(item),
+        scope: scopeOf(item.scope),
+        sources: null
+      })),
     attributes: usable
       .filter(item => attributes.has(item.code))
       .map(item => ({
         ...item,
+        ...labelsOf(item),
         scope: scopeOf(item.scope),
         sources: null,
         archived: false,
@@ -122,6 +134,7 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       .filter(item => types.has(item.code))
       .map(item => ({
         ...item,
+        ...labelsOf(item),
         // Only with the roles that are published along
         ...(item.asset_roles && {
           asset_roles: item.asset_roles.filter(({ role }) => roles.has(role))
@@ -135,6 +148,7 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       .filter(item => types.has(item.entity_type) && families.has(familyKey(item)))
       .map(item => ({
         ...item,
+        ...labelsOf(item),
         ...(item.hidden_attributes && {
           hidden_attributes: item.hidden_attributes.filter(code => attributes.has(code))
         }),

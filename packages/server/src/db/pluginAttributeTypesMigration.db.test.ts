@@ -36,11 +36,14 @@ describe('050_plugin_attribute_types migration (SQLite)', () => {
   afterEach(() => db.close());
 
   it('keeps the attributes and accepts plugin types', () => {
-    const before = db.prepare('SELECT * FROM attribute').all();
+    const before = db.prepare<[], object>('SELECT * FROM attribute').all();
 
     runSqliteMigrations(db);
 
-    expect(db.prepare('SELECT * FROM attribute').all()).toEqual(before);
+    expect(db.prepare('SELECT * FROM attribute').all()).toEqual(
+      // Added by a later migration
+      before.map(row => ({ ...row, labels: '{}' }))
+    );
     db.prepare("UPDATE attribute SET type = 'dpp.gtin' WHERE id = 'a'").run();
     expect(db.pragma('foreign_key_check')).toEqual([]);
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);

@@ -222,12 +222,12 @@ export const retypeAttribute = (
   index: number,
   type: AttributeType
 ): ModelDraft => {
-  const { code, label } = draft.attributes[index]!;
+  const { code } = draft.attributes[index]!;
   const target = draft.entity_types.find(candidate => candidate.reference)?.code;
   const config =
     type === 'entity_reference'
       ? { entity_types: target === undefined ? [] : [target], multiple: false }
-      : widgetOf(type).settings.toConfig({ ...emptyDraft(), type, code, label });
+      : widgetOf(type).settings.toConfig({ ...emptyDraft(), type, code });
   return {
     ...draft,
     attributes: draft.attributes.map((item, at) =>

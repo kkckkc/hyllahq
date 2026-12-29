@@ -9,6 +9,7 @@ import type {
 import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { labellerIn } from '../locales/modelLabels';
 import { english } from '../../i18n/translator';
 import type { UserDbResult } from '../auth/db/authDatabase';
 import { requireWritableEntity } from '../merges/mergedRecords';
@@ -28,7 +29,13 @@ import type { CommentDb, CommentThreadDb, ThreadValueDb } from './db/commentsDat
 import { whereItSits } from './valueSits';
 
 /** Who reads or writes comments, and what they may see. */
-export type Viewer = { workspaceId: string; userId: string; access: Access };
+export type Viewer = {
+  workspaceId: string;
+  userId: string;
+  access: Access;
+  /** The locales they want the names of attributes in; the model language when left out. */
+  nameLocales?: readonly string[];
+};
 
 const EXCERPT_LENGTH = 200;
 
@@ -157,6 +164,7 @@ export const toApiThreads = async (
     mentions: comment.mentions.map(person).filter(mentioned => mentioned !== null),
     created_at: comment.created_at.toISOString()
   });
+  const nameOf = await labellerIn(db, viewer.workspaceId, viewer.nameLocales ?? []);
   const read = new Map<string, Promise<ReadValue | null>>();
   const sitting = new Map<string, ReturnType<typeof whereItSits>>();
   const currentOf = async (thread: CommentThreadDb): Promise<CommentThread['current_value']> => {
@@ -191,7 +199,10 @@ export const toApiThreads = async (
       current.from.channel
     ].join('|');
     if (!sitting.has(sitsKey)) {
-      sitting.set(sitsKey, whereItSits(db, thread.workspace_id, current, thread.attribute_id));
+      sitting.set(
+        sitsKey,
+        whereItSits(db, thread.workspace_id, current, thread.attribute_id, nameOf)
+      );
     }
     return {
       sits: await sitting.get(sitsKey)!,

@@ -1,12 +1,11 @@
-import { t } from '../i18n/i18n';
+import { nameLocales, t } from '../i18n/i18n';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { allowsLink, narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { AssetRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Switch } from '@hyllahq/components/Switch';
 import { Button } from '@hyllahq/components/Button';
@@ -20,6 +19,9 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { mainName, nameInput, namesChanged, namesOf, shownName } from '../locales/labelsDraft';
+import { useModelLanguage } from '../locales/localeQueries';
+import { LocalizedTextField } from '../locales/LocalizedTextField';
 import { CriteriaEditor } from '../quality/CriteriaEditor';
 import { criteriaChanged, criteriaChanges } from '../quality/criteriaDraft';
 import { criteriaQuery } from '../quality/qualityQueries';
@@ -61,6 +63,7 @@ const blankEntityType = (workspace: string): EntityType => ({
   workspace,
   code: '',
   label: '',
+  labels: {},
   icon: null,
   plugin: null,
   base_group_ids: [],
@@ -117,7 +120,7 @@ export const EntityTypeEditor = ({
   const editable = canEdit && entityType.plugin === null;
 
   const displayId = useId();
-  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  const [namesDraft, setNamesDraft] = useState<Labels | null>(null);
   const [iconDraft, setIconDraft] = useState<EntityTypeIconId | null>();
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
@@ -133,7 +136,10 @@ export const EntityTypeEditor = ({
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const label = labelDraft ?? entityType.label;
+  const modelLanguage = useModelLanguage();
+  const savedNames = namesOf(existing);
+  const names = namesDraft ?? savedNames;
+  const label = mainName(names, modelLanguage ?? null);
   const codeDraft = useCodeDraft(label);
   const icon = iconDraft === undefined ? entityType.icon : iconDraft;
   const groupIds = groupDraft ?? entityType.base_group_ids;
@@ -160,7 +166,8 @@ export const EntityTypeEditor = ({
     primaryDraft === undefined ? entityType.primary_identifier : primaryDraft;
   const primaryChanged = !samePrimaryIdentifier(primaryIdentifier, entityType.primary_identifier);
   const savedRequirements = saved.data ?? [];
-  const labelChanged = label.trim() !== '' && label !== entityType.label;
+  const labelChanged = namesDraft !== null && namesChanged(savedNames, namesDraft);
+  const nameMissing = labelChanged && label.trim() === '';
   const canCreate = label.trim() !== '' && codeDraft.code !== '';
   const iconChanged = icon !== entityType.icon;
   const typeGroups = inOrder(groups, groupIds);
@@ -191,7 +198,7 @@ export const EntityTypeEditor = ({
   const canBeCategorized = categorizedDraft ?? entityType.can_be_categorized;
   const categorizedChanged = canBeCategorized !== entityType.can_be_categorized;
   const settings = {
-    ...(labelChanged && { label }),
+    ...(labelChanged && nameInput(names, modelLanguage ?? null)),
     ...(iconChanged && { icon }),
     ...(groupsChanged && { base_group_ids: groupIds }),
     ...(assetRolesDirty && { asset_roles: acceptedRoles }),
@@ -210,7 +217,7 @@ export const EntityTypeEditor = ({
     criteriaDirty;
 
   const discard = () => {
-    setLabelDraft(null);
+    setNamesDraft(null);
     setIconDraft(undefined);
     setGroupDraft(null);
     setHiddenDraft(null);
@@ -234,7 +241,7 @@ export const EntityTypeEditor = ({
               kind: 'create',
               settings: {
                 code: codeDraft.code,
-                label,
+                ...nameInput(names, modelLanguage ?? null),
                 icon,
                 base_group_ids: groupIds,
                 asset_roles: acceptedRoles,
@@ -276,8 +283,9 @@ export const EntityTypeEditor = ({
           queryClient.invalidateQueries({ queryKey: [key] })
         )
       );
-      // Nearly every page shows titles or attributes
-      if (titleChanged || hiddenChanged || groupsChanged) await queryClient.invalidateQueries();
+      // Nearly every page shows titles, attributes or the names of types
+      if (titleChanged || hiddenChanged || groupsChanged || labelChanged)
+        await queryClient.invalidateQueries();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['quality', workspace] }),
         queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey }),
@@ -319,7 +327,11 @@ export const EntityTypeEditor = ({
           <PageHeader
             eyebrow={t('common.entityType')}
             title={
-              label.trim() === '' ? (isNew ? t('entities.newEntityType') : entityType.label) : label
+              label.trim() === ''
+                ? isNew
+                  ? t('entities.newEntityType')
+                  : entityType.label
+                : shownName(names, modelLanguage ?? null, nameLocales())
             }
             subtitle={
               isNew ? undefined : (
@@ -360,14 +372,13 @@ export const EntityTypeEditor = ({
         ))}
         <TabsPanel value="general" className={styles.tabPanel}>
           <div className={styles.identity}>
-            <Field disabled={!editable || save.isPending}>
-              <FieldLabel>{t('common.name')}</FieldLabel>
-              <Input
-                value={label}
-                aria-label={t('common.name')}
-                onChange={event => setLabelDraft(event.target.value)}
-              />
-            </Field>
+            <LocalizedTextField
+              label={t('common.name')}
+              value={names}
+              saved={savedNames}
+              disabled={!editable || save.isPending}
+              onChange={setNamesDraft}
+            />
             {isNew && (
               <CodeField
                 code={codeDraft.code}
@@ -549,7 +560,7 @@ export const EntityTypeEditor = ({
           )}
           <Button
             type="button"
-            disabled={!dirty || save.isPending || (isNew && !canCreate)}
+            disabled={!dirty || save.isPending || nameMissing || (isNew && !canCreate)}
             onClick={() => save.mutate()}
           >
             {isNew ? t('entities.createEntityType') : t('entities.saveEntityType')}

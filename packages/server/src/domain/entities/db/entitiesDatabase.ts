@@ -4,6 +4,7 @@ import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import type { Condition } from '@hyllahq/api-types/recordFilter';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
+import type { Labels } from '@hyllahq/api-types/modelLabels';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 
 export type EntityTypeDb = {
@@ -11,6 +12,8 @@ export type EntityTypeDb = {
   workspace_id: string;
   code: string;
   label: string;
+  /** The name in other locales than the model language, which is what `label` is in. */
+  labels: Labels;
   icon: EntityTypeIconId | null;
   /** The plugin that owns the type; null for types created by users. */
   plugin: string | null;
@@ -48,6 +51,8 @@ export type FamilyDb = {
   entity_type_id: string;
   code: string;
   label: string;
+  /** The name in other locales than the model language, which is what `label` is in. */
+  labels: Labels;
   is_default: boolean;
   sort_order: number;
   created_at: Date;
@@ -329,12 +334,28 @@ export const mapPrimaryIdentifier = (row: PrimaryIdentifierRow): PrimaryIdentifi
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
-export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon' | 'asset_roles' | 'can_be_categorized'> &
-  Partial<Pick<EntityTypeDb, 'icon' | 'asset_roles' | 'can_be_categorized'>>;
+export type NewEntityTypeDb = Omit<
+  EntityTypeDb,
+  'labels' | 'icon' | 'asset_roles' | 'can_be_categorized'
+> &
+  Partial<Pick<EntityTypeDb, 'labels' | 'icon' | 'asset_roles' | 'can_be_categorized'>>;
+
+/** To store; it has no translations unless they are given. */
+export type NewFamilyDb = Omit<FamilyDb, 'labels'> & Partial<Pick<FamilyDb, 'labels'>>;
+
+/** Translations are kept when left out. */
+export type FamilyUpdateDb = Pick<
+  FamilyDb,
+  'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'
+> &
+  Partial<Pick<FamilyDb, 'labels'>>;
 
 export type EntityTypeUpdateDb = Pick<EntityTypeDb, 'id' | 'workspace_id' | 'updated_at'> &
   Partial<
-    Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon' | 'asset_roles' | 'can_be_categorized'>
+    Pick<
+      EntityTypeDb,
+      'label' | 'labels' | 'sort_order' | 'icon' | 'asset_roles' | 'can_be_categorized'
+    >
   >;
 
 export type EntitiesDatabase = {
@@ -404,10 +425,8 @@ export type EntitiesDatabase = {
   getDefaultFamily(workspaceId: string, entityTypeId: string): Promise<FamilyDb | null>;
   nextFamilySortOrder(workspaceId: string, entityTypeId: string): Promise<number>;
   /** Throws `unique` when the code is taken or the type already has a default family. */
-  createFamily(family: FamilyDb): Promise<void>;
-  updateFamily(
-    update: Pick<FamilyDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ): Promise<boolean>;
+  createFamily(family: NewFamilyDb): Promise<void>;
+  updateFamily(update: FamilyUpdateDb): Promise<boolean>;
   /** Throws a `foreign` DatabaseError while entities still belong to the family. */
   deleteFamily(workspaceId: string, id: string): Promise<boolean>;
   listFamilyGroups(workspaceId: string): Promise<GroupLinkDb[]>;

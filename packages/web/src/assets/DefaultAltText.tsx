@@ -12,6 +12,7 @@ import {
 import { errorMessage } from '../attributes/attributeQueries';
 import { useMustPropose } from '../auth/workspaceAccess';
 import { t } from '../i18n/i18n';
+import { LocaleBadges } from '../locales/LocaleBadges';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AltProposal, SuggestAltButton } from './AltSuggestion';
 import { useAltLocales } from './altLocales';
@@ -98,26 +99,12 @@ export const DefaultAltText = ({ asset, canEdit }: { asset: Asset; canEdit: bool
           }
         />
       )}
-      <div className={styles.altBadges} data-testid="alt-locale-badges">
-        {alt.codes.map(code => {
-          const has = (asset.default_alt[code] ?? '') !== '';
-          return (
-            <span
-              key={code}
-              className={styles.altBadge}
-              data-has={has}
-              data-current={code === locale}
-              title={
-                has
-                  ? t('assets.hasLocale', { locale: code })
-                  : t('assets.missingInLocale', { locale: code })
-              }
-            >
-              {code} {has ? '✓' : '–'}
-            </span>
-          );
-        })}
-      </div>
+      <LocaleBadges
+        codes={alt.codes}
+        has={code => (asset.default_alt[code] ?? '') !== ''}
+        current={locale}
+        testId="alt-locale-badges"
+      />
     </div>
   );
 };

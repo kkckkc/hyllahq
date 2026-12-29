@@ -20,6 +20,7 @@ import {
 } from '../ai/aiQueries';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useStructuralEdits } from '../changes/structuralEdits';
+import { LocaleBadges } from '../locales/LocaleBadges';
 import { localesQuery } from '../locales/localeQueries';
 import { fallbackChainOf } from '../locales/localeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -343,23 +344,12 @@ export const LocalisedMetadata = ({
           />
         )}
       </ul>
-      <div className={styles.badges} data-testid="locale-badges">
-        {codes.map(code => (
-          <span
-            key={code}
-            className={styles.badge}
-            data-has={!missing.includes(code)}
-            data-current={code === current}
-            title={
-              missing.includes(code)
-                ? t('assets.missingInLocale', { locale: code })
-                : t('assets.hasLocale', { locale: code })
-            }
-          >
-            {code} {missing.includes(code) ? '–' : '✓'}
-          </span>
-        ))}
-      </div>
+      <LocaleBadges
+        codes={codes}
+        has={code => !missing.includes(code)}
+        current={current}
+        testId="locale-badges"
+      />
     </section>
   );
 };

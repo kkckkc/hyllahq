@@ -16,6 +16,7 @@ import {
   AI_MODEL_PROVIDERS,
   confidenceLevel
 } from '@hyllahq/api-types/aiContract';
+import { modelLabeller } from '../locales/modelLabels';
 import { authorize, localesAnywhere, localesOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
@@ -166,6 +167,7 @@ const toApiProposals = async (
   const { db } = context;
   const access = context.event.context.access!;
   const ids = [...new Set(rows.map(row => row.entity_id))];
+  const nameOf = await modelLabeller(db, workspace, context.event);
   const reaches = await valueReachesOf(db, access, workspace, ids);
   const [titles, entities, attributes, groups] = await Promise.all([
     readTitles(db, workspace, ids, reaches),
@@ -213,7 +215,7 @@ const toApiProposals = async (
       attribute: {
         id: attribute.id,
         code: attribute.code,
-        label: attribute.label,
+        label: nameOf(attribute),
         type: attribute.type
       },
       locale: toApi(row.locale),
@@ -266,6 +268,7 @@ const toApiClassifications = async (
   const { db } = context;
   const access = context.event.context.access!;
   const ids = [...new Set(rows.map(row => row.entity_id))];
+  const nameOf = await modelLabeller(db, workspace, context.event);
   const reaches = await valueReachesOf(db, access, workspace, ids);
   const [titles, entities, trees, families] = await Promise.all([
     readTitles(db, workspace, ids, reaches),
@@ -320,11 +323,12 @@ const toApiClassifications = async (
       };
     } else {
       const family = familyById.get(row.family_id!);
+      const label = family ? nameOf(family) : row.family_id!;
       target = {
         id: row.family_id!,
         code: family?.code ?? row.family_id!,
-        label: family?.label ?? row.family_id!,
-        path: [family?.label ?? row.family_id!]
+        label,
+        path: [label]
       };
     }
     const currentFamily = entity ? familyById.get(entity.family_id) : undefined;

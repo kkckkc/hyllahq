@@ -8,6 +8,7 @@ const base = {
   workspace: 'default',
   code: 'c',
   label: 'C',
+  labels: {},
   description: '',
   group_ids: [],
   scope: { kind: 'global' as const },
