@@ -28,6 +28,8 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CatalogDialog } from './CatalogDialog';
+import { CatalogMarketDialog } from './CatalogMarketDialog';
+import { CatalogMarketPanel } from './CatalogMarketPanel';
 import { catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
 import { CatalogProblems } from './CatalogProblems';
 import { catalogOverviewQuery, catalogSizesQuery, catalogsQuery } from './catalogQueries';
@@ -51,7 +53,7 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
   const navigate = useNavigate();
   const canView = useCanSomewhere('data.view');
   const canEdit = useCan('schema.edit');
-  const [dialog, setDialog] = useState<'edit' | 'delete' | 'channel' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'market' | 'delete' | 'channel' | null>(null);
   const close = () => setDialog(null);
 
   const channels = useQuery(channelsQuery(workspace));
@@ -119,6 +121,11 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
           total={sizes.data?.records}
           types={overview.data?.types ?? []}
         />
+        <CatalogMarketPanel
+          catalog={catalog}
+          locales={locales.data ?? []}
+          onEdit={canEdit ? () => setDialog('market') : undefined}
+        />
         {own && (
           <section aria-labelledby="catalog-channels" className={styles.panel} data-wide="true">
             <h2 id="catalog-channels">{t('common.channels')}</h2>
@@ -140,6 +147,14 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
         {overview.data && <ValuesPanel catalog={catalog} attributes={overview.data.attributes} />}
       </div>
       {dialog === 'edit' && <CatalogDialog catalog={catalog} onClose={close} />}
+      {dialog === 'market' && own && locales.data && (
+        <CatalogMarketDialog
+          catalog={catalog}
+          channels={own}
+          locales={locales.data}
+          onClose={close}
+        />
+      )}
       {dialog === 'channel' && locales.data && catalogs.data && trees.data && (
         <ChannelDialog
           channel={null}

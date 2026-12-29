@@ -257,6 +257,88 @@ for (const { driver, create, skip } of databases) {
       expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
     });
 
+    it('gives a channel the locales and currencies of the catalog it follows', async () => {
+      for (const code of ['de', 'en', 'sv']) await db.locales.createLocale(locale(code));
+      const market = {
+        country: 'SE',
+        size_system: 'EU' as const,
+        locale_codes: ['en', 'sv'],
+        currency_codes: ['EUR', 'SEK']
+      };
+      const catalog = { workspace_id: 'default', code: 'nordic', label: 'Nordic', created_at: now };
+      await db.catalogs.createCatalog({ ...catalog, ...market });
+      expect(await db.catalogs.getCatalog('default', 'nordic')).toEqual({
+        ...catalog,
+        ...market,
+        criteria: null
+      });
+      expect(await db.locales.isLocaleInUse('default', 'sv')).toBe(true);
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+
+      const channel = (code: string, from: 'catalog' | 'channel') => ({
+        workspace_id: 'default',
+        code,
+        label: code,
+        catalog_code: 'nordic',
+        locale_codes: ['de'],
+        locales_from: from,
+        currency_codes: ['USD'],
+        currencies_from: from,
+        category_trees: [],
+        syndication_level: null,
+        attribute_mappings: [],
+        templates: [],
+        created_at: now
+      });
+      await db.locales.createChannel(channel('own', 'channel'));
+      await db.locales.createChannel(channel('web', 'catalog'));
+      const own = {
+        locale_codes: ['de'],
+        locales_from: 'channel',
+        currency_codes: ['USD'],
+        currencies_from: 'channel'
+      };
+      const followed = {
+        locale_codes: ['en', 'sv'],
+        locales_from: 'catalog',
+        currency_codes: ['EUR', 'SEK'],
+        currencies_from: 'catalog'
+      };
+      expect(await db.locales.listChannels('default')).toMatchObject([own, followed]);
+      expect(await db.locales.getChannel('default', 'web')).toMatchObject(followed);
+
+      const changed = { ...market, country: null, locale_codes: ['de'], currency_codes: [] };
+      await db.catalogs.updateCatalog('default', 'nordic', {
+        ...changed,
+        label: 'Nordic',
+        criteria: null
+      });
+      expect(await db.catalogs.getCatalog('default', 'nordic')).toMatchObject(changed);
+      expect(await db.locales.listChannels('default')).toMatchObject([
+        own,
+        { ...followed, locale_codes: ['de'], currency_codes: [] }
+      ]);
+
+      // What it followed is not left behind when it gets its own
+      const web = (await db.locales.getChannel('default', 'web'))!;
+      await db.locales.updateChannel('default', 'web', {
+        ...web,
+        locale_codes: ['sv'],
+        locales_from: 'channel'
+      });
+      expect(await db.locales.getChannel('default', 'web')).toMatchObject({
+        locale_codes: ['sv'],
+        locales_from: 'channel',
+        currency_codes: [],
+        currencies_from: 'catalog'
+      });
+
+      await db.locales.deleteChannel('default', 'web');
+      await db.locales.deleteChannel('default', 'own');
+      expect(await db.catalogs.deleteCatalog('default', 'nordic')).toBe(true);
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+    });
+
     it('updates, checks and deletes channels', async () => {
       await db.locales.createLocale(locale('en'));
       await db.locales.createLocale(locale('sv-SE', 'en'));
@@ -277,6 +359,8 @@ for (const { driver, create, skip } of databases) {
           description: null,
           bullets: null
         },
+        locales_from: 'channel' as const,
+        currencies_from: 'channel' as const,
         created_at: now
       };
       await db.locales.createChannel(channel);

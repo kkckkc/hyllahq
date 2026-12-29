@@ -1,6 +1,16 @@
 import type { CatalogCriterion } from '@hyllahq/api-types/catalogsContract';
+import type { SizeSystem } from '@hyllahq/api-types/markets';
 
-export type CatalogDb = {
+/** The market of a catalog. Its channels follow the locales and currencies unless they have their own. */
+export type CatalogMarketDb = {
+  country: string | null;
+  size_system: SizeSystem | null;
+  /** By code; empty when not set. */
+  locale_codes: string[];
+  currency_codes: string[];
+};
+
+export type CatalogDb = CatalogMarketDb & {
   workspace_id: string;
   code: string;
   label: string;
@@ -9,8 +19,12 @@ export type CatalogDb = {
   created_at: Date;
 };
 
-/** Without conditions it is filled by hand. */
-export type NewCatalogDb = Omit<CatalogDb, 'criteria'> & Partial<Pick<CatalogDb, 'criteria'>>;
+/** What can change about a catalog. */
+export type CatalogChangesDb = CatalogMarketDb & Pick<CatalogDb, 'label' | 'criteria'>;
+
+/** Without conditions it is filled by hand; a market that is left out is not set. */
+export type NewCatalogDb = Pick<CatalogDb, 'workspace_id' | 'code' | 'label' | 'created_at'> &
+  Partial<CatalogChangesDb>;
 
 /** What is set on one record for one catalog. */
 export type OverrideDb = {
@@ -39,14 +53,10 @@ export type CatalogsDatabase = {
   getCatalog(workspaceId: string, code: string): Promise<CatalogDb | null>;
   /** Locks the catalog against deletion for the rest of the assignment transaction. */
   getCatalogForAssignment(workspaceId: string, code: string): Promise<CatalogDb | null>;
-  /** Throws a DatabaseError with code `unique` when the code is taken. */
+  /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown locale. Run in a transaction. */
   createCatalog(catalog: NewCatalogDb): Promise<void>;
-  /** False when the catalog does not exist. */
-  updateCatalog(
-    workspaceId: string,
-    code: string,
-    changes: Pick<CatalogDb, 'label' | 'criteria'>
-  ): Promise<boolean>;
+  /** False when the catalog does not exist. Throws a `foreign` DatabaseError for an unknown locale. Run in a transaction. */
+  updateCatalog(workspaceId: string, code: string, changes: CatalogChangesDb): Promise<boolean>;
   /**
    * True when a channel, a category tree, an entity, a value or a member's access belongs to the
    * catalog. Records its conditions placed or that are kept out of them do not count.

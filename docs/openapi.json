@@ -64059,6 +64059,57 @@
                       "label": {
                         "type": "string"
                       },
+                      "country": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The country it sells in; null when not set"
+                      },
+                      "size_system": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "EU",
+                              "UK",
+                              "US",
+                              "DE",
+                              "FR",
+                              "IT",
+                              "JP",
+                              "CN",
+                              "BR",
+                              "MEX",
+                              "AU"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size system customers there know; null when not set. For information: sizes are not converted"
+                      },
+                      "locale_codes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": "The locales of the channels that follow the catalog; empty when not set"
+                      },
+                      "currency_codes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "description": "The currencies of the channels that follow the catalog; empty when not set, which lets them take any"
+                      },
                       "criteria": {
                         "anyOf": [
                           {
@@ -64091,6 +64142,10 @@
                       "workspace",
                       "code",
                       "label",
+                      "country",
+                      "size_system",
+                      "locale_codes",
+                      "currency_codes",
                       "criteria"
                     ]
                   }
@@ -64129,6 +64184,57 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "country": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The country it sells in; null when not set"
+                  },
+                  "size_system": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "EU",
+                          "UK",
+                          "US",
+                          "DE",
+                          "FR",
+                          "IT",
+                          "JP",
+                          "CN",
+                          "BR",
+                          "MEX",
+                          "AU"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size system customers there know; null when not set. For information: sizes are not converted"
+                  },
+                  "locale_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "The locales of the channels that follow the catalog; empty when not set"
+                  },
+                  "currency_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "description": "The currencies of the channels that follow the catalog; empty when not set, which lets them take any"
                   },
                   "criteria": {
                     "anyOf": [
@@ -64724,6 +64830,57 @@
                     "label": {
                       "type": "string"
                     },
+                    "country": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The country it sells in; null when not set"
+                    },
+                    "size_system": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "EU",
+                            "UK",
+                            "US",
+                            "DE",
+                            "FR",
+                            "IT",
+                            "JP",
+                            "CN",
+                            "BR",
+                            "MEX",
+                            "AU"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The size system customers there know; null when not set. For information: sizes are not converted"
+                    },
+                    "locale_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "The locales of the channels that follow the catalog; empty when not set"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies of the channels that follow the catalog; empty when not set, which lets them take any"
+                    },
                     "criteria": {
                       "anyOf": [
                         {
@@ -64756,6 +64913,10 @@
                     "workspace",
                     "code",
                     "label",
+                    "country",
+                    "size_system",
+                    "locale_codes",
+                    "currency_codes",
                     "criteria"
                   ]
                 }
@@ -64967,7 +65128,7 @@
     "/workspaces/{workspace}/catalogs/{catalog}": {
       "patch": {
         "operationId": "catalogs.update",
-        "description": "The code is fixed. Fields left out are kept. Changed conditions move records in and out at once. For a type that gets conditions they replace what was added by hand, but for the exceptions given; for one that no longer has any the records stay\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. Fields left out are kept. Changed conditions move records in and out at once. For a type that gets conditions they replace what was added by hand, but for the exceptions given; for one that no longer has any the records stay. Changed locales and currencies apply at once to the channels that follow the catalog\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -64997,6 +65158,57 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "country": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The country it sells in; null when not set"
+                  },
+                  "size_system": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "EU",
+                          "UK",
+                          "US",
+                          "DE",
+                          "FR",
+                          "IT",
+                          "JP",
+                          "CN",
+                          "BR",
+                          "MEX",
+                          "AU"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size system customers there know; null when not set. For information: sizes are not converted"
+                  },
+                  "locale_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "The locales of the channels that follow the catalog; empty when not set"
+                  },
+                  "currency_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "description": "The currencies of the channels that follow the catalog; empty when not set, which lets them take any"
                   },
                   "criteria": {
                     "anyOf": [
@@ -65588,6 +65800,57 @@
                     "label": {
                       "type": "string"
                     },
+                    "country": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The country it sells in; null when not set"
+                    },
+                    "size_system": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "EU",
+                            "UK",
+                            "US",
+                            "DE",
+                            "FR",
+                            "IT",
+                            "JP",
+                            "CN",
+                            "BR",
+                            "MEX",
+                            "AU"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The size system customers there know; null when not set. For information: sizes are not converted"
+                    },
+                    "locale_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "The locales of the channels that follow the catalog; empty when not set"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies of the channels that follow the catalog; empty when not set, which lets them take any"
+                    },
                     "criteria": {
                       "anyOf": [
                         {
@@ -65620,6 +65883,10 @@
                     "workspace",
                     "code",
                     "label",
+                    "country",
+                    "size_system",
+                    "locale_codes",
+                    "currency_codes",
                     "criteria"
                   ]
                 }
@@ -67052,7 +67319,16 @@
                         "type": "array",
                         "items": {
                           "type": "string"
-                        }
+                        },
+                        "description": "The locales the channel publishes in, whether its own or those of its catalog"
+                      },
+                      "locales_from": {
+                        "enum": [
+                          "catalog",
+                          "channel"
+                        ],
+                        "type": "string",
+                        "description": "`catalog` when the channel follows the locales of its catalog, `channel` when it has its own"
                       },
                       "category_trees": {
                         "type": "array",
@@ -67101,7 +67377,15 @@
                           "type": "string",
                           "pattern": "^[A-Z]{3}$"
                         },
-                        "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                        "description": "The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any"
+                      },
+                      "currencies_from": {
+                        "enum": [
+                          "catalog",
+                          "channel"
+                        ],
+                        "type": "string",
+                        "description": "`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own"
                       },
                       "attribute_mappings": {
                         "type": "array",
@@ -67427,10 +67711,12 @@
                       "label",
                       "catalog_code",
                       "locale_codes",
+                      "locales_from",
                       "category_trees",
                       "requires_category",
                       "syndication_level",
                       "currency_codes",
+                      "currencies_from",
                       "attribute_mappings",
                       "templates",
                       "paused"
@@ -67444,7 +67730,7 @@
       },
       "post": {
         "operationId": "channels.create",
-        "description": "Access: `schema.edit` in the workspace.",
+        "description": "Locales and currencies that are left out follow the catalog of the channel, if it has one\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -67485,12 +67771,19 @@
                     "default": null
                   },
                   "locale_codes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "default": []
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The own locales of the channel; null follows those of its catalog"
                   },
                   "category_trees": {
                     "type": "array",
@@ -67534,12 +67827,19 @@
                     "default": null
                   },
                   "currency_codes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
-                    },
-                    "default": []
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The own currencies of the channel; null follows those of its catalog"
                   },
                   "attribute_mappings": {
                     "type": "array",
@@ -67856,7 +68156,16 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The locales the channel publishes in, whether its own or those of its catalog"
+                    },
+                    "locales_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the locales of its catalog, `channel` when it has its own"
                     },
                     "category_trees": {
                       "type": "array",
@@ -67905,7 +68214,15 @@
                         "type": "string",
                         "pattern": "^[A-Z]{3}$"
                       },
-                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                      "description": "The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any"
+                    },
+                    "currencies_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own"
                     },
                     "attribute_mappings": {
                       "type": "array",
@@ -68231,10 +68548,12 @@
                     "label",
                     "catalog_code",
                     "locale_codes",
+                    "locales_from",
                     "category_trees",
                     "requires_category",
                     "syndication_level",
                     "currency_codes",
+                    "currencies_from",
                     "attribute_mappings",
                     "templates",
                     "paused"
@@ -68249,7 +68568,7 @@
     "/workspaces/{workspace}/channels/{channel}": {
       "patch": {
         "operationId": "channels.update",
-        "description": "The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -68292,11 +68611,19 @@
                     ]
                   },
                   "locale_codes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    }
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The own locales of the channel; null follows those of its catalog"
                   },
                   "category_trees": {
                     "type": "array",
@@ -68337,11 +68664,19 @@
                     ]
                   },
                   "currency_codes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
-                    }
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The own currencies of the channel; null follows those of its catalog"
                   },
                   "attribute_mappings": {
                     "type": "array",
@@ -68651,7 +68986,16 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The locales the channel publishes in, whether its own or those of its catalog"
+                    },
+                    "locales_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the locales of its catalog, `channel` when it has its own"
                     },
                     "category_trees": {
                       "type": "array",
@@ -68700,7 +69044,15 @@
                         "type": "string",
                         "pattern": "^[A-Z]{3}$"
                       },
-                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                      "description": "The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any"
+                    },
+                    "currencies_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own"
                     },
                     "attribute_mappings": {
                       "type": "array",
@@ -69026,10 +69378,12 @@
                     "label",
                     "catalog_code",
                     "locale_codes",
+                    "locales_from",
                     "category_trees",
                     "requires_category",
                     "syndication_level",
                     "currency_codes",
+                    "currencies_from",
                     "attribute_mappings",
                     "templates",
                     "paused"
@@ -69137,7 +69491,16 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The locales the channel publishes in, whether its own or those of its catalog"
+                    },
+                    "locales_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the locales of its catalog, `channel` when it has its own"
                     },
                     "category_trees": {
                       "type": "array",
@@ -69186,7 +69549,15 @@
                         "type": "string",
                         "pattern": "^[A-Z]{3}$"
                       },
-                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                      "description": "The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any"
+                    },
+                    "currencies_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own"
                     },
                     "attribute_mappings": {
                       "type": "array",
@@ -69512,10 +69883,12 @@
                     "label",
                     "catalog_code",
                     "locale_codes",
+                    "locales_from",
                     "category_trees",
                     "requires_category",
                     "syndication_level",
                     "currency_codes",
+                    "currencies_from",
                     "attribute_mappings",
                     "templates",
                     "paused"
@@ -69581,7 +69954,16 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The locales the channel publishes in, whether its own or those of its catalog"
+                    },
+                    "locales_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the locales of its catalog, `channel` when it has its own"
                     },
                     "category_trees": {
                       "type": "array",
@@ -69630,7 +70012,15 @@
                         "type": "string",
                         "pattern": "^[A-Z]{3}$"
                       },
-                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                      "description": "The currencies the channel takes, whether its own or those of its catalog; an export holds prices in these only. Empty means any"
+                    },
+                    "currencies_from": {
+                      "enum": [
+                        "catalog",
+                        "channel"
+                      ],
+                      "type": "string",
+                      "description": "`catalog` when the channel follows the currencies of its catalog, `channel` when it has its own"
                     },
                     "attribute_mappings": {
                       "type": "array",
@@ -69956,10 +70346,12 @@
                     "label",
                     "catalog_code",
                     "locale_codes",
+                    "locales_from",
                     "category_trees",
                     "requires_category",
                     "syndication_level",
                     "currency_codes",
+                    "currencies_from",
                     "attribute_mappings",
                     "templates",
                     "paused"
@@ -177420,6 +177812,58 @@
                               }
                             ],
                             "description": "The conditions that fill the catalog, by record type, with codes in place of ids; null when it is filled by hand. Left as they are when left out"
+                          },
+                          "country": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Left out keeps what is set"
+                          },
+                          "size_system": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "EU",
+                                  "UK",
+                                  "US",
+                                  "DE",
+                                  "FR",
+                                  "IT",
+                                  "JP",
+                                  "CN",
+                                  "BR",
+                                  "MEX",
+                                  "AU"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Left out keeps what is set"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": "Left out keeps what is set"
+                          },
+                          "currencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            },
+                            "description": "Left out keeps what is set"
                           }
                         },
                         "required": [
@@ -178842,12 +179286,20 @@
                             ]
                           },
                           "locales": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
-                            }
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null follows the catalog of the channel"
                           },
                           "category_trees": {
                             "type": "array",
@@ -178890,12 +179342,20 @@
                             ]
                           },
                           "currencies": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
-                            }
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null follows the catalog of the channel"
                           },
                           "mappings": {
                             "type": "array",
@@ -181171,6 +181631,58 @@
                                 }
                               ],
                               "description": "The conditions that fill the catalog, by record type, with codes in place of ids; null when it is filled by hand. Left as they are when left out"
+                            },
+                            "country": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Left out keeps what is set"
+                            },
+                            "size_system": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "EU",
+                                    "UK",
+                                    "US",
+                                    "DE",
+                                    "FR",
+                                    "IT",
+                                    "JP",
+                                    "CN",
+                                    "BR",
+                                    "MEX",
+                                    "AU"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Left out keeps what is set"
+                            },
+                            "locales": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Left out keeps what is set"
+                            },
+                            "currencies": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "description": "Left out keeps what is set"
                             }
                           },
                           "required": [
@@ -182570,12 +183082,20 @@
                               ]
                             },
                             "locales": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              }
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null follows the catalog of the channel"
                             },
                             "category_trees": {
                               "type": "array",
@@ -182618,12 +183138,20 @@
                               ]
                             },
                             "currencies": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              }
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null follows the catalog of the channel"
                             },
                             "mappings": {
                               "type": "array",
@@ -186107,6 +186635,58 @@
                                 }
                               ],
                               "description": "The conditions that fill the catalog, by record type, with codes in place of ids; null when it is filled by hand. Left as they are when left out"
+                            },
+                            "country": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Left out keeps what is set"
+                            },
+                            "size_system": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "EU",
+                                    "UK",
+                                    "US",
+                                    "DE",
+                                    "FR",
+                                    "IT",
+                                    "JP",
+                                    "CN",
+                                    "BR",
+                                    "MEX",
+                                    "AU"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Left out keeps what is set"
+                            },
+                            "locales": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Left out keeps what is set"
+                            },
+                            "currencies": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "description": "Left out keeps what is set"
                             }
                           },
                           "required": [
@@ -187506,12 +188086,20 @@
                               ]
                             },
                             "locales": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              }
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null follows the catalog of the channel"
                             },
                             "category_trees": {
                               "type": "array",
@@ -187554,12 +188142,20 @@
                               ]
                             },
                             "currencies": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              }
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null follows the catalog of the channel"
                             },
                             "mappings": {
                               "type": "array",

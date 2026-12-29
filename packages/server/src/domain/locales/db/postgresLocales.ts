@@ -6,14 +6,16 @@ import {
   toTemplate,
   toTransform
 } from './channelMappingRows';
-import type {
-  ChannelDb,
-  ChannelPause,
-  ChannelTreeLink,
-  LocaleChanges,
-  LocaleDb,
-  LocaleInput,
-  LocalesDatabase
+import {
+  type ChannelChanges,
+  type ChannelDb,
+  type ChannelPause,
+  type ChannelTreeLink,
+  type LocaleChanges,
+  type LocaleDb,
+  type LocaleInput,
+  type LocalesDatabase,
+  ownCodes
 } from './localesDatabase';
 
 type ChannelRow = Omit<
@@ -25,7 +27,11 @@ type ChannelRow = Omit<
   | 'templates'
   | 'content_generation'
   | 'paused'
+  | 'locales_from'
+  | 'currencies_from'
 > & {
+  locales_from_catalog: boolean;
+  currencies_from_catalog: boolean;
   content_generation: string | null;
   paused_at: Date | null;
   paused_by: string | null;
@@ -43,12 +49,21 @@ type ChannelLinks = {
 };
 
 const toChannel = (
-  { paused_at, paused_by, paused_by_name, ...row }: ChannelRow,
+  {
+    paused_at,
+    paused_by,
+    paused_by_name,
+    locales_from_catalog,
+    currencies_from_catalog,
+    ...row
+  }: ChannelRow,
   { links, trees, currencies, mappings, templates }: ChannelLinks
 ): ChannelDb => ({
   ...row,
   paused: paused_at === null ? null : { at: paused_at, by: paused_by, by_name: paused_by_name },
   content_generation: row.content_generation === null ? null : JSON.parse(row.content_generation),
+  locales_from: locales_from_catalog ? 'catalog' : 'channel',
+  currencies_from: currencies_from_catalog ? 'catalog' : 'channel',
   locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code),
   category_trees: trees
     .filter(link => link.channel_code === row.code)
@@ -102,6 +117,8 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       SELECT 1 AS used WHERE EXISTS (
         SELECT 1 FROM channel_locale WHERE workspace_id = ${workspaceId} AND locale_code = ${code})
       OR EXISTS (
+        SELECT 1 FROM catalog_locale WHERE workspace_id = ${workspaceId} AND locale_code = ${code})
+      OR EXISTS (
         SELECT 1 FROM locale WHERE workspace_id = ${workspaceId} AND fallback_code = ${code})
       OR EXISTS (
         SELECT 1 FROM value_candidate WHERE workspace_id = ${workspaceId} AND locale = ${code})
@@ -131,16 +148,24 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       WHERE c.workspace_id = ${workspaceId} ORDER BY c.code
     `.catch(normalizePostgresError);
     const links = await this.sql<Link[]>`
-      SELECT channel_code, locale_code FROM channel_locale
-      WHERE workspace_id = ${workspaceId} ORDER BY locale_code
+      SELECT channel_code, locale_code FROM channel_locale WHERE workspace_id = ${workspaceId}
+      UNION ALL
+      SELECT c.code, f.locale_code FROM channel c
+      JOIN catalog_locale f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+      WHERE c.workspace_id = ${workspaceId} AND c.locales_from_catalog
+      ORDER BY locale_code
     `.catch(normalizePostgresError);
     const trees = await this.sql<TreeLink[]>`
       SELECT channel_code, tree_code, role FROM channel_category_tree
       WHERE workspace_id = ${workspaceId} ORDER BY tree_code, role
     `.catch(normalizePostgresError);
     const currencies = await this.sql<CurrencyLink[]>`
-      SELECT channel_code, currency_code FROM channel_currency
-      WHERE workspace_id = ${workspaceId} ORDER BY currency_code
+      SELECT channel_code, currency_code FROM channel_currency WHERE workspace_id = ${workspaceId}
+      UNION ALL
+      SELECT c.code, f.currency_code FROM channel c
+      JOIN catalog_currency f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+      WHERE c.workspace_id = ${workspaceId} AND c.currencies_from_catalog
+      ORDER BY currency_code
     `.catch(normalizePostgresError);
     const mappings = await this.sql<MappingRow[]>`
       SELECT channel_code, attribute_id, target_field, transform FROM channel_attribute_mapping
@@ -162,16 +187,24 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     const row = rows[0];
     if (!row) return null;
     const links = await this.sql<Link[]>`
-      SELECT channel_code, locale_code FROM channel_locale
-      WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY locale_code
+      SELECT channel_code, locale_code FROM channel_locale WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+      UNION ALL
+      SELECT c.code, f.locale_code FROM channel c
+      JOIN catalog_locale f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+      WHERE c.workspace_id = ${workspaceId} AND c.locales_from_catalog AND c.code = ${code}
+      ORDER BY locale_code
     `.catch(normalizePostgresError);
     const trees = await this.sql<TreeLink[]>`
       SELECT channel_code, tree_code, role FROM channel_category_tree
       WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY tree_code, role
     `.catch(normalizePostgresError);
     const currencies = await this.sql<CurrencyLink[]>`
-      SELECT channel_code, currency_code FROM channel_currency
-      WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY currency_code
+      SELECT channel_code, currency_code FROM channel_currency WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+      UNION ALL
+      SELECT c.code, f.currency_code FROM channel c
+      JOIN catalog_currency f ON f.workspace_id = c.workspace_id AND f.catalog_code = c.catalog_code
+      WHERE c.workspace_id = ${workspaceId} AND c.currencies_from_catalog AND c.code = ${code}
+      ORDER BY currency_code
     `.catch(normalizePostgresError);
     const mappings = await this.sql<MappingRow[]>`
       SELECT channel_code, attribute_id, target_field, transform FROM channel_attribute_mapping
@@ -184,35 +217,21 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     return toChannel(row, { links, trees, currencies, mappings, templates });
   }
 
-  async updateChannel(
-    workspaceId: string,
-    code: string,
-    changes: Pick<
-      ChannelDb,
-      | 'label'
-      | 'catalog_code'
-      | 'locale_codes'
-      | 'category_trees'
-      | 'syndication_level'
-      | 'currency_codes'
-      | 'attribute_mappings'
-      | 'templates'
-      | 'content_generation'
-      | 'requires_category'
-    >
-  ) {
+  async updateChannel(workspaceId: string, code: string, changes: ChannelChanges) {
     const result = await this.sql`
       UPDATE channel SET label = ${changes.label}, catalog_code = ${changes.catalog_code},
         syndication_level = ${changes.syndication_level},
         content_generation = CASE WHEN ${changes.content_generation !== undefined} THEN ${changes.content_generation == null ? null : JSON.stringify(changes.content_generation)} ELSE content_generation END,
-        requires_category = COALESCE(${changes.requires_category ?? null}::boolean, requires_category)
+        requires_category = COALESCE(${changes.requires_category ?? null}::boolean, requires_category),
+        locales_from_catalog = ${changes.locales_from === 'catalog'},
+        currencies_from_catalog = ${changes.currencies_from === 'catalog'}
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
     await this.sql`
       DELETE FROM channel_locale WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
     `.catch(normalizePostgresError);
-    for (const localeCode of new Set(changes.locale_codes)) {
+    for (const localeCode of ownCodes(changes.locale_codes, changes.locales_from)) {
       await this.sql`
         INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
         VALUES (${workspaceId}, ${code}, ${localeCode})
@@ -304,12 +323,15 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
   private async replaceCurrenciesAndFields(
     workspaceId: string,
     code: string,
-    changes: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings' | 'templates'>
+    changes: Pick<
+      ChannelDb,
+      'currency_codes' | 'currencies_from' | 'attribute_mappings' | 'templates'
+    >
   ) {
     await this.sql`
       DELETE FROM channel_currency WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
     `.catch(normalizePostgresError);
-    for (const currency of new Set(changes.currency_codes)) {
+    for (const currency of ownCodes(changes.currency_codes, changes.currencies_from)) {
       await this.sql`
         INSERT INTO channel_currency (workspace_id, channel_code, currency_code)
         VALUES (${workspaceId}, ${code}, ${currency})
@@ -350,13 +372,15 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       content_generation,
       requires_category = false,
       paused: _paused,
+      locales_from,
+      currencies_from,
       ...row
     } = channel;
     await this
-      .sql`INSERT INTO channel ${this.sql({ ...row, requires_category, content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
+      .sql`INSERT INTO channel ${this.sql({ ...row, requires_category, locales_from_catalog: locales_from === 'catalog', currencies_from_catalog: currencies_from === 'catalog', content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
       normalizePostgresError
     );
-    for (const localeCode of new Set(locale_codes)) {
+    for (const localeCode of ownCodes(locale_codes, locales_from)) {
       await this.sql`
         INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
         VALUES (${channel.workspace_id}, ${channel.code}, ${localeCode})

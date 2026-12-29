@@ -130,6 +130,86 @@ test('shows a catalog on a page of its own', async ({ page, browser }) => {
   await context.close();
 });
 
+test('channels follow the market of their catalog until they have their own', async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Market ${stamp}`;
+  const code = `market_${stamp}`;
+  const api = '/api/workspaces/default';
+  await expect(
+    await page.request.post(`${api}/catalogs`, { data: { code, label: name } })
+  ).toBeOK();
+  await page.goto(`/default/channels/catalogs/${code}`);
+  const market = page.getByRole('region', { name: 'Market', exact: true });
+  const dialog = page.getByRole('dialog');
+  const affected = dialog.getByRole('region', { name: 'Channels that change on save' });
+
+  await market.getByRole('button', { name: 'Edit market' }).click();
+  await dialog.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Sweden' });
+  await dialog.getByRole('checkbox', { name: 'English' }).check();
+  await dialog.getByRole('textbox', { name: /^Currencies/ }).fill('SEK');
+  await dialog.getByRole('combobox', { name: 'Size system' }).selectOption('EU');
+  await expect(affected).toHaveText('No channel changes on save.');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(market.getByText('Sweden')).toBeVisible();
+
+  // Also without a channel, the overview shows it
+  await page.goto('/default/channels');
+  const section = page.getByRole('region', { name, exact: true });
+  await expect(section.getByText('Sweden')).toBeVisible();
+  await expect(section.getByText('SEK')).toBeVisible();
+
+  await section.getByRole('button', { name: `Add channel to ${name}` }).click();
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(`Shop ${stamp}`);
+  await expect(
+    dialog.getByRole('radiogroup', { name: 'Locales' }).getByRole('radio', { name: /^From the/ })
+  ).toBeChecked();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto(`/default/channels/catalogs/${code}`);
+  await market.getByRole('button', { name: 'Edit market' }).click();
+  await dialog.getByRole('checkbox', { name: 'English' }).uncheck();
+  await dialog.getByRole('textbox', { name: /^Currencies/ }).fill('EUR, SEK');
+  await expect(affected).toContainText(
+    `Shop ${stamp}: removes English; currencies change from SEK to EUR, SEK`
+  );
+  await dialog.getByRole('checkbox', { name: 'English' }).check();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page
+    .getByRole('region', { name: 'Channels', exact: true })
+    .getByRole('link', { name: `Shop ${stamp}` })
+    .click();
+  const scope = page.getByRole('region', { name: 'Scope' });
+  await expect(scope.getByText('EUR, SEK')).toBeVisible();
+  await expect(scope.getByText('From the catalog')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog
+    .getByRole('radiogroup', { name: 'Currencies' })
+    .getByRole('radio', { name: /^Set on the channel/ })
+    .check();
+  await dialog.getByRole('textbox', { name: /^Currencies/ }).fill('NOK');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(scope.getByText('NOK')).toBeVisible();
+  await expect(scope.getByText('Set on the channel')).toHaveCount(1);
+
+  // It is not affected any more
+  await page.goto(`/default/channels/catalogs/${code}`);
+  await market.getByRole('button', { name: 'Edit market' }).click();
+  await dialog.getByRole('textbox', { name: /^Currencies/ }).fill('DKK');
+  await expect(affected).toHaveText('No channel changes on save.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  const { code: shop } = (await (await page.request.get(`${api}/channels`)).json()).find(
+    (channel: { label: string }) => channel.label === `Shop ${stamp}`
+  );
+  await expect(await page.request.delete(`${api}/channels/${shop}`)).toBeOK();
+  await expect(await page.request.delete(`${api}/catalogs/${code}`)).toBeOK();
+});
+
 test('keeps links to the pages it replaced working', async ({ page }) => {
   await page.goto('/default/catalogs');
   await expect(page).toHaveURL(/\/default\/channels$/);

@@ -248,6 +248,20 @@ const planSteps = ({
     }
   });
 
+  // Once its locales exist, and before the channels that follow it
+  const mineCatalogs = keyed(current, 'catalogs');
+  upserts('catalogs', async ({ api }, item) => {
+    const marketOf = (catalog: ModelItem<'catalogs'> | undefined) => ({
+      country: catalog?.country ?? null,
+      size_system: catalog?.size_system ?? null,
+      locale_codes: catalog?.locales ?? [],
+      currency_codes: catalog?.currencies ?? []
+    });
+    const market = marketOf(item);
+    if (isDeepStrictEqual(market, marketOf(mineCatalogs.get(item.code)))) return;
+    await api.catalogs.update({ workspace, catalog: item.code, ...market });
+  });
+
   // Types and families start without groups, as attributes and groups can be local to them
   upserts('entity_types', async ({ db, api }, item) => {
     const mine = await createLookup(db, workspace).entityType(item.code);
@@ -993,6 +1007,10 @@ const planSteps = ({
       await api.attributes.update({ workspace, id: attribute.id, archived: true });
     }
   });
+  // Before the locales, which a catalog can still use
+  removals('catalogs', async ({ api }, item) => {
+    await api.catalogs.delete({ workspace, catalog: item.code });
+  });
   const locales = keyed(current, 'locales');
   const fallbackDepth = (code: string) => {
     const seen = new Set<string>();
@@ -1010,9 +1028,6 @@ const planSteps = ({
     },
     (a, b) => fallbackDepth(b) - fallbackDepth(a)
   );
-  removals('catalogs', async ({ api }, item) => {
-    await api.catalogs.delete({ workspace, catalog: item.code });
-  });
 
   // Last, once nothing requires or uses them any more, also not a family that is removed
   upserts('entity_types', async ({ db, api }, item) => {
@@ -1034,7 +1049,6 @@ const planSteps = ({
     await api.families.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
   });
 
-  const mineCatalogs = keyed(current, 'catalogs');
   // After everything that criteria can refer to, also what is removed. The records follow once
   // the search index is rebuilt; see refresh
   upserts('categories', async ({ db, api }, item, key) => {

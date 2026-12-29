@@ -2,7 +2,9 @@ import { catalogsOfRecords, memberOfCatalogs } from './postgresCatalogMembership
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type postgres from 'postgres';
 import type {
+  CatalogChangesDb,
   CatalogDb,
+  CatalogMarketDb,
   CatalogsDatabase,
   CatalogSettingDb,
   CatalogTypeCountDb,
@@ -16,6 +18,17 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     return criteria === null ? null : this.sql.json(criteria as postgres.JSONValue);
   }
 
+  private catalogs() {
+    return this.sql`SELECT c.*,
+        ARRAY(SELECT l.locale_code FROM catalog_locale l
+          WHERE l.workspace_id = c.workspace_id AND l.catalog_code = c.code
+          ORDER BY l.locale_code) AS locale_codes,
+        ARRAY(SELECT m.currency_code FROM catalog_currency m
+          WHERE m.workspace_id = c.workspace_id AND m.catalog_code = c.code
+          ORDER BY m.currency_code) AS currency_codes
+      FROM catalog c`;
+  }
+
   /** What a catalog has because of its conditions: what they placed, and what is kept out of them. */
   private ofConditions() {
     return this.sql`(by_rule OR (NOT included AND EXISTS (SELECT 1 FROM catalog c
@@ -25,42 +38,70 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listCatalogs(workspaceId: string) {
     return await this.sql<CatalogDb[]>`
-      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} ORDER BY code
+      ${this.catalogs()} WHERE c.workspace_id = ${workspaceId} ORDER BY c.code
     `.catch(normalizePostgresError);
   }
 
   async getCatalog(workspaceId: string, code: string) {
     const rows = await this.sql<CatalogDb[]>`
-      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} AND code = ${code}
+      ${this.catalogs()} WHERE c.workspace_id = ${workspaceId} AND c.code = ${code}
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
   }
 
   async getCatalogForAssignment(workspaceId: string, code: string) {
     const rows = await this.sql<CatalogDb[]>`
-      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} AND code = ${code}
-      FOR KEY SHARE
+      ${this.catalogs()} WHERE c.workspace_id = ${workspaceId} AND c.code = ${code}
+      FOR KEY SHARE OF c
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
   }
 
   async createCatalog(catalog: NewCatalogDb) {
+    const { locale_codes: _locales, currency_codes: _currencies, ...row } = catalog;
     await this.sql`INSERT INTO catalog ${this.sql({
-      ...catalog,
-      criteria: this.json(catalog.criteria ?? null)
+      ...row,
+      criteria: this.json(catalog.criteria ?? null),
+      country: catalog.country ?? null,
+      size_system: catalog.size_system ?? null
     })}`.catch(normalizePostgresError);
+    await this.addMarket(catalog.workspace_id, catalog.code, catalog);
   }
 
-  async updateCatalog(
+  private async addMarket(
     workspaceId: string,
     code: string,
-    changes: Pick<CatalogDb, 'label' | 'criteria'>
+    { locale_codes = [], currency_codes = [] }: Partial<CatalogMarketDb>
   ) {
+    for (const locale of new Set(locale_codes)) {
+      await this.sql`
+        INSERT INTO catalog_locale (workspace_id, catalog_code, locale_code)
+        VALUES (${workspaceId}, ${code}, ${locale})
+      `.catch(normalizePostgresError);
+    }
+    for (const currency of new Set(currency_codes)) {
+      await this.sql`
+        INSERT INTO catalog_currency (workspace_id, catalog_code, currency_code)
+        VALUES (${workspaceId}, ${code}, ${currency})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async updateCatalog(workspaceId: string, code: string, changes: CatalogChangesDb) {
     const result = await this.sql`
-      UPDATE catalog SET label = ${changes.label}, criteria = ${this.json(changes.criteria)}
+      UPDATE catalog SET label = ${changes.label}, criteria = ${this.json(changes.criteria)},
+        country = ${changes.country}, size_system = ${changes.size_system}
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
-    return result.count === 1;
+    if (result.count !== 1) return false;
+    await this.sql`
+      DELETE FROM catalog_locale WHERE workspace_id = ${workspaceId} AND catalog_code = ${code}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM catalog_currency WHERE workspace_id = ${workspaceId} AND catalog_code = ${code}
+    `.catch(normalizePostgresError);
+    await this.addMarket(workspaceId, code, changes);
+    return true;
   }
 
   async isCatalogInUse(workspaceId: string, code: string) {
@@ -132,8 +173,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listRuleCatalogs(workspaceId: string) {
     return await this.sql<CatalogDb[]>`
-      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} AND criteria IS NOT NULL
-      ORDER BY code
+      ${this.catalogs()} WHERE c.workspace_id = ${workspaceId} AND c.criteria IS NOT NULL
+      ORDER BY c.code
     `.catch(normalizePostgresError);
   }
 
@@ -188,7 +229,7 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listForEntity(workspaceId: string, entityId: string) {
     return await this.sql<CatalogDb[]>`
-      SELECT c.* FROM catalog c
+      ${this.catalogs()}
       JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
       WHERE ce.workspace_id = ${workspaceId} AND ce.entity_id = ${entityId} AND ce.included ORDER BY c.code
     `.catch(normalizePostgresError);

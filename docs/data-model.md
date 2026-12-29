@@ -905,8 +905,15 @@ or operate directly in the workspace.
   When upstream provides listing data, it can supply the baseline membership alongside explicit
   local additions and exclusions. When upstream provides product facts alone, the catalog manages
   its assortment directly.
-- **Channels.** Channels in a catalog start from its assortment and keep their own locales,
-  requirements, syndication level and output rules. For example, Swedish web and stores can
+- **Market (#688).** A catalog can have a country, a size system, locales (`catalog_locale`) and currencies
+  (`catalog_currency`). A channel follows the locales or the currencies while `channel.locales_from_catalog` or
+  `currencies_from_catalog` is set, and then has no rows of its own. The channel repository resolves this, so
+  `ChannelDb.locale_codes` and `currency_codes` are always what applies, and nothing else has to know of it.
+  A channel that leaves its catalog for none keeps what it followed as its own. Three things are left out on
+  purpose: the size system only informs, sizes are not converted; locales fall back as set for the workspace, not
+  per catalog; and there are no price lists, as a price attribute can have a value for one catalog.
+- **Channels.** Channels in a catalog start from its assortment, follow its market or have their own locales and
+  currencies, and keep their own requirements, syndication level and output rules. For example, Swedish web and stores can
   share the Sweden assortment, while a Nordic wholesale catalog can serve channels across
   several countries. The current export selects by variant depth and resolves the values. A
   catalog-aware export applies assortment membership before selecting the rows to syndicate.

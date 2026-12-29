@@ -44,6 +44,9 @@ export const t = ((key: unknown, options?: Record<string, unknown>) =>
     options && written(options)
   )) as unknown as TFunction;
 
+/** The language of the user interface, such as `en`. */
+export const uiLanguage = () => i18n.language;
+
 /** The dates and numbers of the signed in user. */
 export const format = (): Formatter => formatter;
 

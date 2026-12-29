@@ -12,6 +12,8 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { refreshAllCompleteness } from '../completeness/completenessService';
+import { markReadinessStale } from '../readiness/markStale';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { toEntity } from '../entities/entitiesOrpc';
 import { requireDirectEdit } from '../merges/directEdit';
@@ -65,6 +67,39 @@ const requireEntity = async (db: DatabaseAdapter, workspace: string, id: string)
 
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string) =>
   found(await db.catalogs.getCatalog(workspace, code), 'Catalog not found');
+
+const uniqueCodes = (codes: readonly string[]) => [...new Set(codes)].sort();
+
+/** The locales are all that a catalog refers to when it is saved; an unknown one is the caller's mistake. */
+const orUnknownLocale = (error: unknown): never => {
+  if (error instanceof DatabaseError && error.code === 'foreign') {
+    throw new ORPCError('BAD_REQUEST', { message: 'A locale of the catalog was not found' });
+  }
+  throw error;
+};
+
+const sameCodes = (a: readonly string[], b: readonly string[]) => a.join() === b.join();
+
+/** Has what the channels that follow the catalog publish worked out again after its market changed. */
+const refreshFollowers = async (
+  tx: DatabaseAdapter,
+  workspace: string,
+  before: CatalogDb,
+  after: CatalogDb
+) => {
+  const locales = !sameCodes(before.locale_codes, after.locale_codes);
+  const currencies = !sameCodes(before.currency_codes, after.currency_codes);
+  if (!locales && !currencies) return;
+  const channels = (await tx.locales.listChannels(workspace)).filter(
+    channel => channel.catalog_code === after.code
+  );
+  const rescored = locales && channels.some(channel => channel.locales_from === 'catalog');
+  if (rescored || (currencies && channels.some(one => one.currencies_from === 'catalog'))) {
+    await markReadinessStale(tx, workspace);
+  }
+  // The locales a channel serves decide what its records are scored on
+  if (rescored) await refreshAllCompleteness(tx, workspace);
+};
 
 const catalogInUse = () =>
   new ORPCError('CONFLICT', {
@@ -156,12 +191,16 @@ const router = base.router({
         code: input.code,
         label: input.label,
         criteria: input.criteria,
+        country: input.country ?? null,
+        size_system: input.size_system ?? null,
+        locale_codes: uniqueCodes(input.locale_codes ?? []),
+        currency_codes: uniqueCodes(input.currency_codes ?? []),
         created_at: new Date()
       };
       if (input.criteria) await requireCriteria(context.db, input.workspace, input.criteria);
       await orConflict(
         context.db.core.transaction(async tx => {
-          await tx.catalogs.createCatalog(catalog);
+          await tx.catalogs.createCatalog(catalog).catch(orUnknownLocale);
           await requireNoCycle(tx, input.workspace);
           await auditCatalog(tx, context, input.workspace, 'create', undefined, catalog);
           await applyExceptions(tx, context, catalog, input.exceptions);
@@ -184,9 +223,14 @@ const router = base.router({
         const changed: CatalogDb = {
           ...existing,
           label: input.label ?? existing.label,
-          criteria: criteria === undefined ? existing.criteria : criteria
+          criteria: criteria === undefined ? existing.criteria : criteria,
+          country: input.country === undefined ? existing.country : input.country,
+          size_system: input.size_system === undefined ? existing.size_system : input.size_system,
+          locale_codes: uniqueCodes(input.locale_codes ?? existing.locale_codes),
+          currency_codes: uniqueCodes(input.currency_codes ?? existing.currency_codes)
         };
-        await tx.catalogs.updateCatalog(workspace, input.catalog, changed);
+        await tx.catalogs.updateCatalog(workspace, input.catalog, changed).catch(orUnknownLocale);
+        await refreshFollowers(tx, workspace, existing, changed);
         await auditCatalog(tx, context, workspace, 'update', existing, changed);
         const writer = auditContextOf(context.event, workspace);
         if (criteria !== undefined) {

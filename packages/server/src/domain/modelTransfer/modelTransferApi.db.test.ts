@@ -1065,6 +1065,58 @@ describe('copying the model between workspaces', () => {
     expect(text).not.toContain(type.id);
   });
 
+  it('carries the market of a catalog and which channels follow it', async () => {
+    await post('default', '/locales', { code: 'en', label: 'English' });
+    await post('default', '/locales', { code: 'sv', label: 'Swedish' });
+    const market = { country: 'SE', size_system: 'EU' };
+    await post('default', '/catalogs', {
+      code: 'sweden',
+      label: 'Sweden',
+      ...market,
+      locale_codes: ['en', 'sv'],
+      currency_codes: ['SEK']
+    });
+    await post('default', '/channels', { code: 'web', label: 'Web', catalog_code: 'sweden' });
+    await post('default', '/channels', {
+      code: 'print',
+      label: 'Print',
+      catalog_code: 'sweden',
+      locale_codes: ['en'],
+      currency_codes: []
+    });
+    const document = await exportOf('default');
+    expect(document.catalogs).toMatchObject([
+      { ...market, locales: ['en', 'sv'], currencies: ['SEK'] }
+    ]);
+    expect(document.channels).toMatchObject([
+      { code: 'print', locales: ['en'], currencies: [] },
+      { code: 'web', locales: null, currencies: null }
+    ]);
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await exportOf('target')).toEqual(document);
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    // Documents from before keep what is set
+    const older: ModelDocument = {
+      ...document,
+      catalogs: [{ code: 'sweden', label: 'Sweden' }]
+    };
+    expect((await preview('target', older)).changes).toEqual([]);
+
+    // A catalog goes before the locales it uses
+    const rest: ModelDocument = {
+      ...document,
+      catalogs: [],
+      channels: [],
+      locales: document.locales!.filter(({ code }) => code !== 'sv')
+    };
+    expect(await apply('target', rest, { remove: true })).toMatchObject({
+      applied: true,
+      problems: []
+    });
+    expect(await exportOf('target')).toMatchObject({ catalogs: [], locales: [{ code: 'en' }] });
+  });
+
   it('removes what only the target has only when asked to', async () => {
     await buildModel('default');
     const document = await exportOf('default');

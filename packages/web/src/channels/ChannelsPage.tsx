@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { CatalogDialog } from '../catalogs/CatalogDialog';
+import { countryName } from '../catalogs/countryName';
 import { CatalogProblems } from '../catalogs/CatalogProblems';
 import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
@@ -68,8 +69,17 @@ export const ChannelsPage = () => {
       catalog === null
         ? total
         : sizes.data?.catalogs.find(size => size.catalog === catalog.code)?.records;
-    const localeCodes = localesOf(list);
-    const currencies = currenciesOf(list);
+    // What the catalog leaves open is the sum of what its channels have
+    const localeCodes = catalog?.locale_codes.length
+      ? catalog.locale_codes
+      : list.length > 0
+        ? localesOf(list)
+        : null;
+    const currencies = catalog?.currency_codes.length
+      ? catalog.currency_codes
+      : list.length > 0
+        ? (currenciesOf(list) ?? 'any')
+        : null;
     return (
       <section
         key={catalog === null ? 'global' : `catalog:${catalog.code}`}
@@ -119,7 +129,13 @@ export const ChannelsPage = () => {
                 <dd>{t('catalogs.filledByConditions')}</dd>
               </>
             )}
-            {list.length > 0 && (
+            {catalog !== null && catalog.country !== null && (
+              <>
+                <dt>{t('catalogs.country')}</dt>
+                <dd>{countryName(catalog.country)}</dd>
+              </>
+            )}
+            {localeCodes && (
               <>
                 <dt>{t('common.languages')}</dt>
                 <dd>
@@ -127,8 +143,18 @@ export const ChannelsPage = () => {
                     ? t('common.none')
                     : localeCodes.map(labelOf).join(', ')}
                 </dd>
+              </>
+            )}
+            {currencies && (
+              <>
                 <dt>{t('channels.currencies')}</dt>
-                <dd>{currencies === null ? t('channels.any') : currencies.join(', ')}</dd>
+                <dd>{currencies === 'any' ? t('channels.any') : currencies.join(', ')}</dd>
+              </>
+            )}
+            {catalog !== null && catalog.size_system !== null && (
+              <>
+                <dt>{t('catalogs.sizeSystem')}</dt>
+                <dd>{catalog.size_system}</dd>
               </>
             )}
           </dl>

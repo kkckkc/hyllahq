@@ -425,3 +425,138 @@ it('is paused and resumed by those who may change it, which is logged once', asy
     { old_value: { paused: false }, new_value: { paused: true } }
   ]);
 });
+
+describe('the market of a catalog', () => {
+  const catalogs = '/workspaces/default/catalogs';
+  const json = async (response: Response | Promise<Response>, status = 200) => {
+    const settled = await response;
+    expect(settled.status, await settled.clone().text()).toBe(status);
+    return settled.json();
+  };
+  const channelOf = async (code: string) =>
+    ((await json(call('GET', base))) as { code: string }[]).find(one => one.code === code);
+  const followed = {
+    locale_codes: ['en', 'sv-SE'],
+    locales_from: 'catalog',
+    currency_codes: ['SEK'],
+    currencies_from: 'catalog'
+  };
+
+  beforeEach(async () => {
+    const market = { country: 'SE', size_system: 'EU', currency_codes: ['SEK'] };
+    const created = await json(
+      call('POST', catalogs, {
+        code: 'sweden',
+        label: 'Sweden',
+        ...market,
+        locale_codes: ['sv-SE', 'en']
+      }),
+      201
+    );
+    expect(created).toMatchObject({ ...market, locale_codes: ['en', 'sv-SE'] });
+    await json(call('POST', catalogs, { code: 'other', label: 'Other' }), 201);
+  });
+
+  it('is followed by its channels unless they have their own', async () => {
+    expect(await json(createChannel({ code: 'web', catalog_code: 'sweden' }), 201)).toMatchObject(
+      followed
+    );
+    // One of the two can be its own, also when that is nothing
+    expect(
+      await json(createChannel({ code: 'print', catalog_code: 'sweden', currency_codes: [] }), 201)
+    ).toMatchObject({ ...followed, currency_codes: [], currencies_from: 'channel' });
+
+    await json(call('PATCH', `${catalogs}/sweden`, { currency_codes: ['EUR'] }));
+    await json(call('PATCH', `${catalogs}/sweden`, { label: 'Sverige' }));
+    expect(await channelOf('web')).toMatchObject({ ...followed, currency_codes: ['EUR'] });
+    expect(await channelOf('print')).toMatchObject({ currency_codes: [] });
+
+    expect(await json(call('PATCH', `${base}/web`, { locale_codes: ['en'] }))).toMatchObject({
+      locale_codes: ['en'],
+      locales_from: 'channel',
+      currencies_from: 'catalog'
+    });
+    expect(await json(call('PATCH', `${base}/web`, { locale_codes: null }))).toMatchObject({
+      locale_codes: ['en', 'sv-SE'],
+      locales_from: 'catalog'
+    });
+  });
+
+  it('changes with the catalog of the channel, and stays when it leaves for none', async () => {
+    await createChannel({ code: 'web', catalog_code: 'sweden' });
+    expect(await json(call('PATCH', `${base}/web`, { catalog_code: 'other' }))).toMatchObject({
+      locale_codes: [],
+      locales_from: 'catalog',
+      currency_codes: []
+    });
+    await json(call('PATCH', `${base}/web`, { catalog_code: 'sweden' }));
+    const left = { ...followed, locales_from: 'channel', currencies_from: 'channel' };
+    expect(await json(call('PATCH', `${base}/web`, { catalog_code: null }))).toMatchObject(left);
+    expect(await channelOf('web')).toMatchObject(left);
+  });
+
+  it('refuses to follow nothing and what does not exist', async () => {
+    expect((await createChannel({ code: 'web', locale_codes: null })).status).toBe(400);
+    expect(await json(createChannel({ code: 'web' }), 201)).toMatchObject({
+      locale_codes: [],
+      locales_from: 'channel',
+      currencies_from: 'channel'
+    });
+    expect((await call('PATCH', `${base}/web`, { currency_codes: null })).status).toBe(400);
+    for (const body of [{ locale_codes: ['de'] }, { country: 'XX' }, { size_system: 'MOON' }]) {
+      expect((await call('PATCH', `${catalogs}/sweden`, body)).status).toBe(400);
+    }
+    expect((await call('PATCH', `${catalogs}/sweden`, { country: 'NO' }, member)).status).toBe(403);
+    expect((await call('DELETE', '/workspaces/default/locales/sv-SE')).status).toBe(409);
+  });
+
+  it('decides the prices of an export and is logged', async () => {
+    const create = async (path: string, body: unknown) =>
+      ((await json(call('POST', `/workspaces/default/${path}`, body), 201)) as { id: string }).id;
+    const group = await create('attribute-groups', { code: 'basics', label: 'Basics' });
+    const price = await create('attributes', {
+      code: 'price',
+      label: 'Price',
+      type: 'price',
+      config: {},
+      group_ids: [group]
+    });
+    const type = await create('entity-types', {
+      code: 'product',
+      label: 'Product',
+      base_group_ids: [group]
+    });
+    const id = await create('entities', {
+      entity_type_id: type,
+      values: [
+        {
+          attribute_id: price,
+          value: [
+            { amount: '399.90', currency: 'SEK' },
+            { amount: '39.90', currency: 'EUR' }
+          ]
+        }
+      ]
+    });
+    await json(
+      call('POST', `/workspaces/default/entities/${id}/catalogs`, { catalog_code: 'sweden' })
+    );
+    await createChannel({ code: 'web', catalog_code: 'sweden' });
+    const currencies = async () => {
+      const [exported] = (await json(call('GET', `${base}/web/export`))) as {
+        values: Record<string, { currency: string }[]>;
+      }[];
+      return exported?.values[price]?.map(one => one.currency);
+    };
+    expect(await currencies()).toEqual(['SEK']);
+    await json(call('PATCH', `${catalogs}/sweden`, { currency_codes: ['EUR'] }));
+    expect(await currencies()).toEqual(['EUR']);
+
+    const log = (await json(
+      call('GET', '/workspaces/default/audit?kind=catalog&action=update')
+    )) as { items: unknown[] };
+    expect(log.items).toMatchObject([
+      { old_value: { currency_codes: ['SEK'] }, new_value: { currency_codes: ['EUR'] } }
+    ]);
+  });
+});
