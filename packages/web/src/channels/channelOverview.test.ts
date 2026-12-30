@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   catalogSections,
   currenciesOf,
-  describeTargets,
+  describeDeliveries,
   localesOf,
+  mainTarget,
+  mixesDeliveries,
   shareOf
 } from './channelOverview';
 
@@ -62,7 +64,7 @@ describe('shareOf', () => {
   });
 });
 
-describe('describeTargets', () => {
+describe('mainTarget', () => {
   const target = (name: string, enabled = true, minutes?: number, paused = false) => ({
     name,
     follows: 'live' as const,
@@ -80,15 +82,38 @@ describe('describeTargets', () => {
   });
 
   it('names the first enabled target, how often it is sent and how many more there are', () => {
-    expect(describeTargets([])).toBe('No delivery targets');
-    expect(describeTargets([target('Feed', true, 240)])).toBe('Feed · Every 4 hours');
-    expect(describeTargets([target('Old', false), target('File')])).toBe(
-      'File · on demand · 1 more'
+    const text = (...targets: Parameters<typeof mainTarget>[0]) => {
+      const found = mainTarget(targets);
+      return found && [found.name, found.timing, found.more];
+    };
+    expect(text()).toBeNull();
+    expect(text(target('Feed', true, 240))).toEqual(['Feed', 'Every 4 hours', 0]);
+    expect(text(target('Old', false), target('File'))).toEqual(['File', 'on demand', 1]);
+    expect(text(target('Feed', true, 240, true))).toEqual(['Feed', 'paused', 0]);
+    expect(text(target('Old', false, 60))).toEqual(['Old', 'paused', 0]);
+    expect(text({ ...target('Shop'), follows: 'releases' })).toEqual([
+      'Shop',
+      'with each release',
+      0
+    ]);
+  });
+});
+
+describe('what the targets of a channel are sent', () => {
+  const of = (...follows: ('live' | 'releases' | null)[]) => follows.map(one => ({ follows: one }));
+
+  it('is mixed only when some get live data and others releases', () => {
+    expect(mixesDeliveries(of('live', 'releases'))).toBe(true);
+    expect(mixesDeliveries(of('live', 'live'))).toBe(false);
+    expect(mixesDeliveries(of('releases', null))).toBe(false);
+  });
+
+  it('is told with how many there are', () => {
+    expect(describeDeliveries([])).toBe('No delivery targets');
+    expect(describeDeliveries(of('live'))).toBe('1 delivery target · live data');
+    expect(describeDeliveries(of('live', 'releases'))).toBe(
+      '2 delivery targets · live data + releases'
     );
-    expect(describeTargets([target('Feed', true, 240, true)])).toBe('Feed · paused');
-    expect(describeTargets([target('Old', false, 60)])).toBe('Old · paused');
-    expect(describeTargets([{ ...target('Shop'), follows: 'releases' }])).toBe(
-      'Shop · with each release'
-    );
+    expect(describeDeliveries(of('live', null))).toBe('2 delivery targets');
   });
 });

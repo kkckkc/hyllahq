@@ -15,7 +15,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
 import { readFileBytes } from '../transfers/transferSupport';
-import { describeIssues, issueFilterFor } from './channelIssues';
+import { describeGroups, describeIssues, issueFilterFor } from './channelIssues';
 import {
   createIssuesWriter,
   ISSUES_CONTENT_TYPE,
@@ -84,13 +84,14 @@ const createRouter = (db: DatabaseAdapter) => {
   return base.router({
     channelIssues: {
       list: base.channelIssues.list.handler(async ({ context, input }) => {
-        const { workspace, severity, code, locale, limit, offset } = input;
+        const { workspace, severity, code, locale, attribute_id, limit, offset } = input;
         const channel = await requireChannel(context.db, workspace, input.channel);
         const access = accessOf(context);
         const filter = await issueFilterFor(context.db, access, workspace, channel.code, {
           severity,
           code,
-          locale
+          locale,
+          attribute_id
         });
         const [rows, counts, pending] = await Promise.all([
           context.db.readiness.listIssues(workspace, { ...filter, limit, offset }),
@@ -120,6 +121,22 @@ const createRouter = (db: DatabaseAdapter) => {
           },
           lines: asked.reduce((sum, row) => sum + row.records, 0),
           pending
+        };
+      }),
+
+      groups: base.channelIssues.groups.handler(async ({ context, input }) => {
+        const { workspace, limit, offset } = input;
+        const channel = await requireChannel(context.db, workspace, input.channel);
+        const access = accessOf(context);
+        const filter = await issueFilterFor(context.db, access, workspace, channel.code, input);
+        const rows = await context.db.readiness.listIssueGroups(workspace, {
+          ...filter,
+          limit,
+          offset
+        });
+        return {
+          items: await describeGroups(context.db, access, workspace, rows, filter),
+          total: rows[0]?.total ?? 0
         };
       }),
 

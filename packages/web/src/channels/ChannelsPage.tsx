@@ -12,7 +12,9 @@ import { categoryTreesQuery } from '../categories/categoryQueries';
 import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
+import { Pill } from '../lib/Pill';
 import { PageHeader } from '../routes/PageHeader';
+import { useChannelTargets } from '../targets/targetQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelCards } from './ChannelCards';
 import { ChannelDialog } from './ChannelDialog';
@@ -22,10 +24,11 @@ import {
   catalogSections,
   currenciesOf,
   localesOf,
-  shareOf
+  mixesDeliveries
 } from './channelOverview';
 import { channelsQuery } from './channelQueries';
 import { undecidedTargetsQuery } from './deliveryQueries';
+import { MixedTargetsNote } from './MixedTargetsNote';
 import { PassportTemplateDialog } from './PassportTemplateDialog';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 
@@ -48,6 +51,7 @@ export const ChannelsPage = () => {
   const health = useQuery({ ...homeChannelsQuery(workspace), enabled: canView });
   const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
   const undecided = useQuery({ ...undecidedTargetsQuery(workspace), enabled: canEdit });
+  const targets = useChannelTargets({ enabled: canView });
   const [dialog, setDialog] = useState<Dialogs | null>(null);
   const navigate = useNavigate();
   const close = () => setDialog(null);
@@ -59,6 +63,7 @@ export const ChannelsPage = () => {
     trees.error ??
     health.error ??
     sizes.error ??
+    targets.error ??
     undecided.error;
   const localeList = locales.data ?? [];
   const labelOf = (code: string) => localeList.find(locale => locale.code === code)?.label ?? code;
@@ -109,7 +114,9 @@ export const ChannelsPage = () => {
                 </Link>
               )}
             </h2>
+            {catalog === null && <Pill>{t('channels.defaultCatalog')}</Pill>}
           </div>
+          {catalog === null && <p className={styles.note}>{t('channels.globalText')}</p>}
           <dl className={styles.facts}>
             {records !== undefined && total !== undefined && (
               <>
@@ -121,21 +128,20 @@ export const ChannelsPage = () => {
                         records: format().number(records),
                         total: format().number(total)
                       })}
+                  {catalog?.criteria && (
+                    <div className={styles.note}>{t('channels.byConditions')}</div>
+                  )}
                 </dd>
               </>
             )}
-            {catalog?.criteria && (
-              <>
-                <dt>{t('catalogs.filledBy')}</dt>
-                <dd>{t('catalogs.filledByConditions')}</dd>
-              </>
-            )}
-            {catalog !== null && catalog.country !== null && (
-              <>
-                <dt>{t('catalogs.country')}</dt>
-                <dd>{countryName(catalog.country)}</dd>
-              </>
-            )}
+            <dt>{t('catalogs.country')}</dt>
+            <dd>
+              {catalog === null
+                ? t('common.all')
+                : catalog.country === null
+                  ? t('catalogs.notSet')
+                  : countryName(catalog.country)}
+            </dd>
             {localeCodes && (
               <>
                 <dt>{t('common.languages')}</dt>
@@ -152,23 +158,25 @@ export const ChannelsPage = () => {
                 <dd>{currencies === 'any' ? t('channels.any') : currencies.join(', ')}</dd>
               </>
             )}
-            {catalog !== null && catalog.size_system !== null && (
-              <>
-                <dt>{t('catalogs.sizeSystem')}</dt>
-                <dd>{catalog.size_system}</dd>
-              </>
-            )}
           </dl>
-          {records !== undefined && total !== undefined && (
-            <span className={styles.bar} aria-hidden="true">
-              <span style={{ width: `${shareOf(records, total)}%` }} />
-            </span>
-          )}
           {catalog?.criteria && <CatalogProblems catalog={catalog} />}
+          {catalog !== null && (
+            <div>
+              <Link
+                to="/$workspace/channels/catalogs/$catalog"
+                params={{ workspace, catalog: catalog.code }}
+                className={styles.textLink}
+                aria-label={t('channels.openCatalogNamed', { catalog: name })}
+              >
+                {t('channels.openCatalog')}
+              </Link>
+            </div>
+          )}
         </div>
         <ChannelCards
           name={name}
           channels={list}
+          canEdit={canEdit}
           health={health.data}
           onAdd={
             canEdit
@@ -230,21 +238,50 @@ export const ChannelsPage = () => {
       )}
       <p className={styles.resolution}>
         {t('channels.valueResolves')}
-        <span className={styles.step}>{t('catalog.sharedContent')}</span>
+        <Pill>{t('catalog.sharedContent')}</Pill>
         <span aria-hidden="true">→</span>
-        <span className={styles.step} data-scope="catalog">
-          {t('common.catalog')}
-        </span>
+        <Pill>{t('common.catalog')}</Pill>
         <span aria-hidden="true">→</span>
-        <span className={styles.step} data-scope="channel">
-          {t('common.channel')}
-        </span>
+        <Pill>{t('common.channel')}</Pill>
         {t('channels.mostSpecificWins')}
       </p>
+      {targets.channels
+        .filter(one => mixesDeliveries(one.targets))
+        .map(({ channel }) => (
+          <MixedTargetsNote key={channel.code} channel={channel} />
+        ))}
       {catalogs.data && channels.data && (
         <div className={styles.catalogs}>
           {catalogSections(catalogs.data, channels.data).map(section)}
         </div>
+      )}
+      {canEdit && catalogs.data?.length === 0 && channels.data?.length === 0 && (
+        <section aria-labelledby="first-channel" className={styles.panel}>
+          <h2 id="first-channel">{t('channels.startTitle')}</h2>
+          <p className={styles.intro}>{t('channels.startText')}</p>
+          <ol className={styles.chain}>
+            <li>
+              <h3>{t('common.catalog')}</h3>
+              <p className={styles.note}>{t('channels.startCatalog')}</p>
+            </li>
+            <li>
+              <h3>{t('common.channel')}</h3>
+              <p className={styles.note}>{t('channels.startChannel')}</p>
+            </li>
+            <li>
+              <h3>{t('targets.deliveryTarget')}</h3>
+              <p className={styles.note}>{t('channels.startTarget')}</p>
+            </li>
+          </ol>
+          <div className={styles.actions}>
+            <Button onClick={() => setDialog({ kind: 'channel', catalogCode: null })}>
+              {t('channels.newChannel')}
+            </Button>
+            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'catalog' })}>
+              {t('catalogs.newCatalog')}
+            </Button>
+          </div>
+        </section>
       )}
       {dialog?.kind === 'catalog' && <CatalogDialog catalog={null} onClose={close} />}
       {dialog?.kind === 'channel' && (

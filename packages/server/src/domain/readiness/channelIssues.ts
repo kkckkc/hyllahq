@@ -1,10 +1,14 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import { authorize, localesOf } from '@hyllahq/api-types/permissions';
-import type { ChannelIssue, ChannelIssuesFilter } from '@hyllahq/api-types/readinessContract';
+import type {
+  ChannelIssue,
+  ChannelIssueGroup,
+  ChannelIssuesFilter
+} from '@hyllahq/api-types/readinessContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { reachedSearch } from '../entities/searchReach';
 import { visibleTo } from '../workspace/recordAccess';
-import type { IssueFilter, IssueRow } from './db/readinessDatabase';
+import type { IssueFilter, IssueGroupRow, IssueRow } from './db/readinessDatabase';
 
 /** How many of the records that share an issue are named. */
 const RECORDS_NAMED = 3;
@@ -15,12 +19,13 @@ export const issueFilterFor = async (
   access: Access,
   workspace: string,
   channel: string,
-  { severity, code, locale }: ChannelIssuesFilter
+  { severity, code, locale, attribute_id }: ChannelIssuesFilter
 ): Promise<IssueFilter> => ({
   channel,
   severity,
   code,
   locale,
+  attribute_id,
   reach: (await reachedSearch(db, access, workspace, {})).value_reach
 });
 
@@ -77,6 +82,31 @@ export const linkedAssetNames = async (
     if (asset) names.set(id, asset.name);
   }
   return (id: string | null) => (id === null ? null : (names.get(id) ?? null));
+};
+
+/** The groups without what only one of their records has. */
+export const describeGroups = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  rows: readonly IssueGroupRow[],
+  filter: Pick<IssueFilter, 'reach'>
+): Promise<ChannelIssueGroup[]> => {
+  const titleOf = await componentTitles(
+    db,
+    access,
+    workspace,
+    rows.map(row => row.issue),
+    filter
+  );
+  return rows.map(({ issue, records }) => {
+    const { rejection, asset_link_id: _, asset_expires: __, ...shared } = issue;
+    return {
+      issue: { ...shared, component_title: titleOf(issue.component_id) },
+      rejected_field: rejection?.field ?? null,
+      records
+    };
+  });
 };
 
 /** What a page of the report shows of each issue besides the issue itself. */

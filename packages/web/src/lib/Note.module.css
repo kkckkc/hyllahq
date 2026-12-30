@@ -1,0 +1,46 @@
+.note {
+  --tone: var(--color-primary-bg);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0.75rem;
+  border: var(--border-width) solid color-mix(in oklab, var(--tone) 50%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--tone) 9%, transparent);
+  color: var(--color-foreground-strong);
+}
+
+.note[data-tone="warn"] {
+  --tone: oklch(0.7 0.14 75);
+}
+
+.note[data-tone="bad"] {
+  --tone: var(--color-danger-text);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.text :is(p, h2, h3) {
+  margin: 0;
+  font-size: inherit;
+}
+
+.text a {
+  color: var(--color-primary-bg);
+  text-underline-offset: 0.1875rem;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

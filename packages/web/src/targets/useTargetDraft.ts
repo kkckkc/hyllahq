@@ -33,6 +33,9 @@ export const firstLocale = (
   copied: Pick<DeliveryTarget, 'locale'> | null
 ) => locale_codes.find(code => code !== copied?.locale) ?? copied?.locale ?? locale_codes[0] ?? '';
 
+/** What of a target is saved on its own: where it is sent, when, or what the file holds. */
+export type TargetPart = 'destination' | 'updates' | 'file';
+
 /** A target as it is being made or edited. */
 export const useTargetDraft = ({
   channel,
@@ -92,29 +95,28 @@ export const useTargetDraft = ({
     source?.output_template ? columnRowsOf(source.output_template) : null
   );
 
+  // As this form has it, which can differ in form from what the server sent
+  const [initialFile] = useState(() =>
+    JSON.stringify([columns && templateOf(columns), validationRulesOf(rules), chosenFastPath])
+  );
+
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: (part: TargetPart | 'new') => {
       const follows: DeliveryFollows | null =
         updates.mode === null ? null : updates.mode === 'releases' ? 'releases' : 'live';
       const live = updates.liveOf(target);
-      const body = {
-        workspace,
-        channel: channel.code,
-        name,
-        method,
-        format,
-        locale,
+      const settled = {
         // Settled once, when the target is made or by someone who chooses for an undecided one
         ...(target?.follows == null && follows !== null ? { follows } : {}),
-        ...(live === undefined ? {} : { live }),
-        config: configOf(method, config),
+        ...(live === undefined ? {} : { live })
+      };
+      const file = {
         validation_rules: validationRulesOf(rules),
         output_template: columns === null || isAmazon ? null : templateOf(columns),
-        amazon: isAmazon ? amazonSettingsOf(amazon) : null,
-        merchant: isMerchant ? merchantSettingsOf(merchant) : null,
-        gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
-        fast_path: canFastPath ? fastPath : null,
-        // Tracking is turned off when a target becomes one that has no such choice
+        fast_path: canFastPath ? fastPath : null
+      };
+      // Tracking is turned off when a target becomes one that has no such choice
+      const tracked = {
         rollback: noRollback
           ? currentRollback === 'off'
             ? undefined
@@ -123,18 +125,49 @@ export const useTargetDraft = ({
             ? undefined
             : rollback
       };
-      const secretValue =
-        secret === ''
-          ? undefined
-          : isAmazon
-            ? JSON.stringify({ client_secret: secret, refresh_token: refreshToken })
-            : secret;
-      return target
-        ? api.deliveries.update({ ...body, id: target.id, secret: secretValue })
-        : api.deliveries.create({ ...body, secret: secretValue });
+      const destination = {
+        name,
+        method,
+        format,
+        locale,
+        config: configOf(method, config),
+        amazon: isAmazon ? amazonSettingsOf(amazon) : null,
+        merchant: isMerchant ? merchantSettingsOf(merchant) : null,
+        gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
+        secret:
+          secret === ''
+            ? undefined
+            : isAmazon
+              ? JSON.stringify({ client_secret: secret, refresh_token: refreshToken })
+              : secret
+      };
+      const place = { workspace, channel: channel.code };
+      if (target === null) {
+        return api.deliveries.create({
+          ...place,
+          ...destination,
+          ...settled,
+          ...tracked,
+          ...file
+        });
+      }
+      return api.deliveries.update({
+        ...place,
+        id: target.id,
+        // Another format can take away what was chosen for the file, or how rollbacks are followed
+        ...(part === 'destination' && { ...destination, ...tracked, ...file }),
+        ...(part === 'updates' && { ...settled, ...tracked }),
+        ...(part === 'file' && file)
+      });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] })
   });
+
+  /** Whether what the file holds differs from what is saved */
+  const fileChanged =
+    target !== null &&
+    JSON.stringify([columns && templateOf(columns), validationRulesOf(rules), chosenFastPath]) !==
+      initialFile;
 
   return {
     channel,
@@ -182,6 +215,7 @@ export const useTargetDraft = ({
     setRules,
     columns,
     setColumns,
+    fileChanged,
     save
   };
 };

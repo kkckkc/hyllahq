@@ -142218,6 +142218,17 @@
             "allowReserved": true
           },
           {
+            "name": "attribute_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Issues about the attribute"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "locale",
             "in": "query",
             "schema": {
@@ -142776,6 +142787,383 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/issues/groups": {
+      "get": {
+        "operationId": "channelIssues.groups",
+        "description": "The same issues with one entry for what is wrong in the same way, whichever products have it: the kind, attribute and locale, and for some kinds the rule, asset role, component or message. Only records and values the caller can read are counted\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "blocking",
+                "warning"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "required",
+                "fallback",
+                "invalid",
+                "rule_warning",
+                "check",
+                "asset_rule",
+                "alt_text",
+                "asset",
+                "rejected",
+                "archived_component",
+                "category"
+              ],
+              "type": "string",
+              "description": "The kind of issue"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "attribute_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Issues about the attribute"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Issues in the locale, and those that apply to every locale"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "issue": {
+                            "type": "object",
+                            "properties": {
+                              "severity": {
+                                "enum": [
+                                  "blocking",
+                                  "warning"
+                                ],
+                                "type": "string",
+                                "description": "A blocking issue keeps the record back"
+                              },
+                              "code": {
+                                "enum": [
+                                  "required",
+                                  "fallback",
+                                  "invalid",
+                                  "rule_warning",
+                                  "check",
+                                  "asset_rule",
+                                  "alt_text",
+                                  "asset",
+                                  "rejected",
+                                  "archived_component",
+                                  "category"
+                                ],
+                                "type": "string"
+                              },
+                              "attribute_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The attribute it is about; for a rejection, the one mapped to its field; for check, the first that is not as required, if any"
+                              },
+                              "locale": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Null when it applies to every locale of the channel"
+                              },
+                              "fallback_locale": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For fallback: the locale the value comes from"
+                              },
+                              "message": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "What is wrong, for invalid, rule_warning, check, asset_rule and rejected"
+                              },
+                              "rule_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "description": "For check: the rule"
+                              },
+                              "rule_name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "description": "For check: the name of the rule"
+                              },
+                              "asset_rule_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset_rule: the rule of the channel"
+                              },
+                              "asset_role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset: the asset role that is required"
+                              },
+                              "asset_kind": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset: the kind that is required in the role"
+                              },
+                              "asset_status": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "missing",
+                                      "expired",
+                                      "expiring"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset: missing, expired (blocking) or expiring within 30 days (warning)"
+                              },
+                              "asset_required": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset: how many are needed"
+                              },
+                              "asset_found": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For asset: how many the channel can be sent now"
+                              },
+                              "component_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For archived_component: the archived record the bundle or kit holds"
+                              },
+                              "component_title": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For archived_component: its title; null when it has none or cannot be read"
+                              }
+                            },
+                            "required": [
+                              "severity",
+                              "code",
+                              "attribute_id",
+                              "locale",
+                              "fallback_locale",
+                              "message",
+                              "asset_rule_id",
+                              "asset_role",
+                              "asset_kind",
+                              "asset_status",
+                              "asset_required",
+                              "asset_found",
+                              "component_id",
+                              "component_title"
+                            ],
+                            "description": "What the records have in common"
+                          },
+                          "rejected_field": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For rejected: the field of the channel"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many records have it"
+                          }
+                        },
+                        "required": [
+                          "issue",
+                          "rejected_field",
+                          "records"
+                        ]
+                      },
+                      "description": "Blocking issues first, then those that most records have"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many different issues there are"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/issues/export": {
       "get": {
         "operationId": "channelIssues.exportNow",
@@ -142829,6 +143217,17 @@
               ],
               "type": "string",
               "description": "The kind of issue"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "attribute_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Issues about the attribute"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -142912,6 +143311,11 @@
                     ],
                     "type": "string",
                     "description": "The kind of issue"
+                  },
+                  "attribute_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Issues about the attribute"
                   },
                   "locale": {
                     "type": "string",

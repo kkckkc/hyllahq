@@ -26,6 +26,12 @@ export const updatesOf = ({
   return live === null ? 'manual' : 'automatic';
 };
 
+/** How a target is updated, in a word or two. */
+export const updatesLabel = (target: Pick<DeliveryTarget, 'follows' | 'live'>) => {
+  const updates = updatesOf(target);
+  return updates === null ? t('channels.followsNeedsChoice') : t(`targets.${updates}`);
+};
+
 /** Whether nothing is sent to it by itself, though it could be. */
 export const isPaused = ({ enabled, live }: Pick<DeliveryTarget, 'enabled' | 'live'>) =>
   !enabled || live?.paused === true;

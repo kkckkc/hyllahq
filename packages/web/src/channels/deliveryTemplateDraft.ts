@@ -112,3 +112,32 @@ export const withAllFields = (rows: ColumnRow[], fields: ExportField[]) => {
   }
   return [...rows, ...added].slice(0, MAX_DELIVERY_COLUMNS);
 };
+
+/** The columns whose field the channel no longer has, so that they get no values. */
+export const brokenColumns = (rows: readonly ColumnRow[], fields: readonly ExportField[]) =>
+  rows.filter(
+    row => row.type === 'field' && row.field !== '' && !fields.some(({ key }) => key === row.field)
+  );
+
+/**
+ * The fields that a file could have a column for but has not: those with a name that its format
+ * knows, or, for a file without set names, those that were given a name in the channel.
+ */
+export const suggestedColumns = (
+  rows: readonly ColumnRow[],
+  fields: readonly ExportField[],
+  names: readonly string[] | null
+) =>
+  fields.filter(
+    ({ key, name, origin }) =>
+      (names === null ? origin.type !== 'attribute' : names.includes(name)) &&
+      !rows.some(row => row.name === name || (row.type === 'field' && row.field === key))
+  );
+
+/** The rows with one of them where another is. */
+export const moveColumn = (rows: readonly ColumnRow[], id: string, to: number) => {
+  const next = [...rows];
+  const from = next.findIndex(row => row.id === id);
+  if (from !== -1) next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+};

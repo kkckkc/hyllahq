@@ -1,6 +1,7 @@
 import type { DeliveryRun, DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@hyllahq/components/Dialog';
+import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import {
   Table,
   TableBody,
@@ -15,8 +16,9 @@ import { errorMessage } from '../attributes/attributeQueries';
 import overview from '../channels/ChannelOverview.module.css';
 import { deliveryRunsQuery, useDeliveryMutations } from '../channels/deliveryQueries';
 import { DeliveryRejections } from '../channels/DeliveryRejections';
-import { deliveryKind, deliveryProblem, deliveryStatus } from '../channels/deliveryRunText';
+import { deliveryKind } from '../channels/deliveryRunText';
 import { ReleaseHistoryLabel } from '../channels/ReleaseDialogs';
+import { RunResult } from '../channels/RunResult';
 import { format, t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './Targets.module.css';
@@ -27,29 +29,47 @@ export const TargetHistory = ({ target: { channel, id, name } }: { target: Deliv
   const runs = useQuery(deliveryRunsQuery(workspace, channel, id));
   const { download } = useDeliveryMutations(workspace, channel);
   const [report, setReport] = useState<DeliveryRun | null>(null);
+  const [shown, setShown] = useState<'all' | 'failed'>('all');
+  const listed = (runs.data ?? []).filter(run => shown === 'all' || run.status === 'failed');
   const close = () => setReport(null);
   return (
     <section aria-labelledby="target-history" className={overview.panel}>
-      <h2 id="target-history">{t('channels.deliveryHistory')}</h2>
+      <div className={overview.blockHead}>
+        <h2 id="target-history">{t('channels.deliveryHistory')}</h2>
+        <SegmentedControl
+          label={t('targets.historyShown')}
+          options={[
+            { value: 'all', label: t('common.all') },
+            { value: 'failed', label: t('targets.historyFailed') }
+          ]}
+          value={shown}
+          onValueChange={setShown}
+        />
+      </div>
       {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
       {download.error && <p role="alert">{errorMessage(download.error)}</p>}
       {runs.data?.length === 0 && <p className={styles.muted}>{t('channels.noDeliveriesYet')}</p>}
-      {runs.data && runs.data.length > 0 && (
+      {runs.data && runs.data.length > 0 && listed.length === 0 && (
+        <p className={styles.muted}>{t('targets.historyNoFailed')}</p>
+      )}
+      {listed.length > 0 && (
         <div className={styles.scroll}>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('common.status')}</TableHead>
-                <TableHead>{t('channels.runKind')}</TableHead>
-                <TableHead>{t('channels.deliveryStarted')}</TableHead>
-                <TableHead>{t('channels.deliveryRecords')}</TableHead>
-                <TableHead>{t('channels.deliveryDetails')}</TableHead>
+                <TableHead>{t('channels.runWhen')}</TableHead>
+                <TableHead>{t('channels.runWhat')}</TableHead>
+                <TableHead align="end">{t('channels.deliveryRecords')}</TableHead>
+                <TableHead>{t('channels.runResult')}</TableHead>
+                <TableHead>
+                  <span className={styles.visuallyHidden}>{t('channels.downloadDelivery')}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {runs.data.map(run => (
+              {listed.map(run => (
                 <TableRow key={run.id}>
-                  <TableCell>{deliveryStatus(run)}</TableCell>
+                  <TableCell>{format().dateTime(run.started_at ?? run.created_at)}</TableCell>
                   <TableCell>
                     {deliveryKind(run)}
                     {run.release_id !== null && (
@@ -59,20 +79,11 @@ export const TargetHistory = ({ target: { channel, id, name } }: { target: Deliv
                       </>
                     )}
                   </TableCell>
-                  <TableCell>{format().dateTime(run.started_at ?? run.created_at)}</TableCell>
-                  <TableCell>{format().number(run.records)}</TableCell>
+                  <TableCell align="end">{format().number(run.records)}</TableCell>
                   <TableCell>
-                    {deliveryProblem(run)}
-                    {run.rejected_records !== null && run.rejected_records > 0 && (
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setReport(run)}
-                      >
-                        {t('channels.deliveryViewRejections', { count: run.rejected_records })}
-                      </Button>
-                    )}
+                    <RunResult run={run} onRejections={() => setReport(run)} />
+                  </TableCell>
+                  <TableCell align="end">
                     {run.file_id !== null && run.can_download && (
                       <Button
                         variant="ghost"

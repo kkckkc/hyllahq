@@ -1,9 +1,18 @@
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import type { HomeChannel } from '@hyllahq/api-types/homeContract';
+import { channelTone } from '../home/homeFormat';
 import { ago } from '../lib/ago';
 import { t } from '../i18n/i18n';
 import { recurrenceText } from '../recurring/recurrenceText';
+
+/** The colour of the dot of a channel: whether something about it is to be looked at. */
+export const toneOf = (channel: Pick<Channel, 'paused'>, health: HomeChannel | undefined) => {
+  if (channel.paused !== null) return 'warn';
+  const tone = health === undefined ? 'idle' : channelTone(health);
+  return tone === 'review' ? 'info' : tone;
+};
 
 export type CatalogSection = {
   /** Null for the channels in no catalog, which publish from the whole workspace. */
@@ -52,15 +61,35 @@ export const pausedText = ({ at, by }: NonNullable<Channel['paused']>) =>
     ? t('channels.pausedAgo', { when: ago(at) })
     : t('channels.pausedAgoBy', { when: ago(at), name: by.name });
 
-/** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
-export const describeTargets = (
+/** The target to name for a channel, how it is sent and how many more there are; null for none. */
+export const mainTarget = (
   targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'live' | 'follows'>[]
 ) => {
   const first = targets.find(target => target.enabled) ?? targets[0];
-  if (first === undefined) return t('channels.notDelivered');
-  return [
-    first.name,
-    !first.enabled ? t('channels.deliveryDisabled') : describeTiming(first),
-    ...(targets.length > 1 ? [t('channels.moreTargets', { count: targets.length - 1 })] : [])
-  ].join(' · ');
+  if (first === undefined) return null;
+  return {
+    name: first.name,
+    timing: first.enabled ? describeTiming(first) : t('channels.deliveryDisabled'),
+    more: targets.length - 1
+  };
 };
+
+/** Whether some targets get live data while others wait for releases, so what they say can differ. */
+export const mixesDeliveries = (targets: readonly Pick<DeliveryTarget, 'follows'>[]) =>
+  targets.some(({ follows }) => follows === 'live') &&
+  targets.some(({ follows }) => follows === 'releases');
+
+/** What the targets of a channel are sent, such as `4 delivery targets · live + releases`. */
+export const describeDeliveries = (targets: readonly Pick<DeliveryTarget, 'follows'>[]) =>
+  targets.length === 0
+    ? t('channels.notDelivered')
+    : [
+        t('channels.targetCount', { count: targets.length }),
+        ...(mixesDeliveries(targets)
+          ? [t('channels.sentBoth')]
+          : targets.every(({ follows }) => follows === 'live')
+            ? [t('channels.sentLive')]
+            : targets.every(({ follows }) => follows === 'releases')
+              ? [t('channels.deliveredByRelease')]
+              : [])
+      ].join(' · ');

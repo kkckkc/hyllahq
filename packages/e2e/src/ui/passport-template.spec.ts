@@ -54,7 +54,7 @@ test('creates a battery passport from the template and publishes a model', async
 
   const passport = `/api/public/passport/battery-e2e/battery_passport/${record.id}/page`;
   expect((await page.request.get(passport)).status()).toBe(404);
-  await channel.getByRole('link').click();
+  await channel.getByRole('heading').getByRole('link').click();
   await page.getByRole('tab', { name: 'Products and content' }).click();
   await page.getByRole('button', { name: 'Edit: Passport' }).click();
   const settings = page.getByRole('dialog');

@@ -3,9 +3,7 @@ import type { Translation } from '../translation';
 
 export const releases: Translation<typeof en.releases> = {
   live: 'Publicerad',
-  liveNone: 'Inget publicerat ännu',
   next: 'Nästa',
-  nextNone: 'Inget planerat',
   channelPaused: 'Väntar eftersom kanalen är pausad. Den skickas när kanalen återupptas.',
   countedPerTarget:
     'Hur många produkter som matchar visas vid varje mål nedan, med målets egen kanal och eget språk.',

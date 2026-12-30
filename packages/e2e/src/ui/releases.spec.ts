@@ -7,7 +7,7 @@ import { createPublicationJob } from '../../../server/src/domain/releases/public
 import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob';
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
-import { createTarget, openTargets, saveTarget } from '../support/targets';
+import { createTarget, editTarget, fileForm, openTargets, saveFile } from '../support/targets';
 
 const SLOW = { timeout: 20_000 };
 
@@ -213,10 +213,11 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
 
 test('configures a target rule and opens its rejection report', async ({ page }) => {
   await createTarget(page, 'Validated file', { updates: /^By hand/ });
-  const settings = page.getByRole('form', { name: 'Settings' });
+  const settings = fileForm(page);
+  await settings.getByText('0 validation rules').click();
   await settings.getByRole('button', { name: 'Add validation rule' }).click();
   await settings.getByRole('textbox', { name: 'Exported field' }).fill('missing_target_title');
-  await saveTarget(page);
+  await saveFile(page);
 
   await page.getByRole('button', { name: 'Deliver now' }).click();
   await expect(page.getByText(/ · Queued/)).toBeVisible();
@@ -232,19 +233,30 @@ test('configures a target rule and opens its rejection report', async ({ page })
 
 test('saves the file layout of a delivery target', async ({ page }) => {
   await createTarget(page, 'Own layout', { updates: /^By hand/ });
-  const saved = page.getByRole('form', { name: 'Settings' });
+  const saved = fileForm(page);
+  const names = saved.getByRole('textbox', { name: /^Name of column/ });
   await saved.getByRole('checkbox', { name: 'Choose columns and fields' }).check();
-  await saved.getByRole('textbox', { name: 'Column or field name' }).fill('sku');
-  await saved.getByRole('button', { name: 'Add all fields' }).click();
-  await saveTarget(page);
+  await names.fill('sku');
+  await saved.getByRole('button', { name: /^Suggested columns/ }).click();
+  await page.getByRole('menuitem', { name: 'Add all fields' }).click();
+  await saveFile(page);
 
   await page.reload();
-  await expect(saved.getByRole('textbox', { name: 'Column or field name' }).first()).toHaveValue(
-    'sku'
-  );
-  expect(
-    await saved.getByRole('textbox', { name: 'Column or field name' }).count()
-  ).toBeGreaterThan(1);
+  await expect(names.first()).toHaveValue('sku');
+  expect(await names.count()).toBeGreaterThan(1);
+  await expect(page.getByText('Unsaved changes.')).toHaveCount(0);
+
+  // In another order, and back to what is saved
+  await saved.getByRole('button', { name: 'Move sku down' }).click();
+  await expect(names.nth(1)).toHaveValue('sku');
+  await expect(page.getByText('Unsaved changes.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit: Destination' })).toHaveCount(0);
+  await saved.getByRole('button', { name: 'Discard' }).click();
+  await expect(names.first()).toHaveValue('sku');
+  // Dragged by its handle
+  const handles = saved.locator('[data-move-id] td:first-child > span');
+  await handles.nth(1).dragTo(handles.first());
+  await expect(names.nth(1)).toHaveValue('sku');
 });
 
 test('rolls a release back on all its channels, with one reason', async ({ page }) => {
@@ -437,9 +449,11 @@ test('makes a target of each kind, and only offers a release the one that follow
 
   await expect(page.getByRole('button', { name: 'Deliver release' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Deliver now' })).toHaveCount(0);
-  const settings = page.getByRole('form', { name: 'Settings' });
-  await expect(settings.getByText(/Releases or not cannot be changed later/)).toBeVisible();
-  await expect(settings.getByRole('radio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit: Updates' }).click();
+  const updates = page.getByRole('dialog');
+  await expect(updates.getByText(/Releases or not cannot be changed later/)).toBeVisible();
+  await expect(updates.getByRole('radio')).toHaveCount(0);
+  await updates.getByRole('button', { name: 'Cancel' }).click();
   await openTargets(page);
   await expect(page.getByRole('row').filter({ hasText: released })).toContainText('By releases');
   await expect(page.getByRole('row').filter({ hasText: live })).toContainText('By hand');
@@ -482,10 +496,10 @@ test('lets an administrator choose for a target that takes both', async ({ page 
     .click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByText(/^Needs a choice/)).toBeVisible();
-  const settings = page.getByRole('form', { name: 'Settings' });
-  await settings.getByRole('radio', { name: /^By releases/ }).check();
-  await expect(settings.getByText('keeps what it last received')).toBeVisible();
-  await saveTarget(page);
+  await editTarget(page, 'Updates', async dialog => {
+    await dialog.getByRole('radio', { name: /^By releases/ }).check();
+    await expect(dialog.getByText('keeps what it last received')).toBeVisible();
+  });
   await expect(page.getByText(/^Needs a choice/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Deliver now' })).toHaveCount(0);
 

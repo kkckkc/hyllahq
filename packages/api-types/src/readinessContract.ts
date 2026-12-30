@@ -148,6 +148,7 @@ export const CHANNEL_ISSUES_EXPORT_JOB_TYPE = 'channel-issues.export';
 export const channelIssuesFilterSchema = z.object({
   severity: readinessSeveritySchema.optional(),
   code: readinessIssueCodeSchema.optional().describe('The kind of issue'),
+  attribute_id: z.string().min(1).optional().describe('Issues about the attribute'),
   locale: z
     .string()
     .min(1)
@@ -193,6 +194,23 @@ export const channelIssuesSchema = z.object({
     .describe('Products of the workspace that changed and are still to be checked')
 });
 export type ChannelIssues = z.infer<typeof channelIssuesSchema>;
+
+export const channelIssueGroupSchema = z.object({
+  issue: readinessIssueSchema
+    .omit({ entity_ids: true, rejection: true, asset_link_id: true, asset_expires: true })
+    .describe('What the records have in common'),
+  rejected_field: z.string().nullable().describe('For rejected: the field of the channel'),
+  records: z.number().int().describe('How many records have it')
+});
+export type ChannelIssueGroup = z.infer<typeof channelIssueGroupSchema>;
+
+export const channelIssueGroupsSchema = z.object({
+  items: z
+    .array(channelIssueGroupSchema)
+    .describe('Blocking issues first, then those that most records have'),
+  total: z.number().int().describe('How many different issues there are')
+});
+export type ChannelIssueGroups = z.infer<typeof channelIssueGroupsSchema>;
 
 export const channelIssuesExportSchema = z.object({
   id: z.string(),
@@ -325,6 +343,21 @@ export const readinessContract = {
         })
       )
       .output(channelIssuesSchema),
+    groups: oc
+      .meta(viewRecords)
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/issues/groups',
+        description:
+          'The same issues with one entry for what is wrong in the same way, whichever products have it: the kind, attribute and locale, and for some kinds the rule, asset role, component or message. Only records and values the caller can read are counted'
+      })
+      .input(
+        issuesInput.extend({
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(channelIssueGroupsSchema),
     exportNow: oc
       .meta(viewRecords)
       .route({

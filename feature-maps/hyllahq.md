@@ -572,14 +572,17 @@
       export uses those field names and holds prices in its currencies only. A channel can require a category, which
       holds back records without one. A new channel asks only for its name, catalog, languages and currencies, and
       opens its page. There the Products and content tab sums up the rest in blocks that are each edited on their own:
-      products, languages and currencies, required attributes, fields and values, images and files, AI content and the passport. How values are reshaped is described
+      products, languages and currencies, required attributes, fields and values, images and files, AI content and the passport.
+      Each field shows whether it is required and which delivery targets have a column for it, also before it is removed. The
+      dialog for a templated field offers the attributes to insert, and examples. How values are reshaped is described
       under `hh.integration.channel-transformations`.
       - @id:hh.localization.channels.validation-report
         The page of a channel lists what holds back its records or warns about them, as the Readiness tab of each
         record does, including what the channel rejected: the record and its variants, the issue, the attribute, the
         language and a link to where it is fixed. It can be limited to errors or warnings, a kind of issue and a
         language, with counts, and exported as CSV, in the background when it is large. The rejected count on the
-        page and on the overview opens it with only rejections. Users see only records and values they can read.
+        page and on the overview opens it with only rejections. The same issue is listed once with how many records
+        have it, which opens those records, or once per record. Users see only records and values they can read.
         It follows changes shortly after they are made.
       - @id:hh.localization.channels.conditions
         A channel can send only the records of its catalog that match conditions, set per record type in the same
@@ -1476,13 +1479,15 @@
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
       downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target is made in steps
-      (destination, updates, review), or as a copy of another for a new language, without its credentials. Its page
-      holds its destination, how it is updated, its file and rules, and its history with status, record count, errors,
-      rejected records and files. It is updated automatically (see `hh.integration.live-deliveries`), by hand with
+      (destination, updates, review) that show which columns the file starts with, or as a copy of another for a new
+      language, without its credentials. Its page shows its destination and how it is updated, each edited on its own,
+      its file and rules, and its history with status, record count, errors, rejected records and files, which can be
+      limited to failed deliveries. It is updated automatically (see `hh.integration.live-deliveries`), by hand with
       Deliver now or through the API, or by releases. Targets are delivered to, paused, resumed, copied and deleted there, or from
       the menu of each target in the lists. A target
       takes one language. The Deliveries page lists the targets of all channels, with how each is updated and how the
-      last delivery went. A delivery holds what the user who saved the target can see and
+      last delivery went. It counts those that need attention, follow releases or are paused, and can be limited to
+      these, to a catalog or a way of updating, and searched by target and channel. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
     - @id:hh.integration.catalog-page
@@ -1490,8 +1495,8 @@
       many records the catalog holds and opens them in the record list, the attributes that can have a value for one
       catalog with how many records have one of their own, the defaults that rules set for the catalog with how many
       records have them, and the channels of the catalog. Administrators set and edit a default from there. For each
-      language it shows how many
-      records have everything each channel requires, and opens the products that do not. Only what the user may see is
+      channel and language it shows how many
+      records have everything the channel requires, and opens the products that do not. Only what the user may see is
       counted. Administrators edit and delete the catalog and add channels to it there.
 
     - @id:hh.integration.channel-pause
@@ -1526,7 +1531,9 @@
     - @id:hh.integration.delivery-templates
       Administrators can choose the columns or fields of a delivery target's CSV or JSON file: their names and order,
       filled from the channel's shaped export, the record id, the variant level or a fixed text. JSON names with dots
-      make nested objects. Without a layout of its own, a target sends the whole export.
+      make nested objects. Without a layout of its own, a target sends the whole export. Columns are dragged or moved
+      with buttons, show the rule their values are checked for, and are suggested from the fields of the channel that
+      the format knows and the file lacks. A column whose field the channel no longer has is marked, and can be removed.
 
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and

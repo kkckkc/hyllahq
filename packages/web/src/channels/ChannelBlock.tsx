@@ -7,15 +7,12 @@ import styles from './ChannelOverview.module.css';
 export const ChannelBlock = ({
   title,
   action = t('common.edit'),
-  full = false,
   onEdit,
   actions,
   children
 }: {
   title: string;
   action?: string;
-  /** Whether it takes a row of its own */
-  full?: boolean;
   /** Left out for who cannot change it */
   onEdit?: (() => void) | undefined;
   /** Buttons that take the place of the one for editing */
@@ -24,7 +21,7 @@ export const ChannelBlock = ({
 }) => {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={styles.panel} data-full={full || undefined}>
+    <section aria-labelledby={id} className={styles.panel}>
       <div className={styles.blockHead}>
         <h2 id={id}>{title}</h2>
         {onEdit && (

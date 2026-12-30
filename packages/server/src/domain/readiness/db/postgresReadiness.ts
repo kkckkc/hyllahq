@@ -2,7 +2,7 @@ import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
 import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
-import { asStored, storedIssueColumns } from './issueColumns';
+import { asStored, GROUPED_BY, storedIssueColumns } from './issueColumns';
 import type {
   IssueCountRow,
   IssueCursor,
@@ -87,7 +87,7 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
    */
   private visibleIssues(
     workspaceId: string,
-    { channel, locale, reach }: IssueFilter,
+    { channel, locale, attribute_id, reach }: IssueFilter,
     after?: IssueCursor
   ) {
     const { sql } = this;
@@ -101,7 +101,7 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
             sql`r.fallback_locale`
           )})`;
     return sql`
-      SELECT r.root_id, r.issue_key, r.entity_id, r.attribute_id, r.issue,
+      SELECT r.root_id, r.issue_key, r.entity_id, r.attribute_id, r.locale, r.issue,
         CASE WHEN ${missing} THEN 'blocking' ELSE r.severity END AS severity,
         CASE WHEN ${missing} THEN 'required' ELSE r.code END AS code
       FROM readiness_issue r
@@ -110,6 +110,7 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
       WHERE r.workspace_id = ${workspaceId} AND r.channel = ${channel}
         AND e.status <> 'archived' AND p.status <> 'archived'
         ${locale === undefined ? sql`` : sql`AND (r.locale IS NULL OR r.locale = ${locale})`}
+        ${attribute_id === undefined ? sql`` : sql`AND r.attribute_id = ${attribute_id}`}
         ${
           reach === undefined
             ? sql``
@@ -148,6 +149,32 @@ export class PostgresReadinessDatabase extends PostgresDatabaseBase implements R
     return rows.map(row => ({
       root_id: row['root_id'] as string,
       issue: { ...asStored(row), entity_ids: (row['entity_ids'] as string[]).toSorted() }
+    }));
+  }
+
+  async listIssueGroups(
+    workspaceId: string,
+    filter: IssueFilter & { limit: number; offset: number }
+  ) {
+    const parts = GROUPED_BY.map(
+      path => this.sql`issue::jsonb #>> ${`{${path.join(',')}}`}::text[]`
+    ).reduce((all, one) => this.sql`${all}, ${one}`);
+    // Once in a query of its own, as a path would be another parameter each time it is written
+    const rows = await this.sql`
+      SELECT severity, code, MIN(issue) AS issue, COUNT(DISTINCT entity_id)::int AS records,
+        COUNT(*) OVER ()::int AS total
+      FROM (
+        SELECT v.*, jsonb_build_array(${parts}) AS parts
+        FROM (${this.visibleIssues(workspaceId, filter)}) v WHERE ${this.ofKind(filter)}) g
+      GROUP BY severity, code, attribute_id, locale, parts
+      ORDER BY severity, records DESC, code, attribute_id NULLS FIRST, locale NULLS FIRST,
+        MIN(issue_key)
+      LIMIT ${filter.limit} OFFSET ${filter.offset}
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({
+      issue: asStored(row),
+      records: row['records'] as number,
+      total: row['total'] as number
     }));
   }
 

@@ -8,7 +8,10 @@ export const openTargets = async (page: Page, channel = 'web') => {
 /** Opens the page of a target from the list of its channel. */
 export const openTarget = async (page: Page, name: string, channel = 'web') => {
   await openTargets(page, channel);
-  await page.getByRole('main').getByRole('link', { name, exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Delivery targets' })
+    .getByRole('link', { name, exact: true })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 };
 
@@ -41,11 +44,43 @@ export const createTarget = async (
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 };
 
-/** Saves the form of a target, and waits until it is. */
-export const saveTarget = async (page: Page) => {
-  const saved = page.waitForResponse(
+const saving = (page: Page) =>
+  page.waitForResponse(
     response => response.request().method() === 'PATCH' && response.url().includes('/deliveries/')
   );
-  await page.getByRole('form', { name: 'Settings' }).getByRole('button', { name: 'Save' }).click();
+
+/** The form with what the file of a target holds, on its page. */
+export const fileForm = (page: Page) => page.getByRole('form', { name: 'File and rules' });
+
+/** Saves what the file of a target holds, and waits until it is. */
+export const saveFile = async (page: Page) => {
+  const saved = saving(page);
+  const save = fileForm(page).getByRole('button', { name: 'Save changes' });
+  await save.click();
   expect((await saved).ok()).toBe(true);
+  await expect(save).toBeHidden();
+};
+
+/** Changes where a target is or how it is updated, in the dialog of that. */
+export const editTarget = async (
+  page: Page,
+  part: 'Destination' | 'Updates',
+  change: (dialog: Locator) => Promise<void>
+) => {
+  await page.getByRole('button', { name: `Edit: ${part}` }).click();
+  const dialog = page.getByRole('dialog');
+  await change(dialog);
+  const saved = saving(page);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+};
+
+/** Chooses something from the menu on the page of a target. */
+export const chooseForTarget = async (page: Page, name: string, action: RegExp) => {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: `More for ${name}` })
+    .click();
+  await page.getByRole('menuitem', { name: action }).click();
 };

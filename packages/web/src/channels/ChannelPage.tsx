@@ -15,6 +15,7 @@ import {
   MenuCheckboxItem,
   MenuContent,
   MenuItem,
+  MenuSeparator,
   MenuTrigger
 } from '@hyllahq/components/Menu';
 import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
@@ -23,6 +24,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
+import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { validShare } from '../home/homeFormat';
 import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
@@ -31,8 +33,10 @@ import { api } from '../lib/apiClient';
 import { rememberSearch } from '../lib/lastSearch';
 import { ChannelReleases } from '../releases/ChannelReleases';
 import { useRefreshReleases } from '../releases/releaseQueries';
+import { MenuText } from '../lib/MenuText';
+import { Pill } from '../lib/Pill';
 import { PageHeader } from '../routes/PageHeader';
-import { TargetsTable } from '../targets/TargetsTable';
+import { ChannelTargets } from '../targets/ChannelTargets';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelBreadcrumb } from './ChannelBreadcrumb';
 import { ChannelProblems } from './ChannelConditions';
@@ -50,6 +54,7 @@ import { channelsQuery } from './channelQueries';
 import { deliveriesQuery } from './deliveryQueries';
 import { ChannelPauseNote } from './ChannelPauseNote';
 import { ChannelRuns } from './ChannelRuns';
+import { ChannelSetupSteps } from './ChannelSetupSteps';
 import { useChannelWatch } from './channelWatch';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 
@@ -115,6 +120,23 @@ const ChannelDetail = ({
   const targets = useQuery({ ...deliveriesQuery(workspace, channel.code), enabled: canView });
   const row = health.data?.find(candidate => candidate.channel === channel.code);
   const share = row && validShare(row);
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
+  const { catalog_code: catalogCode } = channel;
+  const catalogName =
+    catalogCode === null
+      ? t('catalog.globalCatalog')
+      : (catalogs.data?.find(one => one.code === catalogCode)?.label ?? catalogCode);
+  const inCatalog =
+    catalogCode === null
+      ? sizes.data?.records
+      : sizes.data?.catalogs.find(size => size.catalog === catalogCode)?.records;
+  const scopeText = [
+    ...(inCatalog === undefined
+      ? []
+      : [t('channels.ofRecordsIn', { count: inCatalog, catalog: catalogName })]),
+    ...(channel.criteria === null ? [] : [t('channels.narrowedShort')])
+  ].join(' · ');
 
   const remove = useMutation({
     mutationFn: () => api.channels.delete({ workspace, channel: channel.code }),
@@ -151,16 +173,7 @@ const ChannelDetail = ({
         title={channel.label}
         subtitle={<code>{channel.code}</code>}
       >
-        {canEdit && channel.paused && (
-          <Button
-            variant="outline"
-            tone="neutral"
-            disabled={resume.isPending}
-            onClick={() => resume.mutate()}
-          >
-            {t('channels.resume')}
-          </Button>
-        )}
+        {watch.watching && <Pill tone="info">{t('channels.watching')}</Pill>}
         {(canEdit || watch.watching !== undefined) && (
           <Menu>
             <MenuTrigger
@@ -180,23 +193,17 @@ const ChannelDetail = ({
                   checked={watch.watching}
                   disabled={watch.change.isPending}
                   onCheckedChange={watching => watch.change.mutate(watching)}
-                  aria-labelledby="channel-watch"
-                  aria-describedby="channel-watch-hint"
                 >
-                  <span className={styles.watch}>
-                    <span id="channel-watch">{t('channels.watch')}</span>
-                    <span id="channel-watch-hint" className={styles.note}>
-                      {t('channels.watchHint')}
-                    </span>
-                  </span>
+                  <MenuText text={t('channels.watch')} hint={t('channels.watchHint')} />
                 </MenuCheckboxItem>
               )}
               {canEdit && (
                 <>
                   <MenuItem onClick={() => setDialog('name')}>{t('channels.rename')}</MenuItem>
                   <MenuItem onClick={() => setDialog('alerts')}>
-                    {t('signals.alertsAction')}
+                    <MenuText text={t('channels.alerts')} hint={t('channels.alertsHint')} />
                   </MenuItem>
+                  <MenuSeparator />
                   <MenuItem
                     tone="danger"
                     icon={<TrashIcon />}
@@ -205,7 +212,7 @@ const ChannelDetail = ({
                       setDialog('delete');
                     }}
                   >
-                    {t('common.delete')}
+                    {t('channels.deleteChannel')}
                   </MenuItem>
                 </>
               )}
@@ -214,7 +221,11 @@ const ChannelDetail = ({
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      <ChannelPauseNote channel={channel} />
+      <ChannelPauseNote
+        channel={channel}
+        resuming={resume.isPending}
+        onResume={canEdit ? () => resume.mutate() : undefined}
+      />
       <ChannelProblems channel={channel} />
       <Tabs
         value={tab}
@@ -224,33 +235,46 @@ const ChannelDetail = ({
           {CHANNEL_TABS.filter(one => one !== 'targets' || canView).map(one => (
             <Tab key={one} value={one}>
               {TAB_LABELS[one]()}
-              {one === 'targets' && targets.data && ` (${format().number(targets.data.length)})`}
+              {one === 'targets' && targets.data && (
+                <span className={styles.tabCount}>{format().number(targets.data.length)}</span>
+              )}
             </Tab>
           ))}
         </TabsList>
         <TabsPanel value="overview" className={styles.tab}>
+          {canEdit && targets.data?.length === 0 && (
+            <ChannelSetupSteps
+              channel={channel}
+              records={row?.records}
+              onFields={() => showTab('products')}
+            />
+          )}
           {row && (
             <dl className={styles.tiles}>
               <div className={styles.tile}>
                 <dt>{t('channels.inScope')}</dt>
                 <dd>{format().number(row.records)}</dd>
-                <dd>{t('channels.inScopeHint')}</dd>
+                <dd>{scopeText}</dd>
               </div>
               <div className={styles.tile}>
                 <dt>{t('channels.valid')}</dt>
-                <dd>{share === null ? '—' : `${share}%`}</dd>
-                <dd>{t('channels.validHint', { count: row.valid })}</dd>
+                <dd>{share === null ? '—' : format().number(row.valid)}</dd>
+                <dd>
+                  {share === null
+                    ? t('channels.validNothing')
+                    : t('channels.validShare', { share: `${share}%` })}
+                </dd>
               </div>
               <div className={styles.tile}>
                 <dt>{t('channels.rejected')}</dt>
-                <dd>
+                <dd data-attention={row.rejected > 0 || undefined}>
                   {row.rejected === 0 ? (
                     format().number(0)
                   ) : (
                     <Link
                       to="/$workspace/channels/$channel"
                       params={{ workspace, channel: channel.code }}
-                      search={{ issue: 'rejected' }}
+                      search={{ issue: 'rejected', view: 'records' }}
                       hash="channel-issues"
                       aria-label={t('channels.rejectedOpen', { count: row.rejected })}
                       className={styles.countLink}
@@ -263,7 +287,7 @@ const ChannelDetail = ({
               </div>
               <div className={styles.tile}>
                 <dt>{t('channels.lastDelivery')}</dt>
-                <dd>
+                <dd data-attention={row.last_delivery?.status === 'failed' || undefined}>
                   {row.last_delivery === null ? (
                     '—'
                   ) : (
@@ -289,48 +313,33 @@ const ChannelDetail = ({
               </div>
             </dl>
           )}
-          <div className={styles.columns}>
-            {canView && (
-              <ChannelIssues
-                channel={channel}
-                search={search}
-                onSearchChange={next =>
-                  onSearchChange(search.tab ? { ...next, tab: search.tab } : next)
-                }
-                onChannelSetup={() => showTab('products')}
-              />
-            )}
-          </div>
+          {canView && (
+            <ChannelIssues
+              channel={channel}
+              search={search}
+              onSearchChange={next =>
+                onSearchChange(search.tab ? { ...next, tab: search.tab } : next)
+              }
+              onChannelSetup={() => showTab('products')}
+            />
+          )}
         </TabsPanel>
         <TabsPanel value="products" className={styles.tab}>
-          <ChannelContent channel={channel} records={row?.records} />
+          <ChannelContent
+            channel={channel}
+            records={row?.records}
+            inCatalog={inCatalog}
+            targets={targets.data}
+          />
         </TabsPanel>
         <TabsPanel value="targets" className={styles.tab}>
-          <div className={styles.columns}>
+          <div className={styles.pairs}>
             {canView && <ChannelRuns channel={channel.code} />}
-            {canReadReleases && <ChannelReleases channel={channel.code} />}
+            {canReadReleases && (
+              <ChannelReleases channel={channel.code} targets={targets.data ?? []} />
+            )}
           </div>
-          {canEdit && (
-            <div>
-              <Button
-                onClick={() =>
-                  void navigate({
-                    to: '/$workspace/channels/$channel/targets/new',
-                    params: { workspace, channel: channel.code },
-                    search: {}
-                  })
-                }
-              >
-                {t('targets.add')}
-              </Button>
-            </div>
-          )}
-          {targets.data?.length === 0 && (
-            <p className={styles.note}>{t('channels.noDeliveryTargets')}</p>
-          )}
-          {targets.data && targets.data.length > 0 && (
-            <TargetsTable targets={targets.data.map(target => ({ channel, target }))} />
-          )}
+          {targets.data && <ChannelTargets channel={channel} targets={targets.data} />}
         </TabsPanel>
       </Tabs>
       {dialog === 'name' && <ChannelNameDialog channel={channel} onClose={close} />}
@@ -338,7 +347,9 @@ const ChannelDetail = ({
       <AlertDialog open={dialog === 'delete'} onOpenChange={open => !open && close()}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: channel.label })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('channels.aChannelThatARequirement')}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t('channels.deleteText', { count: targets.data?.length ?? 0 })}
+          </AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose

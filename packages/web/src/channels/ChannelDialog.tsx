@@ -6,10 +6,10 @@ import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
 import { t } from '../i18n/i18n';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { Note } from '../lib/Note';
 import { ChannelCatalogField } from './ChannelCatalogField';
 import { channelMarketOf, ChannelMarketFields, useChannelMarketDraft } from './ChannelMarketFields';
 import { ChannelSettingsDialog } from './ChannelSettingsDialog';
-import styles from './ChannelsPage.module.css';
 import { useCreateChannel, useSaveChannel } from './useSaveChannel';
 
 /**
@@ -49,11 +49,11 @@ export const ChannelDialog = ({
   return (
     <ChannelSettingsDialog
       title={channel ? channel.label : t('channels.newChannel')}
-      description={t('channels.aChannelIsAPlace')}
+      description={t('channels.justEssentials')}
       problem={problem}
       error={save.error ?? create.error}
       disabled={save.isPending || create.isPending || label.trim() === '' || code === ''}
-      confirm={channel ? t('common.save') : t('common.create')}
+      confirm={channel ? t('common.save') : t('channels.createChannel')}
       onSubmit={() => (channel ? save.mutate(basics) : create.mutate({ code, ...basics }))}
       onClose={onClose}
     >
@@ -69,7 +69,7 @@ export const ChannelDialog = ({
         locales={locales}
         onChange={setMarket}
       />
-      {!channel && <span className={styles.muted}>{t('channels.restLater')}</span>}
+      {!channel && <Note>{t('channels.restLater')}</Note>}
     </ChannelSettingsDialog>
   );
 };

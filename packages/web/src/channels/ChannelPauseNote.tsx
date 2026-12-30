@@ -1,8 +1,10 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { ChannelWaiting } from '@hyllahq/api-types/deliveriesContract';
+import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { format, t } from '../i18n/i18n';
+import { Note } from '../lib/Note';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
 import { channelWaitingQuery } from './deliveryQueries';
@@ -25,8 +27,17 @@ const sinceText = ({ at, by }: NonNullable<Channel['paused']>) => {
     : t('channels.pausedSinceBy', { when, name: by.name });
 };
 
-/** Since when a channel is paused, by whom, and what it holds back. */
-export const ChannelPauseNote = ({ channel }: { channel: Channel }) => {
+/** Since when a channel is paused, by whom, what it holds back, and a way to get it going again. */
+export const ChannelPauseNote = ({
+  channel,
+  resuming,
+  onResume
+}: {
+  channel: Channel;
+  resuming: boolean;
+  /** Left out for someone who cannot */
+  onResume?: (() => void) | undefined;
+}) => {
   const canView = useCanSomewhere('data.view');
   const paused = channel.paused !== null;
   const waiting = useQuery({
@@ -37,11 +48,21 @@ export const ChannelPauseNote = ({ channel }: { channel: Channel }) => {
     // There from the start, so that pausing is announced
     <div role="status" className={styles.status}>
       {channel.paused && (
-        <div className={styles.undecided}>
-          <h2>{sinceText(channel.paused)}</h2>
-          <p>{t('channels.pausedMeans')}</p>
-          {waiting.data && <p>{waitingText(waiting.data)}</p>}
-        </div>
+        <Note
+          tone="warn"
+          action={
+            onResume && (
+              <Button variant="outline" tone="neutral" disabled={resuming} onClick={onResume}>
+                {t('channels.resume')}
+              </Button>
+            )
+          }
+        >
+          <p>
+            <strong>{sinceText(channel.paused)}.</strong> {t('channels.pausedMeans')}{' '}
+            {waiting.data && waitingText(waiting.data)}
+          </p>
+        </Note>
       )}
     </div>
   );

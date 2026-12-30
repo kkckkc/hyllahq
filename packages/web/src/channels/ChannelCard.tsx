@@ -1,35 +1,30 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { HomeChannel } from '@hyllahq/api-types/homeContract';
+import { Tooltip } from '@hyllahq/components/Tooltip';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCanSomewhere } from '../auth/workspaceAccess';
-import { channelTone, validShare } from '../home/homeFormat';
 import { format, t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
+import { Note } from '../lib/Note';
+import { Pill } from '../lib/Pill';
+import { StatusDot } from '../lib/StatusDot';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
 import { NarrowedTo } from './ChannelConditions';
-import { describeTargets, pausedText } from './channelOverview';
+import { mainTarget, pausedText, toneOf } from './channelOverview';
 import { deliveriesQuery } from './deliveryQueries';
-
-export const lastDeliveryText = (health: HomeChannel) =>
-  health.last_delivery === null
-    ? t('channels.neverDelivered')
-    : t(
-        health.last_delivery.status === 'failed'
-          ? 'channels.deliveryFailedAgo'
-          : 'channels.deliveredAgo',
-        { target: health.last_delivery.target, when: ago(health.last_delivery.finished_at) }
-      );
 
 /** A channel at a glance; the whole card opens its page. */
 export const ChannelCard = ({
   channel,
-  health
+  health,
+  canEdit
 }: {
   channel: Channel;
   /** Left out while it loads, or for someone who cannot see records */
   health: HomeChannel | undefined;
+  canEdit: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const canView = useCanSomewhere('data.view');
@@ -39,15 +34,16 @@ export const ChannelCard = ({
     // Only the panel that starts deliveries has to follow them
     refetchInterval: false
   });
-  const share = health && validShare(health);
+  const main = targets.data && mainTarget(targets.data);
+  const toTargets = {
+    to: '/$workspace/channels/$channel',
+    params: { workspace, channel: channel.code },
+    search: { tab: 'targets' }
+  } as const;
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-paused={channel.paused !== null || undefined}>
       <header className={styles.cardHead}>
-        <span
-          className={styles.dot}
-          data-tone={channel.paused ? 'warn' : health ? channelTone(health) : 'idle'}
-          aria-hidden="true"
-        />
+        <StatusDot tone={toneOf(channel, health)} />
         <h3 className={styles.cardTitle}>
           <Link
             to="/$workspace/channels/$channel"
@@ -60,13 +56,32 @@ export const ChannelCard = ({
         </h3>
         <span className={styles.cardLocales}>{channel.locale_codes.join(' · ')}</span>
       </header>
-      {channel.paused && <p className={styles.paused}>{pausedText(channel.paused)}</p>}
-      {channel.criteria && (
-        <div className={styles.note}>
-          <NarrowedTo channel={channel} />
+      {channel.paused && <Note tone="warn">{pausedText(channel.paused)}</Note>}
+      {(targets.data || channel.criteria) && (
+        <div className={styles.cardTargets}>
+          {main && (
+            <>
+              <span className={styles.strong}>{main.name}</span>
+              <span className={styles.note}>· {main.timing}</span>
+              {main.more > 0 && (
+                <Link {...toTargets} className={styles.above}>
+                  {t('channels.moreTargets', { count: main.more })}
+                </Link>
+              )}
+            </>
+          )}
+          {main === null && <span className={styles.strong}>{t('channels.noTargetYet')}</span>}
+          {channel.criteria && (
+            <span className={styles.above}>
+              <Tooltip content={<NarrowedTo channel={channel} />}>
+                <button type="button" className={styles.bare}>
+                  <Pill tone="info">{t('channels.narrowed')}</Pill>
+                </button>
+              </Tooltip>
+            </span>
+          )}
         </div>
       )}
-      {targets.data && <p className={styles.note}>{describeTargets(targets.data)}</p>}
       {health && (
         <>
           <dl className={styles.figures}>
@@ -76,7 +91,7 @@ export const ChannelCard = ({
             </div>
             <div>
               <dt>{t('channels.valid')}</dt>
-              <dd>{share === null ? '—' : `${share}%`}</dd>
+              <dd>{health.records === 0 ? '—' : format().number(health.valid)}</dd>
             </div>
             <div>
               <dt>{t('channels.rejected')}</dt>
@@ -98,7 +113,22 @@ export const ChannelCard = ({
               </dd>
             </div>
           </dl>
-          <footer className={styles.cardFoot}>{lastDeliveryText(health)}</footer>
+          <footer className={styles.note}>
+            {main === null && canEdit ? (
+              <Link {...toTargets} className={styles.above}>
+                {t('channels.nothingSentYet')}
+              </Link>
+            ) : health.last_delivery === null ? (
+              t('channels.neverDelivered')
+            ) : (
+              t(
+                health.last_delivery.status === 'failed'
+                  ? 'channels.lastDeliveryFailedAgo'
+                  : 'channels.lastDeliveryAgo',
+                { when: ago(health.last_delivery.finished_at) }
+              )
+            )}
+          </footer>
         </>
       )}
     </article>

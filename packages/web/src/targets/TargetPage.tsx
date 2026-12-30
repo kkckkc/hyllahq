@@ -1,83 +1,290 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
+import {
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogForm,
+  DialogHeader,
+  DialogTitle
+} from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
-import { errorMessage } from '../attributes/attributeQueries';
+import { useEffect, useState } from 'react';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
-import overview from '../channels/ChannelOverview.module.css';
+import { ChannelBlock } from '../channels/ChannelBlock';
 import { ChannelBreadcrumb } from '../channels/ChannelBreadcrumb';
+import overview from '../channels/ChannelOverview.module.css';
 import { deliveriesQuery, useDeliveryMutations } from '../channels/deliveryQueries';
 import { deliveryProblem, deliveryStatus } from '../channels/deliveryRunText';
+import { brokenColumns, exportFieldsOf } from '../channels/deliveryTemplateDraft';
 import { DeliverReleaseDialog } from '../channels/ReleaseDialogs';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
+import { MenuText } from '../lib/MenuText';
+import { Note } from '../lib/Note';
+import { Pill } from '../lib/Pill';
+import { localesQuery } from '../locales/localeQueries';
+import { recurrenceText } from '../recurring/recurrenceText';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelOf } from './ChannelOf';
-import { FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
+import { addressOf, FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
 import { DeleteTargetDialog } from './DeleteTargetDialog';
 import { DestinationFields } from './DestinationFields';
 import { FileFields } from './FileFields';
+import { NextDelivery } from './NextDelivery';
 import { TargetHistory } from './TargetHistory';
+import { TargetProducts } from './TargetProducts';
 import styles from './Targets.module.css';
 import { TargetUpdates } from './TargetUpdates';
 import { targetDeliveries } from './targetActions';
-import { isPaused, lastResult, targetState } from './targetText';
+import { isPaused, lastResult, targetState, updatesLabel } from './targetText';
 import { UpdatesFields } from './UpdatesFields';
 import { useTargetDraft } from './useTargetDraft';
 
-/** Everything that can be set of a target, saved together. */
-const TargetForm = ({
+/** What the file of a target holds, saved together, with what is wrong with it. */
+const FileForm = ({
   channel,
   target,
-  onSaved
+  onSaved,
+  onChanged
 }: {
   channel: Channel;
   target: DeliveryTarget;
+  /** Called once it is saved, and when what was changed is given up */
   onSaved: () => void;
+  /** Told whether anything is still to be saved */
+  onChanged: (changed: boolean) => void;
+}) => {
+  const draft = useTargetDraft({ channel, target });
+  const { save, columns, setColumns, fileChanged } = draft;
+  const attributes = useQuery(attributesQuery(useWorkspaceId()));
+  const fields = attributes.data && exportFieldsOf(channel, attributes.data);
+  const broken = columns && fields ? brokenColumns(columns, fields) : [];
+  useEffect(() => onChanged(fileChanged), [fileChanged, onChanged]);
+  return (
+    <form
+      aria-label={t('targets.file')}
+      className={styles.fileForm}
+      onSubmit={event => {
+        event.preventDefault();
+        save.mutate('file', { onSuccess: onSaved });
+      }}
+    >
+      {broken.length > 0 && columns && (
+        <Note
+          tone="bad"
+          role="alert"
+          action={
+            columns.length > broken.length && (
+              <Button
+                variant="outline"
+                tone="neutral"
+                size="sm"
+                onClick={() => setColumns(columns.filter(row => !broken.includes(row)))}
+              >
+                {t('targets.removeBroken', { count: broken.length })}
+              </Button>
+            )
+          }
+        >
+          <p>
+            <strong>{t('targets.broken', { count: broken.length })}</strong>{' '}
+            {t('targets.brokenText', {
+              fields: format().list([...new Set(broken.map(({ field }) => field))])
+            })}
+          </p>
+        </Note>
+      )}
+      <section aria-labelledby="target-file" className={overview.panel}>
+        <h2 id="target-file">{t('targets.file')}</h2>
+        <FileFields draft={draft} fields={fields} />
+      </section>
+      {save.error && (
+        <Note tone="bad" role="alert">
+          {errorMessage(save.error)}
+        </Note>
+      )}
+      {fileChanged && (
+        <div className={styles.saveBar}>
+          <span role="status">
+            <strong>{t('targets.unsaved')}</strong> {t('targets.unsavedText')}
+          </span>
+          <Button variant="outline" tone="neutral" disabled={save.isPending} onClick={onSaved}>
+            {t('targets.discard')}
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            {t('targets.saveChanges')}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+};
+
+/** Changes where a target is or how it is updated, on its own. */
+const PartDialog = ({
+  part,
+  channel,
+  target,
+  onSaved,
+  onClose
+}: {
+  part: 'destination' | 'updates';
+  channel: Channel;
+  target: DeliveryTarget;
+  onSaved: () => void;
+  onClose: () => void;
 }) => {
   const draft = useTargetDraft({ channel, target });
   const { save, updates } = draft;
+  const waits = part === 'updates' && updates.incomplete;
   return (
-    <form
-      aria-label={t('common.settings')}
-      className={styles.form}
-      onSubmit={event => {
-        event.preventDefault();
-        if (!updates.incomplete) save.mutate(undefined, { onSuccess: onSaved });
-      }}
-    >
-      <section aria-labelledby="target-destination" className={overview.panel}>
-        <h2 id="target-destination">{t('targets.destination')}</h2>
-        <DestinationFields draft={draft} />
-      </section>
-      <section aria-labelledby="target-updates" className={overview.panel}>
-        <h2 id="target-updates">{t('targets.updates')}</h2>
-        <UpdatesFields
-          target={target}
-          format={draft.format}
-          draft={updates}
-          rollback={draft.rollback}
-          onRollbackChange={draft.setRollback}
-        />
-      </section>
-      <section aria-labelledby="target-file" className={overview.panel}>
-        <h2 id="target-file">{t('targets.file')}</h2>
-        <FileFields draft={draft} />
-      </section>
-      {save.error && (
-        <p className={styles.error} role="alert">
-          {errorMessage(save.error)}
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent className={styles.wide}>
+        <DialogHeader>
+          <DialogTitle>
+            {t(part === 'destination' ? 'targets.editDestination' : 'targets.editUpdates')}
+          </DialogTitle>
+          <DialogDescription>{t('targets.appliesNext')}</DialogDescription>
+        </DialogHeader>
+        <DialogForm
+          onSubmit={event => {
+            event.preventDefault();
+            // The form itself only checks its own kind of fields
+            if (!waits && event.currentTarget.reportValidity())
+              save.mutate(part, { onSuccess: onSaved });
+          }}
+        >
+          <DialogBody>
+            {part === 'destination' ? (
+              <DestinationFields draft={draft} />
+            ) : (
+              <UpdatesFields
+                target={target}
+                format={draft.format}
+                draft={updates}
+                rollback={draft.rollback}
+                onRollbackChange={draft.setRollback}
+              />
+            )}
+            {waits && <p className={styles.muted}>{t('targets.incomplete')}</p>}
+            {save.error && (
+              <Note tone="bad" role="alert">
+                {errorMessage(save.error)}
+              </Note>
+            )}
+          </DialogBody>
+          <DialogActions>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={save.isPending || waits}>
+              {t('common.save')}
+            </DialogConfirm>
+          </DialogActions>
+        </DialogForm>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** Where a target is, in what form and in which language. */
+const Destination = ({
+  target: { method, format: kind, locale, config, has_secret },
+  onEdit
+}: {
+  target: DeliveryTarget;
+  onEdit: (() => void) | undefined;
+}) => {
+  const locales = useQuery(localesQuery(useWorkspaceId()));
+  const address = addressOf(method, config);
+  return (
+    <ChannelBlock title={t('targets.destination')} onEdit={onEdit}>
+      <dl className={overview.facts}>
+        <dt>{t('channels.deliveryMethod')}</dt>
+        <dd>{METHOD_LABELS[method]()}</dd>
+        <dt>{t('common.format')}</dt>
+        <dd>{FORMAT_NAMES[kind]()}</dd>
+        <dt>{t('channels.language')}</dt>
+        <dd>
+          {locale === ''
+            ? t('targets.noLanguage')
+            : (locales.data?.find(({ code }) => code === locale)?.label ?? locale)}
+        </dd>
+        {address !== null && (
+          <>
+            <dt>{t('targets.address')}</dt>
+            <dd>
+              <code>{address}</code>
+            </dd>
+          </>
+        )}
+        {method !== 'file' && (
+          <>
+            <dt>{t('targets.credentials')}</dt>
+            <dd>{t(has_secret ? 'targets.credentialsSet' : 'targets.credentialsMissing')}</dd>
+          </>
+        )}
+      </dl>
+    </ChannelBlock>
+  );
+};
+
+/** What decides when a target is sent something, and of what. */
+const Updates = ({
+  channel,
+  target,
+  onEdit,
+  onCopy
+}: {
+  channel: Channel;
+  target: DeliveryTarget;
+  onEdit: (() => void) | undefined;
+  onCopy: (() => void) | undefined;
+}) => {
+  const { follows, live } = target;
+  return (
+    <ChannelBlock title={t('targets.updates')} onEdit={onEdit}>
+      <p>
+        <Pill tone={follows === null ? 'warn' : 'info'}>{updatesLabel(target)}</Pill>
+      </p>
+      <dl className={overview.facts}>
+        {live && (
+          <>
+            <dt>{t('recurring.schedule')}</dt>
+            <dd>{recurrenceText(live.recurrence)}</dd>
+            {live.settings && (
+              <>
+                <dt>{t('common.products')}</dt>
+                <dd>
+                  <TargetProducts settings={live.settings} />
+                </dd>
+              </>
+            )}
+          </>
+        )}
+        <dt>{t('releases.next')}</dt>
+        <dd>
+          <NextDelivery channel={channel} target={target} />
+        </dd>
+      </dl>
+      {follows !== null && (
+        <p className={overview.note}>
+          {t(follows === 'releases' ? 'targets.fixedReleases' : 'targets.fixedLive')}{' '}
+          {onCopy && (
+            <button type="button" className={styles.textButton} onClick={onCopy}>
+              {t('targets.copyThis')}
+            </button>
+          )}
         </p>
       )}
-      {updates.incomplete && <p className={styles.muted}>{t('targets.incomplete')}</p>}
-      <div>
-        <Button type="submit" disabled={save.isPending || updates.incomplete}>
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    </ChannelBlock>
   );
 };
 
@@ -86,7 +293,8 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
   const navigate = useNavigate();
   const canEdit = useCan('schema.edit');
   const canReadReleases = useCan('data.view');
-  const [open, setOpen] = useState<'delete' | 'release' | null>(null);
+  const [open, setOpen] = useState<'delete' | 'release' | 'destination' | 'updates' | null>(null);
+  const [changed, setChanged] = useState(false);
   // Saved, the form starts over from what the server has, without the credentials entered
   const [version, setVersion] = useState(0);
   const { run, toggle, respond } = useDeliveryMutations(workspace, channel.code);
@@ -95,6 +303,20 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
   const paused = isPaused(target);
   const failure = run.error ?? toggle.error ?? respond.error;
   const deliveries = targetDeliveries(channel, target);
+  const locales = useQuery(localesQuery(workspace));
+  const copy = () =>
+    void navigate({
+      to: '/$workspace/channels/$channel/targets/new',
+      params,
+      search: { copy: id }
+    });
+  // What is changed of the file would be lost, as the form starts over from what is saved
+  const edit = (part: 'destination' | 'updates') =>
+    canEdit && !changed ? () => setOpen(part) : undefined;
+  const startOver = () => {
+    setVersion(version + 1);
+    setChanged(false);
+  };
   return (
     <>
       <ChannelBreadcrumb channel={channel} page={target.name} />
@@ -103,6 +325,14 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
         title={target.name}
         subtitle={
           <>
+            {[
+              METHOD_LABELS[target.method](),
+              FORMAT_NAMES[target.format](),
+              target.locale === ''
+                ? t('targets.noLanguage')
+                : (locales.data?.find(({ code }) => code === target.locale)?.label ?? target.locale)
+            ].join(' · ')}
+            {' · '}
             <TargetUpdates target={target} />
             {[targetState(target), lastResult(target)]
               .filter(Boolean)
@@ -113,22 +343,6 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
       >
         {canEdit && (
           <>
-            <Button variant="ghost" tone="danger" onClick={() => setOpen('delete')}>
-              {t('common.delete')}
-            </Button>
-            <Button
-              variant="outline"
-              tone="neutral"
-              onClick={() =>
-                void navigate({
-                  to: '/$workspace/channels/$channel/targets/new',
-                  params,
-                  search: { copy: id }
-                })
-              }
-            >
-              {t('common.copy')}
-            </Button>
             <Button
               variant="outline"
               tone="neutral"
@@ -157,20 +371,47 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
                 {t('channels.deliverNow')}
               </Button>
             )}
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    tone="neutral"
+                    aria-label={t('targets.moreActions', { target: target.name })}
+                  />
+                }
+              >
+                <MoreIcon />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuItem onClick={copy}>
+                  <MenuText text={t('common.copy')} hint={t('targets.copyHint')} />
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem tone="danger" icon={<TrashIcon />} onClick={() => setOpen('delete')}>
+                  {t('common.delete')}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </>
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {channel.paused && <p>{t('channels.pausedCannotDeliver')}</p>}
+      {channel.paused && <Note tone="warn">{t('channels.pausedCannotDeliver')}</Note>}
+      {paused && live?.pause_reason !== 'owner_access' && (
+        <Note tone="warn">{t('targets.pausedText')}</Note>
+      )}
       {live?.pause_reason === 'owner_access' && (
-        <p className={styles.error}>
+        <Note tone="bad">
           {live.settings === null
             ? t('channels.deliveryReason_owner_access')
             : t('recurring.pausedOwner', { owner: live.settings.owner.name })}
-        </p>
+        </Note>
       )}
       {last_run !== null && deliveryProblem(last_run) !== null && (
-        <p>{deliveryProblem(last_run)}</p>
+        <Note tone={last_run.status === 'failed' ? 'bad' : 'info'}>
+          {deliveryProblem(last_run)}
+        </Note>
       )}
       {target.fast_path !== null && (
         <p className={styles.muted}>
@@ -182,25 +423,38 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
                 .join(' ')}
         </p>
       )}
-      {canEdit ? (
-        <TargetForm
-          key={version}
+      <div className={canEdit ? styles.halves : undefined}>
+        {canEdit && (
+          <FileForm
+            key={version}
+            channel={channel}
+            target={target}
+            onSaved={startOver}
+            onChanged={setChanged}
+          />
+        )}
+        <div className={styles.aside}>
+          <Destination target={target} onEdit={edit('destination')} />
+          <Updates
+            channel={channel}
+            target={target}
+            onEdit={edit('updates')}
+            onCopy={canEdit ? copy : undefined}
+          />
+          {changed && <p className={styles.muted}>{t('targets.saveFirst')}</p>}
+        </div>
+      </div>
+      {(open === 'destination' || open === 'updates') && (
+        <PartDialog
+          part={open}
           channel={channel}
           target={target}
-          onSaved={() => setVersion(version + 1)}
+          onSaved={() => {
+            setOpen(null);
+            startOver();
+          }}
+          onClose={() => setOpen(null)}
         />
-      ) : (
-        <section aria-labelledby="target-destination" className={overview.panel}>
-          <h2 id="target-destination">{t('targets.destination')}</h2>
-          <dl className={overview.facts}>
-            <dt>{t('channels.deliveryMethod')}</dt>
-            <dd>{METHOD_LABELS[target.method]()}</dd>
-            <dt>{t('common.format')}</dt>
-            <dd>{FORMAT_NAMES[target.format]()}</dd>
-            <dt>{t('common.languages')}</dt>
-            <dd>{target.locale === '' ? t('targets.noLanguage') : target.locale}</dd>
-          </dl>
-        </section>
       )}
       {canEdit && target.format === 'gdsn_xml' && (
         <div className={overview.panel}>

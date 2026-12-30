@@ -1,4 +1,5 @@
 import { CONTENT_KINDS, type Channel } from '@hyllahq/api-types/channelsContract';
+import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -11,6 +12,8 @@ import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { format, t } from '../i18n/i18n';
+import { Note } from '../lib/Note';
+import { Pill } from '../lib/Pill';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
@@ -44,11 +47,17 @@ const yesNo = (yes: boolean) => (yes ? t('channels.yes') : t('channels.no'));
 /** What a channel sends and how, one block for each group of settings. */
 export const ChannelContent = ({
   channel,
-  records
+  records,
+  inCatalog,
+  targets
 }: {
   channel: Channel;
   /** How many records it sends; left out when that is not known */
   records?: number | undefined;
+  /** How many its catalog has; left out when that is not known */
+  inCatalog?: number | undefined;
+  /** Where it is delivered; undefined until that is known */
+  targets?: readonly DeliveryTarget[] | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const canEdit = useCan('schema.edit');
@@ -83,8 +92,25 @@ export const ChannelContent = ({
   return (
     <>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      <div className={styles.columns}>
+      {!canEdit && <Note>{t('channels.readOnly')}</Note>}
+      <div className={styles.trio}>
         <ChannelBlock title={t('common.products')} onEdit={edit('products')}>
+          {records !== undefined && (
+            <p className={styles.count}>
+              <strong>{format().number(records)}</strong>
+              {inCatalog !== undefined && (
+                <span>
+                  {t('channels.ofRecordsIn', {
+                    count: inCatalog,
+                    catalog:
+                      channel.catalog_code === null
+                        ? t('catalog.globalCatalog')
+                        : nameIn(catalogs.data, channel.catalog_code)
+                  })}
+                </span>
+              )}
+            </p>
+          )}
           <dl className={styles.facts} data-wide>
             <dt>{t('common.catalog')}</dt>
             <dd>
@@ -108,9 +134,6 @@ export const ChannelContent = ({
                 t('channels.sendsWorkspace')
               ) : (
                 t('channels.sendsAll')
-              )}
-              {records !== undefined && (
-                <div className={styles.note}>{t('channels.recordsNow', { count: records })}</div>
               )}
             </dd>
             <dt>{t('channels.sentAsLevel')}</dt>
@@ -152,10 +175,10 @@ export const ChannelContent = ({
             </dd>
           </dl>
         </ChannelBlock>
+        <ChannelRequirements channel={channel.code} />
       </div>
-      <ChannelRequirements channel={channel.code} />
-      <ChannelMappings channel={channel} locales={locales.data} />
-      <div className={styles.columns}>
+      <ChannelMappings channel={channel} locales={locales.data} targets={targets} />
+      <div className={styles.trio}>
         <ChannelBlock title={t('channels.imagesAndFiles')} onEdit={edit('assets')}>
           {assets.data && (
             <dl className={styles.facts} data-wide>
@@ -193,6 +216,14 @@ export const ChannelContent = ({
         >
           {content && (writes || content.tone !== '') && (
             <dl className={styles.facts} data-wide>
+              {writes && (
+                <>
+                  <dt>{t('common.status')}</dt>
+                  <dd>
+                    <Pill tone="special">{t('channels.aiOn')}</Pill>
+                  </dd>
+                </>
+              )}
               <dt>{t('ai.tone')}</dt>
               <dd>{content.tone === '' ? '—' : content.tone}</dd>
               {CONTENT_KINDS.map(kind => {

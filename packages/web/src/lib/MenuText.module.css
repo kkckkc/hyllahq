@@ -1,0 +1,11 @@
+.text {
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 16rem;
+  white-space: normal;
+}
+
+.hint {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}

@@ -48,27 +48,39 @@ export const catalogDefaults = (
       )
     );
 
-export type ReadinessLanguage = {
-  locale: string;
-  channels: {
-    channel: string;
-    records: number;
-    complete: number;
-    /** The record types with products that lack a value */
-    incomplete: { entityTypeId: string; products: number }[];
-  }[];
+/** How many records of a channel are complete in a language. */
+export type ReadinessCell = {
+  records: number;
+  complete: number;
+  /** The record types with products that lack a value */
+  incomplete: { entityTypeId: string; products: number }[];
 };
 
-/** How complete a catalog is by language, and in each by channel, over all record types. */
-export const readinessByLanguage = (rows: readonly CatalogReadiness[]): ReadinessLanguage[] =>
-  [...Map.groupBy(rows, row => row.locale)].map(([locale, ofLocale]) => ({
-    locale,
-    channels: [...Map.groupBy(ofLocale, row => row.channel)].map(([channel, types]) => ({
+/**
+ * How complete a catalog is over all record types: a row for each channel, with a cell for each of
+ * the languages, or null where the channel requires nothing.
+ */
+export const readinessMatrix = (rows: readonly CatalogReadiness[]) => {
+  const locales = [...new Set(rows.map(row => row.locale))];
+  const cellOf = (types: readonly CatalogReadiness[]): ReadinessCell | null =>
+    types.length === 0
+      ? null
+      : {
+          records: types.reduce((sum, row) => sum + row.records, 0),
+          complete: types.reduce((sum, row) => sum + row.complete, 0),
+          incomplete: types
+            .filter(row => row.incomplete_products > 0)
+            .map(row => ({ entityTypeId: row.entity_type_id, products: row.incomplete_products }))
+        };
+  return {
+    locales,
+    channels: [...Map.groupBy(rows, row => row.channel)].map(([channel, own]) => ({
       channel,
-      records: types.reduce((sum, row) => sum + row.records, 0),
-      complete: types.reduce((sum, row) => sum + row.complete, 0),
-      incomplete: types
-        .filter(row => row.incomplete_products > 0)
-        .map(row => ({ entityTypeId: row.entity_type_id, products: row.incomplete_products }))
+      cells: locales.map(locale => cellOf(own.filter(row => row.locale === locale)))
     }))
-  }));
+  };
+};
+
+/** Whether so many percent complete is well, short of it or far from it. */
+export const readinessTone = (share: number) =>
+  share >= 95 ? 'good' : share >= 85 ? 'warn' : 'bad';

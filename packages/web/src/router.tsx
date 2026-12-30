@@ -1,6 +1,6 @@
 import { api } from './lib/apiClient';
 import { DeliveriesPage } from './targets/DeliveriesPage';
-import { NewTargetPage } from './targets/NewTargetPage';
+import { NewTargetDialog } from './targets/NewTargetDialog';
 import { TargetPage } from './targets/TargetPage';
 import { TasksPage } from './tasks/TasksPage';
 import { TASK_STATUSES, TASK_VIEWS, type TaskSearch } from './tasks/taskQueries';
@@ -920,6 +920,8 @@ const channelRoute = createRoute({
   }
 });
 
+const TARGETS_TAB: ChannelPageSearch = { tab: 'targets' };
+
 const newTargetRoute = createRoute({
   beforeLoad: requireCan('schema.edit'),
   getParentRoute: () => workspaceRoute,
@@ -929,7 +931,21 @@ const newTargetRoute = createRoute({
   component: () => {
     const { channel } = newTargetRoute.useParams();
     const { copy } = newTargetRoute.useSearch();
-    return <NewTargetPage key={`${channel} ${copy}`} channel={channel} copy={copy} />;
+    const navigate = newTargetRoute.useNavigate();
+    // Over the tab it is opened from, which the browser's way back leads to as well
+    const show = (search: ChannelPageSearch) =>
+      void navigate({ to: '/$workspace/channels/$channel', params: { channel }, search });
+    return (
+      <>
+        <ChannelPage code={channel} search={TARGETS_TAB} onSearchChange={show} />
+        <NewTargetDialog
+          key={`${channel} ${copy}`}
+          channel={channel}
+          copy={copy}
+          onClose={() => show(TARGETS_TAB)}
+        />
+      </>
+    );
   }
 });
 

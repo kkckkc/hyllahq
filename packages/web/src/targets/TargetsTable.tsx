@@ -11,15 +11,18 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCan } from '../auth/workspaceAccess';
-import { deliveryProblem } from '../channels/deliveryRunText';
-import { t } from '../i18n/i18n';
+import overview from '../channels/ChannelOverview.module.css';
+import { catalogsQuery } from '../catalogs/catalogQueries';
+import { format, t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
 import { TargetMenu } from './TargetMenu';
 import styles from './Targets.module.css';
-import { TargetUpdates } from './TargetUpdates';
-import { lastResult, targetState } from './targetText';
+import { LastDelivery } from './LastDelivery';
+import { NextDelivery } from './NextDelivery';
+import { updatesLabel } from './targetText';
+import { UpdatesDetails } from './TargetUpdates';
 
 /** Delivery targets with how each is updated and how the last delivery went. */
 export const TargetsTable = ({
@@ -33,6 +36,7 @@ export const TargetsTable = ({
   const workspace = useWorkspaceId();
   const canEdit = useCan('schema.edit');
   const locales = useQuery(localesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const localeLabel = (code: string) =>
     locales.data?.find(locale => locale.code === code)?.label ?? code;
   return (
@@ -42,9 +46,11 @@ export const TargetsTable = ({
           <TableRow>
             <TableHead>{t('targets.target')}</TableHead>
             {withChannel && <TableHead>{t('common.channel')}</TableHead>}
-            <TableHead>{t('common.languages')}</TableHead>
+            <TableHead>{t('channels.language')}</TableHead>
             <TableHead>{t('targets.updates')}</TableHead>
+            {!withChannel && <TableHead align="end">{t('targets.columns')}</TableHead>}
             <TableHead>{t('channels.lastDelivery')}</TableHead>
+            <TableHead>{t('releases.next')}</TableHead>
             {canEdit && (
               <TableHead>
                 <span className={styles.visuallyHidden}>{t('common.moreActions')}</span>
@@ -59,7 +65,7 @@ export const TargetsTable = ({
                 <Link
                   to="/$workspace/channels/$channel/targets/$id"
                   params={{ workspace, channel: channel.code, id: target.id }}
-                  className={styles.link}
+                  className={overview.textLink}
                 >
                   {target.name}
                 </Link>
@@ -73,31 +79,43 @@ export const TargetsTable = ({
                     to="/$workspace/channels/$channel"
                     params={{ workspace, channel: channel.code }}
                     search={{}}
-                    className={styles.link}
+                    className={overview.textLink}
                   >
                     {channel.label}
                   </Link>
-                  {channel.paused && (
-                    <div className={styles.muted}>{t('channels.deliveryReason_paused')}</div>
-                  )}
+                  <div className={styles.muted}>
+                    {channel.catalog_code === null
+                      ? t('catalog.globalCatalog')
+                      : (catalogs.data?.find(({ code }) => code === channel.catalog_code)?.label ??
+                        channel.catalog_code)}
+                  </div>
                 </TableCell>
               )}
               <TableCell>
                 {target.locale === '' ? t('common.none') : localeLabel(target.locale)}
               </TableCell>
               <TableCell>
-                <TargetUpdates target={target} />
-                <div className={styles.muted}>{targetState(target)}</div>
+                {updatesLabel(target)}
+                <div className={styles.muted}>
+                  <UpdatesDetails target={target} />
+                </div>
+              </TableCell>
+              {!withChannel && (
+                <TableCell align="end">
+                  {target.output_template === null
+                    ? t('common.all')
+                    : format().number(target.output_template.length)}
+                </TableCell>
+              )}
+              <TableCell>
+                <LastDelivery target={target} />
               </TableCell>
               <TableCell>
-                {lastResult(target)}
-                {target.last_run !== null && (
-                  <div className={styles.muted}>{deliveryProblem(target.last_run)}</div>
-                )}
+                <NextDelivery channel={channel} target={target} />
               </TableCell>
               {canEdit && (
                 <TableCell className={styles.actions}>
-                  <TargetMenu channel={channel} target={target} />
+                  <TargetMenu channel={channel} target={target} withLinks={withChannel} />
                 </TableCell>
               )}
             </TableRow>

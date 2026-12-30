@@ -6,7 +6,7 @@ import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliver
 import { createLiveDeliveryJob } from '../../../server/src/domain/liveDeliveries/liveDeliveryJob';
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
-import { openTargets, saveTarget } from '../support/targets';
+import { chooseForTarget, editTarget, openTargets } from '../support/targets';
 
 /** The page of a target looks for news every five seconds. */
 const SLOW = { timeout: 20_000 };
@@ -52,7 +52,7 @@ test('keeps a target up to date with what matches, and copies it for another lan
   await post(page, '/channels', { code: outlet, label, locale_codes: ['en', 'sv-SE'] });
 
   await openTargets(page, outlet);
-  await expect(page.getByText('This channel has no delivery targets.')).toBeVisible();
+  await expect(page.getByText('No delivery targets yet')).toBeVisible();
   await page.getByRole('button', { name: 'Add target' }).click();
   const form = page.getByRole('form', { name: 'New delivery target' });
   const next = form.getByRole('button', { name: 'Continue' });
@@ -76,7 +76,7 @@ test('keeps a target up to date with what matches, and copies it for another lan
   const count = /^1 of the \d+ products of the channel match$/;
   await expect(form.getByText(count)).toBeVisible();
   await next.click();
-  await expect(form.getByText('Every hour')).toBeVisible();
+  await expect(form.getByText('Every hour', { exact: true })).toBeVisible();
   await expect(form.getByText(/matching “Backpack”/)).toBeVisible();
   // What was entered is still there on the way back
   await form.getByRole('button', { name: 'Back' }).click();
@@ -101,16 +101,16 @@ test('keeps a target up to date with what matches, and copies it for another lan
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(header).toContainText('Paused');
   // Saving something else does not start it
-  const settings = page.getByRole('form', { name: 'Settings' });
-  await settings.getByRole('radio', { name: /^Leave them/ }).check();
-  await saveTarget(page);
+  await editTarget(page, 'Updates', dialog =>
+    dialog.getByRole('radio', { name: /^Leave them/ }).check()
+  );
   await expect(header).toContainText('Paused');
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(header).toContainText('Next run: ');
 
-  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await chooseForTarget(page, name, /^Copy/);
   const copy = page.getByRole('form', { name: `Copy of ${name}` });
-  await expect(copy.getByRole('combobox', { name: 'Languages' })).not.toContainText('English');
+  await expect(copy.getByRole('combobox', { name: 'Language' })).not.toContainText('English');
   await copy.getByRole('textbox', { name: 'Name', exact: true }).fill(`${name} copy`);
   await copy.getByRole('button', { name: 'Continue' }).click();
   await expect(copy.getByRole('radio', { name: /^Automatically/ })).toBeChecked();
@@ -145,26 +145,28 @@ test('keeps a target up to date with what matches, and copies it for another lan
   await leftOut.getByRole('link', { name, exact: true }).click();
 
   // Kept up to date no more
-  await settings.getByRole('radio', { name: /^By hand/ }).check();
-  await saveTarget(page);
+  await editTarget(page, 'Updates', dialog =>
+    dialog.getByRole('radio', { name: /^By hand/ }).check()
+  );
   await expect(header).toContainText('By hand');
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await chooseForTarget(page, name, /^Delete/);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\?tab=targets$/);
   await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 
   // The same can be done from the list
   const row = page
+    .getByRole('region', { name: 'Delivery targets' })
     .getByRole('row')
     .filter({ has: page.getByRole('link', { name: `${name} copy`, exact: true }) });
   const act = async (action: string) => {
     await row.getByRole('button', { name: `More for ${name} copy` }).click();
-    await page.getByRole('menuitem', { name: action, exact: true }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${action}`) }).click();
   };
   await act('Pause');
   await expect(row).toContainText('Paused');
   await act('Resume');
-  await expect(row).toContainText('Next run: ');
+  await expect(row).not.toContainText('Paused');
   await act('Deliver now');
   await expect(row).toContainText('Queued');
   await row.getByRole('button', { name: `More for ${name} copy` }).click();

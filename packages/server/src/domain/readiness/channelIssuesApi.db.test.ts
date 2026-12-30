@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ChannelIssueGroups,
   ChannelIssues,
   ChannelReadiness,
   ReadinessIssue
@@ -385,6 +386,32 @@ describe('the issues of a channel', () => {
     const page = await json<ChannelIssues>('GET', `${base}/channels/web/issues?limit=1&offset=1`);
     expect(page.items).toEqual([all.items[1]]);
     expect((await send('GET', `${base}/channels/gone/issues`)).status).toBe(404);
+  });
+
+  it('are grouped by what is wrong, without what only one record has', async () => {
+    await breakThings();
+    const { items, total } = await json<ChannelIssueGroups>(
+      'GET',
+      `${base}/channels/web/issues/groups?limit=100`
+    );
+    expect(total).toBe(items.length);
+    expect(items.find(item => item.issue.attribute_id === secret)).toMatchObject({
+      issue: { code: 'required' },
+      records: 2
+    });
+    const rejected = items.find(item => item.issue.code === 'rejected')!;
+    expect(rejected).toMatchObject({ rejected_field: expect.any(String), records: 1 });
+    expect(rejected.issue).not.toHaveProperty('rejection');
+    const open = await json<ChannelIssueGroups>(
+      'GET',
+      `${base}/channels/web/issues/groups`,
+      undefined,
+      await reader('narrow', { attribute_groups: [group] })
+    );
+    expect(open.items.some(item => item.issue.attribute_id === secret)).toBe(false);
+    const about = await report(`&attribute_id=${secret}`);
+    expect(about.items.every(item => item.issue.attribute_id === secret)).toBe(true);
+    expect(about.total).toBe(1);
   });
 
   it('go at once when a rejection is dismissed, and tell what is still to be checked', async () => {

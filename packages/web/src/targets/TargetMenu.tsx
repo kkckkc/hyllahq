@@ -2,14 +2,15 @@ import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
-import { useNavigate } from '@tanstack/react-router';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { useDeliveryMutations } from '../channels/deliveryQueries';
 import { DeliverReleaseDialog } from '../channels/ReleaseDialogs';
 import { t } from '../i18n/i18n';
+import { MenuText } from '../lib/MenuText';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { DeleteTargetDialog } from './DeleteTargetDialog';
 import styles from './Targets.module.css';
@@ -17,7 +18,16 @@ import { targetDeliveries } from './targetActions';
 import { isPaused } from './targetText';
 
 /** What can be done with a target in a list, without opening it. */
-export const TargetMenu = ({ channel, target }: { channel: Channel; target: DeliveryTarget }) => {
+export const TargetMenu = ({
+  channel,
+  target,
+  withLinks = false
+}: {
+  channel: Channel;
+  target: DeliveryTarget;
+  /** Whether it leads to the target and its channel, from a list of several channels */
+  withLinks?: boolean;
+}) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const canReadReleases = useCan('data.view');
@@ -54,12 +64,15 @@ export const TargetMenu = ({ channel, target }: { channel: Channel; target: Deli
               disabled={!live.ready || run.isPending}
               onClick={act(() => run.mutate({ id }))}
             >
-              {t('channels.deliverNow')}
+              <MenuText text={t('channels.deliverNow')} hint={t('targets.deliverNowHint')} />
             </MenuItem>
           )}
           {canReadReleases && release.available && (
             <MenuItem disabled={!release.ready} onClick={act(() => setOpen('release'))}>
-              {t('channels.deliverRelease')}
+              <MenuText
+                text={t('channels.deliverRelease')}
+                hint={t('targets.deliverReleaseHint')}
+              />
             </MenuItem>
           )}
           <MenuItem
@@ -77,8 +90,34 @@ export const TargetMenu = ({ channel, target }: { channel: Channel; target: Deli
               })
             }
           >
-            {t('common.copy')}
+            <MenuText text={t('common.copy')} hint={t('targets.copyHint')} />
           </MenuItem>
+          {withLinks && (
+            <>
+              <MenuItem
+                render={
+                  <Link
+                    to="/$workspace/channels/$channel/targets/$id"
+                    params={{ workspace, channel: channel.code, id }}
+                  />
+                }
+              >
+                {t('targets.open')}
+              </MenuItem>
+              <MenuItem
+                render={
+                  <Link
+                    to="/$workspace/channels/$channel"
+                    params={{ workspace, channel: channel.code }}
+                    search={{ tab: 'targets' }}
+                  />
+                }
+              >
+                {t('catalogs.openChannel')}
+              </MenuItem>
+            </>
+          )}
+          <MenuSeparator />
           <MenuItem tone="danger" icon={<TrashIcon />} onClick={act(() => setOpen('delete'))}>
             {t('common.delete')}
           </MenuItem>

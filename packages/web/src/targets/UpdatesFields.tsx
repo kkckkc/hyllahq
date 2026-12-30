@@ -12,6 +12,7 @@ import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { deliveryReason } from '../channels/deliveryRunText';
 import { CriteriaField } from '../criteria/CriteriaField';
 import { t } from '../i18n/i18n';
+import { Note } from '../lib/Note';
 import { RecurrenceFields } from '../recurring/RecurrenceFields';
 import { Modes } from './Modes';
 import styles from './Targets.module.css';
@@ -188,7 +189,7 @@ export const UpdatesFields = ({
                 : t('channels.followsNextLive')}
           </p>
         ) : (
-          <p className={styles.muted}>{t('targets.fixed')}</p>
+          <Note tone={target === null ? 'warn' : 'info'}>{t('targets.fixed')}</Note>
         )}
         {mode === 'releases' && isFeedFormat(format) && (
           <>

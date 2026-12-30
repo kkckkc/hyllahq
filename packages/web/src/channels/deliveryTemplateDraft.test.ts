@@ -2,9 +2,13 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { describe, expect, it } from 'vitest';
 import {
+  brokenColumns,
   columnRow,
   columnRowsOf,
+  type ExportField,
   exportFieldsOf,
+  moveColumn,
+  suggestedColumns,
   templateOf,
   usesField,
   withAllFields
@@ -72,5 +76,41 @@ describe('delivery template draft', () => {
     expect(
       usesField({ ...none, validation_rules: [{ field: 'title', required: true }] }, 'title')
     ).toBe(true);
+  });
+});
+
+describe('the columns of a file', () => {
+  const field = (key: string, type: 'mapping' | 'attribute' = 'mapping'): ExportField => ({
+    key,
+    label: key,
+    name: key,
+    origin: type === 'mapping' ? { type, attribute: key, field: key } : { type, attribute: key }
+  });
+  const rows = [
+    columnRow({ id: 'a', name: 'title', field: 'title' }),
+    columnRow({ id: 'b', name: 'sale_price', field: 'gone' }),
+    columnRow({ id: 'c', name: 'condition', type: 'text', value: 'new' })
+  ];
+
+  it('are broken when the channel no longer has their field', () => {
+    expect(brokenColumns(rows, [field('title')]).map(({ id }) => id)).toEqual(['b']);
+  });
+
+  it('are suggested from the fields that the format knows and the file lacks', () => {
+    const fields = [field('title'), field('brand'), field('condition'), field('own')];
+    const names = ['title', 'brand', 'condition'];
+    expect(suggestedColumns(rows, fields, names).map(({ key }) => key)).toEqual(['brand']);
+  });
+
+  it('are suggested from the named fields when the format has no names of its own', () => {
+    const fields = [field('title'), field('brand'), field('weight', 'attribute')];
+    expect(suggestedColumns(rows, fields, null).map(({ key }) => key)).toEqual(['brand']);
+  });
+
+  it('can be put in another order', () => {
+    const order = (id: string, to: number) => moveColumn(rows, id, to).map(row => row.id);
+    expect(order('c', 0)).toEqual(['c', 'a', 'b']);
+    expect(order('a', 1)).toEqual(['b', 'a', 'c']);
+    expect(order('none', 1)).toEqual(['a', 'b', 'c']);
   });
 });

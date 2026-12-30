@@ -1,41 +1,31 @@
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
-import { ReleaseHistoryLabel } from '../channels/ReleaseDialogs';
-import { t } from '../i18n/i18n';
 import { recurrenceText } from '../recurring/recurrenceText';
 import { TargetProducts } from './TargetProducts';
-import { updatesOf } from './targetText';
+import { updatesLabel } from './targetText';
 
-/** How a target is updated, such as `Every hour · Everything` or `By releases · Autumn`. */
-export const TargetUpdates = ({ target }: { target: DeliveryTarget }) => {
-  const { live, last_run } = target;
-  switch (updatesOf(target)) {
-    case null:
-      return t('channels.followsNeedsChoice');
-    case 'manual':
-      return t('targets.manual');
-    case 'releases':
-      return (
+/** How often a target is sent something and of what, such as `Every hour · Everything`. */
+export const UpdatesDetails = ({ target: { live } }: { target: DeliveryTarget }) =>
+  live && (
+    <>
+      {recurrenceText(live.recurrence)}
+      {live.settings !== null && (
         <>
-          {t('targets.releases')}
-          {last_run !== null && last_run.release_id !== null && (
-            <>
-              {' · '}
-              <ReleaseHistoryLabel channel={target.channel} id={last_run.release_id} />
-            </>
-          )}
+          {' · '}
+          <TargetProducts settings={live.settings} />
         </>
-      );
-    case 'automatic':
-      return (
-        <>
-          {recurrenceText(live!.recurrence)}
-          {live!.settings !== null && (
-            <>
-              {' · '}
-              <TargetProducts settings={live!.settings} />
-            </>
-          )}
-        </>
-      );
-  }
-};
+      )}
+    </>
+  );
+
+/** How a target is updated, such as `Automatically · Every hour · Everything`. */
+export const TargetUpdates = ({ target }: { target: DeliveryTarget }) => (
+  <>
+    {updatesLabel(target)}
+    {target.live && (
+      <>
+        {' · '}
+        <UpdatesDetails target={target} />
+      </>
+    )}
+  </>
+);

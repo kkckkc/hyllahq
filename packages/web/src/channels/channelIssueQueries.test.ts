@@ -8,11 +8,22 @@ describe('the address of a validation report', () => {
         severity: 'blocking',
         issue: 'rejected',
         locale: 'sv-SE',
+        attribute: 'brand',
+        view: 'records',
         page: 3,
         export: 'run',
         other: 'x'
       })
-    ).toEqual({ severity: 'blocking', issue: 'rejected', locale: 'sv-SE', page: 3, export: 'run' });
+    ).toEqual({
+      severity: 'blocking',
+      issue: 'rejected',
+      locale: 'sv-SE',
+      attribute: 'brand',
+      view: 'records',
+      page: 3,
+      export: 'run'
+    });
+    expect(channelIssuesSearch({ view: 'issues', attribute: 3 })).toEqual({});
     expect(
       channelIssuesSearch({ severity: 'bad', issue: 'none', locale: 4, page: 1, export: '' })
     ).toEqual({});
@@ -20,8 +31,17 @@ describe('the address of a validation report', () => {
   });
 
   it('asks for the kind of issue by its code', () => {
-    expect(issuesFilter({ issue: 'required', page: 2, export: 'run' })).toEqual({
-      code: 'required'
+    expect(
+      issuesFilter({
+        issue: 'required',
+        attribute: 'brand',
+        view: 'records',
+        page: 2,
+        export: 'run'
+      })
+    ).toEqual({
+      code: 'required',
+      attribute_id: 'brand'
     });
   });
 });

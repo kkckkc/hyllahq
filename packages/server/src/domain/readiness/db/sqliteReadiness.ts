@@ -1,7 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
 import { catalogMembers } from '../../catalogs/db/sqliteCatalogMembership';
-import { asStored, storedIssueColumns } from './issueColumns';
+import { asStored, GROUPED_BY, storedIssueColumns } from './issueColumns';
 import type {
   IssueCountRow,
   IssueCursor,
@@ -68,7 +68,10 @@ export class SqliteReadinessDatabase extends SqliteDatabaseBase implements Readi
    * The issues of the records the user may be told of, as they show to them, by severity, code and
    * the rest of what is asked but the severity and code.
    */
-  private visibleIssues(workspaceId: string, { channel, locale, reach }: IssueFilter) {
+  private visibleIssues(
+    workspaceId: string,
+    { channel, locale, attribute_id, reach }: IssueFilter
+  ) {
     const covers = (scopes: readonly IssueReach[], attribute: string, at: string) => {
       const params: unknown[] = [];
       const covered = scopes.map(({ catalogs, locales, attributes }) => {
@@ -94,7 +97,7 @@ export class SqliteReadinessDatabase extends SqliteDatabaseBase implements Readi
     const read =
       reach && covers(reach, "json_extract(x.value, '$[0]')", "json_extract(x.value, '$[1]')");
     return {
-      sql: `SELECT r.root_id, r.issue_key, r.entity_id, r.attribute_id, r.issue,
+      sql: `SELECT r.root_id, r.issue_key, r.entity_id, r.attribute_id, r.locale, r.issue,
           ${missing ? `CASE WHEN ${missing} THEN 'blocking' ELSE r.severity END` : 'r.severity'} AS severity,
           ${missing ? `CASE WHEN ${missing} THEN 'required' ELSE r.code END` : 'r.code'} AS code
         FROM readiness_issue r
@@ -103,12 +106,14 @@ export class SqliteReadinessDatabase extends SqliteDatabaseBase implements Readi
         WHERE r.workspace_id = ? AND r.channel = ?
           AND e.status <> 'archived' AND p.status <> 'archived'
           ${locale === undefined ? '' : 'AND (r.locale IS NULL OR r.locale = ?)'}
+          ${attribute_id === undefined ? '' : 'AND r.attribute_id = ?'}
           ${read ? `AND NOT EXISTS (SELECT 1 FROM json_each(r.reads) x WHERE NOT ${read.sql})` : ''}`,
       params: [
         ...(sent ? [...sent.params, ...sent.params] : []),
         workspaceId,
         channel,
         ...(locale === undefined ? [] : [locale]),
+        ...(attribute_id === undefined ? [] : [attribute_id]),
         ...(read?.params ?? [])
       ]
     };
@@ -138,6 +143,29 @@ export class SqliteReadinessDatabase extends SqliteDatabaseBase implements Readi
           ...asStored(row),
           entity_ids: (JSON.parse(row['entity_ids'] as string) as string[]).sort()
         }
+      })
+    );
+  }
+
+  async listIssueGroups(
+    workspaceId: string,
+    filter: IssueFilter & { limit: number; offset: number }
+  ) {
+    const visible = this.visibleIssues(workspaceId, filter);
+    const kind = this.ofKind(filter);
+    const parts = GROUPED_BY.map(path => `json_extract(issue, '$.${path.join('.')}')`).join(', ');
+    return this.all(
+      `SELECT severity, code, MIN(issue) AS issue, COUNT(DISTINCT entity_id) AS records,
+         COUNT(*) OVER () AS total
+       FROM (${visible.sql}) WHERE ${kind.sql}
+       GROUP BY severity, code, attribute_id, locale, ${parts}
+       ORDER BY severity, records DESC, code, attribute_id, locale, MIN(issue_key)
+       LIMIT ? OFFSET ?`,
+      [...visible.params, ...kind.params, filter.limit, filter.offset],
+      row => ({
+        issue: asStored(row),
+        records: row['records'] as number,
+        total: row['total'] as number
       })
     );
   }

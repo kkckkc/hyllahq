@@ -1,5 +1,4 @@
 import type { ChannelRun } from '@hyllahq/api-types/deliveriesContract';
-import { Button } from '@hyllahq/components/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@hyllahq/components/Dialog';
 import {
   Table,
@@ -10,6 +9,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
@@ -17,7 +17,9 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
 import { channelRunsQuery } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
-import { deliveryKind, deliveryProblem, deliveryStatus } from './deliveryRunText';
+import { deliveryKind } from './deliveryRunText';
+import { ReleaseHistoryLabel } from './ReleaseDialogs';
+import { RunResult } from './RunResult';
 import { Pagination } from './Pagination';
 
 /** Few, as the targets are listed below them. */
@@ -31,39 +33,51 @@ export const ChannelRuns = ({ channel }: { channel: string }) => {
   const runs = useQuery(channelRunsQuery(workspace, channel, offset, LATEST));
   const close = () => setReport(null);
   return (
-    <section aria-labelledby="channel-runs" className={styles.panel} data-wide="true">
-      <h2 id="channel-runs">{t('channels.recentRuns')}</h2>
+    <section aria-labelledby="channel-runs" className={styles.panel}>
+      <div className={styles.blockHead}>
+        <h2 id="channel-runs">{t('channels.recentRuns')}</h2>
+        <Link to="/$workspace/deliveries" params={{ workspace }} className={styles.textLink}>
+          {t('channels.allDeliveries')}
+        </Link>
+      </div>
       {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
       {runs.data?.total === 0 && <p className={styles.note}>{t('channels.noDeliveriesYet')}</p>}
       {runs.data && runs.data.items.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>{t('channels.runWhen')}</TableHead>
               <TableHead>{t('channels.runTarget')}</TableHead>
-              <TableHead>{t('channels.runKind')}</TableHead>
-              <TableHead>{t('common.status')}</TableHead>
-              <TableHead>{t('channels.deliveryRecords')}</TableHead>
-              <TableHead>{t('channels.deliveryStarted')}</TableHead>
-              <TableHead>{t('channels.deliveryDetails')}</TableHead>
+              <TableHead>{t('channels.runWhat')}</TableHead>
+              <TableHead align="end">{t('channels.deliveryRecords')}</TableHead>
+              <TableHead>{t('channels.runResult')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {runs.data.items.map(run => (
               <TableRow key={run.id}>
-                <TableCell>{run.target}</TableCell>
-                <TableCell>{deliveryKind(run)}</TableCell>
-                <TableCell>{deliveryStatus(run)}</TableCell>
-                <TableCell>{format().number(run.records)}</TableCell>
                 <TableCell className={styles.time}>
                   {format().dateTime(run.started_at ?? run.created_at)}
                 </TableCell>
                 <TableCell>
-                  {deliveryProblem(run)}
-                  {run.rejected_records !== null && run.rejected_records > 0 && (
-                    <Button variant="ghost" tone="neutral" size="sm" onClick={() => setReport(run)}>
-                      {t('channels.deliveryViewRejections', { count: run.rejected_records })}
-                    </Button>
+                  <Link
+                    to="/$workspace/channels/$channel/targets/$id"
+                    params={{ workspace, channel, id: run.target_id }}
+                    className={styles.textLink}
+                  >
+                    {run.target}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  {run.release_id === null ? (
+                    deliveryKind(run)
+                  ) : (
+                    <ReleaseHistoryLabel channel={channel} id={run.release_id} />
                   )}
+                </TableCell>
+                <TableCell align="end">{format().number(run.records)}</TableCell>
+                <TableCell>
+                  <RunResult run={run} onRejections={() => setReport(run)} />
                 </TableCell>
               </TableRow>
             ))}

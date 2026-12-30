@@ -19,8 +19,14 @@ export const CatalogMarketPanel = ({
   const labelOf = (code: string) => locales.find(locale => locale.code === code)?.label ?? code;
   return (
     <section aria-labelledby="catalog-market" className={styles.panel}>
-      <h2 id="catalog-market">{t('catalogs.market')}</h2>
-      <p className={styles.note}>{t('catalogs.marketHint')}</p>
+      <div className={styles.blockHead}>
+        <h2 id="catalog-market">{t('catalogs.market')}</h2>
+        {onEdit && (
+          <Button variant="outline" tone="neutral" size="sm" onClick={onEdit}>
+            {t('catalogs.editMarket')}
+          </Button>
+        )}
+      </div>
       <dl className={styles.facts}>
         <dt>{t('catalogs.country')}</dt>
         <dd>{catalog.country === null ? t('catalogs.notSet') : countryName(catalog.country)}</dd>
@@ -52,13 +58,7 @@ export const CatalogMarketPanel = ({
         <dt>{t('catalogs.sizeSystem')}</dt>
         <dd>{catalog.size_system ?? t('catalogs.notSet')}</dd>
       </dl>
-      {onEdit && (
-        <div>
-          <Button variant="outline" tone="neutral" size="sm" onClick={onEdit}>
-            {t('catalogs.editMarket')}
-          </Button>
-        </div>
-      )}
+      <p className={styles.note}>{t('catalogs.marketHint')}</p>
     </section>
   );
 };

@@ -53,6 +53,15 @@ export type IssueRecordRow = {
 };
 export type IssueCursor = Pick<IssueRecordRow, 'root_id' | 'issue_key' | 'entity_id'>;
 
+/** An issue that any number of products have in the same way. */
+export type IssueGroupRow = {
+  /** Of one of the records; what differs between them is not to be shown */
+  issue: Omit<ReadinessIssue, 'entity_ids'>;
+  records: number;
+  /** How many groups there are in all */
+  total: number;
+};
+
 export type IssueCountRow = {
   severity: ReadinessSeverity;
   code: ReadinessIssueCode;
@@ -77,6 +86,11 @@ export type ReadinessDatabase = {
     workspaceId: string,
     filter: IssueFilter & { limit: number; offset: number }
   ): Promise<IssueRow[]>;
+  /** The issues by what is wrong, blocking first, then by how many records have it. */
+  listIssueGroups(
+    workspaceId: string,
+    filter: IssueFilter & { limit: number; offset: number }
+  ): Promise<IssueGroupRow[]>;
   /** How many issues there are of each severity and kind. */
   countIssues(workspaceId: string, filter: IssueFilter): Promise<IssueCountRow[]>;
   /** The same issues for each record that has them, in an order that does not change. */

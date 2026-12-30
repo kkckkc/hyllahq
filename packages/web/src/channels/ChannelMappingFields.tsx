@@ -199,39 +199,41 @@ export const ChannelMappingFields = ({
   const change = (next: Partial<MappingDraft>) => onChange({ ...draft, ...next });
   return (
     <>
-      <Field>
-        <FieldLabel id={attributeLabelId}>{t('common.attribute')}</FieldLabel>
-        <select
-          aria-labelledby={attributeLabelId}
-          className={styles.select}
-          value={draft.attribute_id}
-          onChange={event =>
-            // Settings belong to the attribute they were made for
-            onChange({
-              ...emptyMapping(),
-              attribute_id: event.target.value,
-              target_field: draft.target_field
-            })
-          }
-        >
-          <option value="">{t('channels.chooseAttribute')}</option>
-          {attributes.map(choice => (
-            <option key={choice.id} value={choice.id}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field>
-        <FieldLabel>{t('channels.fieldNameInTheChannel')}</FieldLabel>
-        <Input
-          // Otherwise the browser suggests what was typed in other forms
-          autoComplete="off"
-          value={draft.target_field}
-          onChange={event => change({ target_field: event.target.value })}
-        />
-        <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
-      </Field>
+      <div className={styles.pair}>
+        <Field>
+          <FieldLabel>{t('channels.fieldNameInTheChannel')}</FieldLabel>
+          <Input
+            // Otherwise the browser suggests what was typed in other forms
+            autoComplete="off"
+            value={draft.target_field}
+            onChange={event => change({ target_field: event.target.value })}
+          />
+          <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel id={attributeLabelId}>{t('common.attribute')}</FieldLabel>
+          <select
+            aria-labelledby={attributeLabelId}
+            className={styles.select}
+            value={draft.attribute_id}
+            onChange={event =>
+              // Settings belong to the attribute they were made for
+              onChange({
+                ...emptyMapping(),
+                attribute_id: event.target.value,
+                target_field: draft.target_field
+              })
+            }
+          >
+            <option value="">{t('channels.chooseAttribute')}</option>
+            {attributes.map(choice => (
+              <option key={choice.id} value={choice.id}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
       {attribute && (passport || draft.passport_access !== 'public') && (
         <Field>
           <FieldLabel id={accessLabelId}>{t('channels.passportAccess')}</FieldLabel>

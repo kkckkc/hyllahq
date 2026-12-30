@@ -1,0 +1,27 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.4375rem;
+  border-radius: 50%;
+  background: var(--color-foreground-muted);
+}
+
+.dot[data-tone="good"] {
+  background: oklch(0.62 0.14 145);
+}
+
+.dot[data-tone="warn"] {
+  background: oklch(0.7 0.14 75);
+}
+
+/* Not told apart by its colour alone */
+.dot[data-tone="bad"] {
+  border-radius: 0;
+  background: var(--color-danger-text);
+}
+
+.dot[data-tone="info"] {
+  background: var(--color-primary-bg);
+}

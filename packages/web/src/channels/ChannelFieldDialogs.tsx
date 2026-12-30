@@ -1,10 +1,29 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
+import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import {
+  AlertDialog,
+  AlertDialogActions,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle
+} from '@hyllahq/components/AlertDialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
-import { format, t } from '../i18n/i18n';
-import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { t } from '../i18n/i18n';
+import { Note } from '../lib/Note';
+import { templateProblem } from '../lib/templateProblem';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
   cleanMappings,
@@ -89,6 +108,9 @@ export const ChannelMappingDialog = ({ channel, locales, field, onClose }: Field
   );
 };
 
+/** As many attributes as can be looked over at a glance. */
+const MOST_OFFERED = 8;
+
 /** Composes a field of the channel from attribute values. */
 export const ChannelTemplateDialog = ({ channel, locales, field, onClose }: FieldDialogProps) => {
   const attributes = useQuery(attributesQuery(useWorkspaceId()));
@@ -98,6 +120,12 @@ export const ChannelTemplateDialog = ({ channel, locales, field, onClose }: Fiel
   );
   const save = useSaveChannel(channel.code, onClose);
   const templates = withField(saved, field, draft);
+  const all = attributes.data ?? [];
+  // Those the channel sends already come to mind first; the others can be typed
+  const offered = channel.attribute_mappings
+    .flatMap(({ attribute_id }) => all.find(({ id }) => id === attribute_id)?.code ?? [])
+    .filter(code => templateProblem(`{${code}}`, all) === null)
+    .slice(0, MOST_OFFERED);
   const complete = draft.target_field.trim() !== '' && (draft.texts[DEFAULT] ?? '').trim() !== '';
 
   return (
@@ -118,6 +146,7 @@ export const ChannelTemplateDialog = ({ channel, locales, field, onClose }: Fiel
       <ChannelTemplateFields
         draft={draft}
         locales={overridable(channel, locales, draft.texts)}
+        codes={offered}
         onChange={setDraft}
       />
     </ChannelSettingsDialog>
@@ -139,35 +168,71 @@ export const RemoveFieldDialog = ({
   const save = useSaveChannel(channel.code, onClose);
   const targets = useQuery(deliveriesQuery(useWorkspaceId(), channel.code));
   const using = (targets.data ?? []).filter(target => usesField(target, field));
-  const names = format().list(using.map(({ name }) => name));
+  const columnsOf = ({ output_template }: DeliveryTarget) =>
+    (output_template ?? [])
+      .filter(({ source }) => source.type === 'field' && source.field === field)
+      .map(({ name }) => name);
   const others = <T extends { target_field: string }>(fields: readonly T[]) =>
     fields.filter(one => one.target_field !== field);
   return (
-    <ConfirmDialog
-      open
-      title={t('channels.removeField', { field })}
-      description={[
-        t(kind === 'mapping' ? 'channels.removeMappingText' : 'channels.removeTemplateText'),
-        ...(using.length === 0
-          ? []
-          : [
-              t(kind === 'mapping' ? 'channels.removeMappingUsed' : 'channels.removeTemplateUsed', {
-                targets: names
-              })
-            ])
-      ].join(' ')}
-      error={save.error ? errorMessage(save.error) : undefined}
-      // What it says of the targets is to be known before it is confirmed
-      pending={save.isPending || targets.isPending}
-      confirmLabel={t('common.remove')}
-      onConfirm={() =>
-        save.mutate(
-          kind === 'mapping'
-            ? { attribute_mappings: others(channel.attribute_mappings) }
-            : { templates: others(channel.templates) }
-        )
-      }
-      onClose={onClose}
-    />
+    <AlertDialog open onOpenChange={open => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogTitle>{t('channels.removeField', { field })}</AlertDialogTitle>
+        <AlertDialogDescription>
+          {t(kind === 'mapping' ? 'channels.removeMappingText' : 'channels.removeTemplateText')}
+        </AlertDialogDescription>
+        {targets.data && using.length === 0 && <Note>{t('channels.removeUnused')}</Note>}
+        {using.length > 0 && (
+          <>
+            <Note tone={kind === 'mapping' ? 'info' : 'warn'}>
+              {t(
+                kind === 'mapping' ? 'channels.removeMappingUsed' : 'channels.removeTemplateUsed',
+                {
+                  count: using.length
+                }
+              )}
+            </Note>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('targets.deliveryTarget')}</TableHead>
+                  <TableHead>{t('channels.usedAsColumn')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {using.map(target => (
+                  <TableRow key={target.id}>
+                    <TableCell>{target.name}</TableCell>
+                    <TableCell>{columnsOf(target).join(', ') || '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        )}
+        {save.error && (
+          <Note tone="bad" role="alert">
+            {errorMessage(save.error)}
+          </Note>
+        )}
+        <AlertDialogActions>
+          <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+          <DialogConfirm
+            destructive
+            // What it says of the targets is to be known before it is confirmed
+            disabled={save.isPending || targets.isPending}
+            onClick={() =>
+              save.mutate(
+                kind === 'mapping'
+                  ? { attribute_mappings: others(channel.attribute_mappings) }
+                  : { templates: others(channel.templates) }
+              )
+            }
+          >
+            {t('common.remove')}
+          </DialogConfirm>
+        </AlertDialogActions>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };

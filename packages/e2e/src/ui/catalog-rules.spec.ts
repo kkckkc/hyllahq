@@ -36,15 +36,15 @@ test('fills a catalog by conditions and keeps a product out of it', async ({ pag
   await dialog.getByRole('searchbox', { name: 'Find products' }).fill(names[1]!);
   await dialog.getByRole('button', { name: `Never include ${names[1]}` }).click();
   await expect(dialog.getByText('1 joins on save · 0 leave on save')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create catalog' }).click();
   await expect(dialog).toBeHidden();
   const section = page.getByRole('region', { name: label });
-  await expect(section).toContainText('Conditions');
+  await expect(section).toContainText('Chosen by conditions');
 
   // Reopened, it shows what was saved, and saving again moves nothing
   await section.getByRole('link', { name: label, exact: true }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const edit = page.getByRole('dialog', { name: label });
+  await page.getByRole('button', { name: 'Edit rules' }).click();
+  const edit = page.getByRole('dialog', { name: 'Assortment rules' });
   await expect(edit.getByRole('list', { name: 'Never include' })).toContainText(names[1]!);
   await expect(edit.getByText('0 join on save · 0 leave on save')).toBeVisible();
   await edit.getByRole('button', { name: 'Cancel' }).click();

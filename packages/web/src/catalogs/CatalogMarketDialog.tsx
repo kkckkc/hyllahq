@@ -50,6 +50,14 @@ export const CatalogMarketDialog = ({
     currency_codes: currencies.problem === null ? currencies.codes : catalog.currency_codes
   });
 
+  const same = (codes: readonly string[], others: readonly string[]) =>
+    codes.length === others.length && codes.every(code => others.includes(code));
+  const unchanged =
+    country === (catalog.country ?? '') &&
+    sizeSystem === (catalog.size_system ?? '') &&
+    same(selected, catalog.locale_codes) &&
+    same(currencies.codes, catalog.currency_codes);
+
   const save = useMutation({
     mutationFn: () =>
       api.catalogs.update({
@@ -84,8 +92,8 @@ export const CatalogMarketDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <CategoryDialogHeader
-          title={t('catalogs.marketOf', { catalog: catalog.label })}
-          description={t('catalogs.marketHint')}
+          title={t('catalogs.editMarket')}
+          description={t('catalogs.editMarketText', { catalog: catalog.label })}
         />
         <DialogForm onSubmit={submit}>
           <DialogBody className={dialogStyles.body}>
@@ -146,7 +154,7 @@ export const CatalogMarketDialog = ({
               className={dialogStyles.hint}
             >
               {changes.affected.length === 0 ? (
-                t('catalogs.noChannelsAffected')
+                t(unchanged ? 'catalogs.nothingChanged' : 'catalogs.noChannelsAffected')
               ) : (
                 <>
                   <strong>{t('catalogs.affectedChannels')}</strong>
@@ -171,8 +179,11 @@ export const CatalogMarketDialog = ({
           </DialogBody>
           <DialogActions>
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
-            <DialogConfirm type="submit" disabled={save.isPending || currencies.problem !== null}>
-              {t('common.save')}
+            <DialogConfirm
+              type="submit"
+              disabled={save.isPending || unchanged || currencies.problem !== null}
+            >
+              {t('catalogs.saveMarket')}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>

@@ -2,7 +2,6 @@ import {
   DELIVERY_FORMATS,
   DELIVERY_METHODS,
   type DeliveryFormat,
-  type DeliveryMethod,
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
@@ -16,7 +15,15 @@ import { MerchantSettingsFields } from '../channels/MerchantSettingsFields';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { FEED_HINTS, FORMAT_NAMES, METHOD_LABELS, SECRET_LABELS } from './deliveryLabels';
+import {
+  FEED_HINTS,
+  FORMAT_NAMES,
+  METHOD_LABELS,
+  METHOD_TEXTS,
+  SECRET_LABELS
+} from './deliveryLabels';
+import { Modes } from './Modes';
+import targetStyles from './Targets.module.css';
 import type { TargetDraft } from './useTargetDraft';
 
 const TextField = ({
@@ -51,9 +58,9 @@ const LanguagesField = ({ draft: { channel, locale, setLocale } }: { draft: Targ
   const codes = [...new Set([...channel.locale_codes, ...(locale === '' ? [] : [locale])])];
   return (
     <Field>
-      <FieldLabel>{t('common.languages')}</FieldLabel>
+      <FieldLabel>{t('channels.language')}</FieldLabel>
       <ChoiceSelect
-        label={t('common.languages')}
+        label={t('channels.language')}
         value={locale}
         items={[
           ...codes.map(code => ({ value: code, label: labelOf(code) })),
@@ -94,41 +101,39 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
   const isMerchant = format === 'google_merchant';
   return (
     <>
-      <TextField label={t('common.name')} required value={draft.name} onChange={draft.setName} />
-      <Field>
-        <FieldLabel>{t('channels.deliveryMethod')}</FieldLabel>
-        <select
-          className={styles.select}
-          value={method}
-          onChange={event => changeMethod(event.target.value as DeliveryMethod)}
-        >
-          {DELIVERY_METHODS.map(value => (
-            <option key={value} value={value}>
-              {METHOD_LABELS[value]()}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field>
-        <FieldLabel>{t('common.format')}</FieldLabel>
-        <select
-          aria-label={t('common.format')}
-          className={styles.select}
-          value={format}
-          onChange={event => changeFormat(event.target.value as DeliveryFormat)}
-        >
-          {DELIVERY_FORMATS.map(value => (
-            <option key={value} value={value}>
-              {FORMAT_NAMES[value]()}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Modes
+        legend={t('targets.whereTo')}
+        value={method}
+        modes={DELIVERY_METHODS.map(value => ({
+          value,
+          label: METHOD_LABELS[value](),
+          text: METHOD_TEXTS[value]()
+        }))}
+        onChange={changeMethod}
+      />
+      <div className={targetStyles.trio}>
+        <Field>
+          <FieldLabel>{t('common.format')}</FieldLabel>
+          <select
+            aria-label={t('common.format')}
+            className={styles.select}
+            value={format}
+            onChange={event => changeFormat(event.target.value as DeliveryFormat)}
+          >
+            {DELIVERY_FORMATS.map(value => (
+              <option key={value} value={value}>
+                {FORMAT_NAMES[value]()}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <LanguagesField draft={draft} />
+        <TextField label={t('common.name')} required value={draft.name} onChange={draft.setName} />
+      </div>
       {isFeedFormat(format) && <p className={styles.muted}>{FEED_HINTS[format]()}</p>}
       {format === 'gdsn_xml' && <p className={styles.muted}>{t('channels.deliveryGdsnHint')}</p>}
       {isAmazon && <p className={styles.muted}>{t('channels.deliveryAmazonHint')}</p>}
       {isMerchant && <p className={styles.muted}>{t('channels.deliveryMerchantHint')}</p>}
-      <LanguagesField draft={draft} />
       {method === 'http' && (
         <TextField
           label={t('channels.url')}
