@@ -554,3 +554,8 @@
 .rowMenu {
   text-align: end;
 }
+
+.textLink {
+  color: var(--color-primary-bg);
+  text-underline-offset: 0.1875rem;
+}

@@ -1,3 +1,4 @@
+import { heldInCurrentNames } from '../deliveries/fieldRenames';
 import type { DatabaseAdapter } from '../../db/database';
 import { createLogger } from '../../utils/logger';
 import {
@@ -120,5 +121,8 @@ export const keepUpdates = (
   rows: readonly ExportedEntity[]
 ) =>
   rows.map(
-    keepHeld(keptFields(target), new Map(held.map(listing => [listing.entity_id, listing])))
+    keepHeld(
+      keptFields(target),
+      new Map(heldInCurrentNames(target, held).map(listing => [listing.entity_id, listing]))
+    )
   );

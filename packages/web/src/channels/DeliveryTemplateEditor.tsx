@@ -5,10 +5,12 @@ import { GDSN_ATTRIBUTES } from '@hyllahq/api-types/gdsn';
 import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
 import { OPENAI_FEED_ATTRIBUTES } from '@hyllahq/api-types/openaiFeed';
 import { Button } from '@hyllahq/components/Button';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
+import { SuggestInput } from '@hyllahq/components/SuggestInput';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
@@ -18,7 +20,9 @@ import {
   columnRow,
   type ColumnRow,
   type ColumnType,
+  type ExportField,
   exportFieldsOf,
+  type FieldOrigin,
   withAllFields
 } from './deliveryTemplateDraft';
 
@@ -39,6 +43,55 @@ const SOURCE_LABELS: Record<ColumnType, () => string> = {
 };
 const SOURCES = Object.keys(SOURCE_LABELS) as ColumnType[];
 
+const originText = (origin: FieldOrigin) =>
+  origin.type === 'template'
+    ? t('channels.columnFromTemplate', { template: origin.template })
+    : origin.type === 'mapping'
+      ? t('channels.columnFromMapping', { attribute: origin.attribute, field: origin.field })
+      : t('channels.columnFromAttribute', { attribute: origin.attribute });
+
+/** The field of the channel that a column takes its values from, and what that is made from. */
+const ColumnField = ({
+  fields,
+  value,
+  onChange
+}: {
+  /** Undefined until they are known */
+  fields: ExportField[] | undefined;
+  value: string;
+  onChange: (field: string) => void;
+}) => {
+  const id = useId();
+  const field = fields?.find(({ key }) => key === value);
+  const gone = fields !== undefined && value !== '' && field === undefined;
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t('channels.deliveryColumnField')}</FieldLabel>
+      <select
+        id={id}
+        required
+        className={styles.select}
+        value={value}
+        aria-invalid={gone || undefined}
+        aria-describedby={`${id}-origin`}
+        onChange={event => onChange(event.target.value)}
+      >
+        <option value="">{t('channels.deliveryChooseField')}</option>
+        {fields?.map(({ key, label }) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
+        {/* A field saved earlier that the channel no longer offers */}
+        {value !== '' && field === undefined && <option value={value}>{value}</option>}
+      </select>
+      <FieldDescription id={`${id}-origin`} className={gone ? styles.fieldGone : undefined}>
+        {gone ? t('channels.columnFieldGone', { field: value }) : field && originText(field.origin)}
+      </FieldDescription>
+    </Field>
+  );
+};
+
 /** The columns or fields of a delivery's file, in order; null for the whole export. */
 export const DeliveryTemplateEditor = ({
   channel,
@@ -53,7 +106,6 @@ export const DeliveryTemplateEditor = ({
   feed: FeedFormat | 'gdsn_xml' | null;
 }) => {
   const workspace = useWorkspaceId();
-  const feedNamesId = useId();
   const attributes = useQuery(attributesQuery(workspace));
   const fields = exportFieldsOf(channel, attributes.data ?? []);
 
@@ -82,24 +134,37 @@ export const DeliveryTemplateEditor = ({
         {rows !== null && (
           <>
             <p className={styles.muted}>{t('channels.deliveryLayoutHint')}</p>
-            {feed !== null && (
-              <datalist id={feedNamesId}>
-                {FEED_ATTRIBUTES[feed].map(name => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-            )}
+            <p className={styles.muted}>
+              {t('channels.columnsFromChannel')}{' '}
+              <Link
+                to="/$workspace/channels/$channel"
+                params={{ workspace, channel: channel.code }}
+                search={{ tab: 'products' }}
+                className={styles.textLink}
+              >
+                {t('channels.openFields')}
+              </Link>
+            </p>
             {rows.map((row, index) => (
               <Fieldset key={row.id}>
                 <Field>
                   <FieldLabel>{t('channels.deliveryColumnName')}</FieldLabel>
-                  <Input
-                    required
-                    maxLength={100}
-                    list={feed === null ? undefined : feedNamesId}
-                    value={row.name}
-                    onChange={event => change(row.id, { name: event.target.value })}
-                  />
+                  {feed === null ? (
+                    <Input
+                      required
+                      maxLength={100}
+                      value={row.name}
+                      onChange={event => change(row.id, { name: event.target.value })}
+                    />
+                  ) : (
+                    <SuggestInput
+                      required
+                      maxLength={100}
+                      suggestions={FEED_ATTRIBUTES[feed].map(value => ({ value }))}
+                      value={row.name}
+                      onValueChange={name => change(row.id, { name })}
+                    />
+                  )}
                 </Field>
                 <Field>
                   <FieldLabel>{t('channels.deliveryColumnSource')}</FieldLabel>
@@ -116,26 +181,11 @@ export const DeliveryTemplateEditor = ({
                   </select>
                 </Field>
                 {row.type === 'field' && (
-                  <Field>
-                    <FieldLabel>{t('channels.deliveryColumnField')}</FieldLabel>
-                    <select
-                      required
-                      className={styles.select}
-                      value={row.field}
-                      onChange={event => change(row.id, { field: event.target.value })}
-                    >
-                      <option value="">{t('channels.deliveryChooseField')}</option>
-                      {fields.map(field => (
-                        <option key={field.key} value={field.key}>
-                          {field.label}
-                        </option>
-                      ))}
-                      {/* A field saved earlier that the channel no longer offers */}
-                      {row.field !== '' && !fields.some(field => field.key === row.field) && (
-                        <option value={row.field}>{row.field}</option>
-                      )}
-                    </select>
-                  </Field>
+                  <ColumnField
+                    fields={attributes.data && fields}
+                    value={row.field}
+                    onChange={field => change(row.id, { field })}
+                  />
                 )}
                 {row.type === 'text' && (
                   <Field>

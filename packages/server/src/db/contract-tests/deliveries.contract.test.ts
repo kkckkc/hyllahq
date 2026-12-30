@@ -82,6 +82,7 @@ for (const { driver, create, skip } of databases) {
       amazon: null,
       merchant: null,
       fast_path: null,
+      renamed_fields: null,
       secret_encrypted: 'encrypted',
       enabled: true,
       owner_user_id: userId,
@@ -772,6 +773,18 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.getRun(target.id, current.id)).toMatchObject({
         reason: 'broken_criteria',
         content_hash: 'b'
+      });
+    });
+
+    it('stores what the fields of the channel were called before', async () => {
+      const target = newTarget({ renamed_fields: { title: 'name' } });
+      await db.deliveries.createTarget(target);
+      expect((await db.deliveries.getTargetById(target.id))?.renamed_fields).toEqual({
+        title: 'name'
+      });
+      await db.deliveries.updateTarget({ ...target, renamed_fields: { name: 'label' } });
+      expect((await db.deliveries.getTargetById(target.id))?.renamed_fields).toEqual({
+        name: 'label'
       });
     });
 

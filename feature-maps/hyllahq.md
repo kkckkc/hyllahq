@@ -572,7 +572,7 @@
       export uses those field names and holds prices in its currencies only. A channel can require a category, which
       holds back records without one. A new channel asks only for its name, catalog, languages and currencies, and
       opens its page. There the Products and content tab sums up the rest in blocks that are each edited on their own:
-      products, languages and currencies, required attributes, field mappings, images and files, AI content and the passport. How values are reshaped is described
+      products, languages and currencies, required attributes, fields and values, images and files, AI content and the passport. How values are reshaped is described
       under `hh.integration.channel-transformations`.
       - @id:hh.localization.channels.validation-report
         The page of a channel lists what holds back its records or warns about them, as the Readiness tab of each
@@ -1468,6 +1468,10 @@
       multi-select, boolean and text attributes with the channel's own, convert measurements to a chosen unit, and
       compose titles and text from attribute values with templates. Templates can read and join lists and be limited
       in length, as those of rules can. Value maps and templates can be overridden per locale.
+      This applies to all that the channel sends; each delivery target chooses which fields to send and names its own
+      columns. Its page tells what each column is made from, and marks one of which the field is gone. When a field
+      gets another name, or an attribute is mapped or no longer mapped, the columns, rules and price and stock updates
+      of the targets follow, also for products sent before. Removing a templated field tells which targets use it.
 
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a

@@ -12,6 +12,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
@@ -44,7 +45,8 @@ export const ChannelMappings = ({
   locales: Locale[] | undefined;
 }) => {
   const canEdit = useCan('schema.edit');
-  const attributes = useQuery(attributesQuery(useWorkspaceId()));
+  const workspace = useWorkspaceId();
+  const attributes = useQuery(attributesQuery(workspace));
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
@@ -69,7 +71,7 @@ export const ChannelMappings = ({
   const shown = all ? fields : fields.slice(0, SHOWN);
   return (
     <ChannelBlock
-      title={t('channels.fieldMappings')}
+      title={t('channels.fieldsAndValues')}
       full
       actions={
         canEdit && (
@@ -94,6 +96,17 @@ export const ChannelMappings = ({
         )
       }
     >
+      <p className={styles.note}>
+        {t('channels.fieldsAndValuesText')}{' '}
+        <Link
+          to="/$workspace/channels/$channel"
+          params={{ workspace, channel: channel.code }}
+          search={{ tab: 'targets' }}
+          className={styles.textLink}
+        >
+          {t('channels.openTargets')}
+        </Link>
+      </p>
       {fields.length === 0 ? (
         <p className={styles.note}>{t('channels.fieldMappingsNone')}</p>
       ) : (

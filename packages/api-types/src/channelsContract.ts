@@ -295,7 +295,7 @@ export const channelsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template. Changed conditions apply at once, and what a target holds that the channel no longer sends is taken off it after its next delivery'
+          'The code is fixed. Fields left out are kept. A channel that leaves its catalog for none keeps the locales and currencies it followed as its own. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template. Delivery targets follow a field that gets another name. Changed conditions apply at once, and what a target holds that the channel no longer sends is taken off it after its next delivery'
       })
       .input(
         channelParams.extend({

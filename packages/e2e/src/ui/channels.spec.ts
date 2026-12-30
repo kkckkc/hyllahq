@@ -356,7 +356,7 @@ test('lists the issues of a channel, from its rejected count to where they are f
   // About no field, so it is fixed in the settings of the channel, which are here
   await row.getByRole('button', { name: 'Channel setup' }).click();
   await expect(page).toHaveURL(/tab=products/);
-  await expect(page.getByRole('region', { name: 'Field mappings' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Fields and values' })).toBeVisible();
   await page.getByRole('tab', { name: 'Overview' }).click();
 
   await report.getByRole('tab', { name: /^Warnings/ }).click();
@@ -501,7 +501,7 @@ test('sets up a channel block by block after it is created', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('heading', { name: label, level: 1 })).toBeVisible();
 
-  const mappings = block('Field mappings');
+  const mappings = block('Fields and values');
   await expect(mappings).toContainText('No mappings');
   const add = dialog.getByRole('button', { name: 'Add', exact: true });
   await mappings.getByRole('button', { name: 'Add mapping' }).click();
@@ -558,4 +558,99 @@ test('sets up a channel block by block after it is created', async ({ page }) =>
 
   const code = new URL(page.url()).pathname.split('/').pop();
   await expect(await page.request.delete(`/api/workspaces/default/channels/${code}`)).toBeOK();
+});
+
+test('has the columns of a target follow the fields of its channel', async ({ page }) => {
+  const code = `columns_${Date.now()}`;
+  const api = '/api/workspaces/default/channels';
+  const created = await page.request.post(api, {
+    data: {
+      code,
+      label: code,
+      locale_codes: ['en'],
+      templates: [{ target_field: 'headline', template: 'New: {name}', locale_templates: {} }]
+    }
+  });
+  await expect(created).toBeOK();
+  const column = { name: 'Title', source: { type: 'field', field: 'headline' } };
+  const added = await page.request.post(`${api}/${code}/deliveries`, {
+    data: {
+      name: 'Price list',
+      method: 'file',
+      format: 'csv',
+      locale: 'en',
+      follows: 'releases',
+      output_template: [column]
+    }
+  });
+  await expect(added).toBeOK();
+
+  await page.goto(`/default/channels/${code}?tab=products`);
+  const fields = page.getByRole('region', { name: 'Fields and values', exact: true });
+  await expect(fields).toContainText('Each delivery target can choose');
+  await fields.getByRole('button', { name: 'Actions for headline' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Field name in the channel' }).fill('slogan');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+
+  await fields.getByRole('link', { name: 'Delivery targets' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Price list', exact: true }).click();
+  const source = page.getByRole('combobox', { name: 'Channel field' });
+  await expect(source).toHaveValue('slogan');
+  await expect(source).toHaveAccessibleDescription('Made from New: {name}');
+  await page.getByRole('link', { name: 'Fields and values of the channel' }).click();
+
+  await fields.getByRole('button', { name: 'Actions for slogan' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('will be without its values: Price list.');
+  await confirm.getByRole('button', { name: 'Remove' }).click();
+  await expect(confirm).toBeHidden();
+
+  await fields.getByRole('link', { name: 'Delivery targets' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Price list', exact: true }).click();
+  await expect(source).toHaveAttribute('aria-invalid', 'true');
+  await expect(source).toHaveAccessibleDescription(/no longer has the field slogan/);
+
+  await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
+});
+
+test('suggests every attribute of a feed for its columns', async ({ page }) => {
+  const code = `feed_${Date.now()}`;
+  const api = '/api/workspaces/default/channels';
+  await expect(
+    await page.request.post(api, { data: { code, label: code, locale_codes: ['en'] } })
+  ).toBeOK();
+  const added = await page.request.post(`${api}/${code}/deliveries`, {
+    data: {
+      name: 'Shopping',
+      method: 'file',
+      format: 'google_xml',
+      locale: 'en',
+      follows: 'releases',
+      output_template: [{ name: 'id', source: { type: 'entity_id' } }]
+    }
+  });
+  await expect(added).toBeOK();
+  await page.goto(`/default/channels/${code}?tab=targets`);
+  await page.getByRole('main').getByRole('link', { name: 'Shopping', exact: true }).click();
+
+  const name = page.getByRole('combobox', { name: 'Column or field name' });
+  await expect(name).toHaveValue('id');
+  await name.click();
+  // Not only those with the "id" it holds
+  await expect(page.getByRole('option', { name: 'availability', exact: true })).toBeVisible();
+  expect(await page.getByRole('option').count()).toBeGreaterThan(50);
+  await name.fill('sale');
+  await expect(page.getByRole('option')).toHaveText(['sale_price', 'sale_price_effective_date']);
+  await page.getByRole('option', { name: 'sale_price', exact: true }).click();
+  await expect(name).toHaveValue('sale_price');
+  // Other names are taken too, such as those of nested attributes
+  await name.fill('shipping.price');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(name).toHaveValue('shipping.price');
+
+  await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
 });

@@ -6,6 +6,7 @@ import {
   columnRowsOf,
   exportFieldsOf,
   templateOf,
+  usesField,
   withAllFields
 } from './deliveryTemplateDraft';
 
@@ -45,5 +46,31 @@ describe('delivery template draft', () => {
       { name: 'd', source: { type: 'level' as const } }
     ];
     expect(templateOf(columnRowsOf(template))).toEqual(template);
+  });
+
+  it('tells what each field is made from', () => {
+    const named = {
+      ...channel,
+      templates: [{ target_field: 'headline', template: 'New: {name}' }]
+    } as Channel;
+    expect(exportFieldsOf(named, attributes).map(({ origin }) => origin)).toEqual([
+      { type: 'template', template: 'New: {name}' },
+      { type: 'mapping', attribute: 'Name', field: 'title' },
+      { type: 'attribute', attribute: 'Color' }
+    ]);
+  });
+
+  it('finds a field wherever a target names it', () => {
+    const none = { output_template: null, validation_rules: [], amazon: null, fast_path: null };
+    expect(usesField(none, 'title')).toBe(false);
+    const column = { name: 'title', source: { type: 'field' as const, field: 'headline' } };
+    expect(usesField({ ...none, output_template: [column] }, 'headline')).toBe(true);
+    expect(usesField({ ...none, output_template: [column] }, 'title')).toBe(false);
+    expect(usesField({ ...none, fast_path: { fields: [], key_fields: ['sku'] } }, 'sku')).toBe(
+      true
+    );
+    expect(
+      usesField({ ...none, validation_rules: [{ field: 'title', required: true }] }, 'title')
+    ).toBe(true);
   });
 });

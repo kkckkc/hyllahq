@@ -320,7 +320,14 @@ export const channels: Translation<typeof en.channels> = {
     'Filen innehåller dessa kolumner i denna ordning. I JSON ger en punkt i ett namn ett nästlat objekt, till exempel price.current.',
   deliveryColumnName: 'Namn på kolumn eller fält',
   deliveryColumnSource: 'Källa',
-  deliveryColumnField: 'Fält',
+  deliveryColumnField: 'Kanalens fält',
+  columnsFromChannel: 'Värdena kommer från kanalens fält.',
+  openFields: 'Kanalens fält och värden',
+  columnFromTemplate: 'Skapas från {{template}}',
+  columnFromMapping: 'Från attributet {{attribute}}, som heter {{field}} i kanalen',
+  columnFromAttribute: 'Från attributet {{attribute}}, som det är',
+  columnFieldGone:
+    'Kanalen har inte längre fältet {{field}}, så kolumnen får inga värden. Välj ett annat fält eller ta bort kolumnen.',
   deliveryChooseField: 'Välj ett fält…',
   deliverySourceEntityId: 'Postens id',
   deliverySourceLevel: 'Variantnivå',
@@ -618,7 +625,10 @@ export const channels: Translation<typeof en.channels> = {
   levelVariants: 'Varianter, nivå {{level}}',
   treeNavigation: 'Navigering',
   treeClassification: 'Klassificering',
-  fieldMappings: 'Fältmappningar',
+  fieldsAndValues: 'Fält och värden',
+  fieldsAndValuesText:
+    'Vad fälten heter och innehåller, i allt som kanalen skickar. Varje leveransmål kan välja vilka av dem som skickas och ge sina kolumner egna namn.',
+  openTargets: 'Leveransmål',
   fieldMappingsHint: 'Attribut som inte finns i listan skickas under sina egna id.',
   fieldMappingsNone: 'Inga mappningar: varje attribut skickas som det är, under sitt eget id.',
   fieldInChannel: 'Fält i kanalen',
@@ -660,6 +670,8 @@ export const channels: Translation<typeof en.channels> = {
   removeMappingText:
     'Attributet skickas då som det är, under sitt eget id, och ingår inte i passet.',
   removeTemplateText: 'Fältet skickas inte längre till kanalen.',
+  removeMappingUsed: 'Dessa leveransmål fortsätter att använda attributet: {{targets}}.',
+  removeTemplateUsed: 'Dessa leveransmål använder fältet och blir utan dess värden: {{targets}}.',
   fieldNameHint:
     'Namnet som det mottagande systemet använder, till exempel title eller item_weight. Exporter använder det som nyckel.'
 };

@@ -1,4 +1,5 @@
 import { type DeliveryRejection, isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
+import { inCurrentNames } from '../deliveries/fieldRenames';
 import type { PublicationOptions } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
@@ -47,9 +48,11 @@ const listsRecords = (format: DeliveryTargetDb['format']) =>
  * those change between releases without a release being behind.
  */
 export const receivedRow = (
-  target: Pick<DeliveryTargetDb, 'format' | 'output_template' | 'fast_path'>,
-  row: ExportedEntity
+  target: Pick<DeliveryTargetDb, 'format' | 'output_template' | 'fast_path' | 'renamed_fields'>,
+  stored: ExportedEntity
 ) => {
+  // Without a layout the names are part of what it receives, so another name is a change
+  const row = target.output_template === null ? stored : inCurrentNames(target)(stored);
   const fast = new Set(target.fast_path?.fields);
   const values = Object.fromEntries(
     Object.entries(row.values).filter(([field]) => !fast.has(field))
@@ -82,7 +85,7 @@ export const mergeHeld = (
   const products = new Set(wholeProducts ? rows.map(row => rootOf(row.entity_id)) : []);
   const kept = held
     .filter(({ entity_id, root_id }) => !ids.has(entity_id) && !products.has(root_id))
-    .map(({ row }) => row);
+    .map(({ row }) => inCurrentNames(target)(row));
   // Those first in the list win
   const duplicates: DeliveryRejection[] = checkDelivery(
     [...rows, ...kept],

@@ -243,6 +243,39 @@ it('updates the products of a release in a feed and leaves the others', async ()
   expect(await db.deliveries.listRuns(feed.id, 1)).toMatchObject([{ records: 2 }]);
 });
 
+it('keeps the values a feed holds when a field of the channel gets another name', async () => {
+  const feed = await newFeed();
+  await publish([feed], [a, b]);
+  const early = await post<Release>(`${channel}/releases`, {
+    name: 'Early',
+    locale: '',
+    selection: { entity_type_id: typeId, ids: [a, b] }
+  });
+  await runJobs();
+  const before = planned(await plan([feed], [a, b], { send: 'changes' }));
+  expect(before.unchanged).toBe(2);
+  const nameTitle = (target_field: string) =>
+    json(call('PATCH', channel, { attribute_mappings: [{ attribute_id: title, target_field }] }));
+  await nameTitle('name');
+  // Nothing is different for the feed
+  expect(planned(await plan([feed], [a, b], { send: 'changes' }))).toEqual(before);
+
+  await setValue(b, title, 'New table');
+  await publish([feed], [b], { send: 'changes' });
+  expect(titlesIn(await fileOf(feed))).toEqual(['Chair', 'New table']);
+
+  // Once more, with rows that are held under two earlier names
+  await nameTitle('heading');
+  const chair = await publish([feed], [a], { action: 'remove' });
+  expect(chair.publication!.targets[0]).toMatchObject({ removed: 1 });
+  expect(titlesIn(await fileOf(feed))).toEqual(['New table']);
+
+  // A release that was captured under the first name
+  await post(`${pathOf(feed)}/run`, { release_id: early.id });
+  await runJobs();
+  expect(titlesIn(await fileOf(feed))).toEqual(['Chair', 'Table']);
+});
+
 it('adds a release without a delivery plan to a feed as well', async () => {
   const feed = await newFeed();
   await publish([feed], [a]);

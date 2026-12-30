@@ -19,6 +19,8 @@ const useRefreshChannels = () => {
         ['completeness'],
         ['home', workspace],
         ['channelIssues', workspace],
+        // The targets of a channel follow the names of its fields
+        ['deliveries', workspace],
         ['values', workspace, 'readiness']
       ].map(queryKey => queryClient.invalidateQueries({ queryKey }))
     );

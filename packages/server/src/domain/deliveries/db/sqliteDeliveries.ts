@@ -27,6 +27,7 @@ export const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   amazon: parse(row['amazon']),
   merchant: parse(row['merchant']),
   fast_path: parse(row['fast_path']),
+  renamed_fields: parse(row['renamed_fields']),
   enabled: row['enabled'] === 1,
   reach: parse(row['reach']),
   created_at: new Date(row['created_at'] as string),
@@ -102,8 +103,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, owner_user_id, reach,
          created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant,
-         follows)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         follows, renamed_fields)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -125,7 +126,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.amazon),
         json(target.fast_path),
         json(target.merchant),
-        target.follows
+        target.follows,
+        json(target.renamed_fields ?? null)
       ]
     );
   }
@@ -136,7 +138,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, owner_user_id = ?, reach = ?,
            updated_at = ?, validation_rules = ?, output_template = ?,
-           gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?
+           gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?,
+           renamed_fields = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -156,6 +159,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.fast_path),
           json(target.merchant),
           target.follows,
+          json(target.renamed_fields ?? null),
           target.workspace_id,
           target.channel_code,
           target.id

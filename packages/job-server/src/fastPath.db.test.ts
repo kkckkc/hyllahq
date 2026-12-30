@@ -237,7 +237,7 @@ it('sends variants what they inherit, and everything that a mapping changes', as
   await set(chair, stock, 2);
   expect((await update(target)).map(item => item.entity_id).sort()).toEqual([red, blue].sort());
 
-  // The field is gone under its old name
+  // The target follows the name, under which it was sent nothing yet
   await json(
     call('PATCH', `${base}/channels/web`, {
       attribute_mappings: [{ attribute_id: stock, target_field: 'quantity' }]
@@ -245,7 +245,8 @@ it('sends variants what they inherit, and everything that a mapping changes', as
   );
   const updates = await update(target);
   expect(updates).toHaveLength(3);
-  expect(updates.every(item => item.values[stock] === null)).toBe(true);
+  expect(updates.every(item => typeof item.values['quantity'] === 'number')).toBe(true);
+  expect(await update(target)).toEqual([]);
 });
 
 it('sends what failed again with the next run', async () => {

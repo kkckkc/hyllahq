@@ -34,6 +34,7 @@ for (const { driver, create, skip } of databases) {
         amazon: null,
         merchant: null,
         fast_path: null,
+        renamed_fields: null,
         secret_encrypted: null,
         enabled: true,
         owner_user_id: user,

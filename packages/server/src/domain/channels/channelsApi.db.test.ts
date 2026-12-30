@@ -560,3 +560,60 @@ describe('the market of a catalog', () => {
     ]);
   });
 });
+
+describe('a field of a channel that gets another name', () => {
+  it('is followed by the columns and rules of its delivery targets', async () => {
+    const created = await createChannel({ code: 'feed', locale_codes: ['en'] });
+    expect(created.status).toBe(201);
+    const attribute = { id: 'sales_name' };
+    await db.attributes.createAttribute({
+      id: attribute.id,
+      workspace_id: 'default',
+      code: 'sales_name',
+      label: 'Sales name',
+      description: '',
+      type: 'text',
+      config: {},
+      scope_kind: 'global',
+      scope_id: null,
+      localizable: false,
+      scopable: false,
+      key_attribute: false,
+      overridable: false,
+      sources: ['ui', '*'],
+      sort_order: 0,
+      archived: false,
+      created_at: new Date(),
+      updated_at: new Date()
+    } as never);
+    const targets = `${base}/feed/deliveries`;
+    const target = await call('POST', targets, {
+      name: 'File',
+      method: 'file',
+      format: 'csv',
+      locale: 'en',
+      follows: 'releases',
+      validation_rules: [{ field: attribute.id, required: true }],
+      output_template: [{ name: 'Name', source: { type: 'field', field: attribute.id } }]
+    });
+    expect(target.status).toBe(201);
+    const change = async (body: object) => {
+      const response = await call('PATCH', `${base}/feed`, body);
+      expect(response.status).toBe(200);
+      const [saved] = (await (await call('GET', targets)).json()) as {
+        output_template: { source: { field: string } }[];
+        validation_rules: { field: string }[];
+      }[];
+      return [saved!.output_template[0]!.source.field, saved!.validation_rules[0]!.field];
+    };
+    const mapping = (target_field: string) => ({
+      attribute_mappings: [{ attribute_id: attribute.id, target_field }]
+    });
+    expect(await change(mapping('title'))).toEqual(['title', 'title']);
+    expect(await change(mapping('name'))).toEqual(['name', 'name']);
+    expect(await change({ label: 'Shop feed' })).toEqual(['name', 'name']);
+    expect(await change({ attribute_mappings: [] })).toEqual([attribute.id, attribute.id]);
+    const [stored] = await db.deliveries.listTargets('default', 'feed');
+    expect(stored!.renamed_fields).toEqual({ title: attribute.id, name: attribute.id });
+  });
+});

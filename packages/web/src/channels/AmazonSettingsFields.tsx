@@ -4,8 +4,9 @@ import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
+import { SuggestInput } from '@hyllahq/components/SuggestInput';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
@@ -85,11 +86,13 @@ const ProductType = ({
   onRemove: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const listId = useId();
   const schema = useQuery(
     amazonProductTypeQuery(workspace, channel.code, targetId, entry.productType)
   );
   const attributes = schema.data?.attributes ?? [];
+  const suggestions = attributes.flatMap(({ paths, title }) =>
+    paths.map(value => ({ value, label: title }))
+  );
   const themes = schema.data?.variation_themes ?? [];
   const mapped = new Set(entry.columns.map(row => row.name.split('.')[0]));
   const missing = attributes.filter(item => item.required && !mapped.has(item.name));
@@ -134,24 +137,15 @@ const ProductType = ({
             )}
           </select>
         </Field>
-        <datalist id={listId}>
-          {attributes.flatMap(item =>
-            item.paths.map(path => (
-              <option key={path} value={path}>
-                {item.title}
-              </option>
-            ))
-          )}
-        </datalist>
         {entry.columns.map(row => (
           <div key={row.id} className={styles.link}>
-            <Input
+            <SuggestInput
               required
-              list={listId}
               aria-label={t('channels.amazonAttribute')}
               placeholder={t('channels.amazonAttribute')}
+              suggestions={suggestions}
               value={row.name}
-              onChange={event => change(row.id, { name: event.target.value })}
+              onValueChange={name => change(row.id, { name })}
             />
             <select
               aria-label={t('channels.deliveryColumnSource')}

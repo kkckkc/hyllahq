@@ -511,6 +511,7 @@ const prepareTarget = async (
     amazon,
     merchant,
     fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
+    renamed_fields: existing?.renamed_fields ?? null,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     owner_user_id: context.event.context.user.id,

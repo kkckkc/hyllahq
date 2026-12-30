@@ -98,6 +98,14 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     );
   }
 
+  async changeLayout(targetId: string, from: string, to: string) {
+    this.run('UPDATE channel_listing SET layout = ? WHERE target_id = ? AND layout = ?', [
+      to,
+      targetId,
+      from
+    ]);
+  }
+
   async pending(workspaceId: string, targetId: string) {
     return this.all(
       `WITH RECURSIVE archived (id) AS (

@@ -77,6 +77,10 @@
   color: var(--color-danger-text);
 }
 
+.fieldGone {
+  color: var(--color-danger-text);
+}
+
 .followsError:empty {
   display: none;
 }
@@ -183,4 +187,9 @@
 /* The dialog scrolls, so what is in it keeps its height; a table would shrink to its header */
 .releases > * {
   flex-shrink: 0;
+}
+
+.textLink {
+  color: var(--color-primary-bg);
+  text-underline-offset: 0.1875rem;
 }

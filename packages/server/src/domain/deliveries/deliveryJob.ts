@@ -1,3 +1,4 @@
+import { heldInCurrentNames, inCurrentNames } from './fieldRenames';
 import type { PlannedTarget } from '../releases/db/releasesDatabase';
 import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
 import { holdWaitingReleases } from '../releases/staleReleases';
@@ -482,7 +483,7 @@ export const createDeliveryJob = (
       const keptIds = new Set(kept.map(listing => listing.entity_id));
       dropped = listed.map(item => item.entity_id).filter(id => !ids.has(id) && !keptIds.has(id));
       const file = buildDeliveryFile(
-        kept.map(listing => listing.row),
+        kept.map(listing => inCurrentNames(target)(listing.row)),
         target.format,
         channel.code,
         started.created_at,
@@ -674,7 +675,7 @@ export const createDeliveryJob = (
           const gone = new Set(delisted);
           const kept = (await db.listings.listed(target.id))
             .filter(listing => !gone.has(listing.entity_id))
-            .map(listing => listing.row);
+            .map(listing => inCurrentNames(target)(listing.row));
           // The file is the whole feed; what it reports is what was taken off
           file = {
             ...buildDeliveryFile(
@@ -742,7 +743,7 @@ export const createDeliveryJob = (
             ? await db.releases.readSnapshot(workspaceId, channel.code, target.locale, releaseId)
             : '[]';
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
-        entities = JSON.parse(snapshot) as ExportedEntity[];
+        entities = (JSON.parse(snapshot) as ExportedEntity[]).map(inCurrentNames(target));
         if (publication === null) {
           if (
             policyApplies(
@@ -812,7 +813,7 @@ export const createDeliveryJob = (
           const { held } = await heldState(db, target);
           const asHeld = keepHeld(
             keptFields(target),
-            new Map(held.map(listing => [listing.entity_id, listing]))
+            new Map(heldInCurrentNames(target, held).map(listing => [listing.entity_id, listing]))
           );
           const operations = rollback.operations
             .filter(({ operation, entity_id }) => {
@@ -820,7 +821,9 @@ export const createDeliveryJob = (
             })
             .map(operation => {
               const row = operationRow(operation);
-              return row === null ? operation : { ...operation, values: asHeld(row).values };
+              return row === null
+                ? operation
+                : { ...operation, values: asHeld(inCurrentNames(target)(row)).values };
             });
           rollback = { ...rollback, operations };
           if (operations.length === 0) {

@@ -79,6 +79,32 @@ describe('planTarget', () => {
     ]);
   });
 
+  it('finds the values of what is held under the names their fields had', () => {
+    const at = target({
+      format: 'csv',
+      output_template: [{ name: 'Name', source: { type: 'field', field: 'title' } }],
+      renamed_fields: { name: 'title' }
+    });
+    const state = held(at, row('a', { name: 'Chair' }), row('b', { name: 'Table' }));
+    const same = planTarget(at, state, [row('a', { title: 'Chair' })], rootOf, changes);
+    expect(same.changes).toEqual([]);
+    // A target of the whole export is sent the names too
+    const whole = target({ renamed_fields: { name: 'title' } });
+    const renamed = planTarget(
+      whole,
+      held(whole, row('a', { name: 'Chair' })),
+      [row('a', { title: 'Chair' })],
+      rootOf,
+      changes
+    );
+    expect(renamed.changes).toMatchObject([{ kind: 'changed' }]);
+    const merged = mergeHeld(at, state.held, [row('a', { title: 'Stool' })], rootOf, true);
+    expect(merged.rows.map(({ values }) => values)).toEqual([
+      { title: 'Stool' },
+      { title: 'Table' }
+    ]);
+  });
+
   it('tells of a record that is only sent in another form', () => {
     const state = held(target(), row('a', { name: 'Chair' }));
     const at = target({

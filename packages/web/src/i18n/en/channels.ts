@@ -316,7 +316,14 @@ export const channels = {
     'The file holds these columns in this order. In JSON, a dot in a name makes a nested object, such as price.current.',
   deliveryColumnName: 'Column or field name',
   deliveryColumnSource: 'Source',
-  deliveryColumnField: 'Field',
+  deliveryColumnField: 'Channel field',
+  columnsFromChannel: 'The values come from the fields of the channel.',
+  openFields: 'Fields and values of the channel',
+  columnFromTemplate: 'Made from {{template}}',
+  columnFromMapping: 'From the attribute {{attribute}}, called {{field}} in the channel',
+  columnFromAttribute: 'From the attribute {{attribute}}, as it is',
+  columnFieldGone:
+    'The channel no longer has the field {{field}}, so this column gets no values. Choose another field or remove the column.',
   deliveryChooseField: 'Choose a field…',
   deliverySourceEntityId: 'Record id',
   deliverySourceLevel: 'Variant level',
@@ -613,7 +620,10 @@ export const channels = {
   levelVariants: 'Variants, level {{level}}',
   treeNavigation: 'Navigation',
   treeClassification: 'Classification',
-  fieldMappings: 'Field mappings',
+  fieldsAndValues: 'Fields and values',
+  fieldsAndValuesText:
+    'What the fields are called and what they hold, in everything the channel sends. Each delivery target can choose which of them to send and name its own columns.',
+  openTargets: 'Delivery targets',
   fieldMappingsHint: 'Attributes that are not listed are sent under their own ids.',
   fieldMappingsNone: 'No mappings: every attribute is sent as it is, under its own id.',
   fieldInChannel: 'Field in the channel',
@@ -656,6 +666,9 @@ export const channels = {
   removeMappingText:
     'The attribute is then sent as it is, under its own id, and is left out of the passport.',
   removeTemplateText: 'The field is no longer sent to the channel.',
+  removeMappingUsed: 'These delivery targets keep using the attribute: {{targets}}.',
+  removeTemplateUsed:
+    'These delivery targets use the field and will be without its values: {{targets}}.',
   fieldNameHint:
     'The name the receiving system uses, such as title or item_weight. Exports use it as the key.'
 };

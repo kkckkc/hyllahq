@@ -3,7 +3,7 @@ import type { Locale } from '@hyllahq/api-types/localesContract';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
@@ -20,6 +20,8 @@ import {
 import { ChannelMappingFields } from './ChannelMappingFields';
 import { ChannelSettingsDialog } from './ChannelSettingsDialog';
 import { ChannelTemplateFields } from './ChannelTemplateFields';
+import { deliveriesQuery } from './deliveryQueries';
+import { usesField } from './deliveryTemplateDraft';
 import { passportQuery } from './passportQueries';
 import { useSaveChannel } from './useSaveChannel';
 
@@ -135,17 +137,28 @@ export const RemoveFieldDialog = ({
   onClose: () => void;
 }) => {
   const save = useSaveChannel(channel.code, onClose);
+  const targets = useQuery(deliveriesQuery(useWorkspaceId(), channel.code));
+  const using = (targets.data ?? []).filter(target => usesField(target, field));
+  const names = format().list(using.map(({ name }) => name));
   const others = <T extends { target_field: string }>(fields: readonly T[]) =>
     fields.filter(one => one.target_field !== field);
   return (
     <ConfirmDialog
       open
       title={t('channels.removeField', { field })}
-      description={t(
-        kind === 'mapping' ? 'channels.removeMappingText' : 'channels.removeTemplateText'
-      )}
+      description={[
+        t(kind === 'mapping' ? 'channels.removeMappingText' : 'channels.removeTemplateText'),
+        ...(using.length === 0
+          ? []
+          : [
+              t(kind === 'mapping' ? 'channels.removeMappingUsed' : 'channels.removeTemplateUsed', {
+                targets: names
+              })
+            ])
+      ].join(' ')}
       error={save.error ? errorMessage(save.error) : undefined}
-      pending={save.isPending}
+      // What it says of the targets is to be known before it is confirmed
+      pending={save.isPending || targets.isPending}
       confirmLabel={t('common.remove')}
       onConfirm={() =>
         save.mutate(
