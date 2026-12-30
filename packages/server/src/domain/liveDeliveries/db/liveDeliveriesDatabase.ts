@@ -3,20 +3,24 @@ import type {
   LiveRunStatus,
   LiveSelection,
   WhenUnmatched
-} from '@hyllahq/api-types/liveDeliveriesContract';
+} from '@hyllahq/api-types/liveDelivery';
 import type { DeliveryRunDb, DeliveryTargetDb } from '../../deliveries/db/deliveriesDatabase';
 
-/** What is kept up to date. When, and whether it is paused, is kept by its job schedule. */
+/**
+ * How one delivery target is kept up to date. When, and whether it is paused, is kept by its job
+ * schedule.
+ */
 export type LiveDeliveryDb = {
   id: string;
   workspace_id: string;
+  /** That of its target, by which people are told of its runs. */
   name: string;
-  /** Null sends everything the channel of each target publishes. */
+  /** Null sends everything the channel publishes. */
   selection: LiveSelection | null;
   when_unmatched: WhenUnmatched;
   run_unchanged: boolean;
   owner_id: string;
-  pause_reason: 'owner_access' | 'no_targets' | null;
+  pause_reason: 'owner_access' | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -37,22 +41,18 @@ export type LiveTargetRunDb = { channel_code: string; target_name: string; run: 
 
 /** No method opens a transaction. */
 export type LiveDeliveriesDatabase = {
-  /** By name; with a channel, those that reach a target of it. */
-  listDeliveries(workspaceId: string, channelCode?: string): Promise<LiveDeliveryDb[]>;
   getDelivery(id: string): Promise<LiveDeliveryDb | null>;
   /** Reads it and locks it until the calling transaction ends. */
   getDeliveryForUpdate(id: string): Promise<LiveDeliveryDb | null>;
-  /** The one the target belongs to. */
   getDeliveryOfTarget(targetId: string): Promise<LiveDeliveryDb | null>;
-  createDelivery(delivery: LiveDeliveryDb): Promise<void>;
+  /** Throws a `unique` DatabaseError when the target has one already. */
+  createDelivery(delivery: LiveDeliveryDb, targetId: string): Promise<void>;
   /** Saves all but the workspace and the creation. */
   updateDelivery(delivery: LiveDeliveryDb): Promise<void>;
   deleteDelivery(id: string): Promise<void>;
 
-  /** By channel and name. */
-  listTargets(id: string): Promise<DeliveryTargetDb[]>;
-  /** Replaces its targets. Throws a `unique` DatabaseError when one belongs to another. */
-  setTargets(id: string, targetIds: readonly string[]): Promise<void>;
+  /** Null once its target is deleted. */
+  getTarget(id: string): Promise<DeliveryTargetDb | null>;
 
   /** False when the job run has been recorded already. */
   createRun(run: LiveRunDb): Promise<boolean>;
@@ -63,13 +63,10 @@ export type LiveDeliveriesDatabase = {
   unfinishedRuns(id: string): Promise<LiveRunDb[]>;
   /** The newest finished run that started before the given one. */
   previousRun(run: LiveRunDb): Promise<LiveRunDb | null>;
-  /** Newest first. */
-  listRuns(
-    id: string,
-    limit: number,
-    offset: number
-  ): Promise<{ items: LiveRunDb[]; total: number }>;
-  /** The deliveries the runs started, by channel and name of the target. */
+  /**
+   * The deliveries the runs started, by channel and name of the target. Runs from before each target
+   * had its own can have several.
+   */
   targetRuns(runIds: readonly string[]): Promise<LiveTargetRunDb[]>;
   /** Keeps the newest run of each, which the next one is compared with. */
   deleteRunsBefore(before: Date): Promise<number>;

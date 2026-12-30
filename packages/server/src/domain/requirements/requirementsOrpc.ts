@@ -95,6 +95,38 @@ const checkRequirements = async (
 
 const router = base.router({
   requirements: {
+    listForChannel: base.requirements.listForChannel.handler(async ({ input, context }) => {
+      const { workspace, channel } = input;
+      const { db } = context;
+      await requireWorkspace(db, workspace);
+      found(await db.locales.getChannel(workspace, channel), 'Channel not found');
+      const [all, families, model] = await Promise.all([
+        db.requirements.listRequirements(workspace),
+        db.entities.listFamilies(workspace),
+        loadAttributeSetModel(db, workspace)
+      ]);
+      const typeOf = new Map(families.map(family => [family.id, family.entity_type_id]));
+      const rows = all
+        .filter(row => row.channel === channel)
+        .flatMap(({ owner_kind, owner_id, attribute_id }) => {
+          const family_id = owner_kind === 'family' ? owner_id : null;
+          const entity_type_id = family_id === null ? owner_id : typeOf.get(family_id);
+          return entity_type_id === undefined ? [] : [{ attribute_id, entity_type_id, family_id }];
+        });
+      const byType = new Set(
+        rows
+          .filter(row => row.family_id === null)
+          .map(row => `${row.entity_type_id}:${row.attribute_id}`)
+      );
+      return rows.filter(
+        ({ attribute_id, entity_type_id, family_id }) =>
+          // What the type requires as well is inherited from it
+          (family_id === null || !byType.has(`${entity_type_id}:${attribute_id}`)) &&
+          // Groups can shrink after requirements were set
+          attributeIdsOf(model, entity_type_id, family_id).includes(attribute_id)
+      );
+    }),
+
     listForEntityType: base.requirements.listForEntityType.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(

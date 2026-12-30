@@ -1,15 +1,15 @@
-import type { LiveDelivery } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { LiveState } from '@hyllahq/api-types/liveDelivery';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { t } from '../i18n/i18n';
-import { withoutPlace } from './liveDeliveryText';
+import { withoutPlace } from './targetText';
 
-/** Which products a live delivery sends, in words. */
-export const LiveDeliveryProducts = ({
-  delivery: { selection, criteria }
+/** Which products a target is kept up to date with, in words. */
+export const TargetProducts = ({
+  settings: { selection, criteria }
 }: {
-  delivery: Pick<LiveDelivery, 'selection' | 'criteria'>;
+  settings: Pick<NonNullable<LiveState['settings']>, 'selection' | 'criteria'>;
 }) => {
-  if (selection === null || criteria === null) return <>{t('liveDeliveries.everything')}</>;
+  if (selection === null || criteria === null) return <>{t('targets.everything')}</>;
   if (criteria.record_filter === null) return <>{t('recurring.viewGone')}</>;
   return (
     <>

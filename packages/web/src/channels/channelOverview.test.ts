@@ -67,10 +67,16 @@ describe('describeTargets', () => {
     name,
     follows: 'live' as const,
     enabled,
-    live_delivery:
+    live:
       minutes === undefined
         ? null
-        : { id: 'live', name: 'Feeds', recurrence: { type: 'interval' as const, minutes }, paused }
+        : {
+            recurrence: { type: 'interval' as const, minutes },
+            paused,
+            pause_reason: null,
+            next_run_at: null,
+            settings: null
+          }
   });
 
   it('names the first enabled target, how often it is sent and how many more there are', () => {
@@ -80,7 +86,7 @@ describe('describeTargets', () => {
       'File · on demand · 1 more'
     );
     expect(describeTargets([target('Feed', true, 240, true)])).toBe('Feed · paused');
-    expect(describeTargets([target('Old', false, 60)])).toBe('Old · disabled');
+    expect(describeTargets([target('Old', false, 60)])).toBe('Old · paused');
     expect(describeTargets([{ ...target('Shop'), follows: 'releases' }])).toBe(
       'Shop · with each release'
     );

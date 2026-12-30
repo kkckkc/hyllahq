@@ -19,8 +19,10 @@ import { Link } from '@tanstack/react-router';
 import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { ReadinessFixes } from '../catalog/ReadinessFixes';
-import { type IssueNames, issueDetail, issueTitle } from '../catalog/readinessIssueText';
+import { IssueDetail } from '../catalog/IssueDetail';
+import { type IssueNames, issueTitle } from '../catalog/readinessIssueText';
 import { useDismissRejection } from '../catalog/readinessQueries';
+import { useRequirementOwners } from '../entities/channelRequirements';
 import { format, t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -62,6 +64,7 @@ export const ChannelIssues = ({
   const roles = useQuery(assetRolesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const dismiss = useDismissRejection(workspace);
+  const { owners } = useRequirementOwners(channel.code);
   const attributeLabel = (id: string | null) =>
     attributes.data?.find(attribute => attribute.id === id)?.label ?? id ?? '';
   const localeLabel = (code: string) =>
@@ -212,7 +215,16 @@ export const ChannelIssues = ({
                       </span>
                       {issueTitle(issue, namesFor(item))}
                     </span>
-                    <div className={styles.note}>{issueDetail(issue)}</div>
+                    <div className={styles.note}>
+                      <IssueDetail
+                        issue={issue}
+                        channelLabel={channel.label}
+                        owners={owners}
+                        entityTypeId={product.entity_type_id}
+                        familyId={product.family_id}
+                        className={styles.link}
+                      />
+                    </div>
                   </TableCell>
                   <TableCell>{attributeLabel(issue.attribute_id)}</TableCell>
                   <TableCell>{localeText(issue)}</TableCell>

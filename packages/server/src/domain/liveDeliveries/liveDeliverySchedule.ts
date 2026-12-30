@@ -1,4 +1,4 @@
-import { LIVE_DELIVERY_JOB_TYPE } from '@hyllahq/api-types/liveDeliveriesContract';
+import { LIVE_DELIVERY_JOB_TYPE } from '@hyllahq/api-types/liveDelivery';
 import type { RecurringRecurrence } from '@hyllahq/api-types/recurringContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { found } from '../../utils/orpcHelpers';

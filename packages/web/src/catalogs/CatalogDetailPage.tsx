@@ -26,6 +26,7 @@ import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
+import { Breadcrumb } from '../routes/Breadcrumb';
 import { PageHeader } from '../routes/PageHeader';
 import { labelOf } from '../rules/ruleScopes';
 import { rulesQuery } from '../rules/ruleQueries';
@@ -90,14 +91,13 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
 
   return (
     <div className={styles.page}>
+      <Breadcrumb current={catalog.label}>
+        <Link to="/$workspace/channels" params={{ workspace }} activeOptions={{ exact: true }}>
+          {t('common.catalogsChannels')}
+        </Link>
+      </Breadcrumb>
       <PageHeader
-        eyebrow={
-          <nav aria-label={t('catalog.breadcrumb')} className={styles.breadcrumb}>
-            <Link to="/$workspace/channels" params={{ workspace }}>
-              {t('common.catalogsChannels')}
-            </Link>
-          </nav>
-        }
+        eyebrow={t('common.catalog')}
         title={catalog.label}
         subtitle={<code>{catalog.code}</code>}
       >

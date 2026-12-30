@@ -129,6 +129,17 @@ export const channelReadinessSchema = z.object({
 });
 export type ChannelReadiness = z.infer<typeof channelReadinessSchema>;
 
+export const targetMatchSchema = z.object({
+  channel: z.string(),
+  id: z.string(),
+  name: z.string(),
+  matched: z
+    .boolean()
+    .nullable()
+    .describe('Whether its criteria let the product through; null when they cannot be used')
+});
+export type TargetMatch = z.infer<typeof targetMatchSchema>;
+
 /** Above this many lines the issues of a channel are exported by a job. */
 export const CHANNEL_ISSUES_DIRECT_EXPORT_LIMIT = 5_000;
 
@@ -153,7 +164,10 @@ const issueRecordSchema = z.object({
 
 export const channelIssueSchema = z.object({
   issue: readinessIssueSchema,
-  product: issueRecordSchema.extend({ entity_type_id: z.string() }),
+  product: issueRecordSchema.extend({
+    entity_type_id: z.string(),
+    family_id: z.string().nullable()
+  }),
   records: z
     .array(issueRecordSchema)
     .describe('The first three of the records in entity_ids, to name them'),
@@ -230,6 +244,16 @@ export const readinessContract = {
       })
       .input(entityParams)
       .output(z.object({ channels: z.array(channelReadinessSchema) })),
+    targets: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/readiness/targets',
+        description:
+          'The delivery targets that are only sent products that match criteria, and whether they match the product of the record. That a product is ready is not looked at, nor whether the channel publishes it'
+      })
+      .input(entityParams)
+      .output(z.object({ targets: z.array(targetMatchSchema) })),
     preview: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({

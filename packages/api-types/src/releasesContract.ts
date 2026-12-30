@@ -200,6 +200,21 @@ export const publicationTargetSchema = z.object({
 });
 export type PublicationTarget = z.infer<typeof publicationTargetSchema>;
 
+export const releaseCountsSchema = z.object({
+  selected: z.number().int().describe('Products the release was made for'),
+  in_assortment: z
+    .number()
+    .int()
+    .describe('Of those, the ones that the catalog and the conditions of the channel let in'),
+  excluded: z.number().int().describe('Of those, the ones that were left out by hand'),
+  blocked: z
+    .number()
+    .int()
+    .describe('Of the rest, the ones that are held back from one or more targets'),
+  sendable: z.number().int().describe('Of the rest, the ones that one or more targets can be sent')
+});
+export type ReleaseCounts = z.infer<typeof releaseCountsSchema>;
+
 export const publicationSchema = z.object({
   state: publicationStateSchema,
   entity_type_id: z.string(),
@@ -214,6 +229,11 @@ export const publicationSchema = z.object({
   published_at: z.iso.datetime().nullable(),
   previous_release_id: z.string().nullable(),
   pending_reviews: z.number().int(),
+  counts: releaseCountsSchema
+    .nullable()
+    .describe(
+      'How far its products come in the channel; null before the check, and for rollbacks and removals'
+    ),
   error: z.string().nullable()
 });
 export type Publication = z.infer<typeof publicationSchema>;

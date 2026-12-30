@@ -317,19 +317,17 @@ it('follows a release that holds an older stock with the current one', async () 
   ]);
 });
 
-it('makes the delivery of a live delivery wait for an update, not skip its time', async () => {
-  const target = await newTarget();
-  const live = await post<{ id: string }>(`${base}/live-deliveries`, {
-    name: 'Daily',
-    recurrence: { type: 'daily', timeUtc: '04:00' },
-    targets: [target.id]
+it('makes a scheduled delivery wait for an update, not skip its time', async () => {
+  const target = await newTarget({
+    live: { recurrence: { type: 'daily', timeUtc: '04:00' } }
   });
   await deliver(target);
   await set(lamp, stock, 6);
   const run = (await db.deliveries.latestRun(target.id, false))!;
   const underway = { ...run, id: crypto.randomUUID(), job_run_id: null, fast_path: true };
   await db.deliveries.createRun({ ...underway, status: 'running', finished_at: null });
-  await post(`${base}/live-deliveries/${live.id}/run`, {});
+  const live = (await db.liveDeliveries.getDeliveryOfTarget(target.id))!;
+  await triggerSchedule(db, (await db.jobs.getScheduleByName(`live-delivery:${live.id}`))!.id);
   await runJobs();
   expect(await db.deliveries.latestRun(target.id, false)).toMatchObject({ status: 'queued' });
 

@@ -1,12 +1,10 @@
-import { Button } from '@hyllahq/components/Button';
 import type { Release } from '@hyllahq/api-types/releasesContract';
 import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import styles from '../channels/ChannelOverview.module.css';
 import { t } from '../i18n/i18n';
-import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { localesQuery } from '../locales/localeQueries';
 import { currentReleasesQuery, releasesQuery } from './releaseQueries';
@@ -53,24 +51,13 @@ const PerLocale = ({
   });
 };
 
-/** The latest releases that include a channel, and whether the user is told of its rollbacks. */
+/** The latest releases that include a channel. */
 export const ChannelReleases = ({ channel }: { channel: string }) => {
   const workspace = useWorkspaceId();
-  const client = useQueryClient();
   const releases = useInfiniteQuery(releasesQuery(workspace, channel, LATEST));
   const items = releases.data?.pages[0] ?? [];
   const current = useQuery(currentReleasesQuery(workspace, channel));
-  const watchKey = ['release-watch', workspace, channel];
-  const watch = useQuery({
-    queryKey: watchKey,
-    queryFn: () => api.releases.rollback.watch({ workspace, channel })
-  });
-  const switchWatch = useMutation({
-    mutationFn: (watching: boolean) =>
-      api.releases.rollback.setWatch({ workspace, channel, watching }),
-    onSuccess: data => client.setQueryData(watchKey, data)
-  });
-  const error = releases.error ?? current.error ?? watch.error ?? switchWatch.error;
+  const error = releases.error ?? current.error;
   return (
     <section aria-labelledby="channel-releases" className={styles.panel} data-wide="true">
       <h2 id="channel-releases">{t('channels.releases')}</h2>
@@ -114,16 +101,6 @@ export const ChannelReleases = ({ channel }: { channel: string }) => {
         <Link to="/$workspace/releases" params={{ workspace }} search={{ channel }}>
           {t('releases.showAll')}
         </Link>
-        {watch.data && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={switchWatch.isPending}
-            onClick={() => switchWatch.mutate(!watch.data.watching)}
-          >
-            {t(watch.data.watching ? 'channels.rollbackUnwatch' : 'channels.rollbackWatch')}
-          </Button>
-        )}
       </div>
     </section>
   );

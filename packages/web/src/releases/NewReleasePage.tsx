@@ -3,23 +3,23 @@ import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { savedViewsQuery } from '../catalog/views/savedViewQueries';
-import overview from '../channels/ChannelOverview.module.css';
 import channelStyles from '../channels/ChannelsPage.module.css';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { CriteriaField } from '../criteria/CriteriaField';
 import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
-import { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
-import { withoutPlace } from '../liveDeliveries/liveDeliveryText';
+import { useChannelTargets } from '../targets/targetQueries';
+import { withoutPlace } from '../targets/targetText';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ForecastPanel } from './ForecastPanel';
 import { optionsComplete, ReleaseOptionsFields } from './ReleaseOptionsFields';
+import { ReleaseBreadcrumb } from './ReleaseBreadcrumb';
 import styles from './Releases.module.css';
 import { useCreateRelease } from './releaseQueries';
 import { NEW_OPTIONS, placeOfTargets } from './releaseText';
@@ -56,14 +56,9 @@ export const NewReleasePage = () => {
   const startOver = () => setOptions(current => ({ ...current, exclusions: [] }));
   return (
     <div className={styles.page}>
+      <ReleaseBreadcrumb page={t('releases.new')} />
       <PageHeader
-        eyebrow={
-          <nav aria-label={t('catalog.breadcrumb')} className={overview.breadcrumb}>
-            <Link to="/$workspace/releases" params={{ workspace }} search={{}}>
-              {t('channels.releases')}
-            </Link>
-          </nav>
-        }
+        eyebrow={t('releases.release')}
         title={t('releases.new')}
         subtitle={t('releases.newText')}
       />
@@ -113,7 +108,7 @@ export const NewReleasePage = () => {
                   label={t('channels.releaseCriteriaFrom')}
                   value={viewId}
                   items={[
-                    { value: '', label: t('liveDeliveries.ownCriteria') },
+                    { value: '', label: t('targets.ownCriteria') },
                     ...(views.data ?? []).map(({ id, name: label }) => ({
                       value: id,
                       label: t('channels.releaseSavedView', { view: label })

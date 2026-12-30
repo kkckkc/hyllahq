@@ -1,10 +1,5 @@
 import type { AuditEntry } from '../../api-types/src/auditContract';
 import type { DeliveryRun, DeliveryTarget } from '../../api-types/src/deliveriesContract';
-import type {
-  LiveDelivery,
-  LivePreview,
-  LiveRun
-} from '../../api-types/src/liveDeliveriesContract';
 import type { Notification } from '../../api-types/src/notificationsContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
@@ -18,13 +13,13 @@ import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { DeliveryError } from '@hyllahq/server/domain/deliveries/deliveryErrors';
 import { defaultSenders } from '@hyllahq/server/domain/deliveries/deliverySending';
+import { triggerSchedule } from '@hyllahq/server/domain/jobs/scheduling';
 import { createLiveDeliveryJob } from '@hyllahq/server/domain/liveDeliveries/liveDeliveryJob';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
 const base = '/workspaces/default';
-const live = `${base}/live-deliveries`;
 const password = 'correct horse';
 const PUBLISHER = ['workspace.view', 'data.view', 'schema.edit'];
 
@@ -118,40 +113,43 @@ const namesSent = (name: string) =>
     ?.map(row => Object.values(row.values)[0])
     .sort();
 
-const bodyOf = (targets: DeliveryTarget[], more: Record<string, unknown> = {}) => ({
-  name: 'Feeds',
-  recurrence: { type: 'daily', timeUtc: '04:00' },
-  targets: targets.map(target => target.id),
-  ...more
-});
-const create = (targets: DeliveryTarget[], more?: Record<string, unknown>) =>
-  post<LiveDelivery>(live, bodyOf(targets, more));
-const update = (made: LiveDelivery, targets: DeliveryTarget[], more?: Record<string, unknown>) =>
-  json<LiveDelivery>(call('PUT', `${live}/${made.id}`, bodyOf(targets, more)));
-const get = (id: string) => json<LiveDelivery>(call('GET', `${live}/${id}`));
-const runsOf = async (id: string) =>
-  (await json<{ items: LiveRun[]; total: number }>(call('GET', `${live}/${id}/runs`))).items;
-/** Runs it now and gives what came of it. */
-const run = async (id: string) => {
-  await post(`${live}/${id}/run`);
-  await settle();
-  return (await runsOf(id))[0]!;
+const DAILY = { recurrence: { type: 'daily', timeUtc: '04:00' } };
+const pathOf = ({ channel, id }: DeliveryTarget) => `${base}/channels/${channel}/deliveries/${id}`;
+const patch = (target: DeliveryTarget, body: unknown, cookie = admin) =>
+  json<DeliveryTarget>(callAs(cookie, 'PATCH', pathOf(target), body));
+/** Has the target kept up to date, or changes how. */
+const keep = (target: DeliveryTarget, more: Record<string, unknown> = {}, cookie = admin) =>
+  patch(target, { live: { ...DAILY, ...more } }, cookie);
+const get = async ({ channel, id }: DeliveryTarget) =>
+  (await json<DeliveryTarget[]>(call('GET', `${base}/channels/${channel}/deliveries`))).find(
+    target => target.id === id
+  )!;
+const runsOf = (target: DeliveryTarget) =>
+  json<DeliveryRun[]>(call('GET', `${pathOf(target)}/runs`));
+const liveOf = async ({ id }: DeliveryTarget) => (await db.liveDeliveries.getDeliveryOfTarget(id))!;
+const trigger = async (target: DeliveryTarget) => {
+  const { id } = await liveOf(target);
+  await triggerSchedule(db, (await db.jobs.getScheduleByName(`live-delivery:${id}`))!.id);
 };
-const statuses = (one: LiveRun) =>
-  Object.fromEntries(one.targets.map(({ name, run: of }) => [name, of.reason ?? of.status]));
-const deliver = async (target: DeliveryTarget) => {
-  const path = `${base}/channels/${target.channel}/deliveries/${target.id}`;
-  await post(`${path}/run`);
+/** Runs its schedule now and gives what came of it. */
+const run = async (target: DeliveryTarget) => {
+  await trigger(target);
   await settle();
-  return json<DeliveryRun[]>(call('GET', `${path}/runs`));
+  const [last] = (await runsOf(target)).filter(one => !one.delist && one.trigger === 'schedule');
+  return last?.reason ?? last?.status;
+};
+const deliver = async (target: DeliveryTarget) => {
+  await post(`${pathOf(target)}/run`);
+  await settle();
+  return runsOf(target);
 };
 const listed = async (target: DeliveryTarget) =>
   (await db.listings.listed(target.id)).map(listing => listing.entity_id).sort();
 
-const criteria = (...conditions: unknown[]) => ({
+const matching = (...conditions: unknown[]) => ({
   selection: { entity_type_id: typeId, record_filter: { match: 'all', conditions } }
 });
-const named = (text: string) => criteria({ field: 'text', text });
+const named = (text: string) => matching({ field: 'text', text });
 
 const inbox = async (cookie = admin) =>
   (await json<{ items: Notification[] }>(callAs(cookie, 'GET', `${base}/notifications`))).items;
@@ -237,180 +235,137 @@ afterEach(async () => {
   await db.core.close();
 });
 
-it('sends each target what its own channel has of what matches, in its own language', async () => {
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print', { locale: 'sv' });
-  const made = await create([web, print], {
-    ...named('blue'),
-    recurrence: { type: 'interval', minutes: 5 }
+it('sends what its channel has of what matches, in its own language, on its schedule', async () => {
+  const web = await newTarget('Web', 'web', {
+    live: { ...named('blue'), recurrence: { type: 'interval', minutes: 5 } }
   });
-  expect(made).toMatchObject({
-    name: 'Feeds',
-    when_unmatched: 'remove',
+  const print = await keep(await newTarget('Print', 'print', { locale: 'sv' }), named('blue'));
+  expect(web.live).toMatchObject({
+    recurrence: { type: 'interval', minutes: 5 },
     paused: false,
-    latest_run: null,
-    owner: { name: 'admin' },
-    targets: [
-      { name: 'Print', channel_label: 'Print', locale: 'sv' },
-      { name: 'Web', channel_label: 'Web', locale: 'en' }
-    ]
+    pause_reason: null,
+    settings: { when_unmatched: 'remove', run_unchanged: false, owner: { name: 'admin' } }
   });
   pass(5 * 60_000);
   await settle();
-  const [first] = await runsOf(made.id);
-  expect(first).toMatchObject({ status: 'sent', targets: [{ name: 'Print' }, { name: 'Web' }] });
   expect(namesSent('Web')).toEqual(['Blue shirt', 'Blue shoe']);
+  expect(namesSent('Print')).toBeUndefined();
+  expect(await run(print)).toBe('succeeded');
   // The shirt is not in the catalog of the channel, which the criteria cannot change
   expect(namesSent('Print')).toEqual(['Blå sko']);
-  const schedules = await db.jobs.listSchedules();
-  expect(schedules.map(one => one.name)).toEqual([`live-delivery:${made.id}`]);
-  const listOf = (channel: string) =>
-    json<LiveDelivery[]>(call('GET', `${live}?channel=${channel}`));
-  expect(await listOf('print')).toMatchObject([{ id: made.id, latest_run: { status: 'sent' } }]);
-  const [shown] = await json<DeliveryTarget[]>(call('GET', `${base}/channels/web/deliveries`));
-  expect(shown!.live_delivery).toEqual({
-    id: made.id,
-    name: 'Feeds',
-    recurrence: { type: 'interval', minutes: 5 },
-    paused: false
-  });
 });
 
-it('sends a target nothing while it is up to date, unless asked to', async () => {
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print');
-  const made = await create([web, print]);
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
-  const idle = await run(made.id);
-  expect(idle).toMatchObject({ status: 'skipped' });
-  expect(idle.targets[0]!.run).toMatchObject({ status: 'skipped', reason: 'unchanged' });
+it('sends nothing while the target is up to date, unless asked to', async () => {
+  const web = await keep(await newTarget('Web'));
+  expect(await run(web)).toBe('succeeded');
+  expect(await run(web)).toBe('unchanged');
   expect(sent.get(urlOf('Web'))).toHaveLength(1);
-
   await setName(shirt, 'Red shirt');
-  expect(statuses(await run(made.id))).toEqual({ Web: 'succeeded', Print: 'unchanged' });
+  expect(await run(web)).toBe('succeeded');
   // Saving a target may change how it is sent anything
-  await json(call('PATCH', `${base}/channels/print/deliveries/${print.id}`, { name: 'Print' }));
-  expect(statuses(await run(made.id))).toEqual({ Web: 'unchanged', Print: 'succeeded' });
+  await patch(web, { name: 'Web' });
+  expect(await run(web)).toBe('succeeded');
 
   // What was taken off and came back is not there, though the rows are as they were
   await post(`${base}/entities/${shirt}/archive`, { reason: 'seasonal', when: 'now' });
   await settle();
   expect(await listed(web)).toEqual([shoe]);
   await json(call('PATCH', `${base}/entities/${shirt}`, { status: 'active' }));
-  expect(statuses(await run(made.id))).toMatchObject({ Web: 'succeeded' });
+  expect(await run(web)).toBe('succeeded');
   expect(await listed(web)).toEqual([shirt, shoe].sort());
 
-  await update(made, [web, print], { run_unchanged: true });
-  expect(statuses(await run(made.id))).toEqual({ Web: 'succeeded', Print: 'succeeded' });
+  await keep(web, { run_unchanged: true });
+  await run(web);
+  expect(await run(web)).toBe('succeeded');
 });
 
-it('goes on with the others when one target fails, and tells only when that changes', async () => {
+it('tells the owner and who watches the channel, but only when the outcome changes', async () => {
   const watcher = await addUser('watcher', ['workspace.view', 'data.view']);
   await json(
-    callAs(watcher, 'PUT', `${base}/channels/print/releases/channel-watch/subscription`, {
+    callAs(watcher, 'PUT', `${base}/channels/web/releases/channel-watch/subscription`, {
       watching: true
     })
   );
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print');
-  const made = await create([web, print]);
-  down.add(urlOf('Print'));
-  const first = await run(made.id);
-  expect(first).toMatchObject({ status: 'partial' });
-  expect(statuses(first)).toEqual({ Web: 'succeeded', Print: 'failed' });
-  expect(first.targets[0]!.run.error).toBe('The receiver refused it');
+  const web = await keep(await newTarget('Web'));
+  down.add(urlOf('Web'));
+  expect(await run(web)).toBe('failed');
   // Sent again though nothing changed, as it never arrived
-  expect(statuses(await run(made.id))).toEqual({ Web: 'unchanged', Print: 'failed' });
-  const partly = '“Feeds” was delivered to some of its targets';
-  expect(await titles()).toEqual([partly]);
-
-  down.clear();
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
-  await run(made.id);
-  await run(made.id);
-  const told = [partly, '“Feeds” was delivered', '“Feeds” had nothing to deliver'];
-  expect(await titles()).toEqual(told);
-  expect(await titles(watcher)).toEqual(told);
-  expect((await inbox())[0]).toMatchObject({ kind: 'live.finished', live_delivery_id: made.id });
-
-  down.add(urlOf('Web')).add(urlOf('Print'));
-  await setName(shoe, 'Red shoe');
-  expect(await run(made.id)).toMatchObject({ status: 'failed' });
+  expect(await run(web)).toBe('failed');
+  const failed = 'The scheduled delivery to “Web” failed';
+  expect(await titles()).toEqual([failed]);
   expect((await inbox())[0]).toMatchObject({
     kind: 'live.failed',
-    body: 'None of its 2 targets could be delivered to.'
+    body: 'The target could not be delivered to.',
+    delivery_target: { channel: 'web', id: web.id }
   });
+
+  down.clear();
+  for (let round = 0; round < 3; round++) await run(web);
+  const told = [failed, 'Delivered to “Web”', 'Nothing to deliver to “Web”'];
+  expect(await titles()).toEqual(told);
+  expect(await titles(watcher)).toEqual(told);
 });
 
 it('takes off what no longer matches, also when the target is delivered to by hand', async () => {
   const web = await newTarget('Web');
   await deliver(web);
   expect(await listed(web)).toEqual([shirt, shoe].sort());
-  const made = await create([web], named('blue'));
-  // Everything matches, so it holds what it was sent by hand
-  expect(await run(made.id)).toMatchObject({ status: 'skipped' });
+  await keep(web, named('blue'));
+  await run(web);
 
   await setName(shirt, 'Red shirt');
-  await run(made.id);
+  await run(web);
   expect(await listed(web)).toEqual([shoe]);
   expect(sent.get(urlOf('Web'))!.at(-1)).toMatchObject({ operations: [{ entity_id: shirt }] });
 
   await setName(shirt, 'Blue shirt again');
   await setName(shoe, 'Red shoe');
   // The run that then takes the shoe off can have the same time, so their order says nothing
-  const by_hand = (await deliver(web)).find(one => !one.delist);
-  expect(by_hand).toMatchObject({ trigger: 'manual', records: 1 });
+  const byHand = (await deliver(web)).find(one => !one.delist);
+  expect(byHand).toMatchObject({ trigger: 'manual', records: 1 });
   expect(await listed(web)).toEqual([shirt]);
 });
 
 it('leaves what no longer matches when asked to', async () => {
-  const web = await newTarget('Web');
-  const made = await create([web], { ...named('blue'), when_unmatched: 'keep' });
-  await run(made.id);
+  const web = await keep(await newTarget('Web'), { ...named('blue'), when_unmatched: 'keep' });
+  await run(web);
   await setName(shirt, 'Red shirt');
-  await run(made.id);
+  await run(web);
   expect(namesSent('Web')).toEqual(['Blue shoe']);
   expect(await listed(web)).toEqual([shirt, shoe].sort());
-
-  // Taken off once that is changed, though nothing else is
-  await update(made, [web], { ...named('blue'), when_unmatched: 'remove' });
-  expect(await run(made.id)).toMatchObject({ status: 'skipped' });
+  await keep(web, { ...named('blue'), when_unmatched: 'remove' });
+  await run(web);
   expect(await listed(web)).toEqual([shoe]);
 });
 
-it('leaves a target as it is when nothing matches', async () => {
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print');
-  const made = await create([web, print], named('blue'));
-  await run(made.id);
-  await update(made, [web, print], named('shirt'));
-  expect(statuses(await run(made.id))).toEqual({ Web: 'succeeded', Print: 'no_matches' });
-  expect(await listed(print)).toEqual([shoe]);
-  await update(made, [web, print], named('nothing like this'));
-  expect(await run(made.id)).toMatchObject({ status: 'skipped' });
+it('leaves the target as it is when nothing matches', async () => {
+  const web = await keep(await newTarget('Web'), named('shirt'));
+  await run(web);
+  await keep(web, named('nothing like this'));
+  expect(await run(web)).toBe('no_matches');
   expect(await listed(web)).toEqual([shirt]);
   expect((await inbox())[0]!.body).toBe(
-    'No products match the criteria. The targets keep what they hold.'
+    'No products match the criteria. The target keeps what it holds.'
   );
 });
 
-it('goes by the readiness of each channel', async () => {
+it('goes by the readiness of its own channel and language', async () => {
   await post(`${base}/channels`, { code: 'app', label: 'App', locale_codes: ['en', 'sv'] });
   await json(
     call('PUT', `${base}/entity-types/${typeId}/requirements`, {
       requirements: [{ attribute_id: nameId, channel: 'app' }]
     })
   );
-  const english = await newTarget('English', 'app');
-  const swedish = await newTarget('Swedish', 'app', { locale: 'sv' });
-  const ready = criteria({ field: 'readiness', channel: 'web', locale: 'en', value: 'ready' });
-  const made = await create([english, swedish], ready);
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
+  const ready = matching({ field: 'readiness', channel: 'web', locale: 'en', value: 'ready' });
+  const english = await keep(await newTarget('English', 'app'), ready);
+  const swedish = await keep(await newTarget('Swedish', 'app', { locale: 'sv' }), ready);
+  await run(english);
+  await run(swedish);
   expect(await listed(english)).toEqual([shirt, shoe].sort());
   expect(await listed(swedish)).toEqual([shoe]);
   // Though the shirt can be sent there without its name, when nothing asks for ready products
-  await update(made, [english, swedish]);
-  await run(made.id);
+  await keep(swedish);
+  await run(swedish);
   expect(await listed(swedish)).toEqual([shirt, shoe].sort());
 });
 
@@ -422,81 +377,107 @@ it('says why its criteria cannot be used, and keeps what the target holds', asyn
     query: {},
     columns: null
   });
-  const web = await newTarget('Web');
-  const made = await create([web], { selection: { entity_type_id: typeId, view_id: view.id } });
-  expect(made.criteria).toEqual({ record_filter: { match: 'all', conditions: [] }, view: 'All' });
-  await run(made.id);
+  const web = await keep(await newTarget('Web'), {
+    selection: { entity_type_id: typeId, view_id: view.id }
+  });
+  expect(web.live!.settings!.criteria).toEqual({
+    record_filter: { match: 'all', conditions: [] },
+    view: 'All'
+  });
+  await run(web);
   await json(call('DELETE', `${base}/saved-views/${view.id}`));
-  const failed = await run(made.id);
-  expect(failed).toMatchObject({ status: 'failed', reason: null });
-  expect(statuses(failed)).toEqual({ Web: 'view_unavailable' });
+  expect(await run(web)).toBe('view_unavailable');
   expect(await listed(web)).toEqual([shirt, shoe].sort());
   expect((await inbox())[0]!.body).toBe('The saved view it follows is gone or no longer shared.');
-  expect((await get(made.id)).criteria).toEqual({ record_filter: null, view: null });
+  expect((await get(web)).live!.settings!.criteria).toEqual({ record_filter: null, view: null });
 });
 
-it('has a target in one live delivery, which only takes those that follow live data', async () => {
+it('is only for targets that follow live data, and saves nothing when it is refused', async () => {
   const web = await newTarget('Web');
   const released = await newTarget('Released', 'web', { follows: 'releases' });
   const undecided = await newTarget('Undecided');
   const stored = (await db.deliveries.getTargetById(undecided.id))!;
   await db.deliveries.updateTarget({ ...stored, follows: null });
-  const made = await create([web]);
-  const refused = async (targets: string[], more = {}) => {
-    const response = await call('POST', live, { ...bodyOf([], more), targets });
+  const refused = async (target: DeliveryTarget, more = {}) => {
+    const response = await call('PATCH', pathOf(target), {
+      name: 'Renamed',
+      live: { ...DAILY, ...more }
+    });
     return [response.status, ((await response.json()) as { message: string }).message];
   };
-  expect(await refused([web.id])).toEqual([409, 'Web already belongs to the live delivery Feeds']);
-  expect(await refused([released.id])).toEqual([
+  expect(await refused(released)).toEqual([
     400,
-    'Released follows releases and cannot be sent live data'
+    'Renamed follows releases and cannot be sent live data'
   ]);
-  expect((await refused([undecided.id]))[0]).toBe(400);
-  expect((await refused(['none']))[0]).toBe(404);
-  expect((await refused([]))[0]).toBe(400);
-  const gone = criteria({ field: 'catalog', op: 'any_of', values: ['gone'] });
-  expect((await refused([web.id], gone))[0]).toBe(400);
-  // Nothing was left behind by those that were refused
-  expect(await json<LiveDelivery[]>(call('GET', live))).toHaveLength(1);
-  expect(await db.jobs.listSchedules()).toHaveLength(1);
-
-  await json(call('DELETE', `${live}/${made.id}`));
+  expect((await refused(undecided))[0]).toBe(400);
+  const gone = matching({ field: 'catalog', op: 'any_of', values: ['gone'] });
+  expect((await refused(web, gone))[0]).toBe(400);
+  const made = await call('POST', `${base}/channels/web/deliveries`, {
+    name: 'New',
+    method: 'file',
+    follows: 'live',
+    live: { ...DAILY, ...gone }
+  });
+  expect(made.status).toBe(400);
+  const targets = await json<DeliveryTarget[]>(call('GET', `${base}/channels/web/deliveries`));
+  expect(targets.map(({ name }) => name).sort()).toEqual(['Released', 'Undecided', 'Web']);
   expect(await db.jobs.listSchedules()).toEqual([]);
-  await create([web]);
 });
 
-it('counts what matches for each target before it is saved', async () => {
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print');
-  const preview = (selection: unknown) =>
-    post<LivePreview[]>(`${live}/preview`, { selection, targets: [web.id, print.id] });
-  expect(await preview(named('blue').selection)).toEqual([
-    { target_id: web.id, matched: 2, problem: null },
-    { target_id: print.id, matched: 1, problem: null }
-  ]);
-  const gone = criteria({ field: 'catalog', op: 'any_of', values: ['gone'] });
-  expect(await preview(gone.selection)).toMatchObject([
-    { matched: null, problem: 'broken_criteria' },
-    { matched: null, problem: 'broken_criteria' }
-  ]);
+it('counts what matches before it is saved', async () => {
+  const preview = (channel: string, selection: unknown) =>
+    post(`${base}/channels/${channel}/deliveries/preview`, { locale: 'en', selection });
+  expect(await preview('web', named('shirt').selection)).toEqual({
+    matched: 1,
+    total: 2,
+    problem: null
+  });
+  expect(await preview('print', named('shirt').selection)).toMatchObject({ matched: 0, total: 1 });
+  const gone = matching({ field: 'catalog', op: 'any_of', values: ['gone'] });
+  expect(await preview('web', gone.selection)).toMatchObject({
+    matched: null,
+    problem: 'broken_criteria'
+  });
 });
 
-it('leaves out disabled targets, and those with a delivery underway', async () => {
-  const web = await newTarget('Web');
-  const print = await newTarget('Print', 'print');
-  const made = await create([web, print]);
-  const path = `${base}/channels/print/deliveries/${print.id}`;
-  await json(call('PATCH', path, { enabled: false }));
-  expect(statuses(await run(made.id))).toEqual({ Web: 'succeeded' });
-  await json(call('PATCH', path, { enabled: true }));
+it('pauses and resumes with its target, and logs its changes', async () => {
+  const web = await keep(await newTarget('Web'));
+  const paused = await patch(web, { enabled: false });
+  expect(paused).toMatchObject({ enabled: false, live: { paused: true, next_run_at: null } });
+  // Changing how it is kept up to date does not start it
+  expect((await keep(web, { run_unchanged: true })).live!.paused).toBe(true);
+  expect(await patch(web, { enabled: true })).toMatchObject({
+    enabled: true,
+    live: { paused: false, pause_reason: null }
+  });
+  // It keeps going when something else is saved
+  expect((await patch(web, { name: 'Shop' })).live!.paused).toBe(false);
+  expect((await liveOf(web)).name).toBe('Shop');
+  expect((await patch(web, { live: null })).live).toBeNull();
+  expect(await db.jobs.listSchedules()).toEqual([]);
+  const log = await json<{ items: AuditEntry[] }>(
+    call('GET', `${base}/audit?kind=delivery_target`)
+  );
+  expect(log.items).toHaveLength(5);
+  expect(log.items[0]).toMatchObject({ target_label: 'Shop', new_value: { live: null } });
+  expect(log.items.at(-1)).toMatchObject({ old_value: { live: null } });
+});
 
-  // Queued before it, so that it has not been delivered when the live delivery starts
-  const { id } = made;
-  await post(`${path}/run`);
+it('starts paused on a target that is made paused', async () => {
+  const web = await newTarget('Web', 'web', { enabled: false, live: DAILY });
+  expect(web.live!.paused).toBe(true);
+});
+
+it('waits for a delivery that is underway, and counts each job once', async () => {
+  const web = await keep(await newTarget('Web'));
+  // Queued before it, so that it has not been delivered when the schedule starts
+  await post(`${pathOf(web)}/run`);
+  pass(1_000);
+  const { id } = await liveOf(web);
   const job = createLiveDeliveryJob(db);
-  const work = (runId: string) =>
+  const work = () =>
     job.handler({
-      runId,
+      runId: 'by-itself',
       payload: { live_delivery_id: id },
       signal: new AbortController().signal,
       checkpoint: null,
@@ -504,22 +485,17 @@ it('leaves out disabled targets, and those with a delivery underway', async () =
         await db.core.transaction(write);
       }
     } as unknown as Parameters<typeof job.handler>[0]);
-  await work('by-itself');
-  await work('by-itself');
-  const [started] = await runsOf(id);
-  expect(started).toMatchObject({ status: 'running' });
-  expect(statuses(started!)).toEqual({ Web: 'queued', Print: 'in_progress' });
-  expect(await runsOf(id)).toHaveLength(2);
-  await settle();
-  expect((await runsOf(id))[0]).toMatchObject({ status: 'skipped' });
+  await work();
+  await work();
+  expect((await runsOf(web)).map(one => one.reason)).toEqual(['in_progress', null]);
+  expect(await db.liveDeliveries.getRunByJob('by-itself')).toMatchObject({ status: 'skipped' });
 });
 
 it('ends a run whose delivery was cancelled when the next one starts', async () => {
-  const web = await newTarget('Web');
-  const made = await create([web]);
+  const web = await keep(await newTarget('Web'));
   await db.liveDeliveries.createRun({
     id: 'lost',
-    live_delivery_id: made.id,
+    live_delivery_id: (await liveOf(web)).id,
     job_run_id: 'lost',
     status: 'running',
     reason: null,
@@ -527,7 +503,7 @@ it('ends a run whose delivery was cancelled when the next one starts', async () 
     created_at: new Date(),
     finished_at: null
   });
-  await post(`${base}/channels/web/deliveries/${web.id}/run`);
+  await post(`${pathOf(web)}/run`);
   const [queued] = await db.deliveries.listRuns(web.id, 1);
   await db.deliveries.createRun({
     ...queued!,
@@ -536,92 +512,99 @@ it('ends a run whose delivery was cancelled when the next one starts', async () 
     live_run_id: 'lost',
     status: 'running'
   });
-  // Runs are listed by when they were made
   pass(1_000);
-  await run(made.id);
-  const [, lost] = await runsOf(made.id);
-  expect(lost).toMatchObject({
+  await run(web);
+  expect(await db.liveDeliveries.getRunByJob('lost')).toMatchObject({ status: 'failed' });
+  expect(await db.deliveries.getRun(web.id, 'lost')).toMatchObject({
     status: 'failed',
-    targets: [{ run: { status: 'failed', error: 'The delivery was lost' } }]
+    error: 'The delivery was lost'
   });
 });
 
 it('pauses when its owner loses access, until someone else takes it over', async () => {
-  const web = await newTarget('Web');
   const owner = await addUser('owner', PUBLISHER);
-  const made = await json<LiveDelivery>(callAs(owner, 'POST', live, bodyOf([web])));
-  expect(made.owner.name).toBe('owner');
-  await db.core.transaction(tx => tx.workspaces.setMemberRoles('default', 'owner', [], new Date()));
   const boss = await addUser('boss', [...PUBLISHER, 'members.manage']);
-  expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'owner_access' });
-  expect(await get(made.id)).toMatchObject({
-    paused: true,
-    pause_reason: 'owner_access',
-    next_run_at: null
-  });
-  expect(await titles(boss)).toEqual(['The live delivery “Feeds” was paused']);
+  const lose = async (target: DeliveryTarget) => {
+    await db.core.transaction(tx =>
+      tx.workspaces.setMemberRoles('default', 'owner', [], new Date())
+    );
+    expect(await run(target)).toBeUndefined();
+    expect(await get(target)).toMatchObject({
+      enabled: true,
+      live: { paused: true, pause_reason: 'owner_access', next_run_at: null }
+    });
+  };
+  const web = await newTarget('Web');
+  expect((await keep(web, {}, owner)).live!.settings!.owner.name).toBe('owner');
+  await lose(web);
+  expect(await titles(boss)).toEqual(['Scheduled deliveries to “Web” were paused']);
   expect(sent.size).toBe(0);
-  const resumed = await json<LiveDelivery>(callAs(boss, 'POST', `${live}/${made.id}/resume`));
-  expect(resumed).toMatchObject({ paused: false, pause_reason: null, owner: { name: 'boss' } });
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
-});
-
-it('pauses when its last target is gone, until it has another', async () => {
-  const print = await newTarget('Print', 'print');
-  const web = await newTarget('Web');
-  const made = await create([print]);
-  await json(call('DELETE', `${base}/channels/print`));
-  expect(await get(made.id)).toMatchObject({ targets: [], paused: false });
-  expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'no_targets' });
-  expect(await get(made.id)).toMatchObject({ paused: true, pause_reason: 'no_targets' });
-  expect((await call('POST', `${live}/${made.id}/resume`)).status).toBe(400);
-  await update(made, [web]);
-  expect(await post(`${live}/${made.id}/resume`)).toMatchObject({ paused: false });
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
-});
-
-it('is paused and resumed by hand, and logs its changes', async () => {
-  const web = await newTarget('Web');
-  const made = await create([web]);
-  expect(await post(`${live}/${made.id}/pause`)).toMatchObject({
-    paused: true,
+  const resumed = await patch(web, { enabled: true }, boss);
+  expect(resumed.live).toMatchObject({
+    paused: false,
     pause_reason: null,
-    next_run_at: null
+    settings: { owner: { name: 'boss' } }
   });
-  // It can still be run by hand
-  expect(await run(made.id)).toMatchObject({ status: 'sent' });
-  expect(await post(`${live}/${made.id}/resume`)).toMatchObject({ paused: false });
-  await json(call('DELETE', `${live}/${made.id}`));
-  const log = await json<{ items: AuditEntry[] }>(call('GET', `${base}/audit?kind=live_delivery`));
-  expect(log.items.map(item => item.action)).toEqual(['delete', 'update', 'update', 'create']);
-  expect(log.items.at(-1)).toMatchObject({
-    target_label: 'Feeds',
-    new_value: { name: 'Feeds', targets: [web.id], paused: false }
-  });
+  expect(await run(web)).toBe('succeeded');
+});
+
+it('goes on once someone who may publish saves it, after its owner lost access', async () => {
+  const web = await keep(await newTarget('Web'));
+  const live = await liveOf(web);
+  await db.liveDeliveries.updateDelivery({ ...live, owner_id: 'nobody' });
+  await trigger(web);
+  await settle();
+  expect((await get(web)).live).toMatchObject({ pause_reason: 'owner_access' });
+  expect((await keep(web)).live).toMatchObject({ paused: false, pause_reason: null });
+});
+
+it('is gone with its target, also when that goes with its channel', async () => {
+  const web = await keep(await newTarget('Web'));
+  await json(call('DELETE', pathOf(web)));
+  expect(await db.jobs.listSchedules()).toEqual([]);
+  const print = await keep(await newTarget('Print', 'print'));
+  const { id } = await liveOf(print);
+  await json(call('DELETE', `${base}/channels/print`));
+  pass(24 * 3_600_000);
+  await settle();
+  expect(await db.jobs.listSchedules()).toEqual([]);
+  expect(await db.liveDeliveries.getDelivery(id)).toBeNull();
 });
 
 it('is refused to those who may not publish, and to tokens', async () => {
-  const web = await newTarget('Web');
+  const web = await keep(await newTarget('Web'), named('blue'));
   const viewer = await addUser('viewer', ['workspace.view', 'data.view']);
-  expect((await callAs(viewer, 'POST', live, bodyOf([web]))).status).toBe(403);
-  expect((await callAs(viewer, 'GET', live)).status).toBe(403);
-  const made = await create([web]);
-  for (const what of ['pause', 'resume', 'run']) {
-    expect((await callAs(viewer, 'POST', `${live}/${made.id}/${what}`)).status).toBe(403);
-  }
+  expect((await callAs(viewer, 'PATCH', pathOf(web), { live: null })).status).toBe(403);
+  const [shown] = await json<DeliveryTarget[]>(
+    callAs(viewer, 'GET', `${base}/channels/web/deliveries`)
+  );
+  expect(shown!.live).toMatchObject({ paused: false, settings: null });
+
   const { token } = await post<{ token: string }>('/auth/tokens', {
     workspace: 'default',
     name: 'CI',
     capabilities: PUBLISHER
   });
-  const asToken = (method: string, path: string, body?: unknown) =>
-    app.request(`/api${path}`, {
-      method,
+  const asToken = (body: unknown) =>
+    app.request(`/api${pathOf(web)}`, {
+      method: 'PATCH',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: body === undefined ? undefined : JSON.stringify(body)
+      body: JSON.stringify(body)
     });
-  expect((await asToken('POST', live, bodyOf([web]))).status).toBe(403);
-  expect((await asToken('GET', live)).status).toBe(200);
-  await post('/workspaces', { id: 'shop', name: 'Shop' });
-  expect((await call('POST', `/workspaces/shop/live-deliveries/${made.id}/run`)).status).toBe(404);
+  expect((await asToken({ live: DAILY })).status).toBe(403);
+  // What else a target has can still be changed, and leaves the criteria with who chose them
+  expect((await asToken({ name: 'Shop' })).status).toBe(200);
+  expect((await get(web)).live!.settings).toMatchObject({ owner: { name: 'admin' } });
+});
+
+it('tells which targets leave a product out by their criteria', async () => {
+  const web = await keep(await newTarget('Web'), named('shirt'));
+  await keep(await newTarget('All'));
+  const matches = async (id: string) =>
+    json(call('GET', `${base}/entities/${id}/readiness/targets`));
+  const told = { channel: 'web', id: web.id, name: 'Web' };
+  expect(await matches(shirt)).toEqual({ targets: [{ ...told, matched: true }] });
+  expect(await matches(shoe)).toEqual({ targets: [{ ...told, matched: false }] });
+  await db.liveDeliveries.updateDelivery({ ...(await liveOf(web)), owner_id: 'nobody' });
+  expect(await matches(shoe)).toEqual({ targets: [{ ...told, matched: null }] });
 });

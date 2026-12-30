@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -17,7 +18,9 @@ import { channelsQuery } from '../channels/channelQueries';
 import { format, t } from '../i18n/i18n';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { rememberSearch } from '../lib/lastSearch';
 import styles from './Releases.module.css';
+import { releasesPageKey } from './releasesPageKey';
 import { releasesQuery } from './releaseQueries';
 import { releaseStatus, releaseTime, releaseTitle } from './releaseText';
 
@@ -31,6 +34,7 @@ export const ReleasesPage = ({
 }) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
+  useEffect(() => rememberSearch(releasesPageKey(workspace), { channel }), [workspace, channel]);
   const canPublish = useCan('schema.edit');
   const releases = useInfiniteQuery(releasesQuery(workspace, channel));
   const channels = useQuery(channelsQuery(workspace));

@@ -265,17 +265,16 @@ export const PAGES = [
     }
   },
   {
-    id: 'live-deliveries',
+    id: 'deliveries',
     get label() {
-      return t('liveDeliveries.title');
+      return t('targets.title');
     },
     section: 'manage',
     group: 'data',
-    to: '/$workspace/live-deliveries',
-    visible: ({ access }: NavContext) =>
-      access !== undefined && authorize(access, 'schema.edit') && authorize(access, 'data.view'),
+    to: '/$workspace/deliveries',
+    visible: ({ access }: NavContext) => access !== undefined && authorize(access, 'data.view'),
     get keywords() {
-      return t('liveDeliveries.keywords');
+      return t('targets.keywords');
     }
   },
   {

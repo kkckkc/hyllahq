@@ -3,7 +3,6 @@ import type {
   ChannelWaiting,
   DeliveryTarget
 } from '../../api-types/src/deliveriesContract';
-import type { LiveDelivery } from '../../api-types/src/liveDeliveriesContract';
 import type { Release } from '../../api-types/src/releasesContract';
 import type { WorkspaceRelease } from '../../api-types/src/workspaceReleasesContract';
 import { createApp } from '@hyllahq/server/app';
@@ -121,14 +120,14 @@ const runs = async (channel = 'web') =>
 const deliver = (target: DeliveryTarget) =>
   call('POST', `${base}/channels/${target.channel}/deliveries/${target.id}/run`);
 
-const newLive = (...targets: DeliveryTarget[]) =>
-  post<LiveDelivery>(`${base}/live-deliveries`, {
-    name: 'Feeds',
-    recurrence: { type: 'daily', timeUtc: '04:00' },
-    targets: targets.map(target => target.id)
-  });
-const runLive = async ({ id }: LiveDelivery) => {
-  await post(`${base}/live-deliveries/${id}/run`);
+const DAILY = { live: { recurrence: { type: 'daily', timeUtc: '04:00' } } };
+const triggerLive = async ({ id }: { id: string }) => {
+  const live = (await db.liveDeliveries.getDeliveryOfTarget(id))!;
+  const schedule = (await db.jobs.getScheduleByName(`live-delivery:${live.id}`))!;
+  await triggerSchedule(db, schedule.id);
+};
+const runLive = async (...targets: DeliveryTarget[]) => {
+  for (const target of targets) await triggerLive(target);
   await runJobs(4);
 };
 
@@ -206,12 +205,12 @@ beforeEach(async () => {
 afterEach(() => db.core.close());
 
 it('sends live data once on resume, as it is then, and other channels meanwhile', async () => {
-  const web = await newTarget('web', 'web');
-  const live = await newLive(web, await newTarget('app', 'app'));
+  const web = await newTarget('web', 'web', DAILY);
+  const app = await newTarget('app', 'app', DAILY);
   await pause();
   for (const name of ['One', 'Two', 'Three']) {
     await setTitle(a, name);
-    await runLive(live);
+    await runLive(web, app);
   }
   expect(sent('web')).toEqual([]);
   expect(sent('app')).toHaveLength(3);
@@ -241,15 +240,14 @@ it('holds back what was queued before the pause, and refuses to deliver by hand'
   expect(sent('web')).toEqual([['Chair', 'Table']]);
 });
 
-it('sends nothing on resume to a target or for a live delivery that was turned off', async () => {
+it('sends nothing on resume to a target that was turned off, or lost its schedule', async () => {
   const off = await newTarget('web', 'off');
-  const other = await newTarget('web', 'other');
-  const live = await newLive(other);
+  const other = await newTarget('web', 'other', DAILY);
   await deliver(off);
   await pause();
-  await runLive(live);
+  await runLive(other);
   await json(call('PATCH', `${base}/channels/web/deliveries/${off.id}`, { enabled: false }));
-  await post(`${base}/live-deliveries/${live.id}/pause`);
+  await json(call('PATCH', `${base}/channels/web/deliveries/${other.id}`, { live: null }));
   await resume();
   expect([sent('off'), sent('other')]).toEqual([[], []]);
 });

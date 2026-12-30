@@ -393,15 +393,15 @@ it('tells what is held back before a release is made, and lists it for all chann
   await requireSignOff(1);
   expect(await ask()).toMatchObject({
     products: 2,
-    blocked: 1,
+    blocked: 0,
     approval: { label: 'Approver' },
     places: [
       { channel: 'web', matched: 2, blocked: 0, outside: 0, problem: null },
       { channel: 'app', matched: 2, blocked: 0, outside: 1, problem: null }
     ],
-    total: 1,
-    issues: [{ channel: 'app', product_id: b, reason: { kind: 'outside_catalog' } }],
-    titles: { [b]: 'Table' }
+    // Not being in the assortment of a channel is nothing to mend
+    total: 0,
+    issues: []
   });
   expect(await ask({ exclusions: [b] })).toMatchObject({ products: 1, blocked: 0, approval: null });
   expect(await ask({ action: 'remove' })).toMatchObject({ products: 2, total: 0 });
@@ -415,10 +415,15 @@ it('tells what is held back before a release is made, and lists it for all chann
         call('GET', `${releases}/${release.id}/precheck?kind=${kind}`)
       )
     ).issues.map(({ channel, product_id, reason }) => [channel, product_id, reason.kind]);
-  expect(await issues('blocking')).toEqual([
-    ['app', b, 'outside_catalog'],
-    ['web', b, 'validation']
-  ]);
+  expect(await issues('blocking')).toEqual([['web', b, 'validation']]);
+  expect(await issues('outside')).toEqual([['app', b, 'outside_catalog']]);
+  expect(
+    Object.fromEntries(release.channels.map(one => [one.channel, one.publication!.counts]))
+  ).toEqual({
+    app: { selected: 2, in_assortment: 1, excluded: 1, blocked: 0, sendable: 0 },
+    // One target refuses the table, and the other takes it
+    web: { selected: 2, in_assortment: 2, excluded: 1, blocked: 1, sendable: 1 }
+  });
   expect(await issues('other')).toEqual([
     ['app', a, 'excluded'],
     ['web', a, 'excluded']

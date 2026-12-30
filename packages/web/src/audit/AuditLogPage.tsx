@@ -174,10 +174,10 @@ const KINDS: {
   {
     value: 'live_delivery',
     get label() {
-      return t('liveDeliveries.title');
+      return t('targets.auditTitle');
     },
     get noun() {
-      return t('liveDeliveries.noun');
+      return t('targets.auditNoun');
     }
   },
   {

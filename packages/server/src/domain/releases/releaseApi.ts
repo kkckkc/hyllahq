@@ -2,6 +2,7 @@ import type {
   PublicationIssue,
   PublicationOptions,
   Release,
+  ReleaseCounts,
   ReleaseCriteria
 } from '@hyllahq/api-types/releasesContract';
 import { inBothForms } from '@hyllahq/api-types/recordFilterConversion';
@@ -9,7 +10,7 @@ import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContr
 import type { DatabaseAdapter } from '../../db/database';
 import { found } from '../../utils/orpcHelpers';
 import { readTitles } from '../variants/variantTree';
-import type { ReleaseDb, ReleaseSummary } from './db/releasesDatabase';
+import type { PublicationData, ReleaseDb, ReleaseSummary } from './db/releasesDatabase';
 import { publicationOf } from './publicationPlan';
 import { currentCriteria, followedView, ReleaseCriteriaError } from './releaseCriteria';
 import { releaseState } from './releaseState';
@@ -74,6 +75,7 @@ export const toApi = (row: ReleaseSummary): Release => {
             published_at: row.published_at?.toISOString() ?? null,
             previous_release_id: plan.previous_release_id,
             pending_reviews: plan.pending_reviews,
+            counts: countsOf(plan),
             error: plan.error
           }
         })
@@ -143,9 +145,53 @@ export const criteriaOf = async (
   };
 };
 
-/** Whether the issue holds its product back, rather than warns about it or tells it was left out. */
-export const isBlocking = ({ reason }: PublicationIssue) =>
-  reason.kind === 'readiness' ? reason.issue.severity === 'blocking' : reason.kind !== 'excluded';
+/** Whether the product is not one the channel offers, which is how its catalog is meant to work. */
+export const isOutside = ({ reason }: PublicationIssue) =>
+  reason.kind === 'outside_catalog' || reason.kind === 'outside_conditions';
+
+/** Which list the issue is in: what holds its product back is kept apart from what else there is. */
+export const issueKind = (issue: PublicationIssue): 'blocking' | 'outside' | 'other' => {
+  if (isOutside(issue)) return 'outside';
+  const { reason } = issue;
+  const isBlocking =
+    reason.kind === 'readiness' ? reason.issue.severity === 'blocking' : reason.kind !== 'excluded';
+  return isBlocking ? 'blocking' : 'other';
+};
+
+/** Whether the issue holds back a product that the channel offers. */
+export const isBlocking = (issue: PublicationIssue) => issueKind(issue) === 'blocking';
+
+/** How far the products of a release come in one channel; null while that is not known. */
+const countsOf = (plan: PublicationData): ReleaseCounts | null => {
+  const { product_ids, targets, options, issues } = plan;
+  if (plan.state === 'checking' || plan.rollback) return null;
+  if (options.action === 'remove' || product_ids.length === 0) return null;
+  const byProduct = Map.groupBy(issues, issue => issue.product_id);
+  const counts = {
+    selected: product_ids.length,
+    in_assortment: 0,
+    excluded: 0,
+    blocked: 0,
+    sendable: 0
+  };
+  for (const id of product_ids) {
+    const own = byProduct.get(id) ?? [];
+    if (own.some(isOutside)) continue;
+    counts.in_assortment += 1;
+    if (own.some(({ reason }) => reason.kind === 'excluded')) {
+      counts.excluded += 1;
+      continue;
+    }
+    const blocking = own.filter(isBlocking);
+    if (blocking.length > 0) counts.blocked += 1;
+    // What one target refuses can still be sent to the others
+    const refusing = new Set(blocking.map(issue => issue.target_id));
+    if (!refusing.has(null) && targets.some(target => !refusing.has(target.id))) {
+      counts.sendable += 1;
+    }
+  }
+  return counts;
+};
 
 /** A release with all its channels. */
 export const toReleaseApi = (

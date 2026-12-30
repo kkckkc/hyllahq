@@ -294,6 +294,40 @@ const document = async (expires: string) => {
   return id;
 };
 
+describe('the requirements of a channel', () => {
+  const required = () =>
+    json<{ attribute_id: string }[]>('GET', `${base}/channels/web/requirements`);
+
+  it('tell whether the entity type or a family sets them', async () => {
+    expect(await required()).toEqual([]);
+    const family = (await db.entities.getDefaultFamily('default', typeId))!.id;
+    const set = (owner: string, attribute_id: string) =>
+      json('PUT', `${base}/${owner}/requirements`, {
+        requirements: [{ channel: 'web', attribute_id }]
+      });
+    await set(`families/${family}`, secret);
+    await set(`entity-types/${typeId}`, name);
+    const ofType = { attribute_id: name, entity_type_id: typeId, family_id: null };
+    const rows = await required();
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        ofType,
+        { attribute_id: secret, entity_type_id: typeId, family_id: family }
+      ])
+    );
+
+    // The family inherits what the type comes to require
+    await set(`entity-types/${typeId}`, secret);
+    expect(await required()).toEqual([{ ...ofType, attribute_id: secret }]);
+
+    // An attribute that left the groups of the type is not required any more
+    await db.entities.setEntityTypeGroups('default', typeId, [group]);
+    expect(await required()).toEqual([]);
+    expect((await send('GET', `${base}/channels/gone/requirements`)).status).toBe(404);
+  });
+});
+
 describe('the issues of a channel', () => {
   it('are those the record shows, for an administrator', async () => {
     await breakThings();
@@ -304,7 +338,12 @@ describe('the issues of a channel', () => {
     expect(items).toMatchObject([
       {
         issue: { attribute_id: secret },
-        product: { id: product, title: 'Chair', entity_type_id: typeId },
+        product: {
+          id: product,
+          title: 'Chair',
+          entity_type_id: typeId,
+          family_id: (await db.entities.getDefaultFamily('default', typeId))!.id
+        },
         can_edit: true
       }
     ]);

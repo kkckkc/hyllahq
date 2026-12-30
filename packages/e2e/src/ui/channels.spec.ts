@@ -32,6 +32,7 @@ test('shows the channels under their catalogs and opens one', async ({ page }) =
   await retail.getByRole('link', { name: 'Web shop' }).click();
   await expect(page).toHaveURL(/\/default\/channels\/web$/);
   await expect(page.getByRole('heading', { name: 'Web shop', level: 1 })).toBeVisible();
+  await page.getByRole('tab', { name: 'Products and content' }).click();
   const scope = page.getByRole('region', { name: 'Scope' });
   await expect(scope.getByText('Retail')).toBeVisible();
   // The entry stays marked on the page of a channel
@@ -56,7 +57,8 @@ test('adds a catalog and a channel in it, and removes both', async ({ page }) =>
   await expect(creation).toBeHidden();
 
   await catalog.getByRole('link', { name: 'Overview outlet' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\/default\/channels$/);
@@ -116,7 +118,8 @@ test('shows a catalog on a page of its own', async ({ page, browser }) => {
   await creation.getByRole('button', { name: 'Create' }).click();
   await expect(channels.getByRole('link', { name: outlet })).toBeVisible();
   await channels.getByRole('link', { name: outlet }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\/default\/channels$/);
 
@@ -198,6 +201,7 @@ test('channels follow the market of their catalog until they have their own', as
     .getByRole('region', { name: 'Channels', exact: true })
     .getByRole('link', { name: `Shop ${stamp}` })
     .click();
+  await page.getByRole('tab', { name: 'Products and content' }).click();
   const scope = page.getByRole('region', { name: 'Scope' });
   await expect(scope.getByText('EUR, SEK')).toBeVisible();
   await expect(scope.getByText('From the catalog')).toHaveCount(2);
@@ -229,12 +233,14 @@ test('channels follow the market of their catalog until they have their own', as
 test('keeps links to the pages it replaced working', async ({ page }) => {
   await page.goto('/default/catalogs');
   await expect(page).toHaveURL(/\/default\/channels$/);
+  await page.goto('/default/live-deliveries/gone');
+  await expect(page).toHaveURL(/\/default\/deliveries$/);
   await page.goto('/default/channels?channel=web&release=gone');
-  await expect(page).toHaveURL(/\/default\/channels\/web$/);
+  await expect(page).toHaveURL(/\/default\/channels\/web\?tab=targets$/);
   await expect(page.getByRole('region', { name: 'Releases', exact: true })).toBeVisible();
 });
 
-test('pauses a channel, resumes it and delivers to all its targets', async ({ page, browser }) => {
+test('shows a paused channel and resumes it', async ({ page, browser }) => {
   const stamp = Date.now();
   const base = '/api/workspaces/default';
   const code = `pause_${stamp}`;
@@ -249,23 +255,20 @@ test('pauses a channel, resumes it and delivers to all its targets', async ({ pa
   const targets = `${base}/channels/${code}/deliveries`;
   const target = { method: 'file', locale: 'en', follows: 'live' };
   const { id } = await send(targets, { ...target, name: 'Shop feed' });
-  await send(targets, { ...target, name: 'Old feed', enabled: false });
-  await send(targets, { ...target, name: 'Launches', follows: 'releases' });
-  await page.goto(`/default/channels/${code}`);
+  await page.goto(`/default/channels/${code}?tab=targets`);
   const main = page.getByRole('main');
   const runs = page.getByRole('region', { name: 'Recent deliveries' });
   await expect(runs.getByText('No deliveries yet.')).toBeVisible();
   const releases = page.getByRole('region', { name: 'Releases', exact: true });
   await expect(releases.getByText('No release has included this channel yet.')).toBeVisible();
 
-  await main.getByRole('button', { name: 'Pause deliveries' }).click();
-  const confirm = page.getByRole('alertdialog');
-  await expect(confirm).toContainText('Rollbacks and taking off archived records wait too');
-  await confirm.getByRole('button', { name: 'Pause deliveries' }).click();
+  // Paused through the API only
+  await expect(main.getByRole('button', { name: /^(Pause|Resume) deliveries$/ })).toHaveCount(0);
+  await send(`${base}/channels/${code}/pause`);
+  await page.reload();
   const note = main.getByRole('status').filter({ hasText: 'Paused since' });
   await expect(note).toContainText(/Paused since .+ by .+/);
   await expect(note).toContainText('Nothing is waiting to be sent.');
-  await expect(main.getByRole('button', { name: 'Deliver now' })).toBeDisabled();
   expect((await page.request.post(`${targets}/${id}/run`, { data: {} })).status()).toBe(409);
 
   await page.goto('/default/channels');
@@ -286,22 +289,30 @@ test('pauses a channel, resumes it and delivers to all its targets', async ({ pa
   await viewer.getByLabel('Password', { exact: true }).fill(password);
   await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(viewer).toHaveURL(/\/default$/);
-  await viewer.goto(`/default/channels/${code}`);
+  await viewer.goto(`/default/channels/${code}?tab=targets`);
   await expect(viewer.getByText(/^Paused since/)).toBeVisible();
   await expect(viewer.getByRole('region', { name: 'Recent deliveries' })).toBeVisible();
-  await expect(
-    viewer.getByRole('button', { name: /^(Resume deliveries|Pause deliveries|Deliver now)$/ })
-  ).toHaveCount(0);
+  await expect(viewer.getByRole('button', { name: 'Resume deliveries' })).toHaveCount(0);
+  // They can be told of what happens in it, which is all their menu has
+  const openMenu = () => viewer.getByRole('button', { name: `More for ${label}` }).click();
+  const watch = viewer.getByRole('menuitemcheckbox', { name: 'Watch channel' });
+  await openMenu();
+  await expect(viewer.getByRole('menuitem')).toHaveCount(0);
+  await expect(watch).toHaveAccessibleDescription(/rejected records/);
+  await watch.click();
+  await expect(watch).toBeChecked();
+  await viewer.reload();
+  await openMenu();
+  await expect(watch).toBeChecked();
   await context.close();
 
   await card.getByRole('link', { name: label }).click();
   await main.getByRole('button', { name: 'Resume deliveries' }).click();
   await expect(main.getByText(/^Paused since/)).toHaveCount(0);
-  await main.getByRole('button', { name: 'Deliver now' }).click();
-  await expect(main.getByText('Started 1 delivery.')).toBeVisible();
-  await expect(
-    main.getByText('Left out: Launches (follows releases), Old feed (disabled).')
-  ).toBeVisible();
+  // Each target is delivered to from its own page
+  await expect(main.getByRole('button', { name: 'Deliver now' })).toHaveCount(0);
+  await send(`${targets}/${id}/run`);
+  await main.getByRole('tab', { name: /^Delivery targets/ }).click();
   const row = runs.getByRole('row').filter({ hasText: 'Shop feed' });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Live data');
@@ -385,6 +396,8 @@ test('narrows a channel to the records that match conditions', async ({ page }) 
   const card = retail.getByRole('article').filter({ hasText: label });
   await expect(card).toContainText(/Narrowed to: .*Trail Backpack/);
   await card.getByRole('link', { name: label }).click();
+  await page.getByRole('tab', { name: 'Products and content' }).click();
+  await expect(page).toHaveURL(/\?tab=products$/);
   await expect(page.getByRole('region', { name: 'Scope' })).toContainText(
     /Narrowed to: .*Trail Backpack/
   );
@@ -399,4 +412,70 @@ test('narrows a channel to the records that match conditions', async ({ page }) 
   await page.getByRole('link', { name: /^Readiness/ }).click();
   await page.getByRole('button', { name: new RegExp(label) }).click();
   await expect(page.getByText(`${label} · not sent`)).toBeVisible();
+});
+
+test('tells where a missing value is required, and opens it', async ({ page }) => {
+  await page.goto('/');
+  await evaluateReadiness();
+  await page.goto('/default/channels/web?issue=required');
+  const report = page.getByRole('region', { name: 'Validation report' });
+  await report
+    .getByRole('link', { name: /^Required for Web shop by (the family )?\w+$/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/default\/entity-types\/[^/]+/);
+
+  // The page of the channel lists all that it requires
+  await page.goto('/default/channels/web?tab=products');
+  const required = page.getByRole('region', { name: 'Required attributes' });
+  const items = required.getByRole('listitem');
+  await expect(items.filter({ hasText: 'Short description' })).toHaveCount(1);
+  await expect(items.filter({ hasText: 'Material' })).toContainText('Product, family Apparel');
+  await items.getByRole('link', { name: 'Product, family Apparel' }).click();
+  await expect(page).toHaveURL(/\/entity-types\/[^/]+\/families\/[^/]+$/);
+});
+
+test('leads back from a page under a channel to the tab it was on', async ({ page }) => {
+  await page.goto('/');
+  const name = `Trail ${Date.now()}`;
+  const targets = '/api/workspaces/default/channels/web/deliveries';
+  const created = await page.request.post(targets, {
+    data: { name, method: 'file', locale: 'en', follows: 'live' }
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+  const steps = trail.getByRole('listitem');
+
+  // Opened from elsewhere, the way back is to the targets
+  await page.goto(`/default/channels/web/targets/${id}`);
+  await expect(steps).toHaveText(['Catalogs & channels', 'Retail', 'Web shop', name]);
+  await expect(trail.locator('[aria-current]')).toHaveText([name]);
+  await trail.getByRole('link', { name: 'Web shop' }).click();
+  await expect(page).toHaveURL(/\/channels\/web\?tab=targets$/);
+  await expect(steps).toHaveText(['Catalogs & channels', 'Retail', 'Web shop']);
+  await expect(trail.locator('[aria-current]')).toHaveText(['Web shop']);
+
+  // From another tab it is to that one, with what was chosen there
+  await page.goto('/default/channels/web?issue=required&severity=blocking');
+  await expect(page.getByRole('region', { name: 'Validation report' })).toBeVisible();
+  await page.goto('/default/deliveries');
+  await page.getByRole('link', { name, exact: true }).click();
+  await trail.getByRole('link', { name: 'Web shop' }).click();
+  await expect(page).toHaveURL(/\/channels\/web\?(?=.*issue=required)(?=.*severity=blocking)/);
+  await page.getByRole('tab', { name: 'Products and content' }).click();
+  await page.goto(`/default/channels/web/targets/new`);
+  await expect(steps.last()).toHaveText('New delivery target');
+  await trail.getByRole('link', { name: 'Web shop' }).click();
+  await expect(page).toHaveURL(/[?&]tab=products/);
+  await trail.getByRole('link', { name: 'Retail' }).click();
+  await expect(steps).toHaveText(['Catalogs & channels', 'Retail']);
+
+  // The list of releases keeps the channel it is limited to
+  await page.goto('/default/releases?channel=web');
+  await expect(page.getByRole('heading', { level: 1, name: 'Releases' })).toBeVisible();
+  await page.goto('/default/releases/new');
+  await trail.getByRole('link', { name: 'Releases' }).click();
+  await expect(page).toHaveURL(/\/releases\?channel=web$/);
+  await expect(await page.request.delete(`${targets}/${id}`)).toBeOK();
 });

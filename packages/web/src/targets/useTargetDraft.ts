@@ -1,0 +1,189 @@
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import {
+  type DeliveryFollows,
+  type DeliveryFormat,
+  type DeliveryMethod,
+  type DeliveryTarget,
+  isFeedFormat,
+  type RollbackSetup,
+  supportsFastPath,
+  supportsReleases
+} from '@hyllahq/api-types/deliveriesContract';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useCan } from '../auth/workspaceAccess';
+import {
+  amazonDraftOf,
+  amazonSettingsOf,
+  fastPathWithin,
+  offerFieldsOf
+} from '../channels/amazonDraft';
+import { type DeliveryRuleRow, validationRulesOf } from '../channels/DeliveryRuleEditor';
+import { columnRowsOf, templateOf } from '../channels/deliveryTemplateDraft';
+import { gdsnDraftOf, gdsnSettingsOf } from '../channels/gdsnDraft';
+import { merchantDraftOf, merchantSettingsOf } from '../channels/merchantDraft';
+import { api } from '../lib/apiClient';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { configOf } from './deliveryLabels';
+import { useUpdatesDraft } from './useUpdatesDraft';
+
+/** The languages a copy is most likely for: those of the channel its original does not have. */
+export const firstLocale = (
+  { locale_codes }: Pick<Channel, 'locale_codes'>,
+  copied: Pick<DeliveryTarget, 'locale'> | null
+) => locale_codes.find(code => code !== copied?.locale) ?? copied?.locale ?? locale_codes[0] ?? '';
+
+/** A target as it is being made or edited. */
+export const useTargetDraft = ({
+  channel,
+  target,
+  copied = null
+}: {
+  channel: Channel;
+  /** Null for a new one */
+  target: DeliveryTarget | null;
+  /** What a new one starts as, apart from its name, language and credentials */
+  copied?: DeliveryTarget | null;
+}) => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  const source = target ?? copied;
+  const [name, setName] = useState(target?.name ?? '');
+  const [method, setMethod] = useState<DeliveryMethod>(source?.method ?? 'file');
+  const [format, setFormat] = useState<DeliveryFormat>(source?.format ?? 'json');
+  const [locale, setLocale] = useState(target?.locale ?? firstLocale(channel, copied));
+  const canConfigureRollback = useCan('data.view');
+  const currentRollback = target?.rollback_enabled ? 'track' : 'off';
+  const [rollback, setRollback] = useState<RollbackSetup>(
+    source?.rollback_enabled ? 'track' : 'off'
+  );
+  const [config, setConfig] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(source?.config ?? {}).map(([k, v]) => [k, String(v)]))
+  );
+  const [secret, setSecret] = useState('');
+  const [refreshToken, setRefreshToken] = useState('');
+  const [gdsn, setGdsn] = useState(() => gdsnDraftOf(source?.gdsn ?? null));
+  const [amazon, setAmazon] = useState(() => amazonDraftOf(source?.amazon ?? null));
+  const [merchant, setMerchant] = useState(() => merchantDraftOf(source?.merchant ?? null));
+  const updates = useUpdatesDraft({
+    source,
+    channel: channel.code,
+    locale,
+    onlyLive: !supportsReleases(format)
+  });
+  const isAmazon = format === 'amazon_listings';
+  const isMerchant = format === 'google_merchant';
+  const [chosenFastPath, setFastPath] = useState(source?.fast_path ?? null);
+  // An Amazon target updates its price and stock only
+  const offerFields = isAmazon ? offerFieldsOf(amazon) : undefined;
+  const canFastPath = supportsFastPath(method, format) && offerFields?.length !== 0;
+  const fastPath = fastPathWithin(chosenFastPath, offerFields);
+  // A feed always is, by sending it again; a GDSN, an Amazon and a Merchant Center target cannot be
+  const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || isMerchant;
+  const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
+    (source?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
+      ...rule,
+      id: crypto.randomUUID(),
+      maximum: max_length === undefined ? '' : String(max_length),
+      values: (allowed_values ?? []).map(value => ({ id: crypto.randomUUID(), value }))
+    }))
+  );
+  const [columns, setColumns] = useState(() =>
+    source?.output_template ? columnRowsOf(source.output_template) : null
+  );
+
+  const save = useMutation({
+    mutationFn: () => {
+      const follows: DeliveryFollows | null =
+        updates.mode === null ? null : updates.mode === 'releases' ? 'releases' : 'live';
+      const live = updates.liveOf(target);
+      const body = {
+        workspace,
+        channel: channel.code,
+        name,
+        method,
+        format,
+        locale,
+        // Settled once, when the target is made or by someone who chooses for an undecided one
+        ...(target?.follows == null && follows !== null ? { follows } : {}),
+        ...(live === undefined ? {} : { live }),
+        config: configOf(method, config),
+        validation_rules: validationRulesOf(rules),
+        output_template: columns === null || isAmazon ? null : templateOf(columns),
+        amazon: isAmazon ? amazonSettingsOf(amazon) : null,
+        merchant: isMerchant ? merchantSettingsOf(merchant) : null,
+        gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
+        fast_path: canFastPath ? fastPath : null,
+        // Tracking is turned off when a target becomes one that has no such choice
+        rollback: noRollback
+          ? currentRollback === 'off'
+            ? undefined
+            : ('off' as const)
+          : rollback === currentRollback || follows === 'live'
+            ? undefined
+            : rollback
+      };
+      const secretValue =
+        secret === ''
+          ? undefined
+          : isAmazon
+            ? JSON.stringify({ client_secret: secret, refresh_token: refreshToken })
+            : secret;
+      return target
+        ? api.deliveries.update({ ...body, id: target.id, secret: secretValue })
+        : api.deliveries.create({ ...body, secret: secretValue });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] })
+  });
+
+  return {
+    channel,
+    target,
+    name,
+    setName,
+    method,
+    // The Amazon and the Merchant Center methods only go with their own formats
+    changeMethod: (next: DeliveryMethod) => {
+      setMethod(next);
+      if (next === 'amazon') setFormat('amazon_listings');
+      else if (next === 'google_merchant') setFormat('google_merchant');
+      else if (isAmazon || isMerchant) setFormat('json');
+    },
+    format,
+    changeFormat: (next: DeliveryFormat) => {
+      setFormat(next);
+      if (next === 'amazon_listings') setMethod('amazon');
+      else if (next === 'google_merchant') setMethod('google_merchant');
+      else if (method === 'amazon' || method === 'google_merchant') setMethod('file');
+    },
+    locale,
+    setLocale,
+    field: (key: string) => config[key] ?? '',
+    setField: (key: string) => (value: string) => setConfig({ ...config, [key]: value }),
+    secret,
+    setSecret,
+    refreshToken,
+    setRefreshToken,
+    keepsSecret: target !== null && target.method === method && target.has_secret,
+    gdsn,
+    setGdsn,
+    amazon,
+    setAmazon,
+    merchant,
+    setMerchant,
+    updates,
+    rollback: canConfigureRollback && !noRollback ? rollback : null,
+    setRollback,
+    canFastPath,
+    offerFields,
+    fastPath,
+    setFastPath,
+    rules,
+    setRules,
+    columns,
+    setColumns,
+    save
+  };
+};
+
+export type TargetDraft = ReturnType<typeof useTargetDraft>;

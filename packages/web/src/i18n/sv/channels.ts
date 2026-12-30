@@ -2,11 +2,10 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const channels: Translation<typeof en.channels> = {
-  pause: 'Pausa leveranser',
+  tabOverview: 'Översikt',
+  tabProducts: 'Produkter och innehåll',
+  moreActions: 'Mer för {{channel}}',
   resume: 'Återuppta leveranser',
-  pauseTitle: 'Pausa {{channel}}?',
-  pauseText:
-    'Inget skickas till kanalens leveransmål förrän du återupptar den: inga löpande leveranser, pris- och lageruppdateringar eller utgåvor. Återställningar och borttagning av arkiverade poster väntar också. En leverans som redan pågår slutförs.',
   pausedSince: 'Pausad sedan {{when}}',
   pausedSinceBy: 'Pausad sedan {{when}} av {{name}}',
   pausedAgo: 'Pausad {{when}}',
@@ -22,13 +21,6 @@ export const channels: Translation<typeof en.channels> = {
   waitingReleases_other: '{{count, num}} utgåvor',
   waitingRemovals_one: '{{count, num}} post att ta bort',
   waitingRemovals_other: '{{count, num}} poster att ta bort',
-  deliverStarted_zero: 'Inga leveranser startades.',
-  deliverStarted_one: '{{count, num}} leverans startades.',
-  deliverStarted_other: '{{count, num}} leveranser startades.',
-  deliverLeftOut: 'Utelämnade: {{targets}}.',
-  leftOut_disabled: 'avstängt',
-  leftOut_follows_releases: 'följer utgåvor',
-  leftOut_in_progress: 'en leverans pågår',
   recentRuns: 'Senaste leveranser',
   runTarget: 'Mål',
   runKind: 'Typ',
@@ -47,8 +39,9 @@ export const channels: Translation<typeof en.channels> = {
     'Flödet kan alltid återställas: det skickas igen som det var, med nuvarande pris och tillgänglighet.',
   rollbackProducts: 'Produkter',
   rollbackAllProducts: 'Alla publicerade produkter',
-  rollbackWatch: 'Bevaka kanal',
-  rollbackUnwatch: 'Sluta bevaka kanal',
+  watch: 'Bevaka kanal',
+  watchHint:
+    'Få veta när poster avvisas, när schemalagda leveranser går annorlunda än förut och när utgåvor återställs.',
   rollbackCounts:
     '{{restores}} att återställa, {{removals}} att avpublicera, {{blockers}} blockerade',
   rollback_restore: 'Återställ',
@@ -275,7 +268,6 @@ export const channels: Translation<typeof en.channels> = {
   valueTwice: 'Värdet {{value}} mappas mer än en gång',
   templateIncomplete: 'Ett mallat fält behöver både fältnamn och mall',
   sentAsFor: 'Skicka {{value}} som',
-  deliveries: 'Leveranser',
   deliveryMethodFile: 'Nedladdningsbar fil',
   deliveryMethodHttp: 'HTTP-push',
   deliveryMethodS3: 'S3-uppladdning',
@@ -284,8 +276,6 @@ export const channels: Translation<typeof en.channels> = {
   secretAccessKey: 'Hemlig åtkomstnyckel',
   passwordOrPrivateKey: 'Lösenord eller privat nyckel',
   newDeliveryTarget: 'Nytt leveransmål',
-  deliveryTargetDescription:
-    'Vart kanalens export skickas, och när. Inloggningsuppgifter lagras krypterade och visas aldrig igen.',
   deliveryMethod: 'Metod',
   url: 'URL',
   bucket: 'Bucket',
@@ -299,7 +289,6 @@ export const channels: Translation<typeof en.channels> = {
   username: 'Användarnamn',
   hostKeyFingerprint: 'Värdnyckelns fingeravtryck (SHA256:…)',
   secretKept: 'Lämna tomt för att behålla den lagrade hemligheten',
-  deliveryEnabled: 'Leverera till det här målet',
   fastPath: 'Pris- och lageruppdateringar',
   fastPathEnabled: 'Skicka ändringar var {{minutes}}:e minut',
   fastPathHint:
@@ -377,17 +366,13 @@ export const channels: Translation<typeof en.channels> = {
     'Alla med länken kan se bilderna utan att logga in. Ett shoppingflöde kräver detta; det är den första varianten som länkas.',
   deliveryDetails: 'Detaljer',
   downloadDelivery: 'Ladda ner',
-  deliveriesFor: 'Leveranser för {{channel}}',
-  deliveriesDescription:
-    'Skicka kanalens export som fil, via HTTP eller till S3 eller SFTP. En löpande leverans gör det av sig själv.',
   noDeliveryTargets: 'Kanalen har inga leveransmål.',
   lastDelivery: 'Senaste leverans',
-  deliveryDisabled: 'inaktiverad',
+  deliveryDisabled: 'pausad',
   neverDelivered: 'Aldrig levererad',
   deliveryHistory: 'Historik',
   deliverNow: 'Leverera nu',
   disable: 'Inaktivera',
-  enable: 'Aktivera',
   batteryPassport: 'Batteripass',
   newBatteryPassport: 'Nytt batteripass',
   batteryPassportDescription:
@@ -589,16 +574,14 @@ export const channels: Translation<typeof en.channels> = {
   rejectedHint: 'poster med ett öppet avvisande',
   deliveredAgo: '{{target}} · levererad {{when}}',
   deliveryFailedAgo: '{{target}} · misslyckades {{when}}',
+  requirements: 'Obligatoriska attribut',
+  requirementsHint:
+    'Vad en post behöver för att vara redo för kanalen, på vart och ett av dess språk. Utgåvor utelämnar det som inte är redo. Det anges på entitetstypen eller familjen, som länken öppnar.',
+  requirementsNone: 'Inga attribut krävs för den här kanalen.',
+  requirementsFamily: '{{type}}, familjen {{family}}',
   scope: 'Omfattning',
   nounDeliveryTarget: 'leveransmål',
-  follows: 'Innehållet kommer från',
-  followsMissing: 'Välj var innehållet kommer från.',
-  followsLive: 'Aktuella data',
-  followsReleases: 'Utgåvor',
-  followsUndecided: 'Aktuella data och utgåvor',
-  followsLiveText: 'Skickar produkterna som de är nu, i en löpande leverans eller på begäran.',
   followsReleasesText: 'Skickar bara det som utgåvor och återställningar innehåller.',
-  followsFixed: 'Det går inte att ändra senare. Skapa ett nytt mål om det ska ändras.',
   followsOnlyLive:
     'Formatet skickar ändringar av aktuella data och kan därför inte ta emot utgåvor.',
   followsFeedText:
@@ -626,9 +609,8 @@ export const channels: Translation<typeof en.channels> = {
     'Vissa villkor i kanalen kan inte användas, så den fortsätter att skicka de produkter som matchade senast:',
   followsNeedsChoice: 'Behöver ett val',
   followsTakesNoReleases: 'Följer aktuella data och kan därför inte ta emot utgåvor.',
-  deliveryEnabledReleases: 'Skicka utgåvor till målet',
   deliveredByRelease: 'med varje utgåva',
   undecidedTargets: 'Välj vad de här leveransmålen följer',
   undecidedTargetsText:
-    'De får både aktuella data och utgåvor, så en leverans kan ersätta det som publicerats. Öppna kanalens leveranser och redigera målet för att välja en av dem.'
+    'De får både aktuella data och utgåvor, så en leverans kan ersätta det som publicerats. Öppna målet för att välja en av dem.'
 };

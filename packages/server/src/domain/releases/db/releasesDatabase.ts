@@ -92,7 +92,10 @@ export type RecordChange = {
 };
 export type StoredChange = RecordChange & { release_id: string };
 
-export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'published_at'> & {
+export type PublicationData = Omit<
+  Publication,
+  'revision' | 'targets' | 'published_at' | 'counts'
+> & {
   targets: PlannedTarget[];
   issues: PublicationIssue[];
   fingerprint: string | null;

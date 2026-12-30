@@ -39,16 +39,11 @@ export const currenciesOf = (channels: readonly Pick<Channel, 'currency_codes'>[
 export const shareOf = (records: number, total: number) =>
   total === 0 ? 0 : Math.min(100, (records / total) * 100);
 
-/** When a target is sent something: with releases, by its live delivery or by hand. */
-export const describeTiming = ({
-  follows,
-  live_delivery
-}: Pick<DeliveryTarget, 'follows' | 'live_delivery'>) => {
+/** When a target is sent something: with releases, on its schedule or by hand. */
+export const describeTiming = ({ follows, live }: Pick<DeliveryTarget, 'follows' | 'live'>) => {
   if (follows === 'releases') return t('channels.deliveredByRelease');
-  if (live_delivery === null) return t('channels.deliveredByHand');
-  return live_delivery.paused
-    ? t('channels.deliveryPaused')
-    : recurrenceText(live_delivery.recurrence);
+  if (live === null) return t('channels.deliveredByHand');
+  return live.paused ? t('channels.deliveryPaused') : recurrenceText(live.recurrence);
 };
 
 /** How long ago a channel was paused, and by whom. */
@@ -59,7 +54,7 @@ export const pausedText = ({ at, by }: NonNullable<Channel['paused']>) =>
 
 /** Where a channel is delivered, such as `Shop feed · Every 4 hours`, and how many more places. */
 export const describeTargets = (
-  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'live_delivery' | 'follows'>[]
+  targets: readonly Pick<DeliveryTarget, 'name' | 'enabled' | 'live' | 'follows'>[]
 ) => {
   const first = targets.find(target => target.enabled) ?? targets[0];
   if (first === undefined) return t('channels.notDelivered');

@@ -1,7 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { ChannelWaiting } from '@hyllahq/api-types/deliveriesContract';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { format, t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -26,14 +25,8 @@ const sinceText = ({ at, by }: NonNullable<Channel['paused']>) => {
     : t('channels.pausedSinceBy', { when, name: by.name });
 };
 
-/** Since when a channel is paused, by whom, and what it holds back; and what else is told there. */
-export const ChannelPauseNote = ({
-  channel,
-  children
-}: {
-  channel: Channel;
-  children?: ReactNode;
-}) => {
+/** Since when a channel is paused, by whom, and what it holds back. */
+export const ChannelPauseNote = ({ channel }: { channel: Channel }) => {
   const canView = useCanSomewhere('data.view');
   const paused = channel.paused !== null;
   const waiting = useQuery({
@@ -50,7 +43,6 @@ export const ChannelPauseNote = ({
           {waiting.data && <p>{waitingText(waiting.data)}</p>}
         </div>
       )}
-      {children}
     </div>
   );
 };

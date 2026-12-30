@@ -1,4 +1,7 @@
 import { api } from './lib/apiClient';
+import { DeliveriesPage } from './targets/DeliveriesPage';
+import { NewTargetPage } from './targets/NewTargetPage';
+import { TargetPage } from './targets/TargetPage';
 import { TasksPage } from './tasks/TasksPage';
 import { TASK_STATUSES, TASK_VIEWS, type TaskSearch } from './tasks/taskQueries';
 import { t } from './i18n/i18n';
@@ -12,7 +15,7 @@ import { AnomaliesPage } from './anomalies/AnomaliesPage';
 import { QualityPage } from './quality/QualityPage';
 import { CatalogDetailPage } from './catalogs/CatalogDetailPage';
 import { ChannelPage } from './channels/ChannelPage';
-import { type ChannelIssuesSearch, channelIssuesSearch } from './channels/channelIssueQueries';
+import { type ChannelPageSearch, channelPageSearch } from './channels/channelPageSearch';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -23,8 +26,6 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
-import { LiveDeliveriesPage } from './liveDeliveries/LiveDeliveriesPage';
-import { LiveDeliveryPage } from './liveDeliveries/LiveDeliveryPage';
 import { NewReleasePage } from './releases/NewReleasePage';
 import { ReleasePage } from './releases/ReleasePage';
 import { ReleasesPage } from './releases/ReleasesPage';
@@ -523,21 +524,32 @@ const editRuleRoute = createRoute({
   component: () => <RuleEditorPage code={editRuleRoute.useParams().code} />
 });
 
-const liveDeliveriesRoute = createRoute({
-  beforeLoad: requireCan('schema.edit'),
+const deliveriesRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
   getParentRoute: () => workspaceRoute,
-  path: 'live-deliveries',
-  component: LiveDeliveriesPage
+  path: 'deliveries',
+  component: DeliveriesPage
+});
+
+// What keeps a target up to date used to have pages of its own
+const toDeliveries = ({ params }: { params: { workspace: string } }) => {
+  throw redirect({
+    to: '/$workspace/deliveries',
+    params: { workspace: params.workspace },
+    replace: true
+  });
+};
+
+const liveDeliveriesRoute = createRoute({
+  beforeLoad: toDeliveries,
+  getParentRoute: () => workspaceRoute,
+  path: 'live-deliveries'
 });
 
 const liveDeliveryRoute = createRoute({
-  beforeLoad: requireCan('schema.edit'),
+  beforeLoad: toDeliveries,
   getParentRoute: () => workspaceRoute,
-  path: 'live-deliveries/$id',
-  component: () => {
-    const { id } = liveDeliveryRoute.useParams();
-    return <LiveDeliveryPage key={id} id={id} />;
-  }
+  path: 'live-deliveries/$id'
 });
 
 const releasesRoute = createRoute({
@@ -872,9 +884,9 @@ const channelsRoute = createRoute({
 const channelRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels/$channel',
-  validateSearch: (search: Record<string, unknown>): ChannelSearch & ChannelIssuesSearch => ({
+  validateSearch: (search: Record<string, unknown>): ChannelSearch & ChannelPageSearch => ({
     ...channelSearch(search),
-    ...channelIssuesSearch(search)
+    ...channelPageSearch(search)
   }),
   // Notifications and the history of records name a release by what it froze for the channel
   beforeLoad: async ({ params, search: { release, ...search } }) => {
@@ -882,7 +894,13 @@ const channelRoute = createRoute({
     const { workspace, channel } = params;
     const part = await api.releases.get({ workspace, channel, id: release }).catch(() => null);
     throw part === null
-      ? redirect({ to: '/$workspace/channels/$channel', params, search, replace: true })
+      ? redirect({
+          to: '/$workspace/channels/$channel',
+          params,
+          // Where the releases of the channel are
+          search: { ...search, tab: 'targets' },
+          replace: true
+        })
       : redirect({
           to: '/$workspace/releases/$id',
           params: { workspace, id: part.release.id },
@@ -899,6 +917,28 @@ const channelRoute = createRoute({
         onSearchChange={next => navigate({ search: next, replace: true, resetScroll: false })}
       />
     );
+  }
+});
+
+const newTargetRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'channels/$channel/targets/new',
+  validateSearch: (search: Record<string, unknown>): { copy?: string } =>
+    typeof search['copy'] === 'string' && search['copy'] !== '' ? { copy: search['copy'] } : {},
+  component: () => {
+    const { channel } = newTargetRoute.useParams();
+    const { copy } = newTargetRoute.useSearch();
+    return <NewTargetPage key={`${channel} ${copy}`} channel={channel} copy={copy} />;
+  }
+});
+
+const targetRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'channels/$channel/targets/$id',
+  component: () => {
+    const { channel, id } = targetRoute.useParams();
+    return <TargetPage key={id} channel={channel} id={id} />;
   }
 });
 
@@ -1115,6 +1155,7 @@ export const router = createRouter({
         newRelationTypeRoute,
         editRelationTypeRoute,
         assetRolesRoute,
+        deliveriesRoute,
         liveDeliveriesRoute,
         liveDeliveryRoute,
         releasesRoute,
@@ -1129,6 +1170,8 @@ export const router = createRouter({
         catalogsRoute,
         channelsRoute,
         channelRoute,
+        newTargetRoute,
+        targetRoute,
         catalogDetailRoute,
         completenessRoute,
         translationsRoute,

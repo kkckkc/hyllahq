@@ -1,6 +1,6 @@
 import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { DeliveryReason } from '@hyllahq/api-types/deliveriesContract';
-import type { LiveRunReason } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { LiveRunReason } from '@hyllahq/api-types/liveDelivery';
 import type { RecurringReason } from '@hyllahq/api-types/recurringContract';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { MessageKey, Translator } from '../../i18n/translator';
@@ -86,8 +86,8 @@ export type NotificationParams =
   | { type: 'recurring.failed'; name: string; reason: RecurringReason; paused: boolean }
   | {
       type: 'live.finished';
-      /** The live delivery, to link to. */
-      id: string;
+      /** The target, to link to; left out from before it was told of each target by itself. */
+      target?: { channel: string; id: string } | null;
       name: string;
       outcome: 'sent' | 'partial' | 'skipped';
       /** Why nothing was sent, when it was the same for every target. */
@@ -98,7 +98,7 @@ export type NotificationParams =
     }
   | {
       type: 'live.failed';
-      id: string;
+      target?: { channel: string; id: string } | null;
       name: string;
       reason: LiveRunReason | DeliveryReason | null;
       targets: number;

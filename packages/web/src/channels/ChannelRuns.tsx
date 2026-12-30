@@ -18,14 +18,17 @@ import styles from './ChannelOverview.module.css';
 import { channelRunsQuery } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
 import { deliveryKind, deliveryProblem, deliveryStatus } from './deliveryRunText';
-import { PAGE, Pagination } from './Pagination';
+import { Pagination } from './Pagination';
+
+/** Few, as the targets are listed below them. */
+const LATEST = 5;
 
 /** What was sent to all targets of a channel, of every kind, newest first. */
 export const ChannelRuns = ({ channel }: { channel: string }) => {
   const workspace = useWorkspaceId();
   const [offset, setOffset] = useState(0);
   const [report, setReport] = useState<ChannelRun | null>(null);
-  const runs = useQuery(channelRunsQuery(workspace, channel, offset));
+  const runs = useQuery(channelRunsQuery(workspace, channel, offset, LATEST));
   const close = () => setReport(null);
   return (
     <section aria-labelledby="channel-runs" className={styles.panel} data-wide="true">
@@ -51,7 +54,9 @@ export const ChannelRuns = ({ channel }: { channel: string }) => {
                 <TableCell>{deliveryKind(run)}</TableCell>
                 <TableCell>{deliveryStatus(run)}</TableCell>
                 <TableCell>{format().number(run.records)}</TableCell>
-                <TableCell>{format().dateTime(run.started_at ?? run.created_at)}</TableCell>
+                <TableCell className={styles.time}>
+                  {format().dateTime(run.started_at ?? run.created_at)}
+                </TableCell>
                 <TableCell>
                   {deliveryProblem(run)}
                   {run.rejected_records !== null && run.rejected_records > 0 && (
@@ -65,8 +70,8 @@ export const ChannelRuns = ({ channel }: { channel: string }) => {
           </TableBody>
         </Table>
       )}
-      {runs.data && runs.data.total > PAGE && (
-        <Pagination offset={offset} total={runs.data.total} onChange={setOffset} />
+      {runs.data && runs.data.total > LATEST && (
+        <Pagination offset={offset} total={runs.data.total} size={LATEST} onChange={setOffset} />
       )}
       {report && (
         <Dialog open onOpenChange={open => !open && close()}>

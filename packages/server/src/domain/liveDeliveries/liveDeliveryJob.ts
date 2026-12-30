@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { LIVE_DELIVERY_JOB_TYPE } from '@hyllahq/api-types/liveDeliveriesContract';
+import { LIVE_DELIVERY_JOB_TYPE } from '@hyllahq/api-types/liveDelivery';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { deliveryJobType } from '../deliveries/deliveryJob';
@@ -27,72 +27,53 @@ const newLiveRun = (live_delivery_id: string, job_run_id: string, at: Date): Liv
   finished_at: null
 });
 
-/** Stops the schedule until somebody puts right what is wrong. */
-const pause = async (
-  tx: DatabaseAdapter,
-  delivery: LiveDeliveryDb,
-  pause_reason: NonNullable<LiveDeliveryDb['pause_reason']>
-) => {
+/** Stops the schedule until somebody who may publish resumes it. */
+const pause = async (tx: DatabaseAdapter, delivery: LiveDeliveryDb) => {
   const schedule = await tx.jobs.getScheduleByName(liveScheduleName(delivery.id));
   if (schedule !== null) await setScheduleEnabled(tx, schedule.id, false);
-  await tx.liveDeliveries.updateDelivery({ ...delivery, pause_reason });
+  await tx.liveDeliveries.updateDelivery({ ...delivery, pause_reason: 'owner_access' });
 };
 
-/** Queues a delivery to every target, each a job of its own, so that none waits for another. */
-const startTargets = async (tx: DatabaseAdapter, delivery: LiveDeliveryDb, run: LiveRunDb) => {
+/** Queues a delivery to the target, as a job of its own. */
+const startTarget = async (tx: DatabaseAdapter, delivery: LiveDeliveryDb, run: LiveRunDb) => {
   const { id, workspace_id, owner_id } = delivery;
   if ((await publisherAccess(tx, workspace_id, owner_id)) === null) {
-    await pause(tx, delivery, 'owner_access');
+    await pause(tx, delivery);
     return finishLiveRun(tx, run, [], 'owner_access');
   }
-  const targets = await tx.liveDeliveries.listTargets(id);
-  if (targets.length === 0) {
-    await pause(tx, delivery, 'no_targets');
-    return finishLiveRun(tx, run, [], 'no_targets');
-  }
-  if (!targets.some(target => target.enabled)) return finishLiveRun(tx, run, [], 'disabled');
-  // In a set order, channels before their targets, so that two transactions never wait for each other
-  const inOrder = targets.toSorted(
-    (a, b) =>
-      Number(a.channel_code > b.channel_code) - Number(a.channel_code < b.channel_code) ||
-      (a.id < b.id ? -1 : 1)
-  );
-  const paused = new Set<string>();
-  for (const code of new Set(inOrder.map(target => target.channel_code))) {
-    if (await tx.locales.isChannelPaused(workspace_id, code)) paused.add(code);
-  }
-  for (const { id: targetId, channel_code } of inOrder) {
-    const target = await tx.deliveries.getTarget(workspace_id, channel_code, targetId, true);
-    if (!target?.enabled) continue;
-    const started = { target_id: targetId, trigger_kind: 'schedule', live_run_id: run.id } as const;
-    // An update of the fast path is over soon, and the delivery waits for it
-    const skipped = paused.has(channel_code)
-      ? 'paused'
-      : (await tx.deliveries.hasActiveRun(targetId, false))
-        ? 'in_progress'
-        : null;
-    if (skipped !== null) {
-      await tx.deliveries.createRun(
-        newDeliveryRun({
-          ...started,
-          job_run_id: null,
-          status: 'succeeded',
-          reason: skipped,
-          finished_at: new Date()
-        })
-      );
-      continue;
-    }
-    // Nobody started it, so that a failure is only told as one of the live delivery
-    const job = await enqueueJob(
-      tx,
-      deliveryJobType,
-      { target_id: targetId },
-      { workspaceId: workspace_id }
+  const found = await tx.liveDeliveries.getTarget(id);
+  if (found === null) return finishLiveRun(tx, run, [], 'no_targets');
+  // The channel before its target, so that two transactions never wait for each other
+  const paused = await tx.locales.isChannelPaused(workspace_id, found.channel_code);
+  const target = await tx.deliveries.getTarget(workspace_id, found.channel_code, found.id, true);
+  if (!target?.enabled) return finishLiveRun(tx, run, [], 'disabled');
+  const started = { target_id: target.id, trigger_kind: 'schedule', live_run_id: run.id } as const;
+  // An update of the fast path is over soon, and the delivery waits for it
+  const skipped = paused
+    ? 'paused'
+    : (await tx.deliveries.hasActiveRun(target.id, false))
+      ? 'in_progress'
+      : null;
+  if (skipped !== null) {
+    await tx.deliveries.createRun(
+      newDeliveryRun({
+        ...started,
+        job_run_id: null,
+        status: 'succeeded',
+        reason: skipped,
+        finished_at: new Date()
+      })
     );
-    await tx.deliveries.createRun(newDeliveryRun({ ...started, job_run_id: job.id }));
+    return settleLiveRun(tx, run.id);
   }
-  return settleLiveRun(tx, run.id);
+  // Nobody started it, so that a failure is only told as one of the schedule
+  const job = await enqueueJob(
+    tx,
+    deliveryJobType,
+    { target_id: target.id },
+    { workspaceId: workspace_id }
+  );
+  await tx.deliveries.createRun(newDeliveryRun({ ...started, job_run_id: job.id }));
 };
 
 /** Saves the last run if it was given up without a word, as when its worker went away. */
@@ -118,15 +99,19 @@ const recordFailed = async (db: DatabaseAdapter, id: string, jobRunId: string, a
   });
 };
 
-/** Starts a delivery to each target of a live delivery. The last one to end settles the run. */
+/** Starts a delivery to a target that is kept up to date. The run is settled as it ends. */
 export const createLiveDeliveryJob = (db: DatabaseAdapter): JobDefinition<Payload> => ({
   type: LIVE_DELIVERY_JOB_TYPE,
   payloadSchema,
   handler: async ({ runId, payload, signal, commitChunk }) => {
     const id = payload.live_delivery_id;
     const delivery = await db.liveDeliveries.getDelivery(id);
-    if (delivery === null) {
-      await db.core.transaction(tx => deleteLiveSchedule(tx, id));
+    // Its target can be deleted with the channel, which knows of neither
+    if (delivery === null || (await db.liveDeliveries.getTarget(id)) === null) {
+      await db.core.transaction(async tx => {
+        await deleteLiveSchedule(tx, id);
+        await tx.liveDeliveries.deleteDelivery(id);
+      });
       return { status: 'gone' };
     }
     if ((await db.liveDeliveries.getRunByJob(runId)) === null) {
@@ -138,15 +123,16 @@ export const createLiveDeliveryJob = (db: DatabaseAdapter): JobDefinition<Payloa
         }
         signal.throwIfAborted();
         const current = await tx.liveDeliveries.getDeliveryForUpdate(id);
-        if (current === null) throw new PermanentJobError('The live delivery was deleted');
+        if (current === null)
+          throw new PermanentJobError('The target is no longer kept up to date');
         const run = newLiveRun(id, runId, new Date());
-        if (await tx.liveDeliveries.createRun(run)) await startTargets(tx, current, run);
+        if (await tx.liveDeliveries.createRun(run)) await startTarget(tx, current, run);
         return { checkpoint: run.id, done: 1, total: 1 };
       });
     }
     const run = await db.liveDeliveries.getRunByJob(runId);
     // Saved already, and failing the job makes it show among the failed ones
-    if (run?.reason === 'owner_access' || run?.reason === 'no_targets') {
+    if (run?.reason === 'owner_access') {
       throw new PermanentJobError(`The run failed: ${run.reason}`);
     }
     return { live_run_id: run?.id };

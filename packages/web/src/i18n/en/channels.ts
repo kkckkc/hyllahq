@@ -1,9 +1,8 @@
 export const channels = {
-  pause: 'Pause deliveries',
+  tabOverview: 'Overview',
+  tabProducts: 'Products and content',
+  moreActions: 'More for {{channel}}',
   resume: 'Resume deliveries',
-  pauseTitle: 'Pause {{channel}}?',
-  pauseText:
-    'Nothing is sent to its delivery targets until you resume it: no live deliveries, price and stock updates or releases. Rollbacks and taking off archived records wait too. A delivery that is already running finishes.',
   pausedSince: 'Paused since {{when}}',
   pausedSinceBy: 'Paused since {{when}} by {{name}}',
   pausedAgo: 'Paused {{when}}',
@@ -19,13 +18,6 @@ export const channels = {
   waitingReleases_other: '{{count, num}} releases',
   waitingRemovals_one: '{{count, num}} record to take off',
   waitingRemovals_other: '{{count, num}} records to take off',
-  deliverStarted_zero: 'No deliveries were started.',
-  deliverStarted_one: 'Started {{count, num}} delivery.',
-  deliverStarted_other: 'Started {{count, num}} deliveries.',
-  deliverLeftOut: 'Left out: {{targets}}.',
-  leftOut_disabled: 'disabled',
-  leftOut_follows_releases: 'follows releases',
-  leftOut_in_progress: 'a delivery is underway',
   recentRuns: 'Recent deliveries',
   runTarget: 'Target',
   runKind: 'Kind',
@@ -44,8 +36,9 @@ export const channels = {
     'This feed can always be rolled back: it is sent again as it was, with its current price and availability.',
   rollbackProducts: 'Products',
   rollbackAllProducts: 'All published products',
-  rollbackWatch: 'Watch channel',
-  rollbackUnwatch: 'Unwatch channel',
+  watch: 'Watch channel',
+  watchHint:
+    'Get told about rejected records, scheduled deliveries that go differently than before, and rollbacks.',
   rollbackCounts: '{{restores}} to restore, {{removals}} to unpublish, {{blockers}} blocked',
   rollback_restore: 'Restore',
   rollback_unpublish: 'Unpublish',
@@ -271,7 +264,6 @@ export const channels = {
   valueTwice: 'The value {{value}} is mapped more than once',
   templateIncomplete: 'A templated field needs both a field name and a template',
   sentAsFor: 'Send {{value}} as',
-  deliveries: 'Deliveries',
   deliveryMethodFile: 'Downloadable file',
   deliveryMethodHttp: 'HTTP push',
   deliveryMethodS3: 'S3 upload',
@@ -280,8 +272,6 @@ export const channels = {
   secretAccessKey: 'Secret access key',
   passwordOrPrivateKey: 'Password or private key',
   newDeliveryTarget: 'New delivery target',
-  deliveryTargetDescription:
-    'Where the shaped export of the channel is sent, and when. Credentials are stored encrypted and never shown again.',
   deliveryMethod: 'Method',
   url: 'URL',
   bucket: 'Bucket',
@@ -295,7 +285,6 @@ export const channels = {
   username: 'Username',
   hostKeyFingerprint: 'Host key fingerprint (SHA256:…)',
   secretKept: 'Leave empty to keep the stored secret',
-  deliveryEnabled: 'Deliver to this target',
   fastPath: 'Price and stock updates',
   fastPathEnabled: 'Send changes every {{minutes}} minutes',
   fastPathHint:
@@ -373,17 +362,13 @@ export const channels = {
     'Anyone with the link can view the images, without signing in. A shopping feed needs this; the first rendition is the one linked to.',
   deliveryDetails: 'Details',
   downloadDelivery: 'Download',
-  deliveriesFor: 'Deliveries of {{channel}}',
-  deliveriesDescription:
-    'Send what the channel exports as a file, by HTTP, or to S3 or SFTP. A live delivery does so by itself.',
   noDeliveryTargets: 'This channel has no delivery targets.',
   lastDelivery: 'Last delivery',
-  deliveryDisabled: 'disabled',
+  deliveryDisabled: 'paused',
   neverDelivered: 'Never delivered',
   deliveryHistory: 'History',
   deliverNow: 'Deliver now',
   disable: 'Disable',
-  enable: 'Enable',
   batteryPassport: 'Battery passport',
   newBatteryPassport: 'New battery passport',
   batteryPassportDescription:
@@ -585,21 +570,19 @@ export const channels = {
   rejectedHint: 'records with an open rejection',
   deliveredAgo: '{{target}} · delivered {{when}}',
   deliveryFailedAgo: '{{target}} · failed {{when}}',
+  requirements: 'Required attributes',
+  requirementsHint:
+    'What a record needs to be ready for the channel, in each of its languages. Releases leave out what is not ready. It is set on the entity type or family, which a link opens.',
+  requirementsNone: 'No attributes are required for this channel.',
+  requirementsFamily: '{{type}}, family {{family}}',
   scope: 'Scope',
   nounDeliveryTarget: 'delivery target',
-  follows: 'Content comes from',
-  followsMissing: 'Choose where the content comes from.',
-  followsLive: 'Live data',
-  followsReleases: 'Releases',
-  followsUndecided: 'Live data and releases',
-  followsLiveText: 'Sends the products as they are now, in a live delivery or on demand.',
   followsReleasesText: 'Sends only what releases and rollbacks hold.',
-  followsFixed: 'This cannot be changed later. To change it, make another target.',
   followsOnlyLive: 'This format sends changes of live data, so it cannot be sent releases.',
   followsFeedText:
     'Each release updates its products in the file and leaves the others as they were released.',
   followsUndecidedText:
-    'This target gets both, so the next live delivery replaces what a release sent. Choose one of them. The choice is final.',
+    'This target gets both, so the next delivery of live data replaces what a release sent. Choose one of them. The choice is final.',
   followsNextLive:
     'Releases can no longer be sent to this target. The next delivery sends everything the channel publishes, and replaces what was released.',
   followsNextReleases:
@@ -621,9 +604,8 @@ export const channels = {
     'Some conditions of this channel cannot be used, so it goes on sending the products that matched last:',
   followsNeedsChoice: 'Needs a choice',
   followsTakesNoReleases: 'Follows live data, so it cannot be sent releases.',
-  deliveryEnabledReleases: 'Send releases to this target',
   deliveredByRelease: 'with each release',
   undecidedTargets: 'Choose what these delivery targets follow',
   undecidedTargetsText:
-    'They get both live data and releases, so a delivery can replace what was released. Open the deliveries of the channel and edit the target to choose one.'
+    'They get both live data and releases, so a delivery can replace what was released. Open the target to choose one.'
 };

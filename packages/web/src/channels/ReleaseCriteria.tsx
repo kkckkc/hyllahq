@@ -13,7 +13,7 @@ import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { type EditedCriteria, NO_CRITERIA } from '../criteria/useCriteria';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
-import { withoutPlace } from '../liveDeliveries/liveDeliveryText';
+import { withoutPlace } from '../targets/targetText';
 import { releaseCriteriaQuery, usePlaceLabel } from '../releases/releaseQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';

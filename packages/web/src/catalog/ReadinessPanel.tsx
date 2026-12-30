@@ -12,20 +12,28 @@ import { Button } from '@hyllahq/components/Button';
 import { RefreshIcon } from '@hyllahq/components/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { localesQuery } from '../locales/localeQueries';
 import { errorMessage } from '../attributes/attributeQueries';
 import { Preview } from '../assets/AssetLibraryPage';
 import { assetPreviewQuery } from '../assets/channelAssetQueries';
 import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries';
+import { useRequirementOwners } from '../entities/channelRequirements';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AmazonStatus } from './AmazonStatus';
 import { MerchantStatus } from './MerchantStatus';
 import { GdsnStatus } from './GdsnStatus';
 import { ReadinessFixes } from './ReadinessFixes';
-import { type IssueNames, issueDetail, issueTitle, sourceText } from './readinessIssueText';
-import { readinessPreviewQuery, readinessQuery, useDismissRejection } from './readinessQueries';
+import { IssueDetail } from './IssueDetail';
+import { type IssueNames, issueTitle, sourceText } from './readinessIssueText';
+import {
+  readinessPreviewQuery,
+  readinessQuery,
+  targetMatchesQuery,
+  useDismissRejection
+} from './readinessQueries';
 import styles from './ReadinessPanel.module.css';
 import { buildMatrix, variantLabel } from './variantTree';
 
@@ -71,6 +79,7 @@ const formatValue = (value: unknown): string => formatStoredValue(value, undefin
 type Props = {
   entityId: string;
   entityTypeId: string;
+  familyId: string | null;
   tree: EntityTree | undefined;
   definition: VariantDefinition | undefined;
   attributes: readonly Attribute[];
@@ -83,6 +92,7 @@ type Props = {
 export const ReadinessPanel = ({
   entityId,
   entityTypeId,
+  familyId,
   tree,
   definition,
   attributes,
@@ -181,6 +191,7 @@ export const ReadinessPanel = ({
             channelLabel={labelOf(current.channel)}
             entityId={entityId}
             entityTypeId={entityTypeId}
+            familyId={familyId}
             items={tree?.items ?? []}
             attributes={attributes}
             canEdit={canEdit}
@@ -201,11 +212,46 @@ export const ReadinessPanel = ({
   );
 };
 
+/** The targets of the channel whose own criteria leave the product out, whatever else is said of it. */
+const LeftOutByTargets = ({ entityId, channel }: { entityId: string; channel: string }) => {
+  const workspace = useWorkspaceId();
+  const matches = useQuery(targetMatchesQuery(workspace, entityId));
+  const targets = (matches.data?.targets ?? []).filter(
+    target => target.channel === channel && target.matched !== true
+  );
+  if (matches.error) return <p className={styles.error}>{errorMessage(matches.error)}</p>;
+  if (targets.length === 0) return null;
+  return (
+    <section className={styles.group} aria-label={t('readiness.targetsLeaveOut')}>
+      <h3 className={styles.groupLabel}>{t('readiness.targetsLeaveOut')}</h3>
+      <ul className={styles.issues}>
+        {targets.map(({ id, name, matched }) => (
+          <li key={id} className={styles.issue}>
+            <div className={styles.issueText}>
+              <Link
+                to="/$workspace/channels/$channel/targets/$id"
+                params={{ workspace, channel, id }}
+                className={styles.issueTitle}
+              >
+                {name}
+              </Link>
+              <span className={styles.issueDetail}>
+                {t(matched === false ? 'readiness.targetUnmatched' : 'readiness.targetUnknown')}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
 const Issues = ({
   readiness,
   channelLabel,
   entityId,
   entityTypeId,
+  familyId,
   items,
   attributes,
   canEdit
@@ -214,6 +260,7 @@ const Issues = ({
   channelLabel: string;
   entityId: string;
   entityTypeId: string;
+  familyId: string | null;
   items: readonly EntityTreeItem[];
   attributes: readonly Attribute[];
   canEdit: boolean;
@@ -222,6 +269,7 @@ const Issues = ({
   const dismiss = useDismissRejection(workspace);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const roles = useQuery(assetRolesQuery(workspace));
+  const { owners } = useRequirementOwners(readiness.channel);
   const blocking = readiness.issues.filter(issue => issue.severity === 'blocking');
   const warnings = readiness.issues.filter(issue => issue.severity === 'warning');
 
@@ -291,7 +339,16 @@ const Issues = ({
             >
               <div className={styles.issueText}>
                 <span className={styles.issueTitle}>{issueTitle(issue, names)}</span>
-                <span className={styles.issueDetail}>{issueDetail(issue)}</span>
+                <span className={styles.issueDetail}>
+                  <IssueDetail
+                    issue={issue}
+                    channelLabel={channelLabel}
+                    owners={owners}
+                    entityTypeId={entityTypeId}
+                    familyId={familyId}
+                    className={styles.detailLink}
+                  />
+                </span>
                 <span className={styles.chips}>
                   <span className={styles.chip}>{scopeText(issue)}</span>
                   <span className={styles.chip}>{issue.locale ?? t('readiness.allLocales')}</span>
@@ -325,6 +382,7 @@ const Issues = ({
       {readiness.included && readiness.issues.length === 0 && (
         <p className={styles.allGood}>{t('readiness.allGood')}</p>
       )}
+      {readiness.included && <LeftOutByTargets entityId={entityId} channel={readiness.channel} />}
       {group(t('readiness.blockingGroup'), 'blocked', blocking)}
       {group(t('readiness.warningGroup'), 'warning', warnings)}
       {readiness.included && readiness.passed > 0 && (

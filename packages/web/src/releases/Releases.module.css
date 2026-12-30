@@ -181,3 +181,19 @@
     overflow-y: auto;
   }
 }
+
+/* What is left of the products after each step, which the arrows tell the order of */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li:not(:first-child)::before {
+  margin-inline-end: 0.5rem;
+  color: var(--color-foreground-muted);
+  content: "→" / "";
+}

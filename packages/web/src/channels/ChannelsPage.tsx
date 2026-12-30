@@ -214,9 +214,8 @@ export const ChannelsPage = () => {
             {undecided.data.map(target => (
               <li key={target.id}>
                 <Link
-                  to="/$workspace/channels/$channel"
-                  params={{ workspace, channel: target.channel }}
-                  search={{}}
+                  to="/$workspace/channels/$channel/targets/$id"
+                  params={{ workspace, channel: target.channel, id: target.id }}
                 >
                   {channels.data?.find(channel => channel.code === target.channel)?.label ??
                     target.channel}

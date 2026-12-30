@@ -99,3 +99,59 @@
 .run summary {
   cursor: pointer;
 }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-inline-size: 60rem;
+}
+
+.form section {
+  flex: none;
+}
+
+/* Three ways to be updated do not fit beside each other where there is little room */
+.modes {
+  flex-wrap: wrap;
+}
+
+.modes > * {
+  flex-basis: 12rem;
+}
+
+.count {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  color: var(--color-foreground-muted);
+  list-style: none;
+}
+
+.steps > [aria-current] {
+  color: var(--color-foreground-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.375rem;
+}
+
+.actions {
+  text-align: end;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

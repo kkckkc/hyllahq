@@ -19,7 +19,7 @@ import styles from '../channels/ChannelsPage.module.css';
 import { releaseProblem } from '../channels/deliveryFollows';
 import { ReleaseCriteriaPanel } from '../channels/ReleaseCriteria';
 import { t } from '../i18n/i18n';
-import { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import { useChannelTargets } from '../targets/targetQueries';
 import { optionsComplete, ReleaseOptionsFields } from './ReleaseOptionsFields';
 import { useCreateRelease } from './releaseQueries';
 import { releaseTitle } from './releaseText';

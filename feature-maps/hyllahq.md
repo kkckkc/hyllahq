@@ -215,7 +215,9 @@
 
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
-      loosen the requirements of its type. A type cannot require an attribute that one of its families hides. They can
+      loosen the requirements of its type. A type cannot require an attribute that one of its families hides. The page
+      of a channel lists what it requires, and the validation report and the Readiness tab tell for each missing value
+      which entity type or family requires it, with a link there. They can
       also require images, videos and documents (see @id:hh.assets.requirements).
 
     - @id:hh.model.validation-rules
@@ -1268,7 +1270,7 @@
     - @id:hh.notifications.preferences
       On their Account page, users choose per workspace and kind of event whether they are told in the app, by email or
       both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails, when the
-      outcome of a live delivery of theirs changes, when a recurring publication of theirs is published, skipped or fails, and
+      outcome of a scheduled delivery of theirs changes, when a recurring publication of theirs is published, skipped or fails, and
       when a channel they watch rejects records or a product does worse in a channel they have been chosen to hear about (see `hh.integration.channel-signal-alerts`).
     - @id:hh.notifications.email
       When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
@@ -1467,10 +1469,14 @@
 
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
-      downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target
-      that follows live data is delivered on demand, with Deliver now in the channel's Deliveries panel or through the
-      API, or by a live delivery (see `hh.integration.live-deliveries`). Each delivery is recorded with its status, record count, size and error, and the panel shows the
-      last status and the history of every target. A delivery holds what the user who saved the target can see and
+      downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target is made in steps
+      (destination, updates, review), or as a copy of another for a new language, without its credentials. Its page
+      holds its destination, how it is updated, its file and rules, and its history with status, record count, errors,
+      rejected records and files. It is updated automatically (see `hh.integration.live-deliveries`), by hand with
+      Deliver now or through the API, or by releases. Targets are delivered to, paused, resumed, copied and deleted there, or from
+      the menu of each target in the lists. A target
+      takes one language. The Deliveries page lists the targets of all channels, with how each is updated and how the
+      last delivery went. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
     - @id:hh.integration.catalog-page
@@ -1483,8 +1489,8 @@
       counted. Administrators edit and delete the catalog and add channels to it there.
 
     - @id:hh.integration.channel-pause
-      Administrators can pause a channel from its page and resume it, without changing which targets are enabled. While
-      it is paused nothing is sent to any of its targets: no live deliveries, price and stock updates, releases,
+      A channel can be paused through the API and resumed from its page, without changing which targets are paused. While
+      it is paused nothing is sent to any of its targets: no scheduled deliveries, price and stock updates, releases,
       rollbacks or removals of archived records, and Deliver now is refused. A delivery that is already running
       finishes. The page and the channel overview show since when it is paused and by whom, and the page what is
       waiting. When it is resumed, live data is sent once, as it is then, archived records are taken off, and the
@@ -1492,15 +1498,22 @@
       Pausing and resuming are in the audit log.
 
     - @id:hh.integration.channel-runs
-      A channel's page lists the recent deliveries to all its targets, of live data, releases, price and stock updates
-      and removals, with status, records and time, and opens the report of rejected records. Deliver now on
-      the page sends to every enabled target that follows live data, and names those that were left out and why. The page
+      A channel's page has three tabs: an overview, its products and content, and its delivery targets. The last
+      also lists the recent deliveries to all of them, of live data, releases, price and stock updates
+      and removals, with status, records and time, and opens the report of rejected records. Through the
+      API all enabled targets that follow live data can be sent to at once, with those left out and why. The page
       also shows, for each language, which release or rollback is live and which one is next, with its time.
+      Breadcrumbs on the pages of catalogs, channels and delivery targets lead back up, to the tab of the channel that
+      was last open; those of a release lead back to the list of the channel it was limited to.
+
+    - @id:hh.integration.channel-watch
+      Anyone who can see a channel's releases can watch it from the menu of its page. They are then told in their inbox
+      when it rejects records, when a scheduled delivery to it ends differently than before, and when a rollback ends.
 
     - @id:hh.integration.delivery-target-source
-      Each delivery target follows either live data or releases, chosen when it is made, so a live delivery
-      never replaces what was released. All but GDSN targets can follow releases. One channel can have targets of both kinds. The channel page shows what each
-      follows, and targets that cannot take a release are shown as unavailable, with the reason, when one is made.
+      Each delivery target follows either live data or releases, chosen when it is made, so a scheduled delivery
+      never replaces what was released. All but GDSN targets can follow releases. One channel can have targets of both kinds. The channel page shows how each
+      is updated, and targets that cannot take a release are shown as unavailable, with the reason, when one is made.
       Existing targets that have had both, or neither, are listed on the Channels page until an administrator chooses;
       the choice says what happens next and is in the audit log.
 
@@ -1590,13 +1603,14 @@
       channels with one selection, one time and one sign-off. Its channels and locales follow from the targets, and
       all of them are frozen at the same moment, when it is confirmed or when the reviews it waits for finish. A
       product that is not in the catalog of a channel, or is blocked there, is left out of that channel only and
-      reported. When some targets fail the release shows as partly delivered, and what was frozen can be sent to
+      reported. The two are kept apart: what a channel does not offer is not counted as blocked. When some targets fail the release shows as partly delivered, and what was frozen can be sent to
       them again, unless they were sent something else since. A new release can be made from an existing one, with
       its products or criteria, targets and settings.
 
     - @id:hh.integration.releases-page
       The Releases page lists the releases of all channels, or of one, with number, name, status, time, products and
-      blocked products. A release has a page of its own with its products, the status per channel and target, what is
+      blocked products. A release has a page of its own with its products, how many of them are left for each channel after each step (selected, in the assortment, passed
+      the checks), the status per channel and target, what is
       held back from any channel in one list, with the channel, a link to the record and a way to exclude the
       product, and what changes compared with what each target held before, by product. Administrators can plan a
       release there from criteria or a saved view, beside a preview of its products, channels, blockers and who has
@@ -1615,18 +1629,16 @@
       their inbox. Image links in what was released keep working when the images are rendered again.
 
     - @id:hh.integration.live-deliveries
-      A live delivery keeps delivery targets up to date by itself: administrators choose the products, the targets, of
-      one or more channels, and how often, every day, on chosen weekdays or at an interval of at least five minutes.
-      It sends everything the channel of each target publishes, or only what matches criteria or a saved view when it
-      runs, also when a target is delivered to by hand. How many products match is shown per target before it is saved.
-      Completeness and readiness are those of each target's own channel and language. Products that no longer match are
-      taken off the targets, or left there if so chosen; when nothing matches, the targets are left as they are. A
-      target is skipped while nothing changed, unless it is set to be sent anyway, and one that fails does not stop
-      the others. A Live deliveries page lists them, and each shows its next run and what every earlier run did for
-      each target, with the rejection report. They can be edited, paused, resumed, run at once or deleted, which is
-      in the audit log. Runs act as whoever saved it last; when that person may no longer publish, or no target is
-      left, it is paused. The owner and those who watch a channel it reaches are told in their inbox on the first
-      run and when the outcome changes.
+      A delivery target can be kept up to date by itself: administrators choose on the target which products it is sent
+      and how often, every day, on chosen weekdays or at an interval of at least five minutes, and can switch between
+      that and delivering by hand. It is sent everything its channel publishes, or only what matches criteria or a saved
+      view at the time, also when it is delivered to by hand. How many of the products of the channel match is shown
+      before it is saved. Completeness and readiness are those of the channel in the language of the target. Products
+      that no longer match are taken off the target, or left there if so chosen; when nothing matches, it is left as it
+      is. It is skipped while nothing changed, unless it is set to be sent anyway. Its next run is shown, and what every
+      earlier one did. Changes, pausing and resuming are in the audit log. Runs act as whoever last chose the schedule or
+      products; when that person may no longer publish, it is paused until someone else resumes it. The owner and those
+      who watch the channel are told in their inbox on the first run and when the outcome changes.
 
     - @id:hh.integration.release-signoff
       A workspace policy can require another member with a designated role to approve the frozen export and its
@@ -1652,7 +1664,8 @@
       archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
-      variant and locale, exactly as its export holds it.
+      variant and locale, exactly as its export holds it. Delivery targets whose own criteria leave the product out are
+      named, with a link to each.
       - @id:hh.integration.channel-readiness.filter
         The record list can be limited to the records that are ready for a channel and locale, or to those that are
         not, and saved views keep the filter. A record counts with the variants the channel is sent, whatever its

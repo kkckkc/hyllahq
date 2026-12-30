@@ -68,11 +68,15 @@ const Refusals = (shown: Shown) => {
   );
 };
 
-/** What is held back from any channel of a release, and apart from that what else there is to know. */
+/**
+ * What is held back from any channel of a release, and apart from that what its channels do not
+ * offer, and what else there is to know.
+ */
 export const ReleaseBlockers = (shown: Shown) => {
   const blocking = useIssues(shown.release, 'blocking');
+  const outside = useIssues(shown.release, 'outside');
   const other = useIssues(shown.release, 'other');
-  const error = blocking.issues.error ?? other.issues.error;
+  const error = blocking.issues.error ?? outside.issues.error ?? other.issues.error;
   const isSent = shown.release.channels.some(({ publication }) =>
     publication?.targets.some(target => target.run_id !== null)
   );
@@ -86,6 +90,13 @@ export const ReleaseBlockers = (shown: Shown) => {
           <p className={styles.muted}>{t('releases.noBlockers')}</p>
         )}
         <IssuePage {...shown} issues={blocking} />
+        {(outside.issues.data?.total ?? 0) > 0 && (
+          <details>
+            <summary>{t('releases.outsideIssues', { count: outside.issues.data!.total })}</summary>
+            <p className={styles.muted}>{t('releases.outsideText')}</p>
+            <IssuePage {...shown} onExclude={undefined} issues={outside} />
+          </details>
+        )}
         {(other.issues.data?.total ?? 0) > 0 && (
           <details>
             <summary>{t('releases.otherIssues', { count: other.issues.data!.total })}</summary>

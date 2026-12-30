@@ -97,20 +97,21 @@ export const describeIssues = async (
     db.entities.getEntities(workspace, productIds),
     db.catalogs.listEffectiveForEntities(workspace, productIds)
   ]);
-  const typeOf = new Map(products.map(product => [product.id, product.entity_type_id]));
+  const productOf = new Map(products.map(product => [product.id, product]));
   const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
   // The product, or at least its values in some locale
   const canEditSome = (catalogs: string[]) =>
     authorize(access, 'data.edit', { catalogs }) ||
     localesOf(access, 'data.edit', { catalogs }).length > 0;
   return rows.flatMap(({ root_id, issue }) => {
-    const entity_type_id = typeOf.get(root_id);
+    const product = productOf.get(root_id);
     // Deleted since the page was read
-    if (entity_type_id === undefined) return [];
+    if (product === undefined) return [];
+    const { entity_type_id, family_id } = product;
     return [
       {
         issue: { ...issue, component_title: titleOf(issue.component_id) },
-        product: { ...nameOf(root_id), entity_type_id },
+        product: { ...nameOf(root_id), entity_type_id, family_id },
         records: issue.entity_ids.slice(0, RECORDS_NAMED).map(nameOf),
         asset_name: assetOf(issue.asset_link_id),
         can_edit: canEditSome((catalogsOf.get(root_id) ?? []).map(row => row.catalog_code))

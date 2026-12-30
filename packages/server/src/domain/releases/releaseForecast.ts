@@ -11,7 +11,7 @@ import { found } from '../../utils/orpcHelpers';
 import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import { exportedOf } from '../liveDeliveries/liveCriteria';
-import { channelScope, outsideKind } from '../channels/channelScope';
+import { channelScope } from '../channels/channelScope';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readinessOf } from '../readiness/readinessService';
 import { readTitles } from '../variants/variantTree';
@@ -37,6 +37,25 @@ type HeldBack = {
   product: string;
   /** The records the channel is sent of it; null when it publishes none */
   exported: string[] | null;
+};
+
+/** The products that the catalog or the conditions of the channel leave out. */
+const outsideOf = async (db: DatabaseAdapter, channel: ChannelDb, products: readonly string[]) => {
+  if (products.length === 0) return new Set<string>();
+  const catalogs = Map.groupBy(
+    await db.catalogs.listEffectiveForEntities(channel.workspace_id, [...products]),
+    row => row.entity_id
+  );
+  const leftOutBy = await channelScope(db, channel, products);
+  return new Set(
+    products.filter(
+      id =>
+        leftOutBy(
+          id,
+          (catalogs.get(id) ?? []).map(row => row.catalog_code)
+        ) !== null
+    )
+  );
 };
 
 /**
@@ -101,7 +120,10 @@ export const forecastRelease = async (
             ids: [...exported.keys()]
           })
     );
+    const unsent = products.filter(id => !exported.has(id));
+    const outside = await outsideOf(db, channel, unsent);
     for (const product of products) {
+      if (outside.has(product)) continue;
       const records = exported.get(product) ?? null;
       if (records !== null && !blocked.has(product)) sent.add(product);
       else heldBack.push({ channel, locale, product, exported: records });
@@ -109,32 +131,22 @@ export const forecastRelease = async (
     places.push({
       ...place,
       matched: matched.length,
-      blocked: blocked.size,
-      outside: products.length - exported.size,
+      blocked: blocked.size + unsent.length - outside.size,
+      outside: outside.size,
       problem: null
     });
   }
 
   const page = heldBack.slice(offset, offset + limit);
-  const catalogs = Map.groupBy(
-    page.length === 0
-      ? []
-      : await db.catalogs.listEffectiveForEntities(workspace, [
-          ...new Set(page.map(({ product }) => product))
-        ]),
-    row => row.entity_id
-  );
   const context = page.length === 0 ? null : await loadCompletenessContext(db, workspace);
   const issues: WorkspaceReleaseIssue[] = [];
   for (const { channel, locale, product, exported } of page) {
     const about = { product_id: product, target_id: null, channel: channel.code, locale };
     if (exported === null) {
-      const codes = (catalogs.get(product) ?? []).map(row => row.catalog_code);
-      const leftOutBy = (await channelScope(db, channel, [product]))(product, codes);
       issues.push({
         ...about,
         entity_id: product,
-        reason: { kind: outsideKind(leftOutBy) }
+        reason: { kind: 'ineligible' }
       });
       continue;
     }

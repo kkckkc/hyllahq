@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { livePreviewSchema } from './liveDeliveriesContract';
+import { livePreviewSchema } from './deliveriesContract';
 import {
   publicationIssueSchema,
   publicationOptionFields,
@@ -38,7 +38,9 @@ export const workspaceReleaseSchema = z.object({
   blocked_products: z
     .number()
     .int()
-    .describe('Different products that are held back from one or more of its channels or targets'),
+    .describe(
+      'Different products that are held back from one or more of its channels or targets, apart from channels whose assortment they are not in'
+    ),
   changed_products: z
     .number()
     .int()
@@ -74,9 +76,9 @@ export const workspaceReleaseIssueSchema = publicationIssueSchema.extend({
 export type WorkspaceReleaseIssue = z.infer<typeof workspaceReleaseIssueSchema>;
 
 export const releaseIssueKindSchema = z
-  .enum(['blocking', 'other', 'refused'])
+  .enum(['blocking', 'outside', 'other', 'refused'])
   .describe(
-    'blocking holds the product back; other are warnings, and products left out by hand; refused is what the receivers refused or disapproved after the release was sent, which is only given when asked for'
+    'blocking holds the product back; outside are products that the catalog or the conditions of the channel leave out; other are warnings, and products left out by hand; refused is what the receivers refused or disapproved after the release was sent, which is only given when asked for'
   );
 export type ReleaseIssueKind = z.infer<typeof releaseIssueKindSchema>;
 
@@ -99,7 +101,12 @@ const titles = z.record(z.string(), z.string().nullable());
 
 export const releaseForecastSchema = z.object({
   products: z.number().int().describe('Different products that some channel would be sent'),
-  blocked: z.number().int().describe('Different products that some channel would hold back'),
+  blocked: z
+    .number()
+    .int()
+    .describe(
+      'Different products that some channel would hold back, apart from those not in its assortment'
+    ),
   approval: z
     .object({ label: z.string() })
     .nullable()
@@ -110,7 +117,7 @@ export const releaseForecastSchema = z.object({
       locale: z.string(),
       matched: z.number().int().nullable().describe('Null when the criteria cannot be used there'),
       blocked: z.number().int(),
-      outside: z.number().int().describe('Products that the channel does not publish'),
+      outside: z.number().int().describe('Products that are not in the assortment of the channel'),
       problem: z
         .enum(releaseCriteriaErrors)
         .nullable()

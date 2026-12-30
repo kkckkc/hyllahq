@@ -4,6 +4,7 @@ import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliveryJob';
 import { e2eEnv } from '../support/env';
+import { createTarget } from '../support/targets';
 
 const GTIN = '7300000000011';
 
@@ -47,21 +48,18 @@ const cleanUp = async (targetId: string) => {
 };
 
 test('sends to a data pool and shows its answer on the record', async ({ page }) => {
-  await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
-  await page.getByRole('button', { name: 'New delivery target' }).click();
-  const editor = page.getByRole('dialog', { name: 'New delivery target' });
-  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Data pool');
-  await editor.getByRole('combobox', { name: 'Format' }).selectOption('gdsn_xml');
-  await editor.getByRole('textbox', { name: 'Locale' }).fill('en');
-  await editor
-    .getByRole('textbox', { name: 'GLN of the information provider' })
-    .fill('7300000000004');
-  await editor.getByRole('textbox', { name: 'Name of the information provider' }).fill('Acme');
-  await editor.getByRole('textbox', { name: 'GLN of the data pool' }).fill('7300000000028');
-  await editor.getByRole('textbox', { name: 'Target market' }).fill('752');
-  await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(editor).toBeHidden();
+  await createTarget(page, 'Data pool', {
+    updates: /^By hand/,
+    destination: async form => {
+      await form.getByRole('combobox', { name: 'Format' }).selectOption('gdsn_xml');
+      await form
+        .getByRole('textbox', { name: 'GLN of the information provider' })
+        .fill('7300000000004');
+      await form.getByRole('textbox', { name: 'Name of the information provider' }).fill('Acme');
+      await form.getByRole('textbox', { name: 'GLN of the data pool' }).fill('7300000000028');
+      await form.getByRole('textbox', { name: 'Target market' }).fill('752');
+    }
+  });
 
   const api = '/api/workspaces/default/channels/web/deliveries';
   const targets = (await (await page.request.get(api)).json()) as { id: string; name: string }[];
@@ -80,8 +78,7 @@ test('sends to a data pool and shows its answer on the record', async ({ page })
       (await page.request.patch(`${api}/${id}`, { data: { output_template: columns } })).ok()
     ).toBe(true);
 
-    const target = page.getByRole('row').filter({ hasText: 'Data pool' });
-    await target.getByRole('button', { name: 'Deliver now' }).click();
+    await page.getByRole('button', { name: 'Deliver now' }).click();
     let record: Awaited<ReturnType<typeof deliver>> = null;
     await expect
       .poll(async () => {
@@ -90,7 +87,7 @@ test('sends to a data pool and shows its answer on the record', async ({ page })
       })
       .not.toBeNull();
 
-    await target.getByLabel('Upload response').setInputFiles({
+    await page.getByLabel('Upload response').setInputFiles({
       name: 'answer.xml',
       mimeType: 'application/xml',
       buffer: Buffer.from(`<catalogueItemConfirmation>

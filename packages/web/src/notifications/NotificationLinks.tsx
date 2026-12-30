@@ -1,7 +1,6 @@
 import type { Notification } from '@hyllahq/api-types/notificationsContract';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useCan } from '../auth/workspaceAccess';
 import { entityQuery } from '../catalog/entityDetailQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -10,8 +9,6 @@ import styles from './NotificationsPage.module.css';
 /** Where a notification that is not about a comment leads. */
 export const NotificationLinks = ({ item }: { item: Notification }) => {
   const workspace = useWorkspaceId();
-  // Watchers of a channel are told about its live deliveries, which not all of them may open
-  const canEdit = useCan('schema.edit');
   // What a record lacks of the assets it is required to have
   const aboutAssets = item.kind === 'asset.missing' || item.kind.startsWith('document.');
   const product = useQuery({
@@ -125,12 +122,12 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('workspacePublications.title')}
         </Link>
       )}
-      {item.live_delivery_id !== null && canEdit && (
+      {item.delivery_target !== null && (
         <Link
-          to="/$workspace/live-deliveries/$id"
-          params={{ workspace, id: item.live_delivery_id }}
+          to="/$workspace/channels/$channel/targets/$id"
+          params={{ workspace, ...item.delivery_target }}
         >
-          {t('liveDeliveries.open')}
+          {t('targets.open')}
         </Link>
       )}
       {item.kind === 'channel.rejected' && item.release_channel !== null && (

@@ -55,7 +55,8 @@ test('creates a battery passport from the template and publishes a model', async
   const passport = `/api/public/passport/battery-e2e/battery_passport/${record.id}/page`;
   expect((await page.request.get(passport)).status()).toBe(404);
   await channel.getByRole('link').click();
-  await page.getByRole('button', { name: 'Passport' }).click();
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Passport' }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('checkbox', { name: 'Public passport pages' }).check();
   await settings.getByRole('button', { name: 'Save' }).click();
@@ -68,7 +69,8 @@ test('creates a battery passport from the template and publishes a model', async
 
   // A reader with an access code sees what they are entitled to, until it is revoked
   await page.goto('/battery-e2e/channels/battery_passport');
-  await page.getByRole('button', { name: 'Passport' }).click();
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Passport' }).click();
   await settings.getByRole('button', { name: 'Access codes' }).click();
   await settings.getByRole('button', { name: 'New access code' }).click();
   await settings.getByRole('textbox', { name: 'Given to' }).fill('Scrapyard Ltd');
@@ -93,7 +95,8 @@ test('creates a battery passport from the template and publishes a model', async
   await expect(page.getByText('410 kg')).toBeVisible();
 
   await page.goto('/battery-e2e/channels/battery_passport');
-  await page.getByRole('button', { name: 'Passport' }).click();
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Passport' }).click();
   await settings.getByRole('button', { name: 'Access codes' }).click();
   await settings.getByRole('button', { name: 'Revoke' }).click();
   await expect(settings.getByText('Revoked')).toBeVisible();
