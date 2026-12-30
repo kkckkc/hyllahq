@@ -36,7 +36,7 @@
     "h3": "2.1.2",
     "i18next": "^27.2.15",
     "jsonwebtoken": "^9.0.2",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^11.4.1",
     "openid-client": "^6.9.1",
     "postgres": "^4.3.0",
     "qrcode-generator": "^2.0.4",
