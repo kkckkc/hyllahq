@@ -570,7 +570,9 @@
       currencies of its catalog (see hh.catalogs.market), name the
       fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
       export uses those field names and holds prices in its currencies only. A channel can require a category, which
-      holds back records without one. How values are reshaped is described
+      holds back records without one. A new channel asks only for its name, catalog, languages and currencies, and
+      opens its page. There the Products and content tab sums up the rest in blocks that are each edited on their own:
+      products, languages and currencies, required attributes, field mappings, images and files, AI content and the passport. How values are reshaped is described
       under `hh.integration.channel-transformations`.
       - @id:hh.localization.channels.validation-report
         The page of a channel lists what holds back its records or warns about them, as the Readiness tab of each

@@ -529,3 +529,28 @@
 .targets li > .required {
   flex: 3 1 20rem;
 }
+
+/* The settings of a channel, one block for each group */
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.facts[data-wide] {
+  grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+}
+
+.fact {
+  display: contents;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.rowMenu {
+  text-align: end;
+}

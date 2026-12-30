@@ -3,29 +3,30 @@ import type { ChannelAttributeMapping, ChannelTemplate } from '@hyllahq/api-type
 import type { PassportAccessLevel } from '@hyllahq/api-types/passportAccess';
 import { TEMPLATE_LIMIT_MAX } from '@hyllahq/api-types/templateLimit';
 import { t } from '../i18n/i18n';
-import { type LimitDraft, limitDraft, limitOf } from '../lib/templateLimitDraft';
+import { type LimitDraft, limitDraft, limitOf, NO_LIMIT } from '../lib/templateLimitDraft';
 import { templateProblem } from '../lib/templateProblem';
 
-/** The variant level typed into the form: blank is the root, otherwise a whole number from 0. */
-export const parseSyndicationLevel = (text: string) => {
-  const trimmed = text.trim();
-  if (trimmed === '') return { level: null, problem: null };
-  if (!/^\d+$/.test(trimmed)) {
-    return {
-      level: null,
-      problem: t('channels.variantLevelRule')
-    };
-  }
-  return { level: Number(trimmed), problem: null };
-};
+/** How deep a channel can be set to send, when it is not deeper already. */
+const DEEPEST_LEVEL = 5;
 
+/** The variant levels to choose from: the main product as 0, then its variants. */
+export const levelChoices = (current: number | null) =>
+  Array.from({ length: Math.max(DEEPEST_LEVEL, current ?? 0) + 1 }, (_, level) => level);
+
+/** A variant level, numbered as those of an entity type: the main product is the first. */
 export const describeLevel = (level: number | null) =>
-  level === null ? t('channels.levelRoot') : t('channels.level', { level });
+  level === null || level === 0
+    ? t('channels.levelMain')
+    : t('channels.levelVariants', { level: level + 1 });
 
 export const TREE_ROLE_LABELS = {
-  navigation: 'Navigation',
-  classification: 'Classification'
-} as const;
+  get navigation() {
+    return t('channels.treeNavigation');
+  },
+  get classification() {
+    return t('channels.treeClassification');
+  }
+};
 
 /** The trees a channel in the catalog can use: its own and those of the whole workspace. */
 export const eligibleTrees = <T extends { catalog_code: string | null }>(
@@ -95,6 +96,12 @@ export const emptyMapping = (): MappingDraft => ({
   decimals: '',
   maps: {},
   passport_access: 'public'
+});
+
+export const emptyTemplate = (): TemplateDraft => ({
+  target_field: '',
+  texts: {},
+  limit: NO_LIMIT
 });
 
 const entriesOf = (map: Record<string, string>) =>
@@ -238,3 +245,13 @@ export const mappingProblem = (
   }
   return null;
 };
+
+/** The fields with one of them changed, by the name it had, or added when it had none. */
+export const withField = <T extends { target_field: string }>(
+  fields: readonly T[],
+  original: string | null,
+  field: T
+) =>
+  original === null
+    ? [...fields, field]
+    : fields.map(one => (one.target_field === original ? field : one));

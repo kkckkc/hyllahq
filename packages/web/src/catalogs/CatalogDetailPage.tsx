@@ -165,13 +165,19 @@ const CatalogDetail = ({ catalog }: { catalog: Catalog }) => {
           onClose={close}
         />
       )}
-      {dialog === 'channel' && locales.data && catalogs.data && trees.data && (
+      {dialog === 'channel' && locales.data && catalogs.data && (
         <ChannelDialog
           channel={null}
           initialCatalog={catalog.code}
           locales={locales.data}
           catalogs={catalogs.data}
-          trees={trees.data}
+          onCreated={code =>
+            void navigate({
+              to: '/$workspace/channels/$channel',
+              params: { workspace, channel: code },
+              search: { tab: 'products' }
+            })
+          }
           onClose={close}
         />
       )}

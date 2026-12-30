@@ -33,8 +33,8 @@ test('shows the channels under their catalogs and opens one', async ({ page }) =
   await expect(page).toHaveURL(/\/default\/channels\/web$/);
   await expect(page.getByRole('heading', { name: 'Web shop', level: 1 })).toBeVisible();
   await page.getByRole('tab', { name: 'Products and content' }).click();
-  const scope = page.getByRole('region', { name: 'Scope' });
-  await expect(scope.getByText('Retail')).toBeVisible();
+  const products = page.getByRole('region', { name: 'Products', exact: true });
+  await expect(products.getByRole('link', { name: 'Retail' })).toBeVisible();
   // The entry stays marked on the page of a channel
   await expect(menu.getByRole('link', { name: 'Catalogs & channels' })).toHaveAttribute(
     'data-status',
@@ -54,9 +54,9 @@ test('adds a catalog and a channel in it, and removes both', async ({ page }) =>
   await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveValue('overview_market');
   await creation.getByRole('textbox', { name: 'Name', exact: true }).fill('Overview outlet');
   await creation.getByRole('button', { name: 'Create' }).click();
-  await expect(creation).toBeHidden();
-
-  await catalog.getByRole('link', { name: 'Overview outlet' }).click();
+  // The rest is set on the page of the channel, which opens
+  await expect(page).toHaveURL(/\/channels\/overview_outlet\?tab=products$/);
+  await expect(page.getByRole('heading', { name: 'Overview outlet', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: /^More for / }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const confirm = page.getByRole('alertdialog');
@@ -116,7 +116,8 @@ test('shows a catalog on a page of its own', async ({ page, browser }) => {
   await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveValue('retail');
   await creation.getByRole('textbox', { name: 'Name', exact: true }).fill(outlet);
   await creation.getByRole('button', { name: 'Create' }).click();
-  await expect(channels.getByRole('link', { name: outlet })).toBeVisible();
+  await expect(page.getByRole('heading', { name: outlet, level: 1 })).toBeVisible();
+  await page.goto('/default/channels/catalogs/retail');
   await channels.getByRole('link', { name: outlet }).click();
   await page.getByRole('button', { name: /^More for / }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
@@ -202,10 +203,10 @@ test('channels follow the market of their catalog until they have their own', as
     .getByRole('link', { name: `Shop ${stamp}` })
     .click();
   await page.getByRole('tab', { name: 'Products and content' }).click();
-  const scope = page.getByRole('region', { name: 'Scope' });
+  const scope = page.getByRole('region', { name: 'Languages and currencies' });
   await expect(scope.getByText('EUR, SEK')).toBeVisible();
   await expect(scope.getByText('From the catalog')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await scope.getByRole('button', { name: /^Edit/ }).click();
   await dialog
     .getByRole('radiogroup', { name: 'Currencies' })
     .getByRole('radio', { name: /^Set on the channel/ })
@@ -354,8 +355,9 @@ test('lists the issues of a channel, from its rejected count to where they are f
 
   // About no field, so it is fixed in the settings of the channel, which are here
   await row.getByRole('button', { name: 'Channel setup' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/tab=products/);
+  await expect(page.getByRole('region', { name: 'Field mappings' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Overview' }).click();
 
   await report.getByRole('tab', { name: /^Warnings/ }).click();
   await expect(page).toHaveURL(/severity=warning/);
@@ -381,8 +383,12 @@ test('narrows a channel to the records that match conditions', async ({ page }) 
   const retail = page.getByRole('region', { name: 'Retail' });
   await retail.getByRole('button', { name: 'Add channel to Retail' }).click();
   const dialog = page.getByRole('dialog');
-  const save = dialog.getByRole('button', { name: /^(Create|Save)$/ });
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  const products = page.getByRole('region', { name: 'Products', exact: true });
+  await expect(products).toContainText('Everything in the catalog');
+  await products.getByRole('button', { name: /^Edit/ }).click();
+  const save = dialog.getByRole('button', { name: 'Save' });
   await dialog.getByRole('radio', { name: /^Only records that match/ }).click();
   await dialog.getByLabel('Record type').selectOption({ label: 'Product' });
   const row = await addCondition(dialog, 'Contains text (at least 3 characters)');
@@ -393,14 +399,13 @@ test('narrows a channel to the records that match conditions', async ({ page }) 
   await save.click();
   await expect(dialog).toBeHidden();
 
+  await page.goto('/default/channels');
   const card = retail.getByRole('article').filter({ hasText: label });
   await expect(card).toContainText(/Narrowed to: .*Trail Backpack/);
   await card.getByRole('link', { name: label }).click();
   await page.getByRole('tab', { name: 'Products and content' }).click();
   await expect(page).toHaveURL(/\?tab=products$/);
-  await expect(page.getByRole('region', { name: 'Scope' })).toContainText(
-    /Narrowed to: .*Trail Backpack/
-  );
+  await expect(products).toContainText(/Narrowed to: .*Trail Backpack/);
 
   // A product that does not match says so on its Readiness tab
   await page
@@ -478,4 +483,79 @@ test('leads back from a page under a channel to the tab it was on', async ({ pag
   await trail.getByRole('link', { name: 'Releases' }).click();
   await expect(page).toHaveURL(/\/releases\?channel=web$/);
   await expect(await page.request.delete(`${targets}/${id}`)).toBeOK();
+});
+
+test('sets up a channel block by block after it is created', async ({ page }) => {
+  const label = `Blocks ${Date.now()}`;
+  const block = (name: string) => page.getByRole('region', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  const save = async () => {
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await page.goto('/default/channels');
+  await page.getByRole('button', { name: 'New channel' }).click();
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
+  await expect(dialog.getByRole('button', { name: 'Add mapping' })).toHaveCount(0);
+  await dialog.getByRole('checkbox', { name: 'English' }).check();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('heading', { name: label, level: 1 })).toBeVisible();
+
+  const mappings = block('Field mappings');
+  await expect(mappings).toContainText('No mappings');
+  const add = dialog.getByRole('button', { name: 'Add', exact: true });
+  await mappings.getByRole('button', { name: 'Add mapping' }).click();
+  await expect(add).toBeDisabled();
+  await dialog.getByRole('combobox', { name: 'Attribute' }).selectOption({ label: 'Name' });
+  await dialog.getByRole('textbox', { name: 'Field name in the channel' }).fill('title');
+  await add.click();
+  await expect(dialog).toBeHidden();
+  await mappings.getByRole('button', { name: 'Add templated field' }).click();
+  const field = dialog.getByRole('textbox', { name: 'Field name in the channel' });
+  await field.fill('title');
+  await dialog.getByRole('textbox', { name: 'Template', exact: true }).fill('New: {name}');
+  // A name that a mapping has already
+  await expect(dialog.getByRole('alert')).toContainText('used more than once');
+  await field.fill('headline');
+  await add.click();
+  await expect(dialog).toBeHidden();
+  await expect(mappings.getByRole('row', { name: /^title Name/ })).toBeVisible();
+  await expect(mappings.getByRole('row', { name: /^headline New: {name}/ })).toBeVisible();
+
+  await mappings.getByRole('button', { name: 'Actions for headline' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await field.fill('slogan');
+  await save();
+  await expect(mappings.getByRole('row', { name: /^slogan New: {name}/ })).toBeVisible();
+  await mappings.getByRole('button', { name: 'Actions for slogan' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(mappings.getByRole('row', { name: /^slogan/ })).toHaveCount(0);
+
+  const products = block('Products');
+  await products.getByRole('button', { name: /^Edit/ }).click();
+  await dialog.getByRole('combobox', { name: 'Level sent' }).selectOption('Variants, level 2');
+  await dialog.getByRole('button', { name: 'Add category tree' }).click();
+  await dialog.getByRole('checkbox', { name: 'Requires a category' }).check();
+  await save();
+  await expect(products).toContainText('Variants, level 2');
+  await expect(products.getByText('Yes', { exact: true })).toBeVisible();
+  // Each dialog leaves what the others set alone
+  await expect(mappings.getByRole('row', { name: /^title Name/ })).toBeVisible();
+
+  const images = block('Images and files');
+  await expect(images).toContainText('The original files');
+  await images.getByRole('button', { name: /^Edit/ }).click();
+  await dialog.getByRole('button', { name: 'Add rendition' }).click();
+  await save();
+  await expect(images).toContainText('rendition: WebP, at most 2000 × 2000 px');
+
+  await page.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(`${label} renamed`);
+  await save();
+  await expect(page.getByRole('heading', { name: `${label} renamed`, level: 1 })).toBeVisible();
+
+  const code = new URL(page.url()).pathname.split('/').pop();
+  await expect(await page.request.delete(`/api/workspaces/default/channels/${code}`)).toBeOK();
 });

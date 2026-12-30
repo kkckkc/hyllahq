@@ -122,8 +122,8 @@ const chooseRetail = async (page: Page) => {
 };
 
 test('configures channel content generation and reviews a generated title', async ({ page }) => {
-  await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.goto('/default/channels/web?tab=products');
+  await page.getByRole('button', { name: 'Set up: AI content' }).click();
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Tone of voice').fill('Friendly and concise');
   const titleSettings = settings.getByRole('group', { name: 'Title', exact: true });

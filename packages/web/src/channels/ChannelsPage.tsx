@@ -1,6 +1,6 @@
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
@@ -49,6 +49,7 @@ export const ChannelsPage = () => {
   const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
   const undecided = useQuery({ ...undecidedTargetsQuery(workspace), enabled: canEdit });
   const [dialog, setDialog] = useState<Dialogs | null>(null);
+  const navigate = useNavigate();
   const close = () => setDialog(null);
 
   const failure =
@@ -252,7 +253,13 @@ export const ChannelsPage = () => {
           initialCatalog={dialog.catalogCode}
           locales={localeList}
           catalogs={catalogs.data ?? []}
-          trees={trees.data ?? []}
+          onCreated={code =>
+            void navigate({
+              to: '/$workspace/channels/$channel',
+              params: { workspace, channel: code },
+              search: { tab: 'products' }
+            })
+          }
           onClose={close}
         />
       )}

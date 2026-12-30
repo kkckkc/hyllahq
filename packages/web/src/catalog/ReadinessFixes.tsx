@@ -87,7 +87,7 @@ export const ReadinessFixes = ({
             key="channel"
             to="/$workspace/channels/$channel"
             params={{ workspace, channel }}
-            search={{}}
+            search={{ tab: 'products' }}
             className={styles.action}
           >
             {t('readiness.openChannel')}
