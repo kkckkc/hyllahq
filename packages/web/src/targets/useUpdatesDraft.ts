@@ -1,4 +1,4 @@
-import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import type { DeliverySend, DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
 import type {
   LiveSelection,
   LiveSettingsInput,
@@ -39,6 +39,7 @@ export const useUpdatesDraft = ({
   const settings = live?.settings ?? null;
   const [chosen, setMode] = useState<Updates | null>(() => source && updatesOf(source));
   const mode = onlyLive && chosen === 'releases' ? null : chosen;
+  const [send, setSend] = useState<DeliverySend>(source?.send ?? 'everything');
   const [products, setProducts] = useState<'everything' | 'criteria'>(
     settings?.selection ? 'criteria' : 'everything'
   );
@@ -107,6 +108,8 @@ export const useUpdatesDraft = ({
     canPublish,
     mode,
     setMode,
+    send,
+    setSend,
     products,
     setProducts: touching(setProducts),
     typeId,

@@ -32,6 +32,18 @@ export const targets = {
   releases: 'By releases',
   fixed:
     'You can switch between automatic and by hand at any time. Releases or not cannot be changed later: make another target for that.',
+  whatIsSent: 'What is sent',
+  sendEverything: 'Everything',
+  sendEverythingText: 'All products each time. The receiver replaces what it has.',
+  sendChanges: 'Only changes',
+  sendChangesText:
+    'Everything once, and then only products that are new, changed or gone. The receiver has to apply the changes to what it has.',
+  sendChangesNoFastPath:
+    'The price and stock updates of this target are turned off, as each delivery holds all changes. For the same pace, deliver at an interval of 5 minutes.',
+  sendsAgain: 'The next delivery sends everything again, as the receiver cannot use what it has.',
+  sendAll: 'Send everything again',
+  sendAllHint: 'For when the receiver has lost track',
+  deliverChangesHint: 'Sends what changed since the last delivery',
   actsAsYou: 'The products are looked up as you, with what you may see.',
   everything: 'Everything',
   everythingText: 'All that the channel publishes.',

@@ -60,7 +60,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, owner_user_id, reach,
         created_at, updated_at, validation_rules, output_template, gdsn,
-        amazon, fast_path, merchant, follows, renamed_fields)
+        amazon, fast_path, merchant, follows, renamed_fields, send)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled},
@@ -69,7 +69,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         ${this.json(target.output_template)}, ${this.json(target.gdsn)},
         ${this.json(target.amazon)}, ${this.json(target.fast_path)},
         ${this.json(target.merchant)}, ${target.follows},
-        ${this.json(target.renamed_fields ?? null)})
+        ${this.json(target.renamed_fields ?? null)}, ${target.send})
     `.catch(normalizePostgresError);
   }
 
@@ -84,7 +84,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)},
         amazon = ${this.json(target.amazon)}, fast_path = ${this.json(target.fast_path)},
         merchant = ${this.json(target.merchant)}, follows = ${target.follows},
-        renamed_fields = ${this.json(target.renamed_fields ?? null)}
+        renamed_fields = ${this.json(target.renamed_fields ?? null)}, send = ${target.send}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -103,12 +103,13 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-        delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path)
+        delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path,
+        content, removed_records)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
         ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
         ${run.delist}, ${run.fast_path}, ${run.history_sequence}, ${run.live_run_id}, ${run.reason},
-        ${run.content_hash}, ${run.written_path})
+        ${run.content_hash}, ${run.written_path}, ${run.content}, ${run.removed_records})
     `.catch(normalizePostgresError);
   }
 
@@ -133,7 +134,8 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         started_at = ${run.started_at}, finished_at = ${run.finished_at}, rejected_records = ${run.rejected_records},
         validation_reach = ${this.json(run.validation_reach)},
         history_sequence = ${run.history_sequence}, reason = ${run.reason},
-        content_hash = ${run.content_hash}, written_path = ${run.written_path}
+        content_hash = ${run.content_hash}, written_path = ${run.written_path},
+        content = ${run.content}, removed_records = ${run.removed_records}
       WHERE id = ${run.id}
     `.catch(normalizePostgresError);
   }
@@ -242,12 +244,15 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     return { ...row, position: row.position === null ? null : Number(row.position) };
   }
 
-  async saveBaseline({ target_id, layout, position }: DeliveryBaselineDb) {
+  async saveBaseline(baseline: DeliveryBaselineDb) {
+    const { target_id, layout, position, matched, unconfirmed, access } = baseline;
     await this.sql`
-      INSERT INTO delivery_baseline (target_id, layout, position)
-      VALUES (${target_id}, ${layout}, ${position})
+      INSERT INTO delivery_baseline (target_id, layout, position, matched, unconfirmed, access)
+      VALUES (${target_id}, ${layout}, ${position}, ${this.json(matched)},
+        ${this.json(unconfirmed)}, ${access})
       ON CONFLICT (target_id) DO UPDATE SET layout = excluded.layout,
-        position = excluded.position
+        position = excluded.position, matched = excluded.matched,
+        unconfirmed = excluded.unconfirmed, access = excluded.access
     `.catch(normalizePostgresError);
   }
 

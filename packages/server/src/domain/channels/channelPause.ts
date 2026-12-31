@@ -82,6 +82,9 @@ export const resumeChannel = async (
     const target = await tx.deliveries.getTarget(workspace, channel, id, true);
     // One that was underway as the channel was paused is still not over
     if (!target?.enabled || (await tx.deliveries.hasActiveRun(id))) continue;
+    // The audit log may have been purged since it was last compared
+    const baseline = target.send === 'changes' ? await tx.deliveries.getBaseline(id) : null;
+    if (baseline !== null) await tx.deliveries.saveBaseline({ ...baseline, position: null });
     await startDelivery(tx, target, user);
   }
   for (const target of await tx.deliveries.listTargets(workspace, channel)) {

@@ -27,6 +27,7 @@ for (const { driver, create, skip } of databases) {
         format: 'json',
         locale: '',
         follows: 'live',
+        send: 'everything',
         config: {},
         validation_rules: [],
         output_template: null,

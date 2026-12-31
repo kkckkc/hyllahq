@@ -64,7 +64,22 @@ export const TargetMenu = ({
               disabled={!live.ready || run.isPending}
               onClick={act(() => run.mutate({ id }))}
             >
-              <MenuText text={t('channels.deliverNow')} hint={t('targets.deliverNowHint')} />
+              <MenuText
+                text={t('channels.deliverNow')}
+                hint={t(
+                  target.send === 'changes'
+                    ? 'targets.deliverChangesHint'
+                    : 'targets.deliverNowHint'
+                )}
+              />
+            </MenuItem>
+          )}
+          {target.send === 'changes' && (
+            <MenuItem
+              disabled={!live.ready || run.isPending}
+              onClick={act(() => run.mutate({ id, everything: true }))}
+            >
+              <MenuText text={t('targets.sendAll')} hint={t('targets.sendAllHint')} />
             </MenuItem>
           )}
           {canReadReleases && release.available && (

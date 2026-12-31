@@ -68,9 +68,10 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     `.catch(normalizePostgresError);
   }
 
-  async listed(targetId: string) {
+  async listed(targetId: string, rootIds?: readonly string[]) {
     const rows = await this.sql<ListingRow[]>`
       SELECT * FROM channel_listing WHERE target_id = ${targetId} AND delisted_at IS NULL
+        ${rootIds === undefined ? this.sql`` : this.sql`AND root_id = ANY(${[...rootIds]}::text[])`}
       ORDER BY entity_id
     `.catch(normalizePostgresError);
     return rows.map(toListing);

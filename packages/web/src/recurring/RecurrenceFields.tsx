@@ -20,7 +20,8 @@ export const RecurrenceFields = ({
   recurrence: RecurrenceDraft;
   runUnchanged: boolean;
   onChange: (recurrence: RecurrenceDraft) => void;
-  onRunUnchangedChange: (runUnchanged: boolean) => void;
+  /** Left out when there is no such choice */
+  onRunUnchangedChange: ((runUnchanged: boolean) => void) | undefined;
 }) => (
   <div className={styles.fields}>
     <Field>
@@ -87,11 +88,13 @@ export const RecurrenceFields = ({
         <p className={styles.muted}>{t('recurring.timeHelp', { zone: format().timeZone })}</p>
       </Field>
     )}
-    <div>
-      <Checkbox checked={runUnchanged} onCheckedChange={onRunUnchangedChange}>
-        {t('recurring.runUnchanged')}
-      </Checkbox>
-      <p className={styles.muted}>{t('recurring.runUnchangedHelp')}</p>
-    </div>
+    {onRunUnchangedChange && (
+      <div>
+        <Checkbox checked={runUnchanged} onCheckedChange={onRunUnchangedChange}>
+          {t('recurring.runUnchanged')}
+        </Checkbox>
+        <p className={styles.muted}>{t('recurring.runUnchangedHelp')}</p>
+      </div>
+    )}
   </div>
 );

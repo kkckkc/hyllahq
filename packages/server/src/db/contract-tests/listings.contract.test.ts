@@ -77,6 +77,9 @@ for (const { driver, create, skip } of databases) {
       expect(await db.listings.listed(target)).toMatchObject([
         { entity_id: 'variant', root_id: 'root', row: { values: { name: 'variant' } } }
       ]);
+      expect(await db.listings.listed(target, ['root'])).toHaveLength(1);
+      expect(await db.listings.listed(target, ['other'])).toEqual([]);
+      expect(await db.listings.listed(target, [])).toEqual([]);
       expect(await db.listings.listingsOf('default', ['root', 'other'])).toMatchObject([
         { entity_id: 'other', delisted_at: later },
         { entity_id: 'variant', delisted_at: null }

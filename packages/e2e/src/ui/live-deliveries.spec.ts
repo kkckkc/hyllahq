@@ -6,7 +6,13 @@ import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliver
 import { createLiveDeliveryJob } from '../../../server/src/domain/liveDeliveries/liveDeliveryJob';
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
-import { chooseForTarget, editTarget, openTargets } from '../support/targets';
+import {
+  chooseForTarget,
+  createTarget,
+  editTarget,
+  fileForm,
+  openTargets
+} from '../support/targets';
 
 /** The page of a target looks for news every five seconds. */
 const SLOW = { timeout: 20_000 };
@@ -186,4 +192,42 @@ test('keeps a target up to date with what matches, and copies it for another lan
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(row).toHaveCount(0);
   await expect(await page.request.delete(`${base}/channels/${outlet}`)).toBeOK();
+});
+
+test('sends a target only changes, and everything again when asked', async ({ page }) => {
+  const name = `Changes ${Date.now()}`;
+  await page.goto('/');
+  await createTarget(page, name, {
+    updates: /^By hand/,
+    destination: async form => {
+      await form.getByRole('radio', { name: /^HTTP/ }).check();
+      await form.getByRole('textbox', { name: 'URL' }).fill('https://receiver.invalid/feed');
+      await form.locator('input[type=password]').fill('delivery-signing-secret');
+      await form.getByRole('button', { name: 'Continue' }).click();
+      const sends = form.getByRole('group', { name: 'What is sent' });
+      // There is nothing to choose before it is known to follow live data
+      await expect(sends).toHaveCount(0);
+      await form.getByRole('radio', { name: /^By hand/ }).check();
+      await sends.getByRole('radio', { name: /^Only changes/ }).check();
+      await form.getByRole('button', { name: 'Back' }).click();
+    },
+    review: form => expect(form.getByText('Only changes', { exact: true })).toBeVisible()
+  });
+  await expect(page.getByRole('main').getByText('Only changes', { exact: true })).toBeVisible();
+  await expect(fileForm(page).getByText('Price and stock updates')).toHaveCount(0);
+
+  // What makes the receiver start over is told before it is saved
+  await fileForm(page).getByRole('tab', { name: 'Manual' }).click();
+  await expect(fileForm(page)).toContainText('sends everything again');
+  await fileForm(page).getByRole('button', { name: 'Discard' }).click();
+  await chooseForTarget(page, name, /^Send everything again/);
+  await expect(page.getByRole('region', { name: 'History' })).toContainText('Queued');
+
+  await editTarget(page, 'Updates', dialog =>
+    dialog.getByRole('radio', { name: /^Everything/ }).check()
+  );
+  await expect(page.getByRole('main').getByText('Only changes', { exact: true })).toHaveCount(0);
+  await chooseForTarget(page, name, /^Delete/);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL(/\?tab=targets$/);
 });

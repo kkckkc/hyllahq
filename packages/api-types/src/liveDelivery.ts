@@ -48,7 +48,9 @@ export const liveSettingsSchema = z.object({
   run_unchanged: z
     .boolean()
     .default(false)
-    .describe('Also sends when nothing changed since the last delivery')
+    .describe(
+      'Also sends when nothing changed since the last delivery. Has no effect on a target that is sent only changes'
+    )
 });
 export type LiveSettingsInput = z.input<typeof liveSettingsSchema>;
 

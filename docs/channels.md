@@ -102,6 +102,52 @@ the fields, `null` or empty when it has no value, so the same update can be appl
 An Amazon target can have a `fast_path` too, with its `price_field`, its `stock_field` or both as
 `fields` and no `key_fields`. It patches the listings instead of sending a file; see "Amazon listings".
 
+## Sending only changes
+
+A JSON or CSV delivery target that follows live data and uses `http`, `s3`, `sftp` or `local` can have `send: "changes"`
+instead of `everything`. It is sent everything once, and then only the records that are new, changed or gone since,
+also when it is delivered to by hand. It cannot have a `fast_path`.
+
+```json
+{
+  "version": 1,
+  "delivery_id": "…",
+  "type": "changes",
+  "created_at": "2026-03-04T05:06:07.089Z",
+  "operations": [
+    { "operation": "upsert", "entity_id": "…", "record": { "…": "…" } },
+    { "operation": "unpublish", "entity_id": "…", "redirect_url": null }
+  ]
+}
+```
+
+`type` is `full` or `changes`. `record` is the whole record, as the target would get it otherwise: in its own layout, or
+as in the export. In CSV the columns are `delivery` (the type), `operation`, `entity_id` and `redirect_url`, and then
+those of the layout, which are empty for `unpublish`. The columns of a CSV layout cannot have these names, apart from an
+`entity_id` that holds the id of the record. A field of the channel with such a name gets a number after it, as
+`operation_2`.
+
+Files are named `full-v1-<time>-<delivery id>` and `changes-v1-<time>-<delivery id>`, with the time in UTC to the
+millisecond, so that they sort in the order they were made. A receiver is to:
+
+- Apply files in that order, each once by its `delivery_id`. Applying one again does no harm.
+- Replace all it has by a `full` file. A CSV file of the kind with only a header means that there is nothing.
+- Replace the whole record by an `upsert`. A field or column that is missing has no value.
+- Ignore an `unpublish` of a record it does not have.
+
+What to send is worked out against what the target holds, in the form it receives it: a change of a value that is not in
+its layout sends nothing. Records that break a rule are held back, and the target keeps what it has of them. Without
+changes nothing is sent, also with `run_unchanged`. When a delivery fails, its records are in the next one, as the
+receiver may have taken the file. Archiving with `when: "now"` sends the removal at once, in a file of its own.
+
+Everything is sent again when:
+
+- the method, address, format, locale or columns of the target change, or it is switched to sending only changes
+- a field gets another name in the channel and the target has no columns of its own
+- someone asks for it, with **Send everything again** or `everything: true` when it is delivered to
+
+Until such a delivery has arrived, the next one is a full one too.
+
 ## Keeping delivery targets up to date
 
 A delivery target that follows live data can be kept up to date by itself. That is a setting of the target, `live`, in

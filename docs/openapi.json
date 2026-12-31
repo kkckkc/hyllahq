@@ -75083,6 +75083,14 @@
                         ],
                         "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
                       },
+                      "send": {
+                        "enum": [
+                          "everything",
+                          "changes"
+                        ],
+                        "type": "string",
+                        "description": "Everything each time, or only the records that are new, changed or gone after a first full delivery"
+                      },
                       "config": {
                         "type": "object",
                         "properties": {
@@ -75980,11 +75988,32 @@
                                 "type": "boolean",
                                 "description": "Only sends the changed values of the fast path"
                               },
+                              "content": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "full",
+                                      "changes"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                              },
                               "records": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991,
-                                "description": "Records in the delivery"
+                                "description": "Records in the delivery; with content, those sent and not those removed"
+                              },
+                              "removed_records": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Records it took off a target that is sent only changes"
                               },
                               "rejected_records": {
                                 "anyOf": [
@@ -76095,7 +76124,9 @@
                               "trigger",
                               "delist",
                               "fast_path",
+                              "content",
                               "records",
+                              "removed_records",
                               "rejected_records",
                               "bytes",
                               "file_id",
@@ -76161,11 +76192,32 @@
                                 "type": "boolean",
                                 "description": "Only sends the changed values of the fast path"
                               },
+                              "content": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "full",
+                                      "changes"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                              },
                               "records": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991,
-                                "description": "Records in the delivery"
+                                "description": "Records in the delivery; with content, those sent and not those removed"
+                              },
+                              "removed_records": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Records it took off a target that is sent only changes"
                               },
                               "rejected_records": {
                                 "anyOf": [
@@ -76276,7 +76328,9 @@
                               "trigger",
                               "delist",
                               "fast_path",
+                              "content",
                               "records",
+                              "removed_records",
                               "rejected_records",
                               "bytes",
                               "file_id",
@@ -76311,6 +76365,7 @@
                       "format",
                       "locale",
                       "follows",
+                      "send",
                       "config",
                       "validation_rules",
                       "output_template",
@@ -76407,6 +76462,15 @@
                     "type": "string",
                     "default": "live",
                     "description": "Cannot be changed later. Releases need a format that takes them"
+                  },
+                  "send": {
+                    "enum": [
+                      "everything",
+                      "changes"
+                    ],
+                    "type": "string",
+                    "default": "everything",
+                    "description": "Only changes are for JSON and CSV targets that follow live data, use http, s3, sftp or local, and have no fast path. The first delivery is full"
                   },
                   "config": {
                     "type": "object",
@@ -77148,7 +77212,7 @@
                           "run_unchanged": {
                             "type": "boolean",
                             "default": false,
-                            "description": "Also sends when nothing changed since the last delivery"
+                            "description": "Also sends when nothing changed since the last delivery. Has no effect on a target that is sent only changes"
                           }
                         },
                         "required": [
@@ -77238,6 +77302,14 @@
                         }
                       ],
                       "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
+                    },
+                    "send": {
+                      "enum": [
+                        "everything",
+                        "changes"
+                      ],
+                      "type": "string",
+                      "description": "Everything each time, or only the records that are new, changed or gone after a first full delivery"
                     },
                     "config": {
                       "type": "object",
@@ -78136,11 +78208,32 @@
                               "type": "boolean",
                               "description": "Only sends the changed values of the fast path"
                             },
+                            "content": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "full",
+                                    "changes"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "Records in the delivery"
+                              "description": "Records in the delivery; with content, those sent and not those removed"
+                            },
+                            "removed_records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records it took off a target that is sent only changes"
                             },
                             "rejected_records": {
                               "anyOf": [
@@ -78251,7 +78344,9 @@
                             "trigger",
                             "delist",
                             "fast_path",
+                            "content",
                             "records",
+                            "removed_records",
                             "rejected_records",
                             "bytes",
                             "file_id",
@@ -78317,11 +78412,32 @@
                               "type": "boolean",
                               "description": "Only sends the changed values of the fast path"
                             },
+                            "content": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "full",
+                                    "changes"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "Records in the delivery"
+                              "description": "Records in the delivery; with content, those sent and not those removed"
+                            },
+                            "removed_records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records it took off a target that is sent only changes"
                             },
                             "rejected_records": {
                               "anyOf": [
@@ -78432,7 +78548,9 @@
                             "trigger",
                             "delist",
                             "fast_path",
+                            "content",
                             "records",
+                            "removed_records",
                             "rejected_records",
                             "bytes",
                             "file_id",
@@ -78467,6 +78585,7 @@
                     "format",
                     "locale",
                     "follows",
+                    "send",
                     "config",
                     "validation_rules",
                     "output_template",
@@ -78670,6 +78789,14 @@
                     ],
                     "type": "string",
                     "description": "Only for a target that has none yet, and then for good. The target keeps what it holds until its first release"
+                  },
+                  "send": {
+                    "enum": [
+                      "everything",
+                      "changes"
+                    ],
+                    "type": "string",
+                    "description": "A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale or layout changes"
                   },
                   "config": {
                     "type": "object",
@@ -79413,7 +79540,7 @@
                           "run_unchanged": {
                             "type": "boolean",
                             "default": false,
-                            "description": "Also sends when nothing changed since the last delivery"
+                            "description": "Also sends when nothing changed since the last delivery. Has no effect on a target that is sent only changes"
                           }
                         },
                         "required": [
@@ -79498,6 +79625,14 @@
                         }
                       ],
                       "description": "What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses"
+                    },
+                    "send": {
+                      "enum": [
+                        "everything",
+                        "changes"
+                      ],
+                      "type": "string",
+                      "description": "Everything each time, or only the records that are new, changed or gone after a first full delivery"
                     },
                     "config": {
                       "type": "object",
@@ -80396,11 +80531,32 @@
                               "type": "boolean",
                               "description": "Only sends the changed values of the fast path"
                             },
+                            "content": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "full",
+                                    "changes"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "Records in the delivery"
+                              "description": "Records in the delivery; with content, those sent and not those removed"
+                            },
+                            "removed_records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records it took off a target that is sent only changes"
                             },
                             "rejected_records": {
                               "anyOf": [
@@ -80511,7 +80667,9 @@
                             "trigger",
                             "delist",
                             "fast_path",
+                            "content",
                             "records",
+                            "removed_records",
                             "rejected_records",
                             "bytes",
                             "file_id",
@@ -80577,11 +80735,32 @@
                               "type": "boolean",
                               "description": "Only sends the changed values of the fast path"
                             },
+                            "content": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "full",
+                                    "changes"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "Records in the delivery"
+                              "description": "Records in the delivery; with content, those sent and not those removed"
+                            },
+                            "removed_records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records it took off a target that is sent only changes"
                             },
                             "rejected_records": {
                               "anyOf": [
@@ -80692,7 +80871,9 @@
                             "trigger",
                             "delist",
                             "fast_path",
+                            "content",
                             "records",
+                            "removed_records",
                             "rejected_records",
                             "bytes",
                             "file_id",
@@ -80727,6 +80908,7 @@
                     "format",
                     "locale",
                     "follows",
+                    "send",
                     "config",
                     "validation_rules",
                     "output_template",
@@ -80840,6 +81022,10 @@
                 "properties": {
                   "release_id": {
                     "type": "string"
+                  },
+                  "everything": {
+                    "type": "boolean",
+                    "description": "Sends a target that gets only changes a full delivery, for when the receiver has lost track"
                   }
                 }
               }
@@ -80896,11 +81082,32 @@
                       "type": "boolean",
                       "description": "Only sends the changed values of the fast path"
                     },
+                    "content": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "full",
+                            "changes"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                    },
                     "records": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Records in the delivery"
+                      "description": "Records in the delivery; with content, those sent and not those removed"
+                    },
+                    "removed_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records it took off a target that is sent only changes"
                     },
                     "rejected_records": {
                       "anyOf": [
@@ -81011,7 +81218,9 @@
                     "trigger",
                     "delist",
                     "fast_path",
+                    "content",
                     "records",
+                    "removed_records",
                     "rejected_records",
                     "bytes",
                     "file_id",
@@ -81226,11 +81435,32 @@
                             "type": "boolean",
                             "description": "Only sends the changed values of the fast path"
                           },
+                          "content": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "full",
+                                  "changes"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                          },
                           "records": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Records in the delivery"
+                            "description": "Records in the delivery; with content, those sent and not those removed"
+                          },
+                          "removed_records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records it took off a target that is sent only changes"
                           },
                           "rejected_records": {
                             "anyOf": [
@@ -81345,7 +81575,9 @@
                           "trigger",
                           "delist",
                           "fast_path",
+                          "content",
                           "records",
+                          "removed_records",
                           "rejected_records",
                           "bytes",
                           "file_id",
@@ -81505,11 +81737,32 @@
                             "type": "boolean",
                             "description": "Only sends the changed values of the fast path"
                           },
+                          "content": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "full",
+                                  "changes"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                          },
                           "records": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Records in the delivery"
+                            "description": "Records in the delivery; with content, those sent and not those removed"
+                          },
+                          "removed_records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records it took off a target that is sent only changes"
                           },
                           "rejected_records": {
                             "anyOf": [
@@ -81624,7 +81877,9 @@
                           "trigger",
                           "delist",
                           "fast_path",
+                          "content",
                           "records",
+                          "removed_records",
                           "rejected_records",
                           "bytes",
                           "file_id",
@@ -82506,11 +82761,32 @@
                         "type": "boolean",
                         "description": "Only sends the changed values of the fast path"
                       },
+                      "content": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full",
+                              "changes"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries"
+                      },
                       "records": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "Records in the delivery"
+                        "description": "Records in the delivery; with content, those sent and not those removed"
+                      },
+                      "removed_records": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records it took off a target that is sent only changes"
                       },
                       "rejected_records": {
                         "anyOf": [
@@ -82621,7 +82897,9 @@
                       "trigger",
                       "delist",
                       "fast_path",
+                      "content",
                       "records",
+                      "removed_records",
                       "rejected_records",
                       "bytes",
                       "file_id",

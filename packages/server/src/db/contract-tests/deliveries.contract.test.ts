@@ -75,6 +75,7 @@ for (const { driver, create, skip } of databases) {
       format: 'json',
       locale: '',
       follows: null,
+      send: 'everything',
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
@@ -105,7 +106,9 @@ for (const { driver, create, skip } of databases) {
       reason: null,
       live_run_id: null,
       content_hash: null,
+      content: null,
       records: 0,
+      removed_records: 0,
       rejected_records: 0,
       validation_reach: null,
       bytes: 0,
@@ -831,15 +834,42 @@ for (const { driver, create, skip } of databases) {
       await db.deliveries.createTarget(target);
       expect(await db.deliveries.getBaseline(target.id)).toBeNull();
       for (const position of [12, null]) {
-        const baseline = { target_id: target.id, layout: 'layout', position };
+        const baseline = {
+          target_id: target.id,
+          layout: 'layout',
+          position,
+          matched: position === null ? null : ['chair'],
+          unconfirmed: position === null ? [] : ['lamp'],
+          access: position === null ? null : 'all'
+        };
         await db.deliveries.saveBaseline(baseline);
         expect(await db.deliveries.getBaseline(target.id)).toEqual(baseline);
       }
       await db.deliveries.deleteBaseline(target.id);
       expect(await db.deliveries.getBaseline(target.id)).toBeNull();
-      await db.deliveries.saveBaseline({ target_id: target.id, layout: 'layout', position: 1 });
+      await db.deliveries.saveBaseline({
+        target_id: target.id,
+        layout: 'layout',
+        position: 1,
+        matched: null,
+        unconfirmed: [],
+        access: null
+      });
       await db.deliveries.deleteTarget('default', 'web', target.id);
       expect(await db.deliveries.getBaseline(target.id)).toBeNull();
+    });
+
+    it('keeps whether a target is sent only changes, and what each delivery to it held', async () => {
+      const target = newTarget({ send: 'changes', follows: 'live' });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ send: 'changes' });
+      await db.deliveries.updateTarget({ ...target, send: 'everything' });
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ send: 'everything' });
+      const run = newRun(target);
+      await db.deliveries.createRun(run);
+      const held = { content: 'changes' as const, removed_records: 2 };
+      await db.deliveries.updateRun({ ...run, ...held });
+      expect(await db.deliveries.getRun(target.id, run.id)).toMatchObject(held);
     });
 
     it('keeps what a target was sent last until the target goes', async () => {

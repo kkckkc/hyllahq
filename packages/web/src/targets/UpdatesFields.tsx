@@ -1,5 +1,6 @@
 import {
   type DeliveryFormat,
+  type DeliverySend,
   type DeliveryTarget,
   isFeedFormat,
   type RollbackSetup,
@@ -24,6 +25,12 @@ const MODES: Record<Updates, { label: () => string; text: () => string }> = {
   automatic: { label: () => t('targets.automatic'), text: () => t('targets.automaticText') },
   manual: { label: () => t('targets.manual'), text: () => t('targets.manualText') },
   releases: { label: () => t('targets.releases'), text: () => t('channels.followsReleasesText') }
+};
+
+/** Whether everything is sent each time, or only what changed. */
+export const SENDS: Record<DeliverySend, () => string> = {
+  everything: () => t('targets.sendEverything'),
+  changes: () => t('targets.sendChanges')
 };
 
 /** Which products are sent by itself, and what becomes of those that no longer match. */
@@ -130,6 +137,8 @@ export const UpdatesFields = ({
   target,
   format,
   draft,
+  offersChanges,
+  dropsFastPath,
   rollback,
   onRollbackChange
 }: {
@@ -137,6 +146,10 @@ export const UpdatesFields = ({
   target: DeliveryTarget | null;
   format: DeliveryFormat;
   draft: UpdatesDraft;
+  /** Whether it can be sent only changes */
+  offersChanges: boolean;
+  /** Whether its price and stock updates go with what is chosen */
+  dropsFastPath: boolean;
   /** Null when there is nothing to choose for the format, or for the user */
   rollback: RollbackSetup | null;
   onRollbackChange: (rollback: RollbackSetup) => void;
@@ -198,13 +211,35 @@ export const UpdatesFields = ({
           </>
         )}
       </div>
+      {offersChanges && (
+        <Modes
+          legend={t('targets.whatIsSent')}
+          value={draft.send}
+          modes={[
+            {
+              value: 'everything',
+              label: SENDS.everything(),
+              text: t('targets.sendEverythingText')
+            },
+            { value: 'changes', label: SENDS.changes(), text: t('targets.sendChangesText') }
+          ]}
+          onChange={draft.setSend}
+        >
+          <div role="status">
+            {dropsFastPath && <Note tone="warn">{t('targets.sendChangesNoFastPath')}</Note>}
+          </div>
+        </Modes>
+      )}
       {mode === 'automatic' && !isShownOnly && (
         <>
           <RecurrenceFields
             recurrence={draft.recurrence}
             runUnchanged={draft.runUnchanged}
             onChange={draft.setRecurrence}
-            onRunUnchangedChange={draft.setRunUnchanged}
+            // Without changes there would be nothing in the file
+            onRunUnchangedChange={
+              offersChanges && draft.send === 'changes' ? undefined : draft.setRunUnchanged
+            }
           />
           <ProductsFields draft={draft} format={format} />
           <p className={styles.muted}>{t('targets.actsAsYou')}</p>

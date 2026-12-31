@@ -68,6 +68,18 @@ export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat)
   ((format === 'json' || format === 'csv') &&
     (method === 'http' || method === 's3' || method === 'sftp' || method === 'local'));
 
+/** What a target that follows live data is sent: all it is to have, or only what changed. */
+export const deliverySendSchema = z.enum(['everything', 'changes']);
+export type DeliverySend = z.infer<typeof deliverySendSchema>;
+
+/** Whether a target can be sent only what changed since it was last sent something. */
+export const supportsChanges = (method: DeliveryMethod, format: DeliveryFormat) =>
+  (format === 'json' || format === 'csv') &&
+  (method === 'http' || method === 's3' || method === 'sftp' || method === 'local');
+
+/** The columns that a CSV file for a target that is sent only changes has before its own. */
+export const CHANGES_COLUMNS = ['delivery', 'operation', 'entity_id', 'redirect_url'] as const;
+
 /** What decides the content of a target: the data as it is now, or what releases froze. */
 export const deliveryFollowsSchema = z.enum(['live', 'releases']);
 export type DeliveryFollows = z.infer<typeof deliveryFollowsSchema>;
@@ -270,7 +282,20 @@ export const deliveryRunSchema = z.object({
   trigger: deliveryTriggerSchema,
   delist: z.boolean().describe('Only takes archived records off the target'),
   fast_path: z.boolean().describe('Only sends the changed values of the fast path'),
-  records: z.number().int().describe('Records in the delivery'),
+  content: z
+    .enum(['full', 'changes'])
+    .nullable()
+    .describe(
+      'Whether it held everything or only what changed, for a target that is sent only changes; null for other deliveries'
+    ),
+  records: z
+    .number()
+    .int()
+    .describe('Records in the delivery; with content, those sent and not those removed'),
+  removed_records: z
+    .number()
+    .int()
+    .describe('Records it took off a target that is sent only changes'),
   rejected_records: z
     .number()
     .int()
@@ -342,6 +367,9 @@ export const deliveryTargetSchema = z.object({
     .describe(
       'What decides the content: live data, or releases and rollbacks. Null for a target from before this was chosen that takes both until someone chooses'
     ),
+  send: deliverySendSchema.describe(
+    'Everything each time, or only the records that are new, changed or gone after a first full delivery'
+  ),
   config: deliveryConfigSchema,
   validation_rules: validationRulesSchema,
   output_template: outputTemplateSchema
@@ -443,6 +471,11 @@ export const deliveriesContract = {
           follows: deliveryFollowsSchema
             .default('live')
             .describe('Cannot be changed later. Releases need a format that takes them'),
+          send: deliverySendSchema
+            .default('everything')
+            .describe(
+              'Only changes are for JSON and CSV targets that follow live data, use http, s3, sftp or local, and have no fast path. The first delivery is full'
+            ),
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
@@ -484,6 +517,11 @@ export const deliveriesContract = {
             .optional()
             .describe(
               'Only for a target that has none yet, and then for good. The target keeps what it holds until its first release'
+            ),
+          send: deliverySendSchema
+            .optional()
+            .describe(
+              'A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale or layout changes'
             ),
           config: deliveryConfigSchema.optional(),
           validation_rules: validationRulesSchema
@@ -534,7 +572,17 @@ export const deliveriesContract = {
         description:
           'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Returns the run, which is followed with runs.list'
       })
-      .input(targetParams.extend({ release_id: z.string().optional() }))
+      .input(
+        targetParams.extend({
+          release_id: z.string().optional(),
+          everything: z
+            .boolean()
+            .optional()
+            .describe(
+              'Sends a target that gets only changes a full delivery, for when the receiver has lost track'
+            )
+        })
+      )
       .output(deliveryRunSchema),
     preview: oc
       .meta(access({ capability: 'schema.edit', session: true }))

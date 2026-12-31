@@ -1,5 +1,6 @@
 import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
 import {
+  CHANGES_COLUMNS,
   type DeliveryFormat,
   type DeliveryTemplateColumn,
   type FastPath,
@@ -262,6 +263,119 @@ export const buildUpdateFile = (
       });
   return {
     name: `update-v1-${deliveryId}.${format}`,
+    contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
+    bytes: Buffer.from(content, 'utf8'),
+    records: entities.length
+  };
+};
+
+const changesCsv = (
+  type: 'full' | 'changes',
+  entities: readonly ExportedEntity[],
+  removals: readonly Delisting[],
+  template: readonly DeliveryTemplateColumn[] | null,
+  names: FieldNames
+) => {
+  let header: string[];
+  let cells: (entity: ExportedEntity) => unknown[];
+  let rows = entities;
+  if (template === null) {
+    rows = withSentNames(entities, names);
+    const keys = [...new Set(rows.flatMap(entity => Object.keys(entity.values)))].sort();
+    const categories = rows.some(entity => entity.category !== undefined);
+    const fixed = ['level', ...(categories ? ['category_id', 'category_path'] : [])];
+    const taken = new Set<string>([...CHANGES_COLUMNS, ...fixed, ...keys]);
+    // A field of the channel can have the name of one of the columns before it
+    const free = (key: string) => {
+      if (!(CHANGES_COLUMNS as readonly string[]).includes(key)) return key;
+      let number = 2;
+      while (taken.has(`${key}_${number}`)) number++;
+      return `${key}_${number}`;
+    };
+    header = [...fixed, ...keys.map(free)];
+    cells = ({ level, category, values }) => [
+      level,
+      ...(categories ? [category?.external_id, category?.path.join(' > ')] : []),
+      ...keys.map(key => values[key])
+    ];
+  } else {
+    // The id of the record is there already
+    const columns = template.filter(({ name }) => name !== 'entity_id');
+    header = columns.map(column => column.name);
+    cells = entity => columns.map(column => columnValue(column.source, entity));
+  }
+  const empty = header.map(() => '');
+  return (
+    UTF8_BOM +
+    formatCsvRecord([...CHANGES_COLUMNS, ...header]) +
+    rows
+      .map(entity =>
+        formatCsvRecord([type, 'upsert', entity.entity_id, '', ...cells(entity).map(cell)])
+      )
+      .join('') +
+    removals
+      .map(({ entity_id, redirect_url }) =>
+        formatCsvRecord([type, 'unpublish', entity_id, redirect_url ?? '', ...empty])
+      )
+      .join('')
+  );
+};
+
+/**
+ * What a target that is sent only changes gets: all it is to have, or the records that are new or
+ * changed, whole, and those to take off. A receiver can apply a file again.
+ */
+export const buildChangesFile = (
+  entities: readonly ExportedEntity[],
+  removals: readonly Delisting[],
+  {
+    type,
+    format,
+    deliveryId,
+    at,
+    template = null,
+    names = NO_FIELD_NAMES
+  }: {
+    type: 'full' | 'changes';
+    format: 'json' | 'csv';
+    deliveryId: string;
+    at: Date;
+    template?: readonly DeliveryTemplateColumn[] | null;
+    names?: FieldNames;
+  }
+): DeliveryFile => {
+  const csv = format === 'csv';
+  const records = (): unknown[] =>
+    template === null
+      ? withSentNames(plain(entities), names)
+      : entities.map(entity => applyTemplate(template, entity, format));
+  const content = csv
+    ? changesCsv(type, entities, removals, template, names)
+    : JSON.stringify({
+        version: 1,
+        delivery_id: deliveryId,
+        type,
+        created_at: at.toISOString(),
+        operations: [
+          ...records().map((record, index) => ({
+            operation: 'upsert',
+            entity_id: entities[index]!.entity_id,
+            record
+          })),
+          ...removals.map(({ entity_id, redirect_url }) => ({
+            operation: 'unpublish',
+            entity_id,
+            redirect_url
+          }))
+        ]
+      });
+  // Sorted by name, uploads are in the order they were made
+  const stamp = at
+    .toISOString()
+    .replace(/[-:.Z]/g, '')
+    .replace('T', '-');
+  return {
+    name: `${type}-v1-${stamp}-${deliveryId}.${format}`,
     contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
     bytes: Buffer.from(content, 'utf8'),
     records: entities.length
