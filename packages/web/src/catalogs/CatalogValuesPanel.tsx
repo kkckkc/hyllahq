@@ -45,101 +45,103 @@ export const CatalogValuesPanel = ({
           : t('catalogs.valuesHint', { catalog: catalog.label })}
       </p>
       {all && attributes.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('common.attribute')}</TableHead>
-              <TableHead>{t('catalogs.defaultIn', { catalog: catalog.label })}</TableHead>
-              <TableHead>{t('catalogs.ownValues')}</TableHead>
-              {canEdit && (
-                <TableHead>
-                  <span className={styles.visuallyHidden}>{t('common.edit')}</span>
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {attributes
-              .map(one => ({
-                ...one,
-                attribute: all.find(({ id }) => id === one.attribute_id),
-                defaults: catalogDefaults(rules, catalog.code, one.attribute_id)
-              }))
-              .toSorted(
-                (a, b) =>
-                  Number(b.defaults.length > 0) - Number(a.defaults.length > 0) ||
-                  b.records - a.records
-              )
-              .map(({ attribute_id: id, attribute, records, defaulted, defaults }) => (
-                <TableRow key={id}>
-                  <TableCell>{attribute?.label ?? id}</TableCell>
-                  <TableCell>
-                    {defaults.length === 0 && <span className={styles.note}>—</span>}
-                    {defaults.map(({ rule, values }) => (
-                      <div key={rule.id} className={styles.default}>
-                        <span className={styles.strong}>
-                          {values
-                            .map(([locale, value]) =>
-                              [
-                                ...(locale === '' ? [] : [labelOf(locales, locale)]),
-                                displayValue(value, attribute)
-                              ].join(': ')
-                            )
-                            .join(' · ')}
-                        </span>
-                        {rule.status !== 'active' && <RuleStatusBadge status={rule.status} />}
-                        {!canEdit && <span>{rule.name}</span>}
-                      </div>
-                    ))}
-                    {defaulted > 0 && (
-                      <div className={styles.note}>
-                        {t('catalogs.defaultedCount', { count: defaulted })}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {records === 0
-                      ? t('common.none')
-                      : t('catalogs.recordCount', { count: records })}
-                  </TableCell>
-                  {canEdit && (
-                    <TableCell align="end">
-                      {defaults.length === 0 ? (
-                        <Link
-                          to="/$workspace/rules/new"
-                          params={{ workspace }}
-                          search={{
-                            catalog: catalog.code,
-                            attribute: id,
-                            ...(types.length === 1 ? { type: types[0]!.entity_type_id } : {})
-                          }}
-                          className={styles.textLink}
-                          aria-label={t('catalogs.setDefaultFor', {
-                            attribute: attribute?.label ?? id
-                          })}
-                        >
-                          {t('catalogs.setDefault')}
-                        </Link>
-                      ) : (
-                        defaults.map(({ rule }) => (
-                          <div key={rule.id}>
-                            <Link
-                              to="/$workspace/rules/$code/edit"
-                              params={{ workspace, code: rule.code }}
-                              className={styles.textLink}
-                              aria-label={t('catalogs.editDefaultOf', { rule: rule.name })}
-                            >
-                              {t('catalogs.editDefault')}
-                            </Link>
-                          </div>
-                        ))
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('common.attribute')}</TableHead>
+                <TableHead>{t('catalogs.defaultIn', { catalog: catalog.label })}</TableHead>
+                <TableHead>{t('catalogs.ownValues')}</TableHead>
+                {canEdit && (
+                  <TableHead>
+                    <span className={styles.visuallyHidden}>{t('common.edit')}</span>
+                  </TableHead>
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {attributes
+                .map(one => ({
+                  ...one,
+                  attribute: all.find(({ id }) => id === one.attribute_id),
+                  defaults: catalogDefaults(rules, catalog.code, one.attribute_id)
+                }))
+                .toSorted(
+                  (a, b) =>
+                    Number(b.defaults.length > 0) - Number(a.defaults.length > 0) ||
+                    b.records - a.records
+                )
+                .map(({ attribute_id: id, attribute, records, defaulted, defaults }) => (
+                  <TableRow key={id}>
+                    <TableCell>{attribute?.label ?? id}</TableCell>
+                    <TableCell>
+                      {defaults.length === 0 && <span className={styles.note}>—</span>}
+                      {defaults.map(({ rule, values }) => (
+                        <div key={rule.id} className={styles.default}>
+                          <span className={styles.strong}>
+                            {values
+                              .map(([locale, value]) =>
+                                [
+                                  ...(locale === '' ? [] : [labelOf(locales, locale)]),
+                                  displayValue(value, attribute)
+                                ].join(': ')
+                              )
+                              .join(' · ')}
+                          </span>
+                          {rule.status !== 'active' && <RuleStatusBadge status={rule.status} />}
+                          {!canEdit && <span>{rule.name}</span>}
+                        </div>
+                      ))}
+                      {defaulted > 0 && (
+                        <div className={styles.note}>
+                          {t('catalogs.defaultedCount', { count: defaulted })}
+                        </div>
                       )}
                     </TableCell>
-                  )}
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
+                    <TableCell>
+                      {records === 0
+                        ? t('common.none')
+                        : t('catalogs.recordCount', { count: records })}
+                    </TableCell>
+                    {canEdit && (
+                      <TableCell align="end">
+                        {defaults.length === 0 ? (
+                          <Link
+                            to="/$workspace/rules/new"
+                            params={{ workspace }}
+                            search={{
+                              catalog: catalog.code,
+                              attribute: id,
+                              ...(types.length === 1 ? { type: types[0]!.entity_type_id } : {})
+                            }}
+                            className={styles.textLink}
+                            aria-label={t('catalogs.setDefaultFor', {
+                              attribute: attribute?.label ?? id
+                            })}
+                          >
+                            {t('catalogs.setDefault')}
+                          </Link>
+                        ) : (
+                          defaults.map(({ rule }) => (
+                            <div key={rule.id}>
+                              <Link
+                                to="/$workspace/rules/$code/edit"
+                                params={{ workspace, code: rule.code }}
+                                className={styles.textLink}
+                                aria-label={t('catalogs.editDefaultOf', { rule: rule.name })}
+                              >
+                                {t('catalogs.editDefault')}
+                              </Link>
+                            </div>
+                          ))
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </section>
   );

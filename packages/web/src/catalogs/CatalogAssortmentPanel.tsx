@@ -82,46 +82,48 @@ export const CatalogAssortmentPanel = ({
         </p>
       )}
       {catalog.criteria && <CatalogProblems catalog={catalog} />}
-      {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('common.entityType')}</TableHead>
-              <TableHead>{t('catalogs.includedWhen')}</TableHead>
-              <TableHead align="end">{t('common.records')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map(({ type, count, criterion }) => (
-              <TableRow key={type.id}>
-                <TableCell>{type.label}</TableCell>
-                <TableCell>
-                  {criterion ? (
-                    <Conditions criterion={criterion} />
-                  ) : (
-                    <Pill>{t('catalogs.addedByHand')}</Pill>
-                  )}
-                </TableCell>
-                <TableCell align="end">
-                  <Link
-                    to="/$workspace/catalog/$entityTypeId"
-                    params={{ workspace, entityTypeId: type.id }}
-                    search={catalogRecordsSearch(catalog.code)}
-                    className={styles.textLink}
-                    aria-label={t('catalogs.openTypeInList', {
-                      count: count?.products ?? 0,
-                      type: type.label
-                    })}
-                  >
-                    {format().number(count?.products ?? 0)}
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
       <p className={styles.note}>{t('catalogs.channelsStartHere', { catalog: catalog.label })}</p>
+      {rows.length > 0 && (
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('common.entityType')}</TableHead>
+                <TableHead>{t('catalogs.includedWhen')}</TableHead>
+                <TableHead align="end">{t('common.records')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ type, count, criterion }) => (
+                <TableRow key={type.id}>
+                  <TableCell>{type.label}</TableCell>
+                  <TableCell>
+                    {criterion ? (
+                      <Conditions criterion={criterion} />
+                    ) : (
+                      <Pill>{t('catalogs.addedByHand')}</Pill>
+                    )}
+                  </TableCell>
+                  <TableCell align="end">
+                    <Link
+                      to="/$workspace/catalog/$entityTypeId"
+                      params={{ workspace, entityTypeId: type.id }}
+                      search={catalogRecordsSearch(catalog.code)}
+                      className={styles.textLink}
+                      aria-label={t('catalogs.openTypeInList', {
+                        count: count?.products ?? 0,
+                        type: type.label
+                      })}
+                    >
+                      {format().number(count?.products ?? 0)}
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </section>
   );
 };

@@ -119,43 +119,45 @@ export const CatalogReadinessPanel = ({
         )}
       </p>
       {matrix.channels.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('common.channel')}</TableHead>
-              {matrix.locales.map(locale => (
-                <TableHead key={locale} className={styles.none}>
-                  {languageOf(locale)}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {matrix.channels.map(({ channel, cells }) => (
-              <TableRow key={channel}>
-                <TableCell>{labelIn(channels, channel)}</TableCell>
-                {cells.map((cell, index) => {
-                  const locale = matrix.locales[index]!;
-                  return (
-                    <TableCell key={locale} className={styles.none}>
-                      {cell === null ? (
-                        '—'
-                      ) : (
-                        <Share
-                          cell={cell}
-                          catalog={catalog.code}
-                          channel={channel}
-                          locale={locale}
-                          name={`${labelIn(channels, channel)}, ${languageOf(locale)}`}
-                        />
-                      )}
-                    </TableCell>
-                  );
-                })}
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('common.channel')}</TableHead>
+                {matrix.locales.map(locale => (
+                  <TableHead key={locale} className={styles.none}>
+                    {languageOf(locale)}
+                  </TableHead>
+                ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {matrix.channels.map(({ channel, cells }) => (
+                <TableRow key={channel}>
+                  <TableCell>{labelIn(channels, channel)}</TableCell>
+                  {cells.map((cell, index) => {
+                    const locale = matrix.locales[index]!;
+                    return (
+                      <TableCell key={locale} className={styles.none}>
+                        {cell === null ? (
+                          '—'
+                        ) : (
+                          <Share
+                            cell={cell}
+                            catalog={catalog.code}
+                            channel={channel}
+                            locale={locale}
+                            name={`${labelIn(channels, channel)}, ${languageOf(locale)}`}
+                          />
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </section>
   );
