@@ -502,7 +502,7 @@ describe('delivery', () => {
     // The fast path goes by what the target holds
     await set(bad, stock, 5);
     expect(await update(target)).toEqual([
-      { operation: 'update', entity_id: bad, values: { [stock]: 5 } }
+      { operation: 'update', entity_id: bad, values: { stock: 5 } }
     ]);
 
     await deliver(target);

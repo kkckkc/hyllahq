@@ -23,6 +23,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import { exportChannel } from '../channels/channelExport';
+import { loadFieldNames, NO_FIELD_NAMES } from '../channels/fieldNames';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { loadLineage, recordListings } from '../listings/listingService';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
@@ -80,7 +81,7 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
-import { layoutOf } from './fastPathPlan';
+import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
 
 export const deliveryPayloadSchema = z.object({
@@ -891,10 +892,15 @@ export const createDeliveryJob = (
         }
       }
       const feed = await feedContext(target.format, workspaceId, channel.label, target.locale);
+      const names = isAutomaticFile(target) ? await loadFieldNames(db, channel) : NO_FIELD_NAMES;
       if (releaseId === null) {
+        // Rows are kept by the ids of attributes, so another name for one is not seen in them
+        const keys = new Set(delivered.flatMap(row => Object.keys(row.values)));
+        const used = [...names].filter(([id]) => keys.has(id));
         contentHash = sentFingerprint(target, [
           { ...feed, etim: [...(feed.etim ?? [])] },
-          delivered
+          delivered,
+          ...(used.length > 0 ? [used] : [])
         ]);
         if (await isUnchanged()) return await skip('unchanged');
       }
@@ -906,14 +912,16 @@ export const createDeliveryJob = (
               channel.code,
               releaseId === null ? new Date() : started.created_at,
               target.output_template,
-              feed
+              feed,
+              names
             )
           : buildRollbackFile(
               rollback.operations,
               target.format,
               started.id,
               releaseId!,
-              target.output_template
+              target.output_template,
+              names
             );
 
       return await send([file], rollback?.operations.length);

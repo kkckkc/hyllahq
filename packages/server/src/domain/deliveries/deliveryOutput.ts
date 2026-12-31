@@ -6,6 +6,7 @@ import {
   type FeedFormat,
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
+import { type FieldNames, NO_FIELD_NAMES, sentNames, withSentNames } from '../channels/fieldNames';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
 import { DeliveryError } from './deliveryErrors';
@@ -70,14 +71,17 @@ const plain = (entities: readonly ExportedEntity[]) =>
 const contentOf = (
   entities: readonly ExportedEntity[],
   format: Exclude<DeliveryFormat, FeedFormat | 'gdsn_xml' | 'amazon_listings'>,
-  template: readonly DeliveryTemplateColumn[] | null
+  template: readonly DeliveryTemplateColumn[] | null,
+  names: FieldNames
 ) => {
   if (format === 'csv') {
-    return template === null ? toCsv(entities) : toTemplateCsv(entities, template);
+    return template === null
+      ? toCsv(withSentNames(entities, names))
+      : toTemplateCsv(entities, template);
   }
   return JSON.stringify(
     template === null
-      ? plain(entities)
+      ? withSentNames(plain(entities), names)
       : entities.map(entity => applyTemplate(template, entity, format))
   );
 };
@@ -148,7 +152,7 @@ const buildFeedFile = (
 
 /**
  * The file of a delivery, as JSON, CSV or a feed. Without a template it holds what the channel exports, in
- * JSON the same as the export endpoint.
+ * JSON the same as the export endpoint. The names are those of attributes the channel has not named.
  */
 export const buildDeliveryFile = (
   entities: readonly ExportedEntity[],
@@ -156,7 +160,8 @@ export const buildDeliveryFile = (
   channelCode: string,
   at: Date,
   template: readonly DeliveryTemplateColumn[] | null = null,
-  feed: FeedContext = { locale: '', title: channelCode }
+  feed: FeedContext = { locale: '', title: channelCode },
+  names: FieldNames = NO_FIELD_NAMES
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     return buildFeedFile(entities, format, channelCode, template, feed);
@@ -171,7 +176,7 @@ export const buildDeliveryFile = (
   return {
     name: `${safeName(channelCode)}-${stamp}.${format}`,
     contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json',
-    bytes: Buffer.from(contentOf(entities, format, template), 'utf8'),
+    bytes: Buffer.from(contentOf(entities, format, template, names), 'utf8'),
     records: entities.length
   };
 };
@@ -219,9 +224,11 @@ export const buildUpdateFile = (
   format: 'json' | 'csv',
   deliveryId: string,
   { fields, key_fields }: FastPath,
-  template: readonly DeliveryTemplateColumn[] | null = null
+  template: readonly DeliveryTemplateColumn[] | null = null,
+  names: FieldNames = NO_FIELD_NAMES
 ): DeliveryFile => {
   const sent = [...key_fields, ...fields];
+  const named = sentNames(names, sent);
   const rows = entities.map(({ entity_id, values }) => ({
     entity_id,
     values: Object.fromEntries(
@@ -230,7 +237,7 @@ export const buildUpdateFile = (
   }));
   const columns: readonly DeliveryTemplateColumn[] =
     template?.filter(({ source }) => source.type === 'field' && sent.includes(source.field)) ??
-    sent.map(field => ({ name: field, source: { type: 'field', field } }));
+    sent.map(field => ({ name: named.get(field)!, source: { type: 'field', field } }));
   const csv = format === 'csv';
   const content = csv
     ? UTF8_BOM +
@@ -247,7 +254,7 @@ export const buildUpdateFile = (
     : JSON.stringify({
         version: 1,
         delivery_id: deliveryId,
-        operations: rows.map(row => ({
+        operations: (template === null ? withSentNames(rows, names) : rows).map(row => ({
           operation: 'update',
           entity_id: row.entity_id,
           values: template === null ? row.values : applyTemplate(columns, row, format)
@@ -266,7 +273,8 @@ export const buildRollbackFile = (
   format: DeliveryFormat,
   deliveryId: string,
   releaseId: string,
-  template: readonly DeliveryTemplateColumn[] | null = null
+  template: readonly DeliveryTemplateColumn[] | null = null,
+  names: FieldNames = NO_FIELD_NAMES
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     throw new DeliveryError('A feed is rolled back with a complete file', true);
@@ -284,7 +292,7 @@ export const buildRollbackFile = (
   );
   const shaped =
     columns === undefined
-      ? operations
+      ? withSentNames(operations, names)
       : operations.map(operation => ({
           ...operation,
           values:

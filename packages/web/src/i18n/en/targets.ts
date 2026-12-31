@@ -126,7 +126,8 @@ export const targets = {
     'For {{channel}}. Where the channel is delivered, and when. Credentials are never shown again.',
   channelFields: 'Fields of the channel',
   otherValues: 'Other values',
-  wholeExport: 'Every field of the channel is sent, under its name there.',
+  wholeExport:
+    'Every field of the channel is sent, under its name there. Attributes without one are sent under their code.',
   suggested: 'Suggested columns ({{count, num}})',
   suggestedNone: 'All suggested columns are in the file.',
   order: 'Order',

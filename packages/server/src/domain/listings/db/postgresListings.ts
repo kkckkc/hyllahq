@@ -97,7 +97,7 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     `.catch(normalizePostgresError);
   }
 
-  async changeLayout(targetId: string, from: string, to: string) {
+  async changeLayout(targetId: string, from: string, to: string | null) {
     await this.sql`
       UPDATE channel_listing SET layout = ${to} WHERE target_id = ${targetId} AND layout = ${from}
     `.catch(normalizePostgresError);

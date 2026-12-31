@@ -54,8 +54,8 @@ const post = <T = { id: string }>(path: string, body: unknown = {}) =>
 const http: typeof defaultSenders.http = async ({ config: { url = '' }, file }) => {
   if (down) throw new Error('Out of reach');
   const parsed = JSON.parse(file.bytes.toString()) as { values?: Record<string, string> }[];
-  const titles = Array.isArray(parsed) && parsed.every(row => row.values?.[title] !== undefined);
-  const content = titles ? parsed.map(row => row.values![title]).sort() : parsed;
+  const titles = Array.isArray(parsed) && parsed.every(row => row.values?.['title'] !== undefined);
+  const content = titles ? parsed.map(row => row.values!['title']).sort() : parsed;
   received.set(url, [...(received.get(url) ?? []), content]);
 };
 /** With `retry`, only deliveries are run, late enough for those that failed to be tried again. */

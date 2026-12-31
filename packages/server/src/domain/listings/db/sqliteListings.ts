@@ -98,7 +98,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     );
   }
 
-  async changeLayout(targetId: string, from: string, to: string) {
+  async changeLayout(targetId: string, from: string, to: string | null) {
     this.run('UPDATE channel_listing SET layout = ? WHERE target_id = ? AND layout = ?', [
       to,
       targetId,

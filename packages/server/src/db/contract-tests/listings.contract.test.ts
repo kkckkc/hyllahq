@@ -136,6 +136,11 @@ for (const { driver, create, skip } of databases) {
         ['a', 'new'],
         ['b', 'older']
       ]);
+      await db.listings.changeLayout(target, 'new', null);
+      expect((await db.listings.listed(target)).map(item => item.layout).toSorted()).toEqual([
+        null,
+        'older'
+      ]);
     });
 
     it('has pending what is archived, below an archived record, or gone', async () => {

@@ -773,10 +773,10 @@ describe('value overrides', () => {
       entity_id: string;
       values: Record<string, unknown>;
     }[];
-    expect(items.find(item => item.entity_id === medium.id)?.values[description]).toBe(
+    expect(items.find(item => item.entity_id === medium.id)?.values['description']).toBe(
       'Red jacket'
     );
-    expect(items.find(item => item.entity_id === large.id)?.values[description]).toBe(
+    expect(items.find(item => item.entity_id === large.id)?.values['description']).toBe(
       'Large jacket'
     );
   });
@@ -936,10 +936,10 @@ describe('channel export', () => {
       [medium.id, large.id, plain.id].toSorted()
     );
     expect(items.find(item => item.entity_id === medium.id)?.values).toMatchObject({
-      [description]: 'A jacket',
-      [ean]: '1',
-      [colour]: 'Red',
-      [size]: 'M'
+      description: 'A jacket',
+      ean: '1',
+      colour: 'Red',
+      size: 'M'
     });
     expect(
       (

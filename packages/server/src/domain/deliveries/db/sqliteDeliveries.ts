@@ -364,6 +364,10 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     );
   }
 
+  async deleteBaseline(targetId: string) {
+    this.run('DELETE FROM delivery_baseline WHERE target_id = ?', [targetId]);
+  }
+
   async getHolding(targetId: string) {
     return this.get<TargetHoldingDb>('SELECT * FROM target_holding WHERE target_id = ?', [
       targetId

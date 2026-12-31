@@ -170,3 +170,59 @@ describe('buildUpdateFile', () => {
     expect(text('csv', columns)).toContain('operation,entity_id,id,offer.price,offer.stock');
   });
 });
+
+describe('names of attributes the channel has not named', () => {
+  const at = new Date('2026-03-04T05:06:07Z');
+  const names = new Map([
+    ['id-1', 'weight'],
+    ['id-2', 'price']
+  ]);
+  const rows = [{ entity_id: 'a', level: 0, values: { title: 'Chair', 'id-1': 3, 'id-2': 9 } }];
+  const text = ({ bytes }: { bytes: Buffer }) => bytes.toString('utf8');
+  const feed = { locale: '', title: 'Shop' };
+  const template: DeliveryTemplateColumn[] = [
+    { name: 'kg', source: { type: 'field', field: 'id-1' } }
+  ];
+
+  it('are the same in full files, updates and rollbacks', () => {
+    const full = (format: 'json' | 'csv') =>
+      text(buildDeliveryFile(rows, format, 'shop', at, null, feed, names));
+    expect(JSON.parse(full('json'))[0].values).toEqual({ title: 'Chair', weight: 3, price: 9 });
+    expect(full('csv')).toContain('entity_id,level,price,title,weight\r\na,0,9,Chair,3');
+
+    const fast = { fields: ['id-2'], key_fields: ['title'] };
+    const update = (format: 'json' | 'csv') =>
+      text(buildUpdateFile(rows, format, 'run', fast, null, names));
+    expect(JSON.parse(update('json')).operations[0].values).toEqual({ title: 'Chair', price: 9 });
+    expect(update('csv')).toContain('operation,entity_id,title,price\r\nupdate,a,Chair,9');
+
+    const rollback = (format: 'json' | 'csv') =>
+      text(
+        buildRollbackFile(
+          [
+            { product_id: 'a', operation: 'restore', ...rows[0]! },
+            { product_id: 'b', operation: 'unpublish', entity_id: 'b', level: null, values: null }
+          ],
+          format,
+          'run',
+          'release',
+          null,
+          names
+        )
+      );
+    expect(JSON.parse(rollback('json')).operations).toMatchObject([
+      { values: { title: 'Chair', weight: 3, price: 9 } },
+      { values: null }
+    ]);
+    expect(rollback('csv')).toContain('""weight"":3');
+    expect(rollback('csv')).not.toContain('id-1');
+  });
+
+  it('do not change a layout or a feed', () => {
+    const laidOut = buildDeliveryFile(rows, 'json', 'shop', at, template, feed, names);
+    expect(JSON.parse(text(laidOut))).toEqual([{ kg: 3 }]);
+    expect(text(buildDeliveryFile(rows, 'google_xml', 'shop', at, null, feed, names))).toBe(
+      text(buildDeliveryFile(rows, 'google_xml', 'shop', at, null, feed))
+    );
+  });
+});

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { heldInCurrentNames } from './fieldRenames';
 import type { DatabaseAdapter } from '../../db/database';
 import { exportChannel } from '../channels/channelExport';
+import { type FieldNames, loadFieldNames, NO_FIELD_NAMES } from '../channels/fieldNames';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { reachAtStart } from '../transfers/runAuthority';
@@ -32,7 +33,13 @@ import {
 } from './deliverySending';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { validateDelivery } from './deliveryValidation';
-import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPathPlan';
+import {
+  fastPathRules,
+  isAutomaticFile,
+  layoutOf,
+  planFastPath,
+  withFastValues
+} from './fastPathPlan';
 
 /** How many change sets are read at a time. */
 const CHANGE_SETS = 200;
@@ -232,8 +239,12 @@ export const createFastPathJob = (
           ? // Without a layout it is sent the names too, so a value is to be sent under a new one
             planFastPath(exported, target.output_template === null ? stored : listed, fastPath)
           : offers.map(offer => offer.entity);
+      const names: FieldNames = isAutomaticFile(target)
+        ? await loadFieldNames(db, channel)
+        : NO_FIELD_NAMES;
       return {
         access,
+        names,
         listed: new Map(listed.map(listing => [listing.entity_id, listing])),
         changed,
         offers,
@@ -241,7 +252,7 @@ export const createFastPathJob = (
         ...validateDelivery(changed, fastPathRules(target.validation_rules, fastPath))
       };
     };
-    const { access, listed, changed, offers, accepted, rejections, rejectedRecords } =
+    const { access, names, listed, changed, offers, accepted, rejections, rejectedRecords } =
       await compare().catch(error => fail(null, error));
 
     if (changed.length === 0) {
@@ -294,7 +305,8 @@ export const createFastPathJob = (
       format as 'json' | 'csv',
       run.id,
       fastPath,
-      target.output_template
+      target.output_template,
+      names
     );
     let writtenPath: string | null;
     try {

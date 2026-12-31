@@ -47,6 +47,28 @@ Send `Authorization: Bearer <token>` with every request. The token is one of the
 A token's last use is recorded. Changes made with a token are marked in history, the audit log,
 the change feed and value provenance with the token and its owner.
 
+## Agents (MCP)
+
+Each workspace is an [MCP](https://modelcontextprotocol.io) server at
+`/api/workspaces/{workspace}/mcp` (Streamable HTTP). Agents can read the model, search and read
+records, and propose new values, which become change requests for a person to approve.
+
+`search_records` takes `conditions`, the [record filters](#record-filters) of the API with codes in
+place of ids. `describe_model` lists the codes, and which tests each attribute takes; `search_categories` finds
+the codes of categories.
+
+It takes an [API token](#authentication) only. Create one under Settings, for yourself or for a
+service account, with "Propose changes only": the token can then write nothing directly, through MCP
+or the REST API. A service account also keeps the agent apart from the person who approves. To add it
+to Claude Code:
+
+```bash
+claude mcp add --transport http hyllahq http://localhost:3100/api/workspaces/default/mcp \
+  --header "Authorization: Bearer hqt_…"
+```
+
+Proposals change values of existing records only. Clients that require OAuth cannot connect.
+
 ## Errors
 
 Errors have a status code and a JSON body with `code` (such as `BAD_REQUEST`), `status` and
@@ -339,6 +361,42 @@ went through can send it again. Webhook deliveries are at least once; dedupe the
    webhook (`/api/workspaces/{workspace}/webhooks`). Changes made during the read show up again in
    the feed, so nothing is missed.
 3. Write back with `POST …/records/bulk`, or push to an import source.
+
+## Change events and webhooks
+
+Every write already opens a change set with a per-workspace `sequence`, under a lock held until
+commit, and records what it changed (`entity_change` for records and values, `audit_event` for
+configuration). The change feed is read from those tables, so it is never out of step with the data,
+and the sequence is the position a consumer resumes from.
+
+- `GET /api/workspaces/{workspace}/events?after=<position>&limit=<change sets>` returns events oldest
+  first, with `position` (pass it as `after` next time), `head` and `has_more`. A page holds whole
+  change sets. `GET …/events/head` gives the latest position, to start from now. Readers need
+  `workspace.view`; record and value events also need `data.view` and are filtered like everything
+  else (catalogs, locales, attribute groups). Member and role changes are not in the feed.
+- Event types: `record.created`, `record.updated`, `record.deleted` (fields, catalogs, relations,
+  categories, identifiers), `record.values_changed` (one per record and change set, each change with
+  `attribute`, `locale`, `catalog`, `channel` and `value_source`) and `<kind>.<action>` for configuration, such
+  as `attribute.updated` or `category.moved`, with the old and new definition. An event `id` is
+  `<sequence>.<n>`.
+- `/api/workspaces/{workspace}/webhooks` manages webhooks. A webhook belongs to the user who creates
+  it, sees what they see (narrowed by its own catalogs, locales and attribute groups), and is paused
+  when they lose access. Users manage their own; workspace administrators (`members.manage`) see all
+  and can pause and delete them. API tokens cannot manage webhooks.
+- The job server delivers: it leases due webhooks, posts the next change sets after each one's
+  position as `{ type: 'events', webhook_id, workspace, delivery_id, position, events }`, and moves
+  the position on a 2xx answer. Deliveries are at least once and in order; receivers dedupe by event
+  `id`. A failure is retried after about 10 s, 1 min, 5 min, 30 min, then every 2 hours. After
+  `WEBHOOK_DISABLE_AFTER_HOURS` of failures the webhook is `failing` and waits to be resumed; its
+  position stays, so nothing is lost. `POST …/webhooks/{id}/position` delivers again from an earlier
+  position or skips to `head`.
+- Each delivery carries `X-HyllaHQ-Delivery` and `X-HyllaHQ-Signature: t=<unix seconds>,v1=<hex>`,
+  the HMAC-SHA256 of `<t>.<body>` with the webhook's secret. Receivers should compare it in constant
+  time and refuse old timestamps.
+- URLs must use https in production and may not point at loopback, private or link-local addresses
+  (checked again when connecting, and redirects are not followed) unless
+  `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`, which is the default outside production. Attempts are kept
+  for `WEBHOOK_DELIVERY_RETENTION_DAYS`.
 
 ## Batches and serial items
 

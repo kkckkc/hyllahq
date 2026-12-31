@@ -224,13 +224,13 @@ it('captures when the job runs and sends the same rows after records and channel
       call('GET', `${delivery}/runs/${runId}/file`)
     );
   const frozen = await download(run.id);
-  expect(frozen).toMatchObject([{ entity_id: variant, values: { [attribute]: 'Before capture' } }]);
+  expect(frozen).toMatchObject([{ entity_id: variant, values: { name: 'Before capture' } }]);
   expect(frozen.map(row => row.entity_id)).not.toContain(draftVariant);
 
   const live = await post<DeliveryRun>(`${delivery}/run`, {});
   await runJobs();
   expect(await download(live.id)).toContainEqual(
-    expect.objectContaining({ entity_id: product, values: { [attribute]: 'After capture' } })
+    expect.objectContaining({ entity_id: product, values: { name: 'After capture' } })
   );
 
   const mismatched = await post<DeliveryTarget>(`${channel}/deliveries`, {
@@ -264,7 +264,7 @@ it('captures the content of the catalog the channel is in', async () => {
   const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
   await runJobs();
   expect(await json(call('GET', `${delivery}/runs/${run.id}/file`))).toMatchObject([
-    { entity_id: variant, values: { [attribute]: 'Retail' } }
+    { entity_id: variant, values: { name: 'Retail' } }
   ]);
 });
 
@@ -887,9 +887,7 @@ it('restores a delivered variant from frozen history, reuses the rollback reques
     version: 1,
     release_id: rollback.id,
     delivery_id: run,
-    operations: [
-      { operation: 'restore', entity_id: variant, values: { [attribute]: 'Before request' } }
-    ]
+    operations: [{ operation: 'restore', entity_id: variant, values: { name: 'Before request' } }]
   });
   const snapshot = await db.releases.readSnapshot('default', 'web', 'en', source.id);
   expect(JSON.parse(snapshot!)).toMatchObject([{ values: { [attribute]: 'Wrong release value' } }]);

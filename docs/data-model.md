@@ -550,11 +550,11 @@ same records, unless their conditions exclude each other, and cycles.
   keeps its meaning, but for a reference to several records, whose order no longer counts. A server from before this
   cannot read the result.
 - **Templates.** Rules and the templated fields of channels share one syntax (`channelTemplate.ts` in
-  `api-types`; see "Channel transformations" in the README). Everything beyond attribute codes is written inside
-  `{ }`, where it used to be refused, so older templates keep their meaning. A rule reads the whole attribute as
-  its input, so a change to any row runs it. Outside `[ ]`, a missing item means that the rule writes nothing. The
-  `limit` is on the action, and in `channel_template.result_limit` for a channel; for rich text it counts the
-  text without markup.
+  `api-types`, documented in [Channel transformations](channels.md#channel-transformations)). Everything beyond
+  attribute codes is written inside `{ }`, where it used to be refused, so older templates keep their meaning.
+  A rule reads the whole attribute as its input, so a change to any row runs it. Outside `[ ]`, a missing item
+  means that the rule writes nothing. Set `limit` on a rule action or `channel_template.result_limit` on a
+  channel template. For rich text, the limit counts the text without markup.
 - **Tables.** A `map` action looks the value of another attribute up in its `pairs` (`ruleMap.ts` in `api-types`, which
   the editor uses too). It reads that attribute as a copy does. Texts are compared without regard to case and outer
   spaces, unlike `equals` in a condition; two pairs that are then the same are refused. A multi-select is looked up
@@ -822,7 +822,7 @@ reason `processing`.
   Amazon, ETIM, GS1 GPC) are [imported](#imported-taxonomies-191) as further trees, with mappings to
   them.
 - **Assets** are files in a workspace library (#170) that records link to in a role (#163, see
-  [Assets](#assets-170-163)). Alt text per locale, captions and language versions are in (#164); renditions per channel are not built yet.
+  [Assets](#assets-170-163-164)). Alt text per locale, captions and language versions are in (#164); renditions per channel are not built yet.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.
 
@@ -884,6 +884,10 @@ frozen, approved set at a chosen time.
   alone. A release can also take its products off (`action`).
 - **Changed** is what differs in the row as the target receives it, after its layout and apart from the fields price
   and stock updates send. `channel_listing.layout` is the form a row was sent in; another form counts as a change.
+- **Attributes that the channel has not named** (#726) are kept by their id in `channel_listing`, snapshots and the
+  settings of targets. They get their code as a name only when a JSON or CSV file or the channel export is written
+  (`channels/fieldNames.ts`). When the channel gives such a name to something else, the attribute gets another one, and
+  `channel_listing.layout` is cleared so that everything is sent again.
 - **What a release changes on each target** (#697) is in `release_change`: the records that are added, changed or
   removed there, with the fields that differ before and after. It is written at the check and again when the release
   is frozen, as `channel_listing` is overwritten when it is sent.

@@ -1531,7 +1531,8 @@
     - @id:hh.integration.delivery-templates
       Administrators can choose the columns or fields of a delivery target's CSV or JSON file: their names and order,
       filled from the channel's shaped export, the record id, the variant level or a fixed text. JSON names with dots
-      make nested objects. Without a layout of its own, a target sends the whole export. Columns are dragged or moved
+      make nested objects. Without a layout of its own, a target sends the whole export, with attributes that the channel
+      has not named under their code. Columns are dragged or moved
       with buttons, show the rule their values are checked for, and are suggested from the fields of the channel that
       the format knows and the file lacks. A column whose field the channel no longer has is marked, and can be removed.
 

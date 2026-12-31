@@ -835,6 +835,9 @@ for (const { driver, create, skip } of databases) {
         await db.deliveries.saveBaseline(baseline);
         expect(await db.deliveries.getBaseline(target.id)).toEqual(baseline);
       }
+      await db.deliveries.deleteBaseline(target.id);
+      expect(await db.deliveries.getBaseline(target.id)).toBeNull();
+      await db.deliveries.saveBaseline({ target_id: target.id, layout: 'layout', position: 1 });
       await db.deliveries.deleteTarget('default', 'web', target.id);
       expect(await db.deliveries.getBaseline(target.id)).toBeNull();
     });

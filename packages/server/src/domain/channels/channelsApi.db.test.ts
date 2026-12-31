@@ -290,7 +290,7 @@ describe('channels', () => {
     const exported = async (locale = '') =>
       (await (await call('GET', `${base}/web/export${locale}`)).json()) as { values: unknown }[];
     expect((await exported())[0]?.values).toEqual({
-      [brand]: 'Acme',
+      brand: 'Acme',
       colour: 'Crimson',
       size: { amount: 123, unit: 'cm' },
       title: 'Acme Crimson, 123 cm'
@@ -546,7 +546,7 @@ describe('the market of a catalog', () => {
       const [exported] = (await json(call('GET', `${base}/web/export`))) as {
         values: Record<string, { currency: string }[]>;
       }[];
-      return exported?.values[price]?.map(one => one.currency);
+      return exported?.values['price']?.map(one => one.currency);
     };
     expect(await currencies()).toEqual(['SEK']);
     await json(call('PATCH', `${catalogs}/sweden`, { currency_codes: ['EUR'] }));

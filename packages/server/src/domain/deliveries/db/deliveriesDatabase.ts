@@ -250,6 +250,8 @@ export type DeliveriesDatabase = {
   hasActiveRun(targetId: string, fastPath?: boolean): Promise<boolean>;
   getBaseline(targetId: string): Promise<DeliveryBaselineDb | null>;
   saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;
+  /** Has the updates of the fast path wait for a full delivery. */
+  deleteBaseline(targetId: string): Promise<void>;
   getHolding(targetId: string): Promise<TargetHoldingDb | null>;
   saveHolding(holding: TargetHoldingDb): Promise<void>;
   listGdsnItems(targetId: string): Promise<GdsnItemDb[]>;

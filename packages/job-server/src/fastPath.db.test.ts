@@ -200,7 +200,7 @@ it('sends only the records whose stock changed, once', async () => {
 
   await set(lamp, stock, 6);
   expect(await update(target)).toEqual([
-    { operation: 'update', entity_id: lamp, values: { [stock]: 6 } }
+    { operation: 'update', entity_id: lamp, values: { stock: 6 } }
   ]);
   expect(await update(target)).toEqual([]);
   expect(await runsOf(target)).toMatchObject([
@@ -249,6 +249,44 @@ it('sends variants what they inherit, and everything that a mapping changes', as
   expect(await update(target)).toEqual([]);
 });
 
+it('has a full delivery come first when the channel gives the name of a field to another', async () => {
+  const target = await newTarget({
+    live: { recurrence: { type: 'daily', timeUtc: '04:00' } }
+  });
+  const live = (await db.liveDeliveries.getDeliveryOfTarget(target.id))!;
+  const deliverLive = async () => {
+    sent = [];
+    await triggerSchedule(db, (await db.jobs.getScheduleByName(`live-delivery:${live.id}`))!.id);
+    await runJobs();
+    return sent as { entity_id: string; values: Record<string, unknown> }[][];
+  };
+  await deliverLive();
+  expect(await deliverLive()).toEqual([]);
+  expect(await db.deliveries.latestRun(target.id, false)).toMatchObject({ reason: 'unchanged' });
+
+  await json(
+    call('PATCH', `${base}/channels/web`, {
+      attribute_mappings: [{ attribute_id: name, target_field: 'stock' }]
+    })
+  );
+  expect(await db.deliveries.getBaseline(target.id)).toBeNull();
+  expect((await db.listings.listed(target.id)).map(({ layout }) => layout)).toEqual([
+    null,
+    null,
+    null
+  ]);
+  await set(lamp, stock, 6);
+  expect(await update(target)).toEqual([]);
+  const [file] = await deliverLive();
+  expect(file).toContainEqual(
+    expect.objectContaining({ entity_id: lamp, values: { stock: 'Lamp', stock_2: 6 } })
+  );
+  const exported = await json(call('GET', `${base}/channels/web/export`));
+  expect(exported).toEqual(file);
+  await set(lamp, stock, 5);
+  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { stock_2: 5 } }]);
+});
+
 it('sends what failed again with the next run', async () => {
   const target = await newTarget();
   await deliver(target);
@@ -261,7 +299,7 @@ it('sends what failed again with the next run', async () => {
     error: 'Down, says ***'
   });
   onSend = async () => undefined;
-  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { [stock]: 6 } }]);
+  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { stock: 6 } }]);
 });
 
 it('finds a change made while a full delivery was sent', async () => {
@@ -271,7 +309,7 @@ it('finds a change made while a full delivery was sent', async () => {
     await set(lamp, stock, 5);
   };
   await deliver(target);
-  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { [stock]: 5 } }]);
+  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { stock: 5 } }]);
 });
 
 it('holds back values that break a rule, until they change', async () => {
@@ -288,7 +326,7 @@ it('holds back values that break a rule, until they change', async () => {
   expect(await update(target)).toEqual([]);
   expect(await runsOf(target)).toHaveLength(2);
   await set(lamp, stock, 3);
-  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { [stock]: 3 } }]);
+  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { stock: 3 } }]);
 });
 
 it('follows a release that holds an older stock with the current one', async () => {
@@ -307,12 +345,12 @@ it('follows a release that holds an older stock with the current one', async () 
   await set(lamp, stock, 6);
   expect(await update(target)).toHaveLength(1);
   await deliver(target, { release_id: release.id });
-  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { [stock]: 6 } }]);
+  expect(await update(target)).toMatchObject([{ entity_id: lamp, values: { stock: 6 } }]);
 
   // A target that only follows releases gets the current stock too, and still holds the release
   const released = await newTarget({ name: 'Released', follows: 'releases' });
   await deliver(released, { release_id: release.id });
-  expect(await update(released)).toMatchObject([{ entity_id: lamp, values: { [stock]: 6 } }]);
+  expect(await update(released)).toMatchObject([{ entity_id: lamp, values: { stock: 6 } }]);
   expect(await db.listings.listed(released.id)).toMatchObject([
     { entity_id: lamp, release_id: release.id }
   ]);

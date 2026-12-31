@@ -57,8 +57,11 @@ export type ListingsDatabase = {
   markUnmatched(targetId: string, matchingRoots: readonly string[] | null): Promise<void>;
   /** Has the next delisting take the records off the target. */
   markForRemoval(targetId: string, entityIds: readonly string[]): Promise<void>;
-  /** For when the settings of a target say the same in other words. */
-  changeLayout(targetId: string, from: string, to: string): Promise<void>;
+  /**
+   * For when the settings of a target say the same in other words, or null when what was sent in the
+   * layout is to be sent again.
+   */
+  changeLayout(targetId: string, from: string, to: string | null): Promise<void>;
   /**
    * What the target holds of records that are now archived, below an archived one, gone, out of the
    * catalog of the channel or marked to be taken off.
