@@ -1,3 +1,4 @@
+import { sendsLinks } from './linkValues';
 import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
@@ -341,6 +342,18 @@ const checkFastPath = ({
   }
 };
 
+/** Refuses columns with a part of a link in a format that has no such thing. */
+const checkLinkParts = ({ format, output_template }: DeliveryTargetDb) => {
+  const column = output_template?.find(
+    ({ source }) => source.type === 'field' && source.part !== undefined
+  );
+  if (column !== undefined && !sendsLinks(format)) {
+    throw badRequest(
+      `${column.name} takes a part of a link, which only JSON and CSV files can hold`
+    );
+  }
+};
+
 /** Refuses to send only changes to a target that cannot take them. */
 const checkChanges = ({
   method,
@@ -578,6 +591,7 @@ const prepareTarget = async (
     updated_at: now
   };
   checkFastPath(prepared);
+  checkLinkParts(prepared);
   checkChanges(prepared);
   return prepared;
 };

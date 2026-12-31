@@ -140,6 +140,8 @@ export type AssetFilter = {
 export type AssetsDatabase = {
   listAssets(filter: AssetFilter): Promise<{ items: AssetRowDb[]; total: number }>;
   getAsset(workspaceId: string, id: string): Promise<AssetRowDb | null>;
+  /** The assets among these ids, in no particular order; unknown ids are left out. */
+  getAssets(workspaceId: string, ids: readonly string[]): Promise<AssetRowDb[]>;
   createAsset(asset: AssetDb): Promise<void>;
   /** Adds the DAM link of an asset, replacing the one it has. It goes when the asset does. */
   putDamLink(link: AssetDamLinkDb): Promise<void>;

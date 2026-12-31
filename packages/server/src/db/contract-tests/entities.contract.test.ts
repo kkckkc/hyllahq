@@ -219,6 +219,75 @@ for (const { driver, create, skip } of databases) {
       expect(await titles()).toEqual(automatic);
     });
 
+    it('titles records for a channel and its languages', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const id = randomUUID();
+      await db.attributes.createAttribute({
+        id,
+        workspace_id: 'default',
+        code: `title-${id}`,
+        label: 'Title',
+        description: '',
+        type: 'text',
+        config: {},
+        localizable: true,
+        scopable: true,
+        key_attribute: true,
+        overridable: true,
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        archived: false,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      const entity = newEntity(entityType.id, family.id);
+      await db.entities.createEntity(entity);
+      const write = (locale: string, catalog: string, channel: string) =>
+        db.values.upsertCandidate({
+          workspace_id: 'default',
+          entity_id: entity.id,
+          attribute_id: id,
+          locale,
+          catalog,
+          channel,
+          source: 'manual',
+          state: 'active',
+          value: [locale, catalog, channel].join('/'),
+          number: null,
+          actor: null,
+          token: null,
+          job: null,
+          raw_ref: null,
+          source_locale: null,
+          source_sequence: null,
+          updated_at: now,
+          reviewed_by: null,
+          reviewed_at: null,
+          reviewed_over: null
+        });
+      const title = async (locales: string[], catalog = '', channel = '') =>
+        (
+          await db.entities.entityTitles('default', [entity.id], {
+            scope: { locales, catalog, channel }
+          })
+        ).get(entity.id);
+
+      await write('de', '', '');
+      expect(await title(['sv', 'en'])).toBeUndefined();
+      await write('', '', '');
+      expect(await title(['sv', 'en'])).toBe('//');
+      await write('en', '', '');
+      await write('en', 'shop', '');
+      await write('en', '', 'web');
+      expect(await title(['sv', 'en'])).toBe('en//');
+      expect(await title(['sv', 'en'], 'shop')).toBe('en/shop/');
+      expect(await title(['sv', 'en'], 'shop', 'web')).toBe('en//web');
+      await write('sv', '', '');
+      expect(await title(['sv', 'en'], 'shop', 'web')).toBe('sv//');
+    });
+
     it('reads the primary identifier each record has itself', async () => {
       const { entityType, family } = await typeWithFamily();
       const attributeId = randomUUID();

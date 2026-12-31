@@ -20,7 +20,7 @@ import {
   offerFieldsOf
 } from '../channels/amazonDraft';
 import { type DeliveryRuleRow, validationRulesOf } from '../channels/deliveryRules';
-import { columnRowsOf, templateOf } from '../channels/deliveryTemplateDraft';
+import { columnRowsOf, templateOf, withoutLinkParts } from '../channels/deliveryTemplateDraft';
 import { gdsnDraftOf, gdsnSettingsOf } from '../channels/gdsnDraft';
 import { merchantDraftOf, merchantSettingsOf } from '../channels/merchantDraft';
 import { api } from '../lib/apiClient';
@@ -124,7 +124,12 @@ export const useTargetDraft = ({
       };
       const file = {
         validation_rules: validationRulesOf(rules),
-        output_template: columns === null || isAmazon ? null : templateOf(columns),
+        output_template:
+          columns === null || isAmazon
+            ? null
+            : templateOf(
+                format === 'json' || format === 'csv' ? columns : withoutLinkParts(columns)
+              ),
         fast_path: canFastPath ? fastPath : null
       };
       // Tracking is turned off when a target becomes one that has no such choice

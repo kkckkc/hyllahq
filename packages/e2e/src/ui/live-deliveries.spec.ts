@@ -251,3 +251,47 @@ test('sends a target only changes, and everything again when asked', async ({ pa
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\?tab=targets$/);
 });
+
+test('lets a column take one part of a link, and tells when images have no URL', async ({
+  page
+}) => {
+  const code = `links_${Date.now()}`;
+  await page.goto('/');
+  await post(page, '/channels', { code, label: code, locale_codes: [] });
+  const attribute = (suffix: string, type: string, config: unknown) =>
+    post(page, '/attributes', {
+      code: `${code}_${suffix}`,
+      label: `${code} ${suffix}`,
+      type,
+      config
+    });
+  await attribute('photo', 'asset_reference', {});
+  await attribute('part', 'entity_reference', { entity_types: ['product'], multiple: true });
+  const { id } = await post(page, `/channels/${code}/deliveries`, {
+    name: code,
+    method: 'file',
+    output_template: [{ name: 'link', source: { type: 'entity_id' } }]
+  });
+  await page.goto(`/default/channels/${code}/targets/${id}`);
+  const file = fileForm(page);
+  const choose = async (label: string, option: string) => {
+    await file.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  const part = file.getByRole('combobox', { name: 'Part of the link for link' });
+  await expect(part).toHaveCount(0);
+
+  await choose('Channel field for link', `${code} part`);
+  await choose('Part of the link for link', 'Primary identifier');
+  await expect(file).not.toContainText('Only the ids of assets are sent');
+  // Another field starts with the whole link again
+  await choose('Channel field for link', `${code} photo`);
+  await expect(part).toContainText('Whole link');
+  await expect(file).toContainText('Only the ids of assets are sent');
+  await choose('Part of the link for link', 'URL');
+  await file.getByRole('button', { name: 'Save' }).click();
+  await expect(file.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await page.reload();
+  await expect(part).toContainText('URL');
+  await expect(await page.request.delete(`${base}/channels/${code}`)).toBeOK();
+});

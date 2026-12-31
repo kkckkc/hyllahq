@@ -32,6 +32,8 @@ import {
   secretOf,
   sendFiles
 } from './deliverySending';
+import { linkFieldsOf } from '../channels/exportLinks';
+import { staleLinkRoots } from './staleLinks';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { validateDelivery } from './deliveryValidation';
 import {
@@ -92,7 +94,20 @@ export const createFastPathJob = (
     if (await db.deliveries.hasActiveRun(target.id)) return underway;
     // Read before the values, so that what changes meanwhile is looked at again
     const head = await db.events.headSequence(workspaceId);
-    if (baseline.position === head) return { records: 0 };
+    /** The fields that hold links, of which the names and URLs change without the records changing. */
+    const linkFields = async () => {
+      if (target.amazon !== null) return [];
+      const known = await db.locales.getChannel(workspaceId, target.channel_code);
+      if (known === null) return [];
+      const attributes = await db.attributes.listAttributes(workspaceId, true);
+      const all = linkFieldsOf({
+        channel: known,
+        attributes: new Map(attributes.map(attribute => [attribute.id, attribute]))
+      });
+      return fastPath.fields.filter(field => all.has(field));
+    };
+    const linked = await linkFields();
+    if (baseline.position === head && linked.length === 0) return { records: 0 };
 
     /** Locks the target, and tells whether it is as it was when its values were compared. */
     const isCurrent = async (tx: DatabaseAdapter) => {
@@ -167,16 +182,27 @@ export const createFastPathJob = (
       if (channel === null) throw new PermanentJobError('The channel is gone');
       const stored = await db.listings.listed(target.id);
       const listed = heldInCurrentNames(target, stored);
-      const roots =
+      const edited =
         baseline.position === null
           ? undefined
           : await changedRoots(db, workspaceId, baseline.position, head, context.signal);
+      const roots =
+        edited === undefined || linked.length === 0
+          ? edited
+          : [
+              ...new Set([
+                ...edited,
+                ...(await staleLinkRoots(db, target, channel, access, linked))
+              ])
+            ];
       const exported =
         listed.length === 0 || roots?.length === 0
           ? []
-          : (await exportChannel(db, channel, target.locale, access, roots)).map(
-              ({ failed_checks: _failed, ...entity }): ExportedEntity => entity
-            );
+          : (
+              await exportChannel(db, channel, target.locale, access, roots, {
+                links: target.amazon === null
+              })
+            ).map(({ failed_checks: _failed, ...entity }): ExportedEntity => entity);
       const offers =
         target.amazon === null || exported.length === 0
           ? []
@@ -259,7 +285,8 @@ export const createFastPathJob = (
       run.id,
       fastPath,
       target.output_template,
-      names
+      names,
+      env.publicAppUrl
     );
     let writtenPath: string | null;
     try {

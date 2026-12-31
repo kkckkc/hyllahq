@@ -6,6 +6,7 @@ import type {
   ChannelIssuesFilter
 } from '@hyllahq/api-types/readinessContract';
 import type { DatabaseAdapter } from '../../db/database';
+import type { TitleScope } from '../entities/db/entitiesDatabase';
 import { reachedSearch } from '../entities/searchReach';
 import { visibleTo } from '../workspace/recordAccess';
 import type { IssueFilter, IssueGroupRow, IssueRow } from './db/readinessDatabase';
@@ -34,12 +35,14 @@ export const nameRecords = async (
   db: DatabaseAdapter,
   workspace: string,
   ids: Iterable<string>,
-  { reach }: Pick<IssueFilter, 'reach'>
+  { reach }: Pick<IssueFilter, 'reach'>,
+  /** Where the titles are read for; anywhere when left out */
+  scope?: TitleScope
 ) => {
   const unique = [...new Set(ids)];
   const readable = reach === undefined ? {} : { value_reach: reach };
   const [titles, identifiers] = await Promise.all([
-    db.entities.entityTitles(workspace, unique, readable),
+    db.entities.entityTitles(workspace, unique, { ...readable, scope }),
     db.entities.primaryIdentifiersOf(workspace, unique, readable)
   ]);
   return (id: string) => ({

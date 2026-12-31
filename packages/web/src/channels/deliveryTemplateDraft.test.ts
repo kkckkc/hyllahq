@@ -11,7 +11,8 @@ import {
   suggestedColumns,
   templateOf,
   usesField,
-  withAllFields
+  withAllFields,
+  withoutLinkParts
 } from './deliveryTemplateDraft';
 
 const channel = {
@@ -50,6 +51,29 @@ describe('delivery template draft', () => {
       { name: 'd', source: { type: 'level' as const } }
     ];
     expect(templateOf(columnRowsOf(template))).toEqual(template);
+  });
+
+  it('keeps the part of a link, and drops it for formats without them', () => {
+    const source = { type: 'field' as const, field: 'title', part: 'url' as const };
+    const rows = columnRowsOf([{ name: 'image', source }]);
+    expect(templateOf(rows)).toEqual([{ name: 'image', source }]);
+    expect(templateOf(withoutLinkParts(rows))).toEqual([
+      { name: 'image', source: { type: 'field', field: 'title' } }
+    ]);
+  });
+
+  it('tells which fields are links', () => {
+    const links = [
+      { id: '1', code: 'name', label: 'Name', type: 'asset_reference', archived: false },
+      { id: '2', code: 'color', label: 'Color', type: 'entity_reference', archived: false },
+      { id: '3', code: 'size', label: 'Size', type: 'text', archived: false }
+    ] as Attribute[];
+    expect(exportFieldsOf(channel, links).map(({ linksTo }) => linksTo)).toEqual([
+      undefined,
+      'asset',
+      'record',
+      undefined
+    ]);
   });
 
   it('tells what each field is made from', () => {

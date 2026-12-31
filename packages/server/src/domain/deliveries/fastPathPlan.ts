@@ -45,6 +45,12 @@ export const fastPathRules = (
 const sentValue = (row: Pick<ExportedEntity, 'values'>, field: string): unknown =>
   Object.hasOwn(row.values, field) ? (row.values[field] ?? null) : null;
 
+/** What a field is sent of a row, with what its links are to. */
+const sentField = (row: Pick<ExportedEntity, 'values' | 'links'>, field: string) => [
+  sentValue(row, field),
+  row.links?.[field] ?? null
+];
+
 /** A value as it is once stored, which is what it is compared with. */
 const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
@@ -60,7 +66,7 @@ export const planFastPath = (
     return (
       before !== undefined &&
       fields.some(
-        field => !isDeepStrictEqual(asStored(sentValue(entity, field)), sentValue(before, field))
+        field => !isDeepStrictEqual(asStored(sentField(entity, field)), sentField(before, field))
       )
     );
   });
@@ -73,11 +79,14 @@ export const withFastValues = (
   { fields }: Pick<FastPath, 'fields'>
 ): ExportedEntity => {
   const updated = new Set(fields);
+  const merged = <T>(before: Record<string, T> = {}, after: Record<string, T> = {}) =>
+    Object.fromEntries([
+      ...Object.entries(before).filter(([field]) => !updated.has(field)),
+      ...Object.entries(after).filter(([field]) => updated.has(field))
+    ]);
   return {
     ...row,
-    values: Object.fromEntries([
-      ...Object.entries(row.values).filter(([field]) => !updated.has(field)),
-      ...Object.entries(entity.values).filter(([field]) => updated.has(field))
-    ])
+    values: merged(row.values, entity.values),
+    ...(row.links || entity.links ? { links: merged(row.links, entity.links) } : {})
   };
 };

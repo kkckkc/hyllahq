@@ -186,7 +186,7 @@ export const exportedEntitySchema = z.object({
   values: z
     .record(z.string(), z.unknown())
     .describe(
-      'Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`'
+      'Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`. A link to a record is an object with its `id`, `name` and primary `identifier`, and one to an asset an object with its `id` and, when it is an image with a public link, `url`. Links to records you cannot see are left out'
     ),
   category: z
     .object({

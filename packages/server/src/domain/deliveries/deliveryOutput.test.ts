@@ -40,6 +40,55 @@ describe('buildDeliveryFile', () => {
     expect(JSON.parse(file.bytes.toString('utf8'))).toEqual(entities);
   });
 
+  it('has links in every kind of JSON and CSV file', () => {
+    const rows = [
+      {
+        entity_id: 'a',
+        level: 0,
+        values: { image: '4' },
+        links: { image: { id: '4', url: '/i.jpg' } }
+      }
+    ];
+    const app = 'https://pim.example';
+    const url = `${app}/i.jpg`;
+    const operation = {
+      product_id: 'a',
+      entity_id: 'a',
+      operation: 'restore' as const,
+      level: 0,
+      values: rows[0]!.values,
+      extras: { links: rows[0]!.links }
+    };
+    const fast = { fields: ['image'], key_fields: [] };
+    const files = (format: 'json' | 'csv') => [
+      buildDeliveryFile(rows, format, 'shop', at, null, {
+        locale: '',
+        title: '',
+        publicAppUrl: app
+      }),
+      buildUpdateFile(rows, format, 'run', fast, null, undefined, app),
+      buildChangesFile(rows, [], {
+        type: 'full',
+        format,
+        deliveryId: 'run',
+        at,
+        publicAppUrl: app
+      }),
+      buildRollbackFile([operation], format, 'run', 'release', null, undefined, app)
+    ];
+    for (const file of files('json')) {
+      const text = file.bytes.toString('utf8');
+      expect(text).toContain(`{"image":${JSON.stringify({ id: '4', url })}}`);
+      expect(text).not.toContain('links');
+    }
+    const [delivery, update, changes, rollback] = files('csv').map(file =>
+      file.bytes.toString('utf8')
+    );
+    for (const text of [delivery, update, changes]) expect(text).toContain(`,${url}`);
+    // Values of a rollback are JSON there too
+    expect(rollback).toContain('""id"":""4""');
+  });
+
   it('names a feed the same every time', () => {
     const file = buildDeliveryFile(entities, 'google_xml', 'web shop', at, null, {
       locale: 'sv-SE',

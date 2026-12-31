@@ -116,6 +116,15 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
     });
 
+    it('reads several assets of a workspace', async () => {
+      const [a, b] = [newAsset({ name: 'a' }), newAsset({ name: 'b' })];
+      const elsewhere = newAsset({ workspace_id: 'hemma' });
+      for (const asset of [a, b, elsewhere]) await db.assets.createAsset(asset);
+      const found = await db.assets.getAssets('default', [a.id, b.id, elsewhere.id, 'unknown']);
+      expect(names(found).toSorted()).toEqual(['a', 'b']);
+      expect(await db.assets.getAssets('default', [])).toEqual([]);
+    });
+
     it('lists by recency or size, with paging and a total', async () => {
       await db.assets.createAsset(newAsset({ name: 'a', size: 10, created_at: at(1) }));
       await db.assets.createAsset(newAsset({ name: 'b', size: 30, created_at: at(2) }));

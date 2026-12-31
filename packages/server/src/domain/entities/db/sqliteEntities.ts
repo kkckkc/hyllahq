@@ -10,6 +10,7 @@ import type {
   EntityDb,
   EntityFilter,
   EntityMatchFilter,
+  TitleScope,
   EntitySearchFilter,
   EntityTypeDb,
   EntityTypeUpdateDb,
@@ -1422,8 +1423,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     workspaceId: string,
     ids: readonly string[],
     reach: { sql: string; params: string[] },
-    preferredLocale?: string
+    preferredLocale?: string,
+    scope?: TitleScope
   ) {
+    const locales = scope && JSON.stringify([...scope.locales, '']);
     const titles = new Map<string, string>();
     if (ids.length === 0) return titles;
     const values = this.all(
@@ -1436,9 +1439,27 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          AND ${this.notHidden('v')}
          AND v.entity_id IN (SELECT value FROM json_each(?))
          ${reach.sql}
+         ${
+           scope === undefined
+             ? ''
+             : `AND v.locale IN (SELECT value FROM json_each(?)) AND v.channel IN ('', ?)
+                AND v.catalog IN ('', ?)`
+         }
        ORDER BY (ta.attribute_id IS NOT NULL) ASC, a.key_attribute ASC, a.sort_order DESC, a.code DESC,
-         (v.locale = ?) ASC, v.locale DESC, v.channel DESC, v.source DESC`,
-      [workspaceId, JSON.stringify(ids), ...reach.params, preferredLocale ?? null],
+         ${
+           scope === undefined
+             ? '(v.locale = ?) ASC, v.locale DESC, v.channel DESC'
+             : `(SELECT MIN(key) FROM json_each(?) WHERE value = v.locale) DESC, v.channel ASC,
+                v.catalog ASC`
+         }, v.source DESC`,
+      [
+        workspaceId,
+        JSON.stringify(ids),
+        ...reach.params,
+        ...(scope === undefined
+          ? [preferredLocale ?? null]
+          : [locales!, scope.channel, scope.catalog, locales!])
+      ],
       row => row
     );
     // Rows come in reverse order, so the first by key order is written last and wins
@@ -1449,9 +1470,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   async entityTitles(
     workspaceId: string,
     ids: readonly string[],
-    filter: Pick<EntityMatchFilter, 'value_reach'>
+    filter: Pick<EntityMatchFilter, 'value_reach'> & { scope?: TitleScope | undefined }
   ) {
-    return this.titlesOf(workspaceId, ids, this.reachCondition(filter, 'v', 'v.entity_id'));
+    const reach = this.reachCondition(filter, 'v', 'v.entity_id');
+    return this.titlesOf(workspaceId, ids, reach, undefined, filter.scope);
   }
 
   async quickSearchEntities(workspaceId: string, filter: QuickSearchFilter) {

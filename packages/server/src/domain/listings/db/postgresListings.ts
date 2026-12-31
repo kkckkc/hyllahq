@@ -5,6 +5,7 @@ import {
   type ArchiveDb,
   type ArchiveDetails,
   DEFAULT_DELETE_AFTER_MONTHS,
+  type ListedLinks,
   type ListingDb,
   type ListingsDatabase,
   type SentRow
@@ -75,6 +76,15 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
       ORDER BY entity_id
     `.catch(normalizePostgresError);
     return rows.map(toListing);
+  }
+
+  async listedLinks(targetId: string) {
+    return await this.sql<ListedLinks[]>`
+      SELECT entity_id, root_id, sent_row::jsonb -> 'links' AS links FROM channel_listing
+      WHERE target_id = ${targetId} AND delisted_at IS NULL
+        AND jsonb_typeof(sent_row::jsonb -> 'links') = 'object'
+      ORDER BY entity_id
+    `.catch(normalizePostgresError);
   }
 
   async markUnmatched(targetId: string, matchingRoots: readonly string[] | null) {

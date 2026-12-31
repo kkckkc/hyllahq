@@ -7,7 +7,7 @@ import {
   amazonProductTypeSummarySchema,
   amazonSettingsSchema
 } from './amazon';
-import { columnSourceSchema } from './deliveryColumns';
+import { fileColumnSourceSchema } from './deliveryColumns';
 import { liveSelectionSchema, liveSettingsSchema, liveStateSchema } from './liveDelivery';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
 import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMerchant';
@@ -237,7 +237,7 @@ const templateColumnSchema = z.object({
     .min(1)
     .max(100)
     .describe('The CSV header, or the JSON field; in JSON, dots make nested objects'),
-  source: columnSourceSchema
+  source: fileColumnSourceSchema
 });
 export type DeliveryTemplateColumn = z.infer<typeof templateColumnSchema>;
 

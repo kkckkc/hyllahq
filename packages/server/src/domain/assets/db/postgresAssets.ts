@@ -167,6 +167,13 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     return rows[0] === undefined ? null : mapAsset(rows[0]);
   }
 
+  async getAssets(workspaceId: string, ids: readonly string[]) {
+    const rows = await this.sql<SelectedAsset[]>`
+      ${this.select()} WHERE a.workspace_id = ${workspaceId} AND a.id = ANY(${[...ids]}::text[])
+    `.catch(normalizePostgresError);
+    return rows.map(mapAsset);
+  }
+
   async listAssetsExpiringBetween(workspaceId: string, from: string | null, to: string) {
     const rows = await this.sql<SelectedAsset[]>`
       ${this.select()}

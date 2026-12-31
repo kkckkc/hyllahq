@@ -10,6 +10,7 @@ import type {
   EntityDb,
   EntityFilter,
   EntityMatchFilter,
+  TitleScope,
   EntitySearchFilter,
   EntityTypeDb,
   EntityTypeUpdateDb,
@@ -1212,8 +1213,19 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     workspaceId: string,
     ids: readonly string[],
     reach: ReturnType<typeof this.reachFilter>,
-    preferredLocale?: string
+    preferredLocale?: string,
+    scope?: TitleScope
   ) {
+    const locales = scope && [...scope.locales, ''];
+    const inScope =
+      scope === undefined
+        ? this.sql``
+        : this.sql`AND v.locale = ANY(${locales!}::text[]) AND v.channel IN ('', ${scope.channel})
+            AND v.catalog IN ('', ${scope.catalog})`;
+    const order =
+      scope === undefined
+        ? this.sql`(v.locale = ${preferredLocale ?? null}::text) DESC, v.locale, v.channel`
+        : this.sql`array_position(${locales!}::text[], v.locale), v.channel DESC, v.catalog DESC`;
     const titles = new Map<string, string>();
     if (ids.length === 0) return titles;
     const values = await this.sql<{ entity_id: string; value: string }[]>`
@@ -1226,10 +1238,10 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
         AND jsonb_typeof(v.value) = 'string' AND ${this.notHidden(this.sql`v`)}
         AND v.entity_id IN ${this.sql([...ids])}
-        ${reach}
+        ${reach} ${inScope}
       ORDER BY v.entity_id, (ta.attribute_id IS NOT NULL) DESC, a.key_attribute DESC,
         a.sort_order, a.code,
-        (v.locale = ${preferredLocale ?? null}::text) DESC, v.locale, v.channel, v.source
+        ${order}, v.source
     `.catch(normalizePostgresError);
     for (const row of values) titles.set(row.entity_id, row.value);
     return titles;
@@ -1238,12 +1250,14 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   async entityTitles(
     workspaceId: string,
     ids: readonly string[],
-    filter: Pick<EntityMatchFilter, 'value_reach'>
+    filter: Pick<EntityMatchFilter, 'value_reach'> & { scope?: TitleScope | undefined }
   ) {
     return this.titlesOf(
       workspaceId,
       ids,
-      this.reachFilter(workspaceId, filter, this.sql`v`, this.sql`v.entity_id`, ids)
+      this.reachFilter(workspaceId, filter, this.sql`v`, this.sql`v.entity_id`, ids),
+      undefined,
+      filter.scope
     );
   }
 

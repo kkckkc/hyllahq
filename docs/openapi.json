@@ -74424,7 +74424,7 @@
                           "type": "string"
                         },
                         "additionalProperties": {},
-                        "description": "Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`"
+                        "description": "Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`. A link to a record is an object with its `id`, `name` and primary `identifier`, and one to an asset an object with its `id` and, when it is an image with a public link, `url`. Links to records you cannot see are left out"
                       },
                       "category": {
                         "type": "object",
@@ -75229,6 +75229,16 @@
                                           "minLength": 1,
                                           "maxLength": 100,
                                           "description": "The name in the shaped export values"
+                                        },
+                                        "part": {
+                                          "enum": [
+                                            "id",
+                                            "name",
+                                            "identifier",
+                                            "url"
+                                          ],
+                                          "type": "string",
+                                          "description": "For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link"
                                         }
                                       },
                                       "required": [
@@ -76698,6 +76708,16 @@
                                       "minLength": 1,
                                       "maxLength": 100,
                                       "description": "The name in the shaped export values"
+                                    },
+                                    "part": {
+                                      "enum": [
+                                        "id",
+                                        "name",
+                                        "identifier",
+                                        "url"
+                                      ],
+                                      "type": "string",
+                                      "description": "For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link"
                                     }
                                   },
                                   "required": [
@@ -77609,6 +77629,16 @@
                                         "minLength": 1,
                                         "maxLength": 100,
                                         "description": "The name in the shaped export values"
+                                      },
+                                      "part": {
+                                        "enum": [
+                                          "id",
+                                          "name",
+                                          "identifier",
+                                          "url"
+                                        ],
+                                        "type": "string",
+                                        "description": "For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link"
                                       }
                                     },
                                     "required": [
@@ -79183,6 +79213,16 @@
                                       "minLength": 1,
                                       "maxLength": 100,
                                       "description": "The name in the shaped export values"
+                                    },
+                                    "part": {
+                                      "enum": [
+                                        "id",
+                                        "name",
+                                        "identifier",
+                                        "url"
+                                      ],
+                                      "type": "string",
+                                      "description": "For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link"
                                     }
                                   },
                                   "required": [
@@ -80092,6 +80132,16 @@
                                         "minLength": 1,
                                         "maxLength": 100,
                                         "description": "The name in the shaped export values"
+                                      },
+                                      "part": {
+                                        "enum": [
+                                          "id",
+                                          "name",
+                                          "identifier",
+                                          "url"
+                                        ],
+                                        "type": "string",
+                                        "description": "For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link"
                                       }
                                     },
                                     "required": [

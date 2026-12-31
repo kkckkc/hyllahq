@@ -34,6 +34,7 @@ import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
 import { channelTrees } from '../categories/taxonomy/exportTaxonomy';
 import { loadFieldNames, withSentNames } from './fieldNames';
+import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
 import { exportChannel } from './channelExport';
 import { resumeChannel } from './channelPause';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
@@ -569,10 +570,14 @@ const router = base.router({
         context.db,
         channel,
         locale,
-        context.event.context.access!
+        context.event.context.access!,
+        undefined,
+        { links: true }
       );
       return withSentNames(
-        exported.filter(entity => !entity.missing_category && !entity.failed_checks),
+        exported
+          .filter(entity => !entity.missing_category && !entity.failed_checks)
+          .map(entity => withoutLinks(withLinkValues(entity, 'json', context.publicAppUrl))),
         await loadFieldNames(context.db, channel)
       );
     }),

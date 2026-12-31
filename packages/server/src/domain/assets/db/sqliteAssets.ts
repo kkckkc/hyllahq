@@ -167,6 +167,14 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     return this.get(`${SELECT} WHERE a.workspace_id = ? AND a.id = ?`, [workspaceId, id], mapAsset);
   }
 
+  async getAssets(workspaceId: string, ids: readonly string[]) {
+    return this.all(
+      `${SELECT} WHERE a.workspace_id = ? AND a.id IN (SELECT value FROM json_each(?))`,
+      [workspaceId, JSON.stringify(ids)],
+      mapAsset
+    );
+  }
+
   async listAssetsExpiringBetween(workspaceId: string, from: string | null, to: string) {
     return this.all(
       `${SELECT} WHERE a.workspace_id = ? AND a.expires_at IS NOT NULL AND a.expires_at <= ?

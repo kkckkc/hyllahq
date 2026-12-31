@@ -92,6 +92,19 @@ for (const { driver, create, skip } of databases) {
       ]);
     });
 
+    it('lists the links of what a target holds', async () => {
+      const target = randomUUID();
+      const links = { part: [{ id: 'other', name: 'Other' }] };
+      const { row, ...variant } = sent('variant', 'root');
+      const rows = [{ ...variant, row: { ...row, links } }, sent('other')];
+      await db.listings.record('default', target, rows, 'run', null, now);
+      expect(await db.listings.listedLinks(target)).toEqual([
+        { entity_id: 'variant', root_id: 'root', links }
+      ]);
+      await db.listings.delist(target, ['variant'], later);
+      expect(await db.listings.listedLinks(target)).toEqual([]);
+    });
+
     it('keeps the history position of what was sent last', async () => {
       const target = randomUUID();
       const record = (position: number | null) =>

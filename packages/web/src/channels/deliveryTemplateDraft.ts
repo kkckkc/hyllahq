@@ -1,5 +1,6 @@
 import { attributeFieldName } from '@hyllahq/api-types/attributeFieldName';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
   type DeliveryTarget,
@@ -14,6 +15,8 @@ export type ColumnRow = {
   type: ColumnType;
   field: string;
   value: string;
+  /** The only part to send of a link; null for all of it */
+  part: LinkPart | null;
 };
 
 export const columnRow = (values: Partial<ColumnRow> = {}): ColumnRow => ({
@@ -22,16 +25,25 @@ export const columnRow = (values: Partial<ColumnRow> = {}): ColumnRow => ({
   type: 'field',
   field: '',
   value: '',
+  part: null,
   ...values
 });
 
 export const columnRowsOf = (template: DeliveryTemplateColumn[] | null) =>
   (template ?? []).map(({ name, source }) => columnRow({ name, ...source }));
 
+/** The rows without parts of links, for a format that takes links as ids. */
+export const withoutLinkParts = (rows: ColumnRow[]) => rows.map(row => ({ ...row, part: null }));
+
 export const templateOf = (rows: ColumnRow[]): DeliveryTemplateColumn[] =>
-  rows.map(({ name, type, field, value }) => ({
+  rows.map(({ name, type, field, value, part }) => ({
     name,
-    source: type === 'field' ? { type, field } : type === 'text' ? { type, value } : { type }
+    source:
+      type === 'field'
+        ? { type, field, ...(part === null ? {} : { part }) }
+        : type === 'text'
+          ? { type, value }
+          : { type }
   }));
 
 /** Where the channel takes the value of a field from. */
@@ -40,8 +52,28 @@ export type FieldOrigin =
   | { type: 'mapping'; attribute: string; field: string }
   | { type: 'attribute'; attribute: string };
 
+/** What a field links to, for one that does. */
+export type LinkTarget = 'record' | 'asset';
+
+/** The parts a column can take of a link, besides all of it. */
+export const LINK_TARGET_PARTS: Record<LinkTarget, readonly LinkPart[]> = {
+  record: ['name', 'identifier', 'id'],
+  asset: ['url', 'id']
+};
+
+const LINK_TARGETS: Record<string, LinkTarget> = {
+  entity_reference: 'record',
+  asset_reference: 'asset'
+};
+
 /** A field of the channel export: its key there, what to call it, and a name for its column. */
-export type ExportField = { key: string; label: string; name: string; origin: FieldOrigin };
+export type ExportField = {
+  key: string;
+  label: string;
+  name: string;
+  origin: FieldOrigin;
+  linksTo?: LinkTarget;
+};
 
 /**
  * The fields a channel's export can hold: its templated fields, and each attribute under the
@@ -62,6 +94,7 @@ export const exportFieldsOf = (channel: Channel, attributes: Attribute[]): Expor
     ...attributes.flatMap(attribute => {
       const target = mapped.get(attribute.id);
       const key = target ?? attribute.id;
+      const linksTo = LINK_TARGETS[attribute.type];
       // A template owns its field
       if (templated.includes(key) || (attribute.archived && target === undefined)) return [];
       return [
@@ -72,7 +105,8 @@ export const exportFieldsOf = (channel: Channel, attributes: Attribute[]): Expor
           origin:
             target === undefined
               ? { type: 'attribute' as const, attribute: attribute.label }
-              : { type: 'mapping' as const, attribute: attribute.label, field: target }
+              : { type: 'mapping' as const, attribute: attribute.label, field: target },
+          ...(linksTo && { linksTo })
         }
       ];
     })
