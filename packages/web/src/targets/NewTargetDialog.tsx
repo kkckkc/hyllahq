@@ -31,7 +31,7 @@ import { columnNamesOf, FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
 import { DestinationFields } from './DestinationFields';
 import styles from './Targets.module.css';
 import { type Updates, withoutPlace } from './targetText';
-import { UpdatesFields } from './UpdatesFields';
+import { SENDS, UpdatesFields } from './UpdatesFields';
 import { type TargetDraft, useTargetDraft } from './useTargetDraft';
 
 const STEPS = [
@@ -171,6 +171,11 @@ const Review = ({
             ? recurrenceText(settings.recurrence)
             : t(updates.mode === 'releases' ? 'targets.releases' : 'targets.manual')}
         </Fact>
+        {draft.offersChanges && (
+          <Fact label={t('targets.whatIsSent')} onChange={() => onStep(1)}>
+            {SENDS[draft.send]()}
+          </Fact>
+        )}
         {updates.mode === 'automatic' && (
           <Fact label={t('common.products')} onChange={() => onStep(1)}>
             {updates.products === 'everything' ? (
@@ -295,6 +300,8 @@ const NewTarget = ({
               target={null}
               format={draft.format}
               draft={updates}
+              offersChanges={draft.offersChanges}
+              dropsFastPath={draft.dropsFastPath}
               rollback={draft.rollback}
               onRollbackChange={draft.setRollback}
             />

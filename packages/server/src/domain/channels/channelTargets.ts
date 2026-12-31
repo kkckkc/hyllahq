@@ -31,7 +31,7 @@ const resendRenamedCodes = async (tx: DatabaseAdapter, before: ChannelDb, after:
     if (target === null || !isAutomaticFile(target)) continue;
     await tx.listings.changeLayout(id, layoutOf(target), null);
     const { fields = [], key_fields = [] } = target.fast_path ?? {};
-    if ([...fields, ...key_fields].some(field => moved.has(field))) {
+    if (target.send === 'changes' || [...fields, ...key_fields].some(field => moved.has(field))) {
       await tx.deliveries.deleteBaseline(id);
     }
   }
@@ -57,6 +57,9 @@ export const followRenamedFields = async (
     if (target === null) continue;
     const updated = withRenamedFields(target, renames, after);
     const [old, now] = [namingFields(target), namingFields(updated)];
+    // The names are in its files, so what it was sent before is of no use
+    if (target.send === 'changes' && isAutomaticFile(target))
+      await tx.deliveries.deleteBaseline(id);
     const changed = JSON.stringify(old) !== JSON.stringify(now);
     await tx.deliveries.updateTarget(changed ? { ...updated, updated_at: new Date() } : updated);
     if (!changed) continue;

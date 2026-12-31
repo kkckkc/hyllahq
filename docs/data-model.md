@@ -851,6 +851,12 @@ frozen, approved set at a chosen time.
   and readiness are those of the channel in the locale of the target.
 - **Each run** is a `live_delivery_run` that starts one `delivery_run`. A target that already holds the same is skipped:
   `delivery_run.content_hash` is compared, and what `channel_listing` says it holds.
+- **Only changes** (#724). With `delivery_target.send` as `changes`, a target is sent everything once and then what
+  differs from `channel_listing`. `delivery_baseline` holds how far in the change feed it was compared, which products
+  matched (`matched`), what the owner could see (`access`), and the records of files that may not have arrived
+  (`unconfirmed`). Only products that changed since, started to match or are unconfirmed are looked at. Without a
+  baseline, or with one of another layout, everything is sent. `delivery_run.content` tells which it was, and
+  `removed_records` how many records it took off.
 - **What no longer matches** is marked `unmatched` in `channel_listing`, and taken off as archived records are, unless
   the target is set to leave it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
 - **Only live data** goes to GDSN, where publishing is an exchange of messages.

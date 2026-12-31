@@ -6,6 +6,7 @@ import {
   type DeliveryTarget,
   isFeedFormat,
   type RollbackSetup,
+  supportsChanges,
   supportsFastPath,
   supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
@@ -79,7 +80,12 @@ export const useTargetDraft = ({
   const [chosenFastPath, setFastPath] = useState(source?.fast_path ?? null);
   // An Amazon target updates its price and stock only
   const offerFields = isAmazon ? offerFieldsOf(amazon) : undefined;
-  const canFastPath = supportsFastPath(method, format) && offerFields?.length !== 0;
+  const offersChanges =
+    supportsChanges(method, format) && (updates.mode === 'automatic' || updates.mode === 'manual');
+  const send = offersChanges ? updates.send : 'everything';
+  // What is sent only changes has them all already
+  const canFastPath =
+    supportsFastPath(method, format) && offerFields?.length !== 0 && send === 'everything';
   const fastPath = fastPathWithin(chosenFastPath, offerFields);
   // A feed always is, by sending it again; a GDSN, an Amazon and a Merchant Center target cannot be
   const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || isMerchant;
@@ -99,6 +105,11 @@ export const useTargetDraft = ({
   const [initialFile] = useState(() =>
     JSON.stringify([columns && templateOf(columns), validationRulesOf(rules), chosenFastPath])
   );
+
+  const place = JSON.stringify([method, format, locale, configOf(method, config)]);
+  const [initialPlace] = useState(place);
+  const layout = JSON.stringify(columns && templateOf(columns));
+  const [initialLayout] = useState(layout);
 
   const save = useMutation({
     mutationFn: (part: TargetPart | 'new') => {
@@ -148,15 +159,21 @@ export const useTargetDraft = ({
           ...destination,
           ...settled,
           ...tracked,
-          ...file
+          ...file,
+          send
         });
       }
       return api.deliveries.update({
         ...place,
         id: target.id,
         // Another format can take away what was chosen for the file, or how rollbacks are followed
-        ...(part === 'destination' && { ...destination, ...tracked, ...file }),
-        ...(part === 'updates' && { ...settled, ...tracked }),
+        ...(part === 'destination' && { ...destination, ...tracked, ...file, send }),
+        ...(part === 'updates' && {
+          ...settled,
+          ...tracked,
+          send,
+          ...(send === 'changes' && { fast_path: null })
+        }),
         ...(part === 'file' && file)
       });
     },
@@ -205,6 +222,16 @@ export const useTargetDraft = ({
     merchant,
     setMerchant,
     updates,
+    /** Whether it can be chosen that only changes are sent */
+    offersChanges,
+    send,
+    /** Whether it has price and stock updates that go when only changes are sent */
+    dropsFastPath: send === 'changes' && chosenFastPath !== null,
+    /** Whether what is changed has a target that is sent only changes get everything again */
+    sendsAgain:
+      target?.send === 'changes' &&
+      send === 'changes' &&
+      (place !== initialPlace || layout !== initialLayout),
     rollback: canConfigureRollback && !noRollback ? rollback : null,
     setRollback,
     canFastPath,

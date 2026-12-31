@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { heldInCurrentNames, inCurrentNames } from './fieldRenames';
 import type { PlannedTarget } from '../releases/db/releasesDatabase';
 import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
@@ -35,9 +36,11 @@ import { runAccess } from '../transfers/transferSupport';
 import { liveMatches, reasonOf } from '../liveDeliveries/liveCriteria';
 import { settleLiveRun } from '../liveDeliveries/liveRun';
 import { reachAtStart } from '../transfers/runAuthority';
-import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import type { DeliveryBaselineDb, DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import { prepareChanges, prepareFull } from './changesDelivery';
 import { newDeliveryRun } from './newDeliveryRun';
 import {
+  buildChangesFile,
   buildDeliveryFile,
   type FeedContext,
   buildDelistFile,
@@ -68,6 +71,7 @@ import {
   takenOfferIds
 } from './merchant/merchantDelivery';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
+import { DeliveryError } from './deliveryErrors';
 import { storeDeliveryFile } from './senders/fileSender';
 import {
   defaultSenders,
@@ -264,6 +268,11 @@ export const createDeliveryJob = (
     /** The products the criteria match; undefined when there are none, so that all are sent. */
     let matched: string[] | undefined;
     let contentHash: string | null = null;
+    /** How the target was compared, to be kept if nothing else changed that meanwhile. */
+    let compared: { before: DeliveryBaselineDb; after: DeliveryBaselineDb } | undefined;
+    /** The product of what is sent, when that is known. */
+    let sentRootOf: ((id: string) => string) | undefined;
+    let removedRecords = 0;
     /** Set when a delivery is skipped before anything was sent. */
     let heldAsIs = false;
     const saveOutcome = async (
@@ -278,6 +287,16 @@ export const createDeliveryJob = (
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
         const reason = result.reason ?? null;
+        if (result.status === 'succeeded' && compared !== undefined) {
+          const { workspace_id, channel_code, id, updated_at } = target;
+          const current = await tx.deliveries.getTarget(workspace_id, channel_code, id, true);
+          if (
+            current?.updated_at.getTime() === updated_at.getTime() &&
+            isDeepStrictEqual(await tx.deliveries.getBaseline(id), compared.before)
+          ) {
+            await tx.deliveries.saveBaseline(compared.after);
+          }
+        }
         // Nothing went to the target, so what it holds is as it was
         if (result.status === 'succeeded' && !heldAsIs) {
           await sent?.(tx);
@@ -317,7 +336,11 @@ export const createDeliveryJob = (
                 .map(item => item.entity_id),
               ...dropped
             ],
-            replaces: isFeedFormat(target.format) && !takesOff && releaseId === null
+            replaces:
+              (isFeedFormat(target.format) || started.content === 'full') &&
+              !takesOff &&
+              releaseId === null,
+            rootOf: sentRootOf
           });
           if (gone.length > 0) await tx.listings.markForRemoval(target.id, gone);
           if (!started.delist && target.follows !== 'live') {
@@ -328,12 +351,19 @@ export const createDeliveryJob = (
             });
             await holdWaitingReleases(tx, target);
           }
-          if (!takesOff && supportsFastPath(target.method, target.format)) {
+          if (
+            !takesOff &&
+            started.content === null &&
+            supportsFastPath(target.method, target.format)
+          ) {
             await tx.deliveries.saveBaseline({
               target_id: target.id,
               layout: layoutOf(target),
               // What was held back may have changed before the export, so all are compared once
-              position: rejectedRecords > 0 ? null : position
+              position: rejectedRecords > 0 ? null : position,
+              matched: null,
+              unconfirmed: [],
+              access: null
             });
           }
           if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
@@ -345,16 +375,7 @@ export const createDeliveryJob = (
           reason !== 'no_matches'
         ) {
           // Criteria that changed meanwhile are for the next delivery to go by
-          const current = await tx.liveDeliveries.getDeliveryOfTarget(target.id);
-          if (
-            current?.id === live?.id &&
-            current?.updated_at.getTime() === live?.updated_at.getTime()
-          ) {
-            await tx.listings.markUnmatched(
-              target.id,
-              live?.when_unmatched === 'remove' ? (matched ?? null) : null
-            );
-          }
+          await markUnmatched(tx);
         }
         await tx.deliveries.replaceRejections(started.id, rejections);
         await tx.deliveries.updateRun({
@@ -362,6 +383,7 @@ export const createDeliveryJob = (
           ...result,
           reason,
           content_hash: result.status === 'succeeded' ? contentHash : null,
+          removed_records: result.status === 'succeeded' ? removedRecords : 0,
           file_id: fileId,
           history_sequence: position,
           rejected_records: rejectedRecords,
@@ -397,6 +419,15 @@ export const createDeliveryJob = (
     const nothingSent = (): DeliverySkipReason | null =>
       started.live_run_id === null || live?.run_unchanged ? null : 'unchanged';
 
+    /**
+     * What the receiver knows the delivery by. A target that is sent only changes can get something
+     * else on a new attempt, which is not to be taken for a repeat.
+     */
+    const deliveryId = () =>
+      started.content !== null && context.attempt > 1
+        ? `${started.id}-${context.attempt}`
+        : started.id;
+
     let owner: Awaited<ReturnType<typeof runAccess>> | undefined;
     const send = async (
       files: readonly DeliveryFile[],
@@ -424,7 +455,7 @@ export const createDeliveryJob = (
           target,
           secret,
           files,
-          runId: started.id,
+          runId: deliveryId(),
           env,
           signal: context.signal
         });
@@ -445,23 +476,141 @@ export const createDeliveryJob = (
       return { records, bytes };
     };
 
-    /** The file that takes the records off a target that does not get complete files. */
-    const delistFile = async (
-      listings: readonly Pick<ListingDb, 'entity_id' | 'root_id'>[],
-      format: 'json' | 'csv'
-    ) => {
+    /** The records to take off, with where their pages lead to. */
+    const delistingsOf = async (listings: readonly Pick<ListingDb, 'entity_id' | 'root_id'>[]) => {
       const archives = await db.listings.getArchives(target.workspace_id, [
         ...new Set(listings.flatMap(item => [item.entity_id, item.root_id]))
       ]);
       const redirects = new Map(archives.map(item => [item.entity_id, item.redirect_url]));
-      return buildDelistFile(
-        listings.map(({ entity_id, root_id }) => ({
-          entity_id,
-          redirect_url: redirects.get(entity_id) ?? redirects.get(root_id) ?? null
-        })),
-        format,
-        started.id
+      return listings.map(({ entity_id, root_id }) => ({
+        entity_id,
+        redirect_url: redirects.get(entity_id) ?? redirects.get(root_id) ?? null
+      }));
+    };
+
+    /** The file that takes the records off a target that does not get complete files. */
+    const delistFile = async (
+      listings: readonly Pick<ListingDb, 'entity_id' | 'root_id'>[],
+      format: 'json' | 'csv'
+    ) => buildDelistFile(await delistingsOf(listings), format, started.id);
+
+    /** Marks what the target holds that no longer matches, unless the criteria changed meanwhile. */
+    const markUnmatched = async (tx: DatabaseAdapter) => {
+      const current = await tx.liveDeliveries.getDeliveryOfTarget(target.id);
+      if (
+        current?.id !== live?.id ||
+        current?.updated_at.getTime() !== live?.updated_at.getTime()
+      ) {
+        return;
+      }
+      await tx.listings.markUnmatched(
+        target.id,
+        live?.when_unmatched === 'remove' ? (matched ?? null) : null
       );
+    };
+
+    /**
+     * Sends a target that gets only changes what it does not hold yet and takes off what is to go,
+     * or everything when what it holds is not known.
+     */
+    const sendChanges = async (channel: ChannelDb, leaving?: readonly ListingDb[]) => {
+      const baseline = await db.deliveries.getBaseline(target.id);
+      const known = baseline?.layout === layoutOf(target) ? baseline : null;
+      const full = leaving === undefined && known === null;
+      started.content = full ? 'full' : 'changes';
+      let rows: ExportedEntity[] = [];
+      let removals: string[] = delisted;
+      let after = known;
+      if (leaving === undefined) {
+        const { workspace_id: workspaceId } = target;
+        position = await db.events.headSequence(workspaceId);
+        await context.commitChunk(async tx => {
+          await tx.locales.isChannelPaused(workspaceId, target.channel_code);
+          await markUnmatched(tx);
+          return { checkpoint: context.checkpoint, done: 0 };
+        });
+        const { access } = owner!;
+        const asked = { db, target, channel, access, live, matched, position };
+        const plan =
+          known === null
+            ? await prepareFull({ ...asked, signal: context.signal })
+            : await prepareChanges({ ...asked, signal: context.signal, baseline: known });
+        report(plan.rejections);
+        rows = plan.upserts;
+        removals = plan.removals;
+        after = plan.next;
+        sentRootOf = plan.rootOf;
+        if (full && rows.length === 0) {
+          if (rejectedRecords > 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+          if (matched !== undefined) return skip('no_matches');
+        }
+      } else if (known !== null) {
+        const gone = new Set(removals);
+        after = { ...known, unconfirmed: known.unconfirmed.filter(id => !gone.has(id)) };
+      }
+      if (!full && rows.length === 0 && removals.length === 0) {
+        compared = { before: known!, after: after! };
+        return skip('unchanged');
+      }
+
+      const held = new Map(
+        leaving?.map(listing => [listing.entity_id, listing.root_id]) ??
+          (removals.length === 0
+            ? []
+            : await db.listings.pending(target.workspace_id, target.id)
+          ).map(listing => [listing.entity_id, listing.root_id])
+      );
+      const at = new Date();
+      const file = buildChangesFile(
+        rows,
+        await delistingsOf(
+          removals.map(entity_id => ({ entity_id, root_id: held.get(entity_id) ?? entity_id }))
+        ),
+        {
+          type: started.content,
+          format: target.format as 'json' | 'csv',
+          deliveryId: deliveryId(),
+          at,
+          template: target.output_template,
+          names: isAutomaticFile(target) ? await loadFieldNames(db, channel) : NO_FIELD_NAMES
+        }
+      );
+      // The answer to it can be lost, so what is in the file is not known until it is confirmed
+      const before: DeliveryBaselineDb | null = full
+        ? {
+            target_id: target.id,
+            layout: '',
+            position: null,
+            matched: null,
+            unconfirmed: [],
+            access: null
+          }
+        : known && {
+            ...known,
+            unconfirmed: [
+              ...new Set([...known.unconfirmed, ...rows.map(row => row.entity_id), ...removals])
+            ]
+          };
+      if (before !== null) {
+        let current = true;
+        await context.commitChunk(async tx => {
+          const { workspace_id, channel_code, id } = target;
+          await tx.locales.isChannelPaused(workspace_id, channel_code);
+          const saved = await tx.deliveries.getTarget(workspace_id, channel_code, id, true);
+          current =
+            saved?.updated_at.getTime() === target.updated_at.getTime() &&
+            isDeepStrictEqual(await tx.deliveries.getBaseline(id), baseline);
+          if (current) await tx.deliveries.saveBaseline(before);
+          return { checkpoint: context.checkpoint, done: 0 };
+        });
+        // What was made is for settings that no longer hold
+        if (!current) throw new DeliveryError('The target changed while its delivery was made');
+        compared = { before, after: after! };
+      }
+      delivered = rows;
+      if (leaving === undefined) dropped = removals;
+      removedRecords = removals.length;
+      return send([file], rows.length);
     };
 
     /** Takes the records of a release that removes products off the target. */
@@ -666,6 +815,7 @@ export const createDeliveryJob = (
           await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
           return { records: 0, bytes: 0 };
         }
+        if (target.send === 'changes') return await sendChanges(channel, pending);
         if (target.format === 'amazon_listings') return await sendAmazon(channel);
         if (target.format === 'google_merchant') return await sendMerchant(channel, pending);
         if (target.format === 'gdsn_xml') {
@@ -700,6 +850,7 @@ export const createDeliveryJob = (
         if (matched.length === 0) return await skip('no_matches');
       }
       if (releaseId === null) {
+        if (target.send === 'changes') return await sendChanges(channel);
         if (target.format === 'amazon_listings') return await sendAmazon(channel);
         if (target.format === 'google_merchant') return await sendMerchant(channel);
       }

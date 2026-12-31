@@ -1,5 +1,5 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { type DeliveryTarget, supportsChanges } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -51,7 +51,7 @@ import styles from './Targets.module.css';
 import { TargetUpdates } from './TargetUpdates';
 import { targetDeliveries } from './targetActions';
 import { isPaused, lastResult, targetState, updatesLabel } from './targetText';
-import { UpdatesFields } from './UpdatesFields';
+import { SENDS, UpdatesFields } from './UpdatesFields';
 import { useTargetDraft } from './useTargetDraft';
 
 /** What the file of a target holds, saved together, with what is wrong with it. */
@@ -119,6 +119,7 @@ const FileForm = ({
         <div className={styles.saveBar}>
           <span role="status">
             <strong>{t('targets.unsaved')}</strong> {t('targets.unsavedText')}
+            {draft.sendsAgain && ` ${t('targets.sendsAgain')}`}
           </span>
           <Button variant="outline" tone="neutral" disabled={save.isPending} onClick={onSaved}>
             {t('targets.discard')}
@@ -174,10 +175,13 @@ const PartDialog = ({
                 target={target}
                 format={draft.format}
                 draft={updates}
+                offersChanges={draft.offersChanges}
+                dropsFastPath={draft.dropsFastPath}
                 rollback={draft.rollback}
                 onRollbackChange={draft.setRollback}
               />
             )}
+            <div role="status">{draft.sendsAgain && <Note>{t('targets.sendsAgain')}</Note>}</div>
             {waits && <p className={styles.muted}>{t('targets.incomplete')}</p>}
             {save.error && (
               <Note tone="bad" role="alert">
@@ -270,6 +274,12 @@ const Updates = ({
                 </dd>
               </>
             )}
+          </>
+        )}
+        {follows === 'live' && supportsChanges(target.method, target.format) && (
+          <>
+            <dt>{t('targets.whatIsSent')}</dt>
+            <dd>{SENDS[target.send]()}</dd>
           </>
         )}
         <dt>{t('releases.next')}</dt>
@@ -388,6 +398,14 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
                 <MoreIcon />
               </MenuTrigger>
               <MenuContent align="end">
+                {target.send === 'changes' && (
+                  <MenuItem
+                    disabled={run.isPending || !deliveries.live.ready}
+                    onClick={() => run.mutate({ id, everything: true })}
+                  >
+                    <MenuText text={t('targets.sendAll')} hint={t('targets.sendAllHint')} />
+                  </MenuItem>
+                )}
                 <MenuItem onClick={copy}>
                   <MenuText text={t('common.copy')} hint={t('targets.copyHint')} />
                 </MenuItem>

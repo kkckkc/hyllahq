@@ -48,8 +48,8 @@ export type ListingsDatabase = {
     at: Date
   ): Promise<void>;
   delist(targetId: string, entityIds: readonly string[], at: Date): Promise<void>;
-  /** What the target holds now. */
-  listed(targetId: string): Promise<ListingDb[]>;
+  /** What the target holds now; with `rootIds`, only of those products. */
+  listed(targetId: string, rootIds?: readonly string[]): Promise<ListingDb[]>;
   /**
    * Marks what the target holds of other products as no longer matching the criteria of its live
    * delivery, and the rest as matching; null has everything match.

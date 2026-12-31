@@ -35,6 +35,18 @@ export const targets: Translation<typeof en.targets> = {
   releases: 'Med utgåvor',
   fixed:
     'Du kan när som helst växla mellan automatiskt och för hand. Om målet tar emot utgåvor eller inte går inte att ändra senare: skapa ett nytt mål för det.',
+  whatIsSent: 'Vad som skickas',
+  sendEverything: 'Allt',
+  sendEverythingText: 'Alla produkter varje gång. Mottagaren ersätter det den har.',
+  sendChanges: 'Bara ändringar',
+  sendChangesText:
+    'Allt en gång, och sedan bara produkter som är nya, ändrade eller borta. Mottagaren måste föra in ändringarna i det den har.',
+  sendChangesNoFastPath:
+    'Målets pris- och lageruppdateringar stängs av, eftersom varje leverans innehåller alla ändringar. Leverera med 5 minuters intervall för samma takt.',
+  sendsAgain: 'Nästa leverans skickar allt igen, eftersom mottagaren inte kan använda det den har.',
+  sendAll: 'Skicka allt igen',
+  sendAllHint: 'För när mottagaren har tappat bort sig',
+  deliverChangesHint: 'Skickar det som har ändrats sedan den senaste leveransen',
   actsAsYou: 'Produkterna söks fram som du, med det du får se.',
   everything: 'Allt',
   everythingText: 'Allt som kanalen publicerar.',

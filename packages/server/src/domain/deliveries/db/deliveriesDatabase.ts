@@ -6,6 +6,7 @@ import type {
   DeliveryRejection,
   DeliveryValidationRule,
   DeliveryRunStatus,
+  DeliverySend,
   DeliveryTemplateColumn,
   DeliveryReason,
   FastPath
@@ -31,6 +32,8 @@ export type DeliveryTargetDb = {
   locale: string;
   /** Null takes both live data and releases, until someone chooses. */
   follows: DeliveryFollows | null;
+  /** Everything each time, or only what changed since. */
+  send: DeliverySend;
   config: DeliveryConfig;
   validation_rules: DeliveryValidationRule[];
   /** Null sends the whole shaped export. */
@@ -80,7 +83,11 @@ export type DeliveryRunDb = {
   live_run_id: string | null;
   /** Of what the target was sent, to tell whether anything changed since. */
   content_hash: string | null;
+  /** Whether a target that is sent only changes got everything or changes; null for others. */
+  content: 'full' | 'changes' | null;
   records: number;
+  /** What it took off a target that is sent only changes. */
+  removed_records: number;
   rejected_records: number;
   /** Effective data-view grants when the report was produced. */
   validation_reach: StoredGrant[] | null;
@@ -95,13 +102,19 @@ export type DeliveryRunDb = {
   finished_at: Date | null;
 };
 
-/** What a target was last sent in full, for the fast path to compare with. */
+/** How far a target was compared with what it holds, by the fast path or for its changes. */
 export type DeliveryBaselineDb = {
   target_id: string;
   /** A fingerprint of the destination and the form of what was sent. */
   layout: string;
   /** The last change set compared; null when every record is to be compared. */
   position: number | null;
+  /** The products that matched the criteria then; null when there were none, so that all did. */
+  matched: string[] | null;
+  /** The records of files that may or may not have arrived, which are sent again. */
+  unconfirmed: string[];
+  /** A fingerprint of what the owner of the target could see. */
+  access: string | null;
 };
 
 /** The last full delivery or release a target was sent, for a release to be planned against. */
@@ -250,7 +263,7 @@ export type DeliveriesDatabase = {
   hasActiveRun(targetId: string, fastPath?: boolean): Promise<boolean>;
   getBaseline(targetId: string): Promise<DeliveryBaselineDb | null>;
   saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;
-  /** Has the updates of the fast path wait for a full delivery. */
+  /** Has the updates of the fast path wait for a full delivery, and makes one of the next changes. */
   deleteBaseline(targetId: string): Promise<void>;
   getHolding(targetId: string): Promise<TargetHoldingDb | null>;
   saveHolding(holding: TargetHoldingDb): Promise<void>;

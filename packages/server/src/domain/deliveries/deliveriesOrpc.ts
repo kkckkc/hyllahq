@@ -1,6 +1,7 @@
 import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
+  CHANGES_COLUMNS,
   type ChannelRun,
   DELIVERY_METHODS,
   type DeliveryTarget,
@@ -8,6 +9,7 @@ import {
   deliveriesContract,
   type FeedFormat,
   isFeedFormat,
+  supportsChanges,
   supportsFastPath,
   supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
@@ -43,6 +45,7 @@ import {
   normalizeConfig
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
+import { layoutOf } from './fastPathPlan';
 import { plannedRelease, releaseProblem, takesLiveData } from './deliveryFollows';
 import {
   fastPathScheduleName,
@@ -174,6 +177,7 @@ const toApiTargets = async (
         format: target.format,
         locale: target.locale,
         follows: target.follows,
+        send: target.send,
         config: target.config,
         validation_rules: target.validation_rules,
         output_template: target.output_template,
@@ -205,6 +209,7 @@ type TargetInput = Partial<
     | 'format'
     | 'locale'
     | 'follows'
+    | 'send'
     | 'config'
     | 'enabled'
     | 'validation_rules'
@@ -336,6 +341,38 @@ const checkFastPath = ({
   }
 };
 
+/** Refuses to send only changes to a target that cannot take them. */
+const checkChanges = ({
+  method,
+  format,
+  follows,
+  send,
+  fast_path,
+  output_template
+}: DeliveryTargetDb) => {
+  if (send === 'everything') return;
+  if (!supportsChanges(method, format)) {
+    throw badRequest(
+      'Only JSON and CSV targets that use http, s3, sftp or local can be sent only changes'
+    );
+  }
+  if (follows !== 'live') {
+    throw badRequest('Only a target that follows live data can be sent only changes');
+  }
+  if (fast_path !== null) {
+    throw badRequest('A target that is sent only changes takes no fast path');
+  }
+  if (format !== 'csv') return;
+  const taken = output_template?.find(
+    ({ name, source }) =>
+      (CHANGES_COLUMNS as readonly string[]).includes(name) &&
+      !(name === 'entity_id' && source.type === 'entity_id')
+  );
+  if (taken !== undefined) {
+    throw badRequest(`${taken.name} is a column that every file with only changes has already`);
+  }
+};
+
 /**
  * What the target follows, which is chosen once. Formats that cannot be sent releases leave a
  * target that has not chosen yet with live data.
@@ -357,28 +394,14 @@ const followsOf = (
   return follows;
 };
 
-/**
- * Checks and logs the choice of what a target follows. Nothing is sent: a target that follows
- * releases keeps what it holds until the first one.
- */
-const decideFollows = async (
+const auditChoice = (
   tx: Context['db'],
   event: AuthenticatedEvent,
   existing: DeliveryTargetDb,
   updated: DeliveryTargetDb
 ) => {
-  if (existing.follows === updated.follows) return;
-  if (await tx.deliveries.hasActiveRun(existing.id)) {
-    throw new ORPCError('CONFLICT', { message: 'A delivery of this target is already underway' });
-  }
-  const planned = updated.follows === 'live' ? await plannedRelease(tx, existing) : null;
-  if (planned !== null) {
-    throw new ORPCError('CONFLICT', {
-      message: `The target cannot follow live data while ${planned} is to be sent to it`
-    });
-  }
-  const logged = ({ follows }: DeliveryTargetDb) => ({ follows });
-  await recordAudit(tx, auditContextOf(event, updated.workspace_id), [
+  const logged = ({ follows, send }: DeliveryTargetDb) => ({ follows, send });
+  return recordAudit(tx, auditContextOf(event, updated.workspace_id), [
     {
       kind: 'delivery_target',
       targetId: updated.id,
@@ -388,6 +411,32 @@ const decideFollows = async (
       new: logged(updated)
     }
   ]);
+};
+
+/**
+ * Checks and logs the choice of what a target follows, and logs whether it is sent only changes. Nothing is sent: a target that follows
+ * releases keeps what it holds until the first one.
+ */
+const decideFollows = async (
+  tx: Context['db'],
+  event: AuthenticatedEvent,
+  existing: DeliveryTargetDb,
+  updated: DeliveryTargetDb
+) => {
+  if (existing.follows === updated.follows) {
+    if (existing.send !== updated.send) await auditChoice(tx, event, existing, updated);
+    return;
+  }
+  if (await tx.deliveries.hasActiveRun(existing.id)) {
+    throw new ORPCError('CONFLICT', { message: 'A delivery of this target is already underway' });
+  }
+  const planned = updated.follows === 'live' ? await plannedRelease(tx, existing) : null;
+  if (planned !== null) {
+    throw new ORPCError('CONFLICT', {
+      message: `The target cannot follow live data while ${planned} is to be sent to it`
+    });
+  }
+  await auditChoice(tx, event, existing, updated);
 };
 
 /**
@@ -512,6 +561,7 @@ const prepareTarget = async (
     format,
     locale,
     follows,
+    send: input.send ?? existing?.send ?? 'everything',
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
@@ -528,6 +578,7 @@ const prepareTarget = async (
     updated_at: now
   };
   checkFastPath(prepared);
+  checkChanges(prepared);
   return prepared;
 };
 
@@ -639,7 +690,13 @@ const router = base.router({
         });
         // Other fields, rules or access may tell of changes that were passed over
         const baseline = await tx.deliveries.getBaseline(id);
-        if (baseline !== null) await tx.deliveries.saveBaseline({ ...baseline, position: null });
+        const startsOver =
+          updated.send === 'changes' &&
+          (existing.send !== 'changes' || layoutOf(existing) !== layoutOf(updated));
+        if (startsOver) await tx.deliveries.deleteBaseline(id);
+        else if (baseline !== null) {
+          await tx.deliveries.saveBaseline({ ...baseline, position: null });
+        }
         return updated;
       });
       await syncSchedules(context, target);
@@ -678,7 +735,7 @@ const router = base.router({
     }),
 
     run: base.deliveries.run.handler(async ({ input, context }) => {
-      const { workspace, channel, id, release_id } = input;
+      const { workspace, channel, id, release_id, everything } = input;
       return context.db.core.transaction(async tx => {
         await refusePaused(tx, workspace, channel);
         const target = found(
@@ -692,6 +749,15 @@ const router = base.router({
         }
         if (release_id === undefined && !takesLiveData(target)) {
           throw badRequest(`${target.name} follows releases and cannot be sent live data`);
+        }
+        if (everything) {
+          if (release_id !== undefined || target.send !== 'changes') {
+            throw badRequest(
+              'Only a target that is sent only changes can be sent everything again'
+            );
+          }
+          // Until it has arrived, every delivery is a full one
+          await tx.deliveries.deleteBaseline(target.id);
         }
         if (release_id !== undefined) {
           const problem = releaseProblem(target);

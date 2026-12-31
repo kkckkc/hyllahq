@@ -17,7 +17,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
 import { channelRunsQuery } from './deliveryQueries';
 import { DeliveryRejections } from './DeliveryRejections';
-import { deliveryKind } from './deliveryRunText';
+import { deliveryKind, deliveryRecords } from './deliveryRunText';
 import { ReleaseHistoryLabel } from './ReleaseDialogs';
 import { RunResult } from './RunResult';
 import { Pagination } from './Pagination';
@@ -76,7 +76,7 @@ export const ChannelRuns = ({ channel }: { channel: string }) => {
                       <ReleaseHistoryLabel channel={channel} id={run.release_id} />
                     )}
                   </TableCell>
-                  <TableCell align="end">{format().number(run.records)}</TableCell>
+                  <TableCell align="end">{deliveryRecords(run)}</TableCell>
                   <TableCell>
                     <RunResult run={run} onRejections={() => setReport(run)} />
                   </TableCell>

@@ -284,6 +284,9 @@ export const channels = {
   deliveryFailed: 'Failed',
   noDeliveriesYet: 'No deliveries yet.',
   deliveryRecords: 'Records',
+  deliverySentRemoved: '{{sent, num}} sent · {{removed, num}} removed',
+  fieldSendsAgain:
+    'The next delivery to {{targets}} sends everything again, as a field gets another name in the file.',
   deliveryValidation: 'Validation rules',
   deliveryValidationHint:
     'Rules use the field names in the channel export. Records that fail a rule are held back.',

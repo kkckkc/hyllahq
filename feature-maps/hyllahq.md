@@ -1549,7 +1549,16 @@
       target already has, with their chosen fields and the fields that identify them. An Amazon target can have its
       price, stock or both patched on the listings in the same way. Updates start after a full
       delivery, follow the target's rules for those fields, and show in its delivery history. A rollback leaves the
-      price and stock as they are.
+      price and stock as they are. A target that is sent only changes has no need of them (see
+      `hh.integration.changes-deliveries`).
+
+    - @id:hh.integration.changes-deliveries
+      Administrators can have a JSON or CSV delivery target that follows live data sent only changes over HTTP, S3 or
+      SFTP: everything once, and then one file with the records that are new or changed, whole, and those to take off.
+      Nothing is sent when nothing changed for the target. A delivery that failed is made up for by the next. Everything
+      is sent again when the destination or layout changes or a field in the file gets another name, which is told
+      before it is saved, or when someone asks for it. Delivery history tells which kind each delivery was, and how many
+      records were sent and removed. Such a target has no price and stock updates of their own.
 
     - @id:hh.integration.openai-feed
       A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the
@@ -1649,7 +1658,8 @@
       view at the time, also when it is delivered to by hand. How many of the products of the channel match is shown
       before it is saved. Completeness and readiness are those of the channel in the language of the target. Products
       that no longer match are taken off the target, or left there if so chosen; when nothing matches, it is left as it
-      is. It is skipped while nothing changed, unless it is set to be sent anyway. Its next run is shown, and what every
+      is. It is sent everything each time or only changes (see `hh.integration.changes-deliveries`), and skipped while nothing
+      changed, unless it is set to be sent everything anyway. Its next run is shown, and what every
       earlier one did. Changes, pausing and resuming are in the audit log. Runs act as whoever last chose the schedule or
       products; when that person may no longer publish, it is paused until someone else resumes it. The owner and those
       who watch the channel are told in their inbox on the first run and when the outcome changes.

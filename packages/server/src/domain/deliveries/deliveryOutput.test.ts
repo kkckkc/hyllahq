@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
-import { buildDeliveryFile, buildRollbackFile, buildUpdateFile, toCsv } from './deliveryOutput';
+import {
+  buildChangesFile,
+  buildDeliveryFile,
+  buildRollbackFile,
+  buildUpdateFile,
+  toCsv
+} from './deliveryOutput';
 
 const entities = [
   { entity_id: 'a', level: 0, values: { name: 'Chair', tags: ['x', 'y'] } },
@@ -224,5 +230,64 @@ describe('names of attributes the channel has not named', () => {
     expect(text(buildDeliveryFile(rows, 'google_xml', 'shop', at, null, feed, names))).toBe(
       text(buildDeliveryFile(rows, 'google_xml', 'shop', at, null, feed))
     );
+  });
+});
+
+describe('buildChangesFile', () => {
+  const at = new Date('2026-03-04T05:06:07.089Z');
+  const asked = { type: 'changes' as const, format: 'json' as const, deliveryId: 'run', at };
+  const gone = [{ entity_id: 'c', redirect_url: 'https://example.com/new' }];
+  const read = (file: { bytes: Buffer }) => file.bytes.toString('utf8');
+  const linesOf = (file: { bytes: Buffer }) =>
+    read(file).replace('\uFEFF', '').trimEnd().split(/\r?\n/);
+
+  it('puts whole records and removals in one JSON file', () => {
+    const file = buildChangesFile(entities.slice(0, 1), gone, asked);
+    expect(file.name).toBe('changes-v1-20260304-050607089-run.json');
+    expect(file.records).toBe(1);
+    expect(JSON.parse(read(file))).toEqual({
+      version: 1,
+      delivery_id: 'run',
+      type: 'changes',
+      created_at: '2026-03-04T05:06:07.089Z',
+      operations: [
+        { operation: 'upsert', entity_id: 'a', record: entities[0] },
+        { operation: 'unpublish', ...gone[0] }
+      ]
+    });
+  });
+
+  it('lays records out as the target does', () => {
+    const template: DeliveryTemplateColumn[] = [
+      { name: 'entity_id', source: { type: 'entity_id' } },
+      { name: 'text.title', source: { type: 'field', field: 'name' } }
+    ];
+    const file = buildChangesFile(entities.slice(0, 1), [], { ...asked, type: 'full', template });
+    expect(JSON.parse(read(file))).toMatchObject({
+      type: 'full',
+      operations: [{ entity_id: 'a', record: { entity_id: 'a', text: { title: 'Chair' } } }]
+    });
+    expect(
+      linesOf(buildChangesFile(entities.slice(0, 1), gone, { ...asked, format: 'csv', template }))
+    ).toEqual([
+      'delivery,operation,entity_id,redirect_url,text.title',
+      'changes,upsert,a,,Chair',
+      'changes,unpublish,c,https://example.com/new,'
+    ]);
+  });
+
+  it('writes CSV without two columns of one name', () => {
+    const rows = [{ entity_id: 'a', level: 0, values: { delivery: 'Fast', name: 'Chair' } }];
+    const file = buildChangesFile(rows, gone, { ...asked, format: 'csv' });
+    expect(linesOf(file)).toEqual([
+      'delivery,operation,entity_id,redirect_url,level,delivery_2,name',
+      'changes,upsert,a,,0,Fast,Chair',
+      'changes,unpublish,c,https://example.com/new,,,'
+    ]);
+  });
+
+  it('has only a header for a full delivery of nothing', () => {
+    const file = buildChangesFile([], [], { ...asked, type: 'full', format: 'csv' });
+    expect(linesOf(file)).toEqual(['delivery,operation,entity_id,redirect_url,level']);
   });
 });

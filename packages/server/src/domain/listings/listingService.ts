@@ -32,6 +32,8 @@ type Sent = {
   unpublished: readonly string[];
   /** The file holds everything the target has, so what it leaves out is gone. */
   replaces: boolean;
+  /** The product of each row, when that is known already */
+  rootOf?: ((id: string) => string) | undefined;
 };
 
 /** Keeps what a target holds after a delivery that succeeded. */
@@ -46,7 +48,7 @@ export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
     }
   }
   if (rows.length > 0) {
-    const { rootOf } = await loadLineage(db, workspaceId);
+    const rootOf = sent.rootOf ?? (await loadLineage(db, workspaceId)).rootOf;
     await db.listings.record(
       workspaceId,
       targetId,

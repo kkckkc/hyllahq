@@ -66,11 +66,12 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     );
   }
 
-  async listed(targetId: string) {
+  async listed(targetId: string, rootIds?: readonly string[]) {
     return this.all(
       `SELECT * FROM channel_listing WHERE target_id = ? AND delisted_at IS NULL
+         ${rootIds === undefined ? '' : 'AND root_id IN (SELECT value FROM json_each(?))'}
        ORDER BY entity_id`,
-      [targetId],
+      [targetId, ...(rootIds === undefined ? [] : [JSON.stringify(rootIds)])],
       toListing
     );
   }

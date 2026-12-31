@@ -5,6 +5,7 @@ import {
   supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import { z } from 'zod';
+import { changedRoots } from './changedProducts';
 import { heldInCurrentNames } from './fieldRenames';
 import type { DatabaseAdapter } from '../../db/database';
 import { exportChannel } from '../channels/channelExport';
@@ -41,9 +42,6 @@ import {
   withFastValues
 } from './fastPathPlan';
 
-/** How many change sets are read at a time. */
-const CHANGE_SETS = 200;
-
 /**
  * The Amazon listings patched in one run, at 5 a second. The next run goes on with the others, so
  * that a full delivery does not wait long.
@@ -51,51 +49,6 @@ const CHANGE_SETS = 200;
 const MAX_AMAZON_LISTINGS = 500;
 
 const payloadSchema = z.object({ target_id: z.string() });
-
-/** The products the records are in now; records that are gone have none. */
-const rootsOf = async (db: DatabaseAdapter, workspaceId: string, ids: Iterable<string>) => {
-  const roots = new Set<string>();
-  const seen = new Set<string>();
-  let level = [...new Set(ids)];
-  while (level.length > 0) {
-    for (const id of level) seen.add(id);
-    const parents = new Set<string>();
-    for (const entity of await db.entities.getEntities(workspaceId, level)) {
-      if (entity.parent_id === null) roots.add(entity.id);
-      else if (!seen.has(entity.parent_id)) parents.add(entity.parent_id);
-    }
-    level = [...parents];
-  }
-  return [...roots];
-};
-
-/**
- * The products that changed after the position, up to the head, or undefined when any may have: a
- * change of an attribute, the channel or a locale can change what every record is exported as.
- */
-const changedRoots = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  after: number,
-  head: number,
-  signal: AbortSignal
-) => {
-  const ids = new Set<string>();
-  for (let position = after; position < head; ) {
-    signal.throwIfAborted();
-    const sets = await db.events.listChangeSetsAfter(workspaceId, position, CHANGE_SETS);
-    if (sets.length === 0) break;
-    for (const set of sets) {
-      for (const change of set.entity_changes) ids.add(change.entity_id);
-      for (const event of set.audit_events) {
-        if (event.target_kind !== 'entity') return undefined;
-        ids.add(event.target_id);
-      }
-    }
-    position = sets.at(-1)!.sequence;
-  }
-  return rootsOf(db, workspaceId, ids);
-};
 
 /**
  * Sends a target the values of its fast path, such as price and stock, that are no longer as it was

@@ -103,8 +103,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, owner_user_id, reach,
          created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant,
-         follows, renamed_fields)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         follows, renamed_fields, send)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -127,7 +127,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.fast_path),
         json(target.merchant),
         target.follows,
-        json(target.renamed_fields ?? null)
+        json(target.renamed_fields ?? null),
+        target.send
       ]
     );
   }
@@ -139,7 +140,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
            secret_encrypted = ?, enabled = ?, owner_user_id = ?, reach = ?,
            updated_at = ?, validation_rules = ?, output_template = ?,
            gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?,
-           renamed_fields = ?
+           renamed_fields = ?, send = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -160,6 +161,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.merchant),
           target.follows,
           json(target.renamed_fields ?? null),
+          target.send,
           target.workspace_id,
           target.channel_code,
           target.id
@@ -181,8 +183,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-         delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path,
+         content, removed_records)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -205,7 +208,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.live_run_id,
         run.reason,
         run.content_hash,
-        run.written_path
+        run.written_path,
+        run.content,
+        run.removed_records
       ]
     );
   }
@@ -226,7 +231,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
          started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?,
-         history_sequence = ?, reason = ?, content_hash = ?, written_path = ?
+         history_sequence = ?, reason = ?, content_hash = ?, written_path = ?,
+         content = ?, removed_records = ?
        WHERE id = ?`,
       [
         run.status,
@@ -242,6 +248,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.reason,
         run.content_hash,
         run.written_path,
+        run.content,
+        run.removed_records,
         run.id
       ]
     );
@@ -350,17 +358,27 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   }
 
   async getBaseline(targetId: string) {
-    return this.get<DeliveryBaselineDb>('SELECT * FROM delivery_baseline WHERE target_id = ?', [
-      targetId
-    ]);
+    return this.get(
+      'SELECT * FROM delivery_baseline WHERE target_id = ?',
+      [targetId],
+      row =>
+        ({
+          ...row,
+          matched: parse(row['matched']),
+          unconfirmed: parse(row['unconfirmed'])
+        }) as DeliveryBaselineDb
+    );
   }
 
-  async saveBaseline({ target_id, layout, position }: DeliveryBaselineDb) {
+  async saveBaseline(baseline: DeliveryBaselineDb) {
+    const { target_id, layout, position, matched, unconfirmed, access } = baseline;
     this.run(
-      `INSERT INTO delivery_baseline (target_id, layout, position) VALUES (?, ?, ?)
+      `INSERT INTO delivery_baseline (target_id, layout, position, matched, unconfirmed, access)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (target_id) DO UPDATE SET layout = excluded.layout,
-         position = excluded.position`,
-      [target_id, layout, position]
+         position = excluded.position, matched = excluded.matched,
+         unconfirmed = excluded.unconfirmed, access = excluded.access`,
+      [target_id, layout, position, json(matched), json(unconfirmed), access]
     );
   }
 

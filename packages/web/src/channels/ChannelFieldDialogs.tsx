@@ -21,7 +21,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import { Note } from '../lib/Note';
 import { templateProblem } from '../lib/templateProblem';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -58,6 +58,21 @@ const codesOf = (locales: readonly Locale[]) => new Set(locales.map(locale => lo
 const overridable = (channel: Channel, locales: Locale[], overrides: object) => {
   const codes = new Set([...channel.locale_codes, ...Object.keys(overrides)]);
   return locales.filter(locale => codes.has(locale.code));
+};
+
+/** Tells which targets are sent everything again, as a field in their files gets another name. */
+const SendsAgain = ({ channel, renames }: { channel: Channel; renames: boolean }) => {
+  const targets = useQuery(deliveriesQuery(useWorkspaceId(), channel.code));
+  const names = (targets.data ?? [])
+    .filter(({ send, output_template }) => send === 'changes' && output_template === null)
+    .map(({ name }) => name);
+  return (
+    <div role="status">
+      {renames && names.length > 0 && (
+        <Note>{t('channels.fieldSendsAgain', { targets: format().list(names) })}</Note>
+      )}
+    </div>
+  );
 };
 
 /** Gives an attribute a name in the channel, and values of its own there. */
@@ -104,6 +119,10 @@ export const ChannelMappingDialog = ({ channel, locales, field, onClose }: Field
         passport={passport.data?.enabled === true}
         onChange={setDraft}
       />
+      <SendsAgain
+        channel={channel}
+        renames={complete && (draft.target_field.trim() !== field || draft.attribute_id !== own)}
+      />
     </ChannelSettingsDialog>
   );
 };
@@ -148,6 +167,10 @@ export const ChannelTemplateDialog = ({ channel, locales, field, onClose }: Fiel
         locales={overridable(channel, locales, draft.texts)}
         codes={offered}
         onChange={setDraft}
+      />
+      <SendsAgain
+        channel={channel}
+        renames={field !== null && complete && draft.target_field.trim() !== field}
       />
     </ChannelSettingsDialog>
   );
@@ -210,6 +233,8 @@ export const RemoveFieldDialog = ({
             </Table>
           </>
         )}
+        {/* An attribute without a name is sent under its code */}
+        <SendsAgain channel={channel} renames={kind === 'mapping'} />
         {save.error && (
           <Note tone="bad" role="alert">
             {errorMessage(save.error)}

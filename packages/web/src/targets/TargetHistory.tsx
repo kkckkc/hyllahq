@@ -16,7 +16,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import overview from '../channels/ChannelOverview.module.css';
 import { deliveryRunsQuery, useDeliveryMutations } from '../channels/deliveryQueries';
 import { DeliveryRejections } from '../channels/DeliveryRejections';
-import { deliveryKind } from '../channels/deliveryRunText';
+import { deliveryKind, deliveryRecords } from '../channels/deliveryRunText';
 import { ReleaseHistoryLabel } from '../channels/ReleaseDialogs';
 import { RunResult } from '../channels/RunResult';
 import { format, t } from '../i18n/i18n';
@@ -79,7 +79,7 @@ export const TargetHistory = ({ target: { channel, id, name } }: { target: Deliv
                       </>
                     )}
                   </TableCell>
-                  <TableCell align="end">{format().number(run.records)}</TableCell>
+                  <TableCell align="end">{deliveryRecords(run)}</TableCell>
                   <TableCell>
                     <RunResult run={run} onRejections={() => setReport(run)} />
                   </TableCell>

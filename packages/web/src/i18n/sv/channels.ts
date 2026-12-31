@@ -288,6 +288,9 @@ export const channels: Translation<typeof en.channels> = {
   deliveryFailed: 'Misslyckades',
   noDeliveriesYet: 'Inga leveranser ännu.',
   deliveryRecords: 'Poster',
+  deliverySentRemoved: '{{sent, num}} skickade · {{removed, num}} borttagna',
+  fieldSendsAgain:
+    'Nästa leverans till {{targets}} skickar allt igen, eftersom ett fält får ett annat namn i filen.',
   deliveryValidation: 'Valideringsregler',
   deliveryValidationHint:
     'Reglerna använder fältnamnen i kanalens export. Poster som bryter mot en regel hålls tillbaka.',
