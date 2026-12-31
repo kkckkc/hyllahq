@@ -167,6 +167,13 @@ export type EntityMatchFilter = {
   value_reach?: readonly ValueReachFilter[];
 };
 
+/**
+ * Where a title is read for: its locales in the order they are tried, before values without one, and
+ * its channel and the catalog of that, `''` for none. Values of other locales, channels and catalogs
+ * do not count.
+ */
+export type TitleScope = { locales: readonly string[]; catalog: string; channel: string };
+
 export type EntitySearchFilter = EntityMatchFilter & {
   limit: number;
   offset: number;
@@ -488,12 +495,13 @@ export type EntitiesDatabase = {
   ): Promise<Record<string, FacetValue[]>>;
   /**
    * The title of each of these records that has one: its value of the title attribute of its type,
-   * or else its first active text value, key attributes first. `value_reach` limits the values read.
+   * or else its first active text value, key attributes first. `value_reach` limits the values read,
+   * and `scope` those that count.
    */
   entityTitles(
     workspaceId: string,
     ids: readonly string[],
-    filter: Pick<EntityMatchFilter, 'value_reach'>
+    filter: Pick<EntityMatchFilter, 'value_reach'> & { scope?: TitleScope | undefined }
   ): Promise<Map<string, string>>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
   /** Reads the record under the transaction write lock. */

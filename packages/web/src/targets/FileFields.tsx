@@ -1,9 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { useState } from 'react';
+import { channelAssetsQuery } from '../assets/channelAssetQueries';
 import overview from '../channels/ChannelOverview.module.css';
 import { columnRow, type ExportField } from '../channels/deliveryTemplateDraft';
 import { FastPathFields } from '../channels/FastPathFields';
 import { t } from '../i18n/i18n';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ColumnActions } from './ColumnActions';
 import { ColumnsTable } from './ColumnsTable';
 import { columnNamesOf } from './deliveryLabels';
@@ -22,6 +26,19 @@ export const FileFields = ({
   const { channel, format, rules, columns, setColumns } = draft;
   // The columns that were chosen, so that a look at the other layout does not lose them
   const [kept, setKept] = useState(columns);
+  const workspace = useWorkspaceId();
+  // Only files hold more of a link than its id
+  const isFile = format === 'json' || format === 'csv';
+  const sendsAssets =
+    isFile &&
+    (fields ?? []).some(
+      ({ key, linksTo }) =>
+        linksTo === 'asset' &&
+        (columns === null || columns.some(({ type, field }) => type === 'field' && field === key))
+    );
+  const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: sendsAssets });
+  const linksNothing =
+    assets.data && (!assets.data.public_images || assets.data.renditions.length === 0);
   const hasLayout = format !== 'amazon_listings';
   if (!hasLayout && !draft.canFastPath) return null;
   return (
@@ -71,6 +88,18 @@ export const FileFields = ({
           names={columnNamesOf(format)}
           onChange={setColumns}
         />
+      )}
+      {sendsAssets && linksNothing && (
+        <p className={styles.muted}>
+          {t('targets.assetsWithoutUrl')}{' '}
+          <Link
+            to="/$workspace/channels/$channel"
+            params={{ workspace, channel: channel.code }}
+            search={{ tab: 'products' }}
+          >
+            {t('targets.showImageSettings')}
+          </Link>
+        </p>
       )}
       {draft.canFastPath && (
         <FastPathFields

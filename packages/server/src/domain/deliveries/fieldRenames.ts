@@ -80,9 +80,14 @@ export const withRenamedFields = (
   };
 };
 
-const renameIn = (values: Record<string, unknown>, renamed: Record<string, string>) =>
+/** The items of the fields under their current names; `values` tells which names are taken. */
+const renameIn = <T>(
+  items: Record<string, T>,
+  renamed: Record<string, string>,
+  values: Record<string, unknown> = items
+): Record<string, T> =>
   Object.fromEntries(
-    Object.entries(values).map(([field, value]) => {
+    Object.entries(items).map(([field, value]) => {
       const now = Object.hasOwn(renamed, field) ? renamed[field]! : field;
       return [Object.hasOwn(values, now) ? field : now, value];
     })
@@ -100,6 +105,7 @@ export const inCurrentNames =
       : {
           ...row,
           values: renameIn(row.values, renamed),
+          ...(row.links && { links: renameIn(row.links, renamed, row.values) }),
           ...(row.parent && {
             parent: { ...row.parent, values: renameIn(row.parent.values, renamed) }
           })

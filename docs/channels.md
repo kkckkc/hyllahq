@@ -21,6 +21,35 @@ An attribute without a `target_field` goes by its code in the export, and in JSO
 channel, an older attribute or a fixed column such as `level`, a number is added: `color_2`. Settings of a delivery
 target, such as `output_template`, `validation_rules` and `fast_path`, refer to such an attribute by its id.
 
+## Links in files
+
+A value that refers to a record or an asset is sent so that it can be used without a lookup, in the channel export
+and in every JSON and CSV file:
+
+|                             | JSON                                                     | A CSV cell                                               |
+| --------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| A record                    | `{ "id": "…", "name": "Oak chair", "identifier": "A1" }` | The name, or else the identifier or id                   |
+| An image with a public link | `{ "id": "…", "url": "https://…" }`                      | The URL                                                  |
+| Another asset               | `{ "id": "…" }`                                          | The id                                                   |
+| Several                     | A list of these, in order                                | Joined by `\|`; `\` comes before a `\|` or `\` in a text |
+
+- `name` is the title of the record in the language of the target or those it falls back to, for the channel. A variant
+  without one has that of the record above it. `identifier` is its primary identifier. Either is left out when there is
+  none.
+- An image has a URL when the channel has [public image links](#google-shopping-feed) and a rendition, of which the first
+  is used, its rights have not ended and `PUBLIC_APP_URL` is set. Documents and videos have none.
+- A record that whoever the delivery runs as cannot see, and a record or asset that is gone, is left out. A field that
+  has nothing left is left out too, and counts as empty for a rule that requires it. Other rules check the id.
+- In an `output_template`, a `part` of the `source` takes one part: `id`, `name` or `identifier` of a record, `id` or
+  `url` of an asset. Of several links it is a list, with `null`, or nothing in CSV, for one without that part.
+- Another name, identifier or URL is a change of the records that link to it, where the target is sent that part.
+- A release sends links as they were when it was captured. The URLs keep working until the channel turns public links
+  off or the rights end.
+
+Formats with set names, such as Google Shopping, are sent ids.
+
+## Lists in templates
+
 Templates can also read lists, here and in rules:
 
 | Placeholder                         | Inserts                                                 |
@@ -34,6 +63,8 @@ A join leaves out empty values and repeats, ignoring case, and is only missing w
 option or row that is not there counts as a missing value. `\"` and `\\` escape in a separator. An optional
 `limit`, such as `{ "max": 250, "unit": "bytes" }`, cuts the finished text after a whole word; `characters`
 are counted as `max_length` of an attribute counts them, and `bytes` as UTF-8.
+
+## Files of delivery targets
 
 A delivery target can have an `output_template`, a list of columns for a CSV or JSON file without a
 dedicated connector. Each has a `name` and a `source`: a `field` of the shaped export, `entity_id`,
@@ -136,9 +167,10 @@ millisecond, so that they sort in the order they were made. A receiver is to:
 - Ignore an `unpublish` of a record it does not have.
 
 What to send is worked out against what the target holds, in the form it receives it: a change of a value that is not in
-its layout sends nothing. Records that break a rule are held back, and the target keeps what it has of them. Without
-changes nothing is sent, also with `run_unchanged`. When a delivery fails, its records are in the next one, as the
-receiver may have taken the file. Archiving with `when: "now"` sends the removal at once, in a file of its own.
+its layout sends nothing, while another name or URL of something it links to does. Records that break a rule are held
+back, and the target keeps what it has of them. Without changes nothing is sent, also with `run_unchanged`. When a
+delivery fails, its records are in the next one, as the receiver may have taken the file. Archiving with `when: "now"`
+sends the removal at once, in a file of its own.
 
 Everything is sent again when:
 

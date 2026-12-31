@@ -70,3 +70,17 @@ it('tells layouts apart by the Amazon settings that offers depend on', () => {
   expect(layoutOf({ ...target, amazon: { ...amazon, seller_id: 'T' } })).not.toBe(layoutOf(target));
   expect(layoutOf({ ...target, amazon: { ...amazon, client_id: 'd' } })).toBe(layoutOf(target));
 });
+
+it('compares and keeps what links are to', () => {
+  const linked = (name: string) => ({
+    ...row('a', { price: '1' }),
+    links: { price: { id: '1', name }, other: { id: '2', name } }
+  });
+  const held = [{ entity_id: 'a', row: linked('Old') }];
+  expect(planFastPath([linked('Old')], held, fast)).toEqual([]);
+  expect(planFastPath([linked('New')], held, fast)).toHaveLength(1);
+  expect(withFastValues(linked('Old'), linked('New'), fast).links).toEqual({
+    price: { id: '1', name: 'New' },
+    other: { id: '2', name: 'Old' }
+  });
+});

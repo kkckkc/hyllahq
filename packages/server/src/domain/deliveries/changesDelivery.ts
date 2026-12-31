@@ -10,6 +10,7 @@ import { changedRoots, rootsById } from './changedProducts';
 import { planChanges, productsToCompare } from './changesPlan';
 import type { DeliveryBaselineDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { checkDelivery } from './deliveryValidation';
+import { staleLinkRoots } from './staleLinks';
 import { layoutOf } from './fastPathPlan';
 
 type Asked = {
@@ -43,7 +44,9 @@ export const prepareFull = async (asked: Asked) => {
       ? (await db.listings.listed(target.id)).map(listing => listing.root_id)
       : [];
   const products = matched && [...new Set([...matched, ...kept])];
-  const entities = await exportChannel(db, channel, target.locale, access, products);
+  const entities = await exportChannel(db, channel, target.locale, access, products, {
+    links: true
+  });
   const { accepted, rejections } = checkDelivery(entities, target);
   return {
     upserts: accepted,
@@ -56,24 +59,31 @@ export const prepareFull = async (asked: Asked) => {
 
 /**
  * What the target holds otherwise than it is to have, looking only at the products that may have
- * changed since the baseline. Expects what no longer matches to be marked.
+ * changed since the baseline, or that link to something that did. Expects what no longer matches to be marked.
  */
 export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaselineDb }) => {
   const { db, target, channel, access, live, matched, position, signal, baseline } = asked;
   const workspaceId = target.workspace_id;
   const next = baselineOf(asked);
   const uncertain = await rootsById(db, workspaceId, baseline.unconfirmed);
+  const edited =
+    baseline.position === null || baseline.access !== next.access
+      ? undefined
+      : await changedRoots(db, workspaceId, baseline.position, position, signal);
   const products = productsToCompare({
-    changed:
-      baseline.position === null || baseline.access !== next.access
-        ? undefined
-        : await changedRoots(db, workspaceId, baseline.position, position, signal),
+    changed: edited && [
+      ...new Set([...edited, ...(await staleLinkRoots(db, target, channel, access))])
+    ],
     matched,
     matchedBefore: baseline.matched,
     uncertain: [...new Set(uncertain.values())]
   });
   const exported =
-    products?.length === 0 ? [] : await exportChannel(db, channel, target.locale, access, products);
+    products?.length === 0
+      ? []
+      : await exportChannel(db, channel, target.locale, access, products, {
+          links: true
+        });
   const { accepted, rejections } = checkDelivery(exported, target);
   const held = products?.length === 0 ? [] : await db.listings.listed(target.id, products);
 

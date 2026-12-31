@@ -4,6 +4,7 @@ import type { PublicationOptions } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { applyTemplate } from '../deliveries/deliveryTemplate';
+import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { layoutOf } from '../deliveries/fastPathPlan';
 import type { ListingDb } from '../listings/db/listingsDatabase';
@@ -57,16 +58,25 @@ export const receivedRow = (
   const values = Object.fromEntries(
     Object.entries(row.values).filter(([field]) => !fast.has(field))
   );
-  const { parent, ...record } = row;
+  const { parent, links: _links, ...record } = row;
   if (target.format === 'amazon_listings' && parent !== undefined) {
     const kept = Object.entries(parent.values).filter(([field]) => !fast.has(field));
     return { ...record, values, parent: { ...parent, values: Object.fromEntries(kept) } };
   }
   if (listsRecords(target.format) || isFeedFormat(target.format)) return { ...record, values };
   const { group_id: _group, options: _options, images: _images, ...plain } = record;
+  // As in the file, so that another name or URL of a link is a change where it is sent
+  const links =
+    row.links &&
+    Object.fromEntries(Object.entries(row.links).filter(([field]) => !fast.has(field)));
+  const received = withLinkValues(
+    { ...plain, values, links },
+    target.format === 'csv' ? 'csv' : 'json',
+    ''
+  );
   return target.output_template === null
-    ? { ...plain, values }
-    : applyTemplate(target.output_template, { ...plain, values }, target.format);
+    ? withoutLinks(received)
+    : applyTemplate(target.output_template, received, target.format);
 };
 
 /**

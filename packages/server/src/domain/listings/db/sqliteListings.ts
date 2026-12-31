@@ -5,6 +5,7 @@ import {
   type ArchiveDb,
   type ArchiveDetails,
   DEFAULT_DELETE_AFTER_MONTHS,
+  type ListedLinks,
   type ListingDb,
   type ListingsDatabase,
   type SentRow
@@ -73,6 +74,20 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
        ORDER BY entity_id`,
       [targetId, ...(rootIds === undefined ? [] : [JSON.stringify(rootIds)])],
       toListing
+    );
+  }
+
+  async listedLinks(targetId: string) {
+    return this.all(
+      `SELECT entity_id, root_id, json_extract(sent_row, '$.links') AS links FROM channel_listing
+       WHERE target_id = ? AND delisted_at IS NULL AND json_type(sent_row, '$.links') = 'object'
+       ORDER BY entity_id`,
+      [targetId],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        root_id: row['root_id'] as string,
+        links: JSON.parse(row['links'] as string) as ListedLinks['links']
+      })
     );
   }
 

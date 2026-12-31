@@ -1,4 +1,5 @@
 import type { DeliveryFormat, DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
+import { type LinkForm, linkValue } from './linkValues';
 import type { ExportedEntity } from '../variants/flattenExport';
 
 /** Why the names cannot be the fields of one JSON object, or null. Dots make nested objects. */
@@ -18,15 +19,23 @@ export const jsonNameProblem = (columns: readonly DeliveryTemplateColumn[]) => {
 };
 
 type Source = DeliveryTemplateColumn['source'];
-type Row = Pick<ExportedEntity, 'values' | 'category'> & {
+type Row = Pick<ExportedEntity, 'values' | 'category' | 'links'> & {
   entity_id?: string;
   level?: number | null;
 };
 
-/** What a column holds for a record, or undefined when the record has nothing there. */
-export const columnValue = (source: Source, row: Row): unknown => {
+/**
+ * What a column holds for a record, or undefined when the record has nothing there. The links of the
+ * row are to be in its values already; `form` is for the columns that take a part of one.
+ */
+export const columnValue = (source: Source, row: Row, form: LinkForm): unknown => {
   switch (source.type) {
     case 'field':
+      if (source.part !== undefined && row.links && Object.hasOwn(row.links, source.field)) {
+        return linkValue(row.links[source.field]!, form, source.part);
+      }
+      // Rows from before links were kept have only the id
+      if (source.part !== undefined && source.part !== 'id') return undefined;
       return Object.hasOwn(row.values, source.field) ? row.values[source.field] : undefined;
     case 'entity_id':
       return row.entity_id;
@@ -53,16 +62,18 @@ const setPath = (object: Record<string, unknown>, path: readonly string[], value
 
 /**
  * The object the columns make of a record, in their order. Fields the record has no value for are
- * left out. In JSON a dotted name is a nested field; in CSV a name is kept as it is written.
+ * left out. In JSON a dotted name is a nested field; in CSV a name is kept as it is written. The
+ * values of a rollback are JSON in CSV files too, which `form` is for.
  */
 export const applyTemplate = (
   columns: readonly DeliveryTemplateColumn[],
   row: Row,
-  format: DeliveryFormat
+  format: DeliveryFormat,
+  form: LinkForm = format === 'csv' ? 'csv' : 'json'
 ): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
   for (const { name, source } of columns) {
-    const value = columnValue(source, row);
+    const value = columnValue(source, row, form);
     if (value === undefined) continue;
     setPath(result, format === 'json' ? name.split('.') : [name], value);
   }

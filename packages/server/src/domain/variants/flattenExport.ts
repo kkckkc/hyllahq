@@ -3,6 +3,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { publishedLabeller } from '../locales/modelLabels';
 import { loadChannelDelivery } from '../assets/channelAssetService';
+import { type SentLinks, withLinks } from '../channels/exportLinks';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { channelText, shapeForChannel } from '../channels/channelTransform';
@@ -29,6 +30,8 @@ export type ExportedEntity = ExportedCategories & {
   options?: VariantOption[];
   /** Public image links below the app's URL, the main one first, for channels that have them. */
   images?: string[];
+  /** What the links in the values are to, for files that send more of them than an id. */
+  links?: SentLinks;
   /** The checks that keep the record from the channel, by the name of the rule. */
   failed_checks?: { name: string; message: string }[];
   /**
@@ -88,6 +91,8 @@ export const loadExportShaping = async (
   const freezesParents = targets.some(
     target => target.format === 'amazon_listings' && target.follows === 'releases'
   );
+  // Their files hold names and URLs for links
+  const hasFiles = targets.some(target => target.format === 'json' || target.format === 'csv');
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
@@ -103,6 +108,7 @@ export const loadExportShaping = async (
     images,
     feed,
     freezesParents,
+    hasFiles,
     taxonomy,
     checks
   };
@@ -252,8 +258,7 @@ export const exportEntityValues = async (
   );
 };
 
-/** Gives the variants of a release what their roots hold, where a target needs it. */
-export const withParents = async (
+const withParents = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   rows: readonly ExportedEntity[]
@@ -269,6 +274,16 @@ export const withParents = async (
     row.group_id === undefined ? row : { ...row, parent: parents.get(row.group_id)! }
   );
 };
+
+/**
+ * Gives the rows of a release what only some targets need: what their links are to, and what the
+ * roots of variants hold. A release is made by those who can see the whole workspace.
+ */
+export const withFrozen = async (
+  db: DatabaseAdapter,
+  shaping: ExportShaping,
+  rows: readonly ExportedEntity[]
+) => withParents(db, shaping, shaping.hasFiles ? await withLinks(db, shaping, rows) : rows);
 
 /**
  * One entry per entity at the level the channel syndicates, with inherited values resolved in.
@@ -350,14 +365,15 @@ export const channelEntities = async (
 /**
  * What the channel exports. A record without the category the channel requires is marked with
  * `missing_category`, and one that fails a check that blocks with `failed_checks`: a delivery
- * reports it as rejected, and other readers leave it out.
+ * reports it as rejected, and other readers leave it out. `links` has it tell what links are to.
  */
 export const flattenToLevel = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
   locale: string,
   access?: Access,
-  rootIds?: readonly string[]
+  rootIds?: readonly string[],
+  { links = false }: { links?: boolean } = {}
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const entities = await channelEntities(db, channel, access, rootIds);
@@ -383,5 +399,5 @@ export const flattenToLevel = async (
       ...(await exportExtras(db, shaping, entity.id, rootId, readable))
     });
   }
-  return exported;
+  return links ? withLinks(db, shaping, exported, access) : exported;
 };

@@ -896,6 +896,11 @@ frozen, approved set at a chosen time.
   settings of targets. They get their code as a name only when a JSON or CSV file or the channel export is written
   (`channels/fieldNames.ts`). When the channel gives such a name to something else, the attribute gets another one, and
   `channel_listing.layout` is cleared so that everything is sent again.
+- **Links to records and assets** (#727) are ids in the `values` of a stored row. What a JSON or CSV file holds of them is
+  beside those in `links`: name, primary identifier and the path of the public image, as they were when the row was made.
+  They are put in place when a file is written or compared (`deliveries/linkValues.ts`), so rows for other formats have
+  none. A new name or image is no change of the record that links to it, so the links that a target holds are looked up
+  again before only changes are sent (`deliveries/staleLinks.ts`).
 - **What a release changes on each target** (#697) is in `release_change`: the records that are added, changed or
   removed there, with the fields that differ before and after. It is written at the check and again when the release
   is frozen, as `channel_listing` is overwritten when it is sent.

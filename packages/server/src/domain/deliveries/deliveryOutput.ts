@@ -10,6 +10,7 @@ import {
 import { type FieldNames, NO_FIELD_NAMES, sentNames, withSentNames } from '../channels/fieldNames';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
+import { withLinkValues } from './linkValues';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
 import { type EtimAttributes, toBmecatXml } from './bmecatFeed';
@@ -59,22 +60,33 @@ const toTemplateCsv = (
   formatCsvRecord(template.map(column => column.name)) +
   entities
     .map(entity =>
-      formatCsvRecord(template.map(column => cell(columnValue(column.source, entity))))
+      formatCsvRecord(template.map(column => cell(columnValue(column.source, entity, 'csv'))))
     )
     .join('');
 
 /** The exported records without what only a feed reads. */
 const plain = (entities: readonly ExportedEntity[]) =>
   entities.map(
-    ({ group_id: _group, options: _options, images: _images, parent: _parent, ...entity }) => entity
+    ({
+      group_id: _group,
+      options: _options,
+      images: _images,
+      links: _links,
+      parent: _parent,
+      ...entity
+    }) => entity
   );
 
 const contentOf = (
-  entities: readonly ExportedEntity[],
+  rows: readonly ExportedEntity[],
   format: Exclude<DeliveryFormat, FeedFormat | 'gdsn_xml' | 'amazon_listings'>,
   template: readonly DeliveryTemplateColumn[] | null,
-  names: FieldNames
+  names: FieldNames,
+  publicAppUrl: string | undefined
 ) => {
+  const entities = rows.map(row =>
+    withLinkValues(row, format === 'csv' ? 'csv' : 'json', publicAppUrl)
+  );
   if (format === 'csv') {
     return template === null
       ? toCsv(withSentNames(entities, names))
@@ -93,7 +105,7 @@ export type FeedContext = {
   title: string;
   /** The ETIM features the attributes fill, for a BMEcat catalog. */
   etim?: EtimAttributes;
-  /** The URL of the app, which public image links are below. */
+  /** The URL of the app, which public image links are below. Without it links have no URL. */
   publicAppUrl?: string;
 };
 
@@ -177,7 +189,7 @@ export const buildDeliveryFile = (
   return {
     name: `${safeName(channelCode)}-${stamp}.${format}`,
     contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json',
-    bytes: Buffer.from(contentOf(entities, format, template, names), 'utf8'),
+    bytes: Buffer.from(contentOf(entities, format, template, names, feed.publicAppUrl), 'utf8'),
     records: entities.length
   };
 };
@@ -226,12 +238,15 @@ export const buildUpdateFile = (
   deliveryId: string,
   { fields, key_fields }: FastPath,
   template: readonly DeliveryTemplateColumn[] | null = null,
-  names: FieldNames = NO_FIELD_NAMES
+  names: FieldNames = NO_FIELD_NAMES,
+  publicAppUrl?: string
 ): DeliveryFile => {
   const sent = [...key_fields, ...fields];
   const named = sentNames(names, sent);
-  const rows = entities.map(({ entity_id, values }) => ({
+  const linked = entities.map(entity => withLinkValues(entity, format, publicAppUrl));
+  const rows = linked.map(({ entity_id, values, links }) => ({
     entity_id,
+    links,
     values: Object.fromEntries(
       sent.map(field => [field, Object.hasOwn(values, field) ? (values[field] ?? null) : null])
     )
@@ -248,7 +263,7 @@ export const buildUpdateFile = (
           formatCsvRecord([
             'update',
             row.entity_id,
-            ...columns.map(column => cell(columnValue(column.source, row)))
+            ...columns.map(column => cell(columnValue(column.source, row, 'csv')))
           ])
         )
         .join('')
@@ -302,7 +317,7 @@ const changesCsv = (
     // The id of the record is there already
     const columns = template.filter(({ name }) => name !== 'entity_id');
     header = columns.map(column => column.name);
-    cells = entity => columns.map(column => columnValue(column.source, entity));
+    cells = entity => columns.map(column => columnValue(column.source, entity, 'csv'));
   }
   const empty = header.map(() => '');
   return (
@@ -326,7 +341,7 @@ const changesCsv = (
  * changed, whole, and those to take off. A receiver can apply a file again.
  */
 export const buildChangesFile = (
-  entities: readonly ExportedEntity[],
+  upserts: readonly ExportedEntity[],
   removals: readonly Delisting[],
   {
     type,
@@ -334,7 +349,8 @@ export const buildChangesFile = (
     deliveryId,
     at,
     template = null,
-    names = NO_FIELD_NAMES
+    names = NO_FIELD_NAMES,
+    publicAppUrl
   }: {
     type: 'full' | 'changes';
     format: 'json' | 'csv';
@@ -342,8 +358,10 @@ export const buildChangesFile = (
     at: Date;
     template?: readonly DeliveryTemplateColumn[] | null;
     names?: FieldNames;
+    publicAppUrl?: string | undefined;
   }
 ): DeliveryFile => {
+  const entities = upserts.map(entity => withLinkValues(entity, format, publicAppUrl));
   const csv = format === 'csv';
   const records = (): unknown[] =>
     template === null
@@ -383,12 +401,13 @@ export const buildChangesFile = (
 };
 
 export const buildRollbackFile = (
-  operations: readonly RollbackOperation[],
+  operations: readonly (RollbackOperation & { extras?: Pick<ExportedEntity, 'links'> })[],
   format: DeliveryFormat,
   deliveryId: string,
   releaseId: string,
   template: readonly DeliveryTemplateColumn[] | null = null,
-  names: FieldNames = NO_FIELD_NAMES
+  names: FieldNames = NO_FIELD_NAMES,
+  publicAppUrl?: string
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     throw new DeliveryError('A feed is rolled back with a complete file', true);
@@ -404,15 +423,22 @@ export const buildRollbackFile = (
   const columns = template?.filter(
     ({ source }) => source.type === 'field' || source.type === 'text'
   );
+  const rows = operations.map(({ values, extras, ...operation }) => ({
+    ...operation,
+    // JSON in CSV files too
+    ...(values === null
+      ? { values, links: undefined }
+      : withLinkValues({ values, links: extras?.links }, 'json', publicAppUrl))
+  }));
   const shaped =
     columns === undefined
-      ? withSentNames(operations, names)
-      : operations.map(operation => ({
+      ? withSentNames(rows, names)
+      : rows.map(({ links, ...operation }) => ({
           ...operation,
           values:
             operation.values === null
               ? null
-              : applyTemplate(columns, { values: operation.values }, format)
+              : applyTemplate(columns, { values: operation.values, links }, format, 'json')
         }));
   const content = csv
     ? UTF8_BOM +

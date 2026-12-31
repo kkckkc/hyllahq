@@ -33,6 +33,10 @@ export type ListingDb = {
   delisted_at: Date | null;
 };
 
+export type ListedLinks = Pick<ListingDb, 'entity_id' | 'root_id'> & {
+  links: NonNullable<ExportedEntity['links']>;
+};
+
 export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'history_sequence'> &
   Partial<Pick<ListingDb, 'layout'>>;
 
@@ -50,6 +54,8 @@ export type ListingsDatabase = {
   delist(targetId: string, entityIds: readonly string[], at: Date): Promise<void>;
   /** What the target holds now; with `rootIds`, only of those products. */
   listed(targetId: string, rootIds?: readonly string[]): Promise<ListingDb[]>;
+  /** The links in what the target holds now, of the records that have any. */
+  listedLinks(targetId: string): Promise<ListedLinks[]>;
   /**
    * Marks what the target holds of other products as no longer matching the criteria of its live
    * delivery, and the rest as matching; null has everything match.

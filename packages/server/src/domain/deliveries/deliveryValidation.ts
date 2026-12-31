@@ -7,6 +7,7 @@ import {
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
+import { linkValue } from './linkValues';
 import { validateBmecatFeed } from './bmecatFeed';
 import { validateFeed } from './googleFeed';
 import { validateOpenAiFeed } from './openaiFeed';
@@ -17,6 +18,13 @@ const isEmpty = (value: unknown) =>
   (Array.isArray(value) && value.length === 0);
 
 const valueType = (value: unknown) => (Array.isArray(value) ? 'array' : typeof value);
+
+/** The value a rule is about. A link that nothing is sent of counts as none; others go by their id. */
+const checkedValue = ({ values, links }: ExportedEntity, field: string) => {
+  if (!Object.hasOwn(values, field)) return undefined;
+  const link = links?.[field];
+  return link !== undefined && linkValue(link, 'json') === undefined ? undefined : values[field];
+};
 
 /**
  * Tells the records that keep to the rules from those that do not, or that lack the category the
@@ -53,7 +61,7 @@ export const validateDelivery = (
     }
     for (const rule of rules) {
       const { field } = rule;
-      const value = Object.hasOwn(entity.values, field) ? entity.values[field] : undefined;
+      const value = checkedValue(entity, field);
       const reject = (reason: DeliveryRejection['reason']) =>
         rejections.push({ entity_id: entity.entity_id, field, reason });
       if (isEmpty(value)) {

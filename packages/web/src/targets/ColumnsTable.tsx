@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
+import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import { useState } from 'react';
 import overview from '../channels/ChannelOverview.module.css';
 import type { DeliveryRuleRow } from '../channels/deliveryRules';
@@ -27,6 +28,7 @@ import {
   type ColumnType,
   type ExportField,
   type FieldOrigin,
+  LINK_TARGET_PARTS,
   moveColumn
 } from '../channels/deliveryTemplateDraft';
 import { format, t } from '../i18n/i18n';
@@ -54,21 +56,42 @@ const originText = (origin: FieldOrigin) =>
       ? t('channels.columnFromMapping', { attribute: origin.attribute, field: origin.field })
       : t('channels.columnFromAttribute', { attribute: origin.attribute });
 
+const LINK_PART_LABELS: Record<LinkPart, () => string> = {
+  id: () => t('targets.linkId'),
+  name: () => t('targets.linkName'),
+  identifier: () => t('targets.linkIdentifier'),
+  url: () => t('targets.linkUrl')
+};
+
+/** Stands for a link as a whole, which has no part. */
+const WHOLE = 'whole';
+
 /** What a column takes its values from: a field of the channel, or something else of the record. */
 const SourceField = ({
   row,
   label,
+  partLabel,
   fields,
   broken,
+  linkParts,
   onChange
 }: {
   row: ColumnRow;
   label: string;
+  partLabel: string;
+  /** Whether the file can hold a part of a link */
+  linkParts: boolean;
   fields: ExportField[] | undefined;
   broken: boolean;
   onChange: (change: Partial<ColumnRow>) => void;
 }) => {
   const field = fields?.find(({ key }) => key === row.field);
+  const parts =
+    linkParts && row.type === 'field' && field?.linksTo ? LINK_TARGET_PARTS[field.linksTo] : null;
+  const partItems = [
+    { value: WHOLE, label: t('targets.linkWhole') },
+    ...(parts ?? []).map(part => ({ value: part as string, label: LINK_PART_LABELS[part]() }))
+  ];
   const describedBy = `${row.id}-origin`;
   const channelFields = (fields ?? []).map(({ key, label: name }) => ({
     value: `${FIELD}${key}`,
@@ -91,8 +114,8 @@ const SourceField = ({
           if (value === null) return;
           onChange(
             value.startsWith(FIELD)
-              ? { type: 'field', field: value.slice(FIELD.length) }
-              : { type: value as ColumnType }
+              ? { type: 'field', field: value.slice(FIELD.length), part: null }
+              : { type: value as ColumnType, part: null }
           );
         }}
       >
@@ -131,6 +154,25 @@ const SourceField = ({
             ? t('channels.columnFieldGone', { field: row.field })
             : field && originText(field.origin)}
         </span>
+      )}
+      {parts !== null && (
+        <Select
+          name={`${row.id}-part`}
+          items={partItems}
+          value={row.part ?? WHOLE}
+          onValueChange={value =>
+            onChange({ part: value === null || value === WHOLE ? null : (value as LinkPart) })
+          }
+        >
+          <SelectTrigger aria-label={partLabel} className={styles.source} />
+          <SelectContent>
+            {partItems.map(({ value, label: name }) => (
+              <SelectItem key={value} value={value}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
       {row.type === 'text' && (
         <Input
@@ -268,6 +310,9 @@ export const ColumnsTable = ({
                     <SourceField
                       row={row}
                       label={t('targets.fieldOfColumn', { column: name })}
+                      partLabel={t('targets.linkPartOf', { column: name })}
+                      // Formats with names of their own take links as ids
+                      linkParts={names === null}
                       fields={fields}
                       broken={isBroken}
                       onChange={patch => change(row.id, patch)}

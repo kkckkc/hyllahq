@@ -1052,7 +1052,7 @@
         settings change, and are kept in file storage.
       - @id:hh.assets.channels.public-links
         Administrators can give the images of a channel public links that open without signing in, such as for a
-        shopping feed. The links are hard to guess, change when an image is rendered again, and stop working when the
+        shopping feed or for image attributes in JSON and CSV files. The links are hard to guess, change when an image is rendered again, and stop working when the
         setting is turned off or the rights to the image end.
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
@@ -1534,7 +1534,16 @@
       make nested objects. Without a layout of its own, a target sends the whole export, with attributes that the channel
       has not named under their code. Columns are dragged or moved
       with buttons, show the rule their values are checked for, and are suggested from the fields of the channel that
-      the format knows and the file lacks. A column whose field the channel no longer has is marked, and can be removed.
+      the format knows and the file lacks. A column of a link can hold only its name, identifier, URL or id. A column whose field the channel no longer has is marked, and can be removed.
+
+    - @id:hh.integration.delivery-links
+      Links to records and images can be used by the receiver of a JSON or CSV file, and in the channel export, without
+      looking up ids. A linked record is sent with its name, in the language of the target, and its primary identifier,
+      and an image with a URL when the channel has public image links; other assets are sent as ids. In CSV the name or
+      URL is in the cell, and several links are in one cell in order. Records that the owner of the target cannot see are
+      left out. When a linked record gets another name, or an image another URL, the records that link to it are sent
+      again. Releases and rollbacks send links as they were captured. Formats with set names, such as Google Shopping,
+      are sent ids.
 
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and

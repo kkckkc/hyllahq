@@ -1,3 +1,4 @@
+import { withLinkValues } from '../deliveries/linkValues';
 import { channelScope, type LeftOutBy, outsideKind } from '../channels/channelScope';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { fingerprint, stableJson } from './fingerprint';
@@ -22,7 +23,7 @@ import {
   exportExtras,
   isExportedAt,
   loadExportShaping,
-  withParents
+  withFrozen
 } from '../variants/flattenExport';
 import { checkForReceiver, type ReleaseSchemas } from './receiverCheck';
 import { captureAccess } from './releaseAccess';
@@ -384,7 +385,7 @@ export const buildPublication = async (
     rows.push(...shaped);
   }
   rows.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
-  const frozen = await withParents(db, shaping, rows);
+  const frozen = await withFrozen(db, shaping, rows);
 
   const available = await readTargets();
   // A product whose variants are exported is not among the records, but can be held back itself
@@ -479,6 +480,10 @@ export const buildPublication = async (
   };
 };
 
+/** The values as a file would hold them, so that another name of a link shows too. */
+const shownValues = (row: ExportedEntity | undefined) =>
+  row === undefined ? null : withLinkValues(row, 'json', '').values;
+
 export const comparePublication = (current: ExportedEntity[], previous: ExportedEntity[]) => {
   const before = new Map(previous.map(row => [row.entity_id, row]));
   const after = new Map(current.map(row => [row.entity_id, row]));
@@ -495,8 +500,8 @@ export const comparePublication = (current: ExportedEntity[], previous: Exported
             : next === undefined
               ? ('removed' as const)
               : ('changed' as const),
-        before: old?.values ?? null,
-        after: next?.values ?? null
+        before: shownValues(old),
+        after: shownValues(next)
       }
     ];
   });

@@ -16,12 +16,14 @@ export const exportChannel = async (
   channel: ChannelDb,
   locale: string,
   access: Access,
-  rootIds?: readonly string[]
+  rootIds?: readonly string[],
+  /** Whether to tell what the links in the values are to */
+  options: { links?: boolean } = {}
 ) => {
   if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
     throw new ORPCError('FORBIDDEN', {
       message: 'You do not have access to this locale'
     });
   }
-  return orVariantError(flattenToLevel(db, channel, locale, access, rootIds));
+  return orVariantError(flattenToLevel(db, channel, locale, access, rootIds, options));
 };

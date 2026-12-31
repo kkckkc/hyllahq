@@ -86,6 +86,7 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
+import { sendsLinks, withoutLinks } from './linkValues';
 import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
 
@@ -579,7 +580,8 @@ export const createDeliveryJob = (
           deliveryId: deliveryId(),
           at,
           template: target.output_template,
-          names: isAutomaticFile(target) ? await loadFieldNames(db, channel) : NO_FIELD_NAMES
+          names: isAutomaticFile(target) ? await loadFieldNames(db, channel) : NO_FIELD_NAMES,
+          publicAppUrl: env.publicAppUrl
         }
       );
       // The answer to it can be lost, so what is in the file is not known until it is confirmed
@@ -883,7 +885,9 @@ export const createDeliveryJob = (
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
         position = await db.events.headSequence(workspaceId);
-        entities = await exportChannel(db, channel, target.locale, access, matched);
+        entities = await exportChannel(db, channel, target.locale, access, matched, {
+          links: sendsLinks(target.format)
+        });
         if (matched !== undefined && entities.length === 0) return await skip('no_matches');
       } else {
         if (!canReadReleases(access)) {
@@ -903,7 +907,9 @@ export const createDeliveryJob = (
             ? await db.releases.readSnapshot(workspaceId, channel.code, target.locale, releaseId)
             : '[]';
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
-        entities = (JSON.parse(snapshot) as ExportedEntity[]).map(inCurrentNames(target));
+        entities = (JSON.parse(snapshot) as ExportedEntity[])
+          .map(row => (sendsLinks(target.format) ? row : withoutLinks(row)))
+          .map(inCurrentNames(target));
         if (publication === null) {
           if (
             policyApplies(
@@ -981,9 +987,13 @@ export const createDeliveryJob = (
             })
             .map(operation => {
               const row = operationRow(operation);
-              return row === null
-                ? operation
-                : { ...operation, values: asHeld(inCurrentNames(target)(row)).values };
+              if (row === null) return operation;
+              const { values, links } = asHeld(inCurrentNames(target)(row));
+              return {
+                ...operation,
+                values,
+                ...(links && { extras: { ...operation.extras, links } })
+              };
             });
           rollback = { ...rollback, operations };
           if (operations.length === 0) {
@@ -1079,7 +1089,8 @@ export const createDeliveryJob = (
               started.id,
               releaseId!,
               target.output_template,
-              names
+              names,
+              env.publicAppUrl
             );
 
       return await send([file], rollback?.operations.length);
