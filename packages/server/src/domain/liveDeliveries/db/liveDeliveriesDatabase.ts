@@ -19,6 +19,8 @@ export type LiveDeliveryDb = {
   selection: LiveSelection | null;
   when_unmatched: WhenUnmatched;
   run_unchanged: boolean;
+  /** A scheduled full delivery came due while another delivery was underway, and is still to be sent. */
+  full_due: boolean;
   owner_id: string;
   pause_reason: 'owner_access' | null;
   created_at: Date;

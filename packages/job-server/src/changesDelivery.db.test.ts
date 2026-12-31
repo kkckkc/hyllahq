@@ -59,7 +59,7 @@ const post = <T>(path: string, body: unknown) => json<T>(call('POST', path, body
 const set = (id: string, attribute: string, value: unknown) =>
   json(call('PUT', `${base}/entities/${id}/values/${attribute}/*/*/*`, { value }));
 
-const runJobs = async (now?: () => Date) => {
+const runJobs = async (now?: () => Date, { sends = true } = {}) => {
   const senders = {
     ...defaultSenders,
     http: async ({ file }: { file: { bytes: Buffer } }) => {
@@ -70,7 +70,7 @@ const runJobs = async (now?: () => Date) => {
   const server = createJobServer({
     db,
     definitions: [
-      createDeliveryJob(db, config, senders),
+      ...(sends ? [createDeliveryJob(db, config, senders)] : []),
       createLiveDeliveryJob(db),
       createReleaseJob(db)
     ],
@@ -435,6 +435,183 @@ it('sends what changed during a pause of the target or the channel', async () =>
   await json(call('POST', `${base}/channels/web/resume`, {}));
   await runJobs();
   expect(inShort(sent)).toEqual([['changes', ...upsert(lamp)]]);
+});
+
+/** Kept up to date every night, and sent everything on the same or another schedule. */
+const withFull = (more = {}) =>
+  live(['Chair', 'Lamp'], {
+    recurrence: { type: 'daily', timeUtc: '03:00' },
+    full_recurrence: { type: 'daily', timeUtc: '03:00' },
+    ...more
+  });
+
+const schedulesOf = async (target: DeliveryTarget) => {
+  const { id } = (await db.liveDeliveries.getDeliveryOfTarget(target.id))!;
+  return {
+    changes: (await db.jobs.getScheduleByName(`live-delivery:${id}`))!,
+    full: await db.jobs.getScheduleByName(`live-delivery-full:${id}`)
+  };
+};
+
+/** Runs one of the schedules of the target, and returns the files that were sent. */
+const runSchedule = async (target: DeliveryTarget, kind: 'changes' | 'full') => {
+  sent = [];
+  await triggerSchedule(db, (await schedulesOf(target))[kind]!.id);
+  await runJobs();
+  return sent;
+};
+
+const daysLater = (days: number) => () => new Date(Date.now() + days * 86_400_000);
+const liveOf = async (target: DeliveryTarget) =>
+  (await json<DeliveryTarget[]>(call('GET', deliveries))).find(({ id }) => id === target.id)!.live!;
+
+it('sends everything on a schedule of its own, and counts changes from there', async () => {
+  const target = await newTarget({ live: withFull() });
+  expect(target.live).toMatchObject({
+    full_recurrence: { type: 'daily', timeUtc: '03:00' },
+    next_full_run_at: expect.any(String)
+  });
+  const everything = [['full', ...upsert(red, blue, lamp)]];
+  expect(inShort(await runSchedule(target, 'changes'))).toEqual(everything);
+  expect(await runSchedule(target, 'changes')).toEqual([]);
+  expect(inShort(await runSchedule(target, 'full'))).toEqual(everything);
+  await set(lamp, stock, 6);
+  expect(inShort(await runSchedule(target, 'full'))).toEqual(everything);
+  expect(await runSchedule(target, 'changes')).toEqual([]);
+  await set(lamp, stock, 5);
+  expect(inShort(await runSchedule(target, 'changes'))).toEqual([['changes', ...upsert(lamp)]]);
+  expect((await runsOf(target)).map(run => run.content)).toEqual([
+    'changes',
+    'changes',
+    'full',
+    'full',
+    'changes',
+    'full'
+  ]);
+
+  // One that fails is made up for by the next delivery
+  onSend = () => Promise.reject(new DeliveryError('Down', true));
+  await runSchedule(target, 'full');
+  onSend = async () => undefined;
+  expect(inShort(await runSchedule(target, 'changes'))).toEqual(everything);
+});
+
+it.each(['changes', 'full'] as const)(
+  'sends only the full delivery when both are due, with that of %s started first',
+  async first => {
+    const target = await newTarget({ live: withFull() });
+    await deliver(target);
+    await set(lamp, stock, 6);
+    const schedule = (await schedulesOf(target))[first]!;
+    await db.jobs.updateSchedule({ ...schedule, priority: 1 });
+    sent = [];
+    await runJobs(daysLater(2));
+    await runJobs(daysLater(2));
+    expect(inShort(sent)).toEqual([['full', ...upsert(red, blue, lamp)]]);
+    expect(await runsOf(target)).toHaveLength(2);
+  }
+);
+
+it.each([true, false])(
+  'sends everything once a delivery that is underway ends, arrived: %s',
+  async arrives => {
+    const target = await newTarget({ live: withFull() });
+    await deliver(target);
+    await set(lamp, stock, 6);
+    onSend = async () => {
+      onSend = async () => undefined;
+      await triggerSchedule(db, (await schedulesOf(target)).full!.id);
+      await runJobs();
+      if (!arrives) throw new DeliveryError('Lost', true);
+    };
+    sent = [];
+    await runSchedule(target, 'changes');
+    await runJobs();
+    expect(inShort(sent)).toEqual([
+      ...(arrives ? [['changes', ...upsert(lamp)]] : []),
+      ['full', ...upsert(red, blue, lamp)]
+    ]);
+    expect(await runsOf(target)).toMatchObject([
+      { status: 'succeeded', content: 'full', trigger: 'schedule' },
+      { status: arrives ? 'succeeded' : 'failed', content: 'changes' },
+      { content: 'full' }
+    ]);
+    expect(await runSchedule(target, 'changes')).toEqual([]);
+  }
+);
+
+it('makes up for a full delivery that waited for one that was cancelled', async () => {
+  const target = await newTarget({ live: withFull() });
+  await deliver(target);
+  await post(`${deliveries}/${target.id}/run`, {});
+  const [underway] = await db.deliveries.listRuns(target.id, 1);
+  await triggerSchedule(db, (await schedulesOf(target)).full!.id);
+  // The delivery is kept from starting meanwhile
+  await runJobs(undefined, { sends: false });
+  expect(await db.liveDeliveries.getDeliveryOfTarget(target.id)).toMatchObject({ full_due: true });
+  await db.jobs.cancelQueuedRun(underway!.job_run_id!, new Date());
+  expect(inShort(await runSchedule(target, 'changes'))).toEqual([
+    ['full', ...upsert(red, blue, lamp)]
+  ]);
+  expect(await db.liveDeliveries.getDeliveryOfTarget(target.id)).toMatchObject({ full_due: false });
+});
+
+it('pauses full deliveries with the target, its channel or its owner', async () => {
+  const target = await newTarget({ live: withFull() });
+  await deliver(target);
+  expect((await patch(target, { enabled: false })).live).toMatchObject({
+    paused: true,
+    next_full_run_at: null
+  });
+  sent = [];
+  await runJobs(daysLater(2));
+  expect(sent).toEqual([]);
+  expect((await patch(target, { enabled: true })).live).toMatchObject({
+    paused: false,
+    next_full_run_at: expect.any(String)
+  });
+
+  await json(call('POST', `${base}/channels/web/pause`, {}));
+  expect(await runSchedule(target, 'full')).toEqual([]);
+  expect((await runsOf(target))[0]).toMatchObject({ reason: 'paused', content: 'full' });
+  await json(call('POST', `${base}/channels/web/resume`, {}));
+  await runJobs();
+  expect(inShort(sent)).toEqual([['full', ...upsert(red, blue, lamp)]]);
+
+  const saved = (await db.liveDeliveries.getDeliveryOfTarget(target.id))!;
+  await db.liveDeliveries.updateDelivery({ ...saved, owner_id: 'nobody' });
+  expect(await runSchedule(target, 'full')).toEqual([]);
+  expect(await liveOf(target)).toMatchObject({
+    pause_reason: 'owner_access',
+    next_run_at: null,
+    next_full_run_at: null
+  });
+  expect((await patch(target, { enabled: true })).live).toMatchObject({
+    pause_reason: null,
+    next_run_at: expect.any(String),
+    next_full_run_at: expect.any(String)
+  });
+});
+
+it('has full deliveries only while they are asked for and only changes are sent', async () => {
+  const target = await newTarget();
+  const full = async () => (await schedulesOf(target)).full;
+  const refused = { send: 'everything', live: withFull() };
+  expect((await call('PATCH', `${deliveries}/${target.id}`, refused)).status).toBe(400);
+  // One that is paused gets a schedule that is paused too
+  await patch(target, { enabled: false, live: withFull() });
+  expect(await full()).toMatchObject({ enabled: false });
+  await patch(target, { enabled: true });
+  expect(await full()).toMatchObject({ enabled: true });
+  await patch(target, { live: withFull({ full_recurrence: null }) });
+  expect(await full()).toBeNull();
+  await patch(target, { live: withFull() });
+  await patch(target, { send: 'everything' });
+  expect(await full()).toBeNull();
+  await patch(target, { send: 'changes', live: withFull() });
+  expect(await full()).not.toBeNull();
+  await json(call('DELETE', `${deliveries}/${target.id}`));
+  expect(await db.jobs.listSchedules()).toEqual([]);
 });
 
 it('looks only at products that changed, or that match now and did not before', async () => {

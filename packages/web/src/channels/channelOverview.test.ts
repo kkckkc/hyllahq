@@ -77,6 +77,8 @@ describe('mainTarget', () => {
             paused,
             pause_reason: null,
             next_run_at: null,
+            full_recurrence: null,
+            next_full_run_at: null,
             settings: null
           }
   });

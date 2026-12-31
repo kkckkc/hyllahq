@@ -13,15 +13,15 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 /** When something is repeated, in the time zone of the user, and whether that is always. */
 export const RecurrenceFields = ({
   recurrence,
-  runUnchanged,
+  runUnchanged = false,
   onChange,
   onRunUnchangedChange
 }: {
   recurrence: RecurrenceDraft;
-  runUnchanged: boolean;
+  runUnchanged?: boolean;
   onChange: (recurrence: RecurrenceDraft) => void;
   /** Left out when there is no such choice */
-  onRunUnchangedChange: ((runUnchanged: boolean) => void) | undefined;
+  onRunUnchangedChange?: ((runUnchanged: boolean) => void) | undefined;
 }) => (
   <div className={styles.fields}>
     <Field>

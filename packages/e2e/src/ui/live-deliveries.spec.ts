@@ -223,8 +223,28 @@ test('sends a target only changes, and everything again when asked', async ({ pa
   await chooseForTarget(page, name, /^Send everything again/);
   await expect(page.getByRole('region', { name: 'History' })).toContainText('Queued');
 
+  const alsoFull = 'Also send everything at regular times';
+  const main = page.getByRole('main');
+  await editTarget(page, 'Updates', async dialog => {
+    // Full deliveries go along with scheduled ones
+    await expect(dialog.getByRole('checkbox', { name: alsoFull })).toHaveCount(0);
+    await dialog.getByRole('radio', { name: /^Automatically/ }).check();
+    await dialog.getByRole('checkbox', { name: alsoFull }).check();
+    const full = dialog.getByRole('group', { name: 'Full deliveries' });
+    await expect(full.getByRole('checkbox', { name: 'Sunday' })).toBeChecked();
+    await expect(full.getByLabel('Time')).toHaveValue('03:00');
+  });
+  await expect(main.getByText('Next full delivery', { exact: true })).toBeVisible();
   await editTarget(page, 'Updates', dialog =>
-    dialog.getByRole('radio', { name: /^Everything/ }).check()
+    dialog.getByRole('checkbox', { name: alsoFull }).uncheck()
+  );
+  await expect(main.getByText('Next full delivery', { exact: true })).toHaveCount(0);
+
+  await editTarget(page, 'Updates', dialog =>
+    dialog
+      .getByRole('group', { name: 'What is sent' })
+      .getByRole('radio', { name: /^Everything/ })
+      .check()
   );
   await expect(page.getByRole('main').getByText('Only changes', { exact: true })).toHaveCount(0);
   await chooseForTarget(page, name, /^Delete/);

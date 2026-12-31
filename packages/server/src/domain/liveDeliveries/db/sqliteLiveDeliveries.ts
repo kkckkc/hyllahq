@@ -6,6 +6,7 @@ const mapDelivery = (row: Record<string, unknown>): LiveDeliveryDb => ({
   ...(row as unknown as LiveDeliveryDb),
   selection: JSON.parse((row['selection'] as string | null) ?? 'null'),
   run_unchanged: row['run_unchanged'] === 1,
+  full_due: row['full_due'] === 1,
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
 });
@@ -43,8 +44,8 @@ export class SqliteLiveDeliveriesDatabase
   async createDelivery(delivery: LiveDeliveryDb, targetId: string) {
     this.run(
       `INSERT INTO live_delivery (id, workspace_id, name, selection, when_unmatched, run_unchanged,
-         owner_id, pause_reason, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         full_due, owner_id, pause_reason, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         delivery.id,
         delivery.workspace_id,
@@ -52,6 +53,7 @@ export class SqliteLiveDeliveriesDatabase
         json(delivery.selection),
         delivery.when_unmatched,
         delivery.run_unchanged ? 1 : 0,
+        delivery.full_due ? 1 : 0,
         delivery.owner_id,
         delivery.pause_reason,
         delivery.created_at.toISOString(),
@@ -67,12 +69,13 @@ export class SqliteLiveDeliveriesDatabase
   async updateDelivery(delivery: LiveDeliveryDb) {
     this.run(
       `UPDATE live_delivery SET name = ?, selection = ?, when_unmatched = ?, run_unchanged = ?,
-         owner_id = ?, pause_reason = ?, updated_at = ? WHERE id = ?`,
+         full_due = ?, owner_id = ?, pause_reason = ?, updated_at = ? WHERE id = ?`,
       [
         delivery.name,
         json(delivery.selection),
         delivery.when_unmatched,
         delivery.run_unchanged ? 1 : 0,
+        delivery.full_due ? 1 : 0,
         delivery.owner_id,
         delivery.pause_reason,
         delivery.updated_at.toISOString(),

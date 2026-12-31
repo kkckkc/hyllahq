@@ -282,10 +282,22 @@ const Updates = ({
             <dd>{SENDS[target.send]()}</dd>
           </>
         )}
+        {live?.full_recurrence && (
+          <>
+            <dt>{t('targets.fullDeliveries')}</dt>
+            <dd>{recurrenceText(live.full_recurrence)}</dd>
+          </>
+        )}
         <dt>{t('releases.next')}</dt>
         <dd>
           <NextDelivery channel={channel} target={target} />
         </dd>
+        {live?.next_full_run_at && channel.paused === null && !isPaused(target) && (
+          <>
+            <dt>{t('targets.nextFull')}</dt>
+            <dd>{format().dateTime(live.next_full_run_at)}</dd>
+          </>
+        )}
       </dl>
       {follows !== null && (
         <p className={overview.note}>

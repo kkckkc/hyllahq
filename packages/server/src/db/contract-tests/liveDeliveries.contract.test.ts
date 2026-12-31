@@ -54,6 +54,7 @@ for (const { driver, create, skip } of databases) {
       selection: null,
       when_unmatched: 'remove',
       run_unchanged: false,
+      full_due: false,
       owner_id: 'anna',
       pause_reason: null,
       created_at: at(0),
@@ -187,6 +188,7 @@ for (const { driver, create, skip } of databases) {
         selection: null,
         when_unmatched: 'keep',
         run_unchanged: true,
+        full_due: true,
         owner_id: 'bo',
         pause_reason: 'owner_access',
         updated_at: at(1)

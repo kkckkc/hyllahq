@@ -36,10 +36,16 @@ export const updatesLabel = (target: Pick<DeliveryTarget, 'follows' | 'live'>) =
 export const isPaused = ({ enabled, live }: Pick<DeliveryTarget, 'enabled' | 'live'>) =>
   !enabled || live?.paused === true;
 
+/** When a target is sent something next, be it everything or only changes; null when it is not. */
+export const nextRunOf = ({ live }: Pick<DeliveryTarget, 'live'>) =>
+  [live?.next_run_at, live?.next_full_run_at]
+    .filter(at => at != null)
+    .toSorted((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+
 /** Whether the target waits, and until when; empty when there is nothing to tell. */
 export const targetState = (target: Pick<DeliveryTarget, 'enabled' | 'live'>) => {
   if (isPaused(target)) return t('recurring.paused');
-  const next = target.live?.next_run_at ?? null;
+  const next = nextRunOf(target);
   return next === null ? '' : t('recurring.nextRun', { date: format().dateTime(next) });
 };
 

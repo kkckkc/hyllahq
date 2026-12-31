@@ -11,17 +11,25 @@ import { savedViewsQuery } from '../catalog/views/savedViewQueries';
 import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format } from '../i18n/i18n';
-import { draftOf, newRecurrence, recurrenceOf } from '../recurring/recurrenceTime';
+import {
+  draftOf,
+  newRecurrence,
+  type RecurrenceDraft,
+  recurrenceOf
+} from '../recurring/recurrenceTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { useTargetPreview } from './targetQueries';
 import { type Updates, updatesOf } from './targetText';
+
+const lacksDay = ({ type, days }: RecurrenceDraft) => type === 'weekdays' && days.length === 0;
 
 /** How a target is updated, as it is being chosen. */
 export const useUpdatesDraft = ({
   source,
   channel,
   locale,
-  onlyLive
+  onlyLive,
+  canSendChanges
 }: {
   /** The target that is edited or copied; null for one made from nothing */
   source: DeliveryTarget | null;
@@ -29,6 +37,8 @@ export const useUpdatesDraft = ({
   locale: string;
   /** Whether the format cannot be sent releases */
   onlyLive: boolean;
+  /** Whether the method and format can be sent only changes */
+  canSendChanges: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const canEdit = useCan('schema.edit');
@@ -51,6 +61,14 @@ export const useUpdatesDraft = ({
   const [recurrence, setRecurrence] = useState(() =>
     live ? draftOf(live.recurrence, offset) : newRecurrence()
   );
+  const [sendsFull, setSendsFull] = useState(live !== null && live.full_recurrence !== null);
+  const [fullRecurrence, setFullRecurrence] = useState<RecurrenceDraft>(() =>
+    live?.full_recurrence
+      ? draftOf(live.full_recurrence, offset)
+      : { ...newRecurrence(), type: 'weekdays', days: [0], time: '03:00' }
+  );
+  /** Whether full deliveries of their own can be chosen, as the others hold only changes */
+  const offersFull = canSendChanges && mode === 'automatic' && send === 'changes';
   const [runUnchanged, setRunUnchanged] = useState(settings?.run_unchanged ?? false);
 
   // Saving something else leaves the schedule and its owner alone
@@ -89,7 +107,8 @@ export const useUpdatesDraft = ({
   const incomplete =
     mode === 'automatic' &&
     ((products === 'criteria' && (typeId === '' || criteria.unfinished)) ||
-      (recurrence.type === 'weekdays' && recurrence.days.length === 0));
+      lacksDay(recurrence) ||
+      (offersFull && sendsFull && lacksDay(fullRecurrence)));
   const preview = useTargetPreview(
     channel,
     locale,
@@ -100,6 +119,7 @@ export const useUpdatesDraft = ({
 
   const chosenSettings = (): LiveSettingsInput => ({
     recurrence: recurrenceOf(recurrence, offset),
+    full_recurrence: offersFull && sendsFull ? recurrenceOf(fullRecurrence, offset) : null,
     selection: selectionWith(criteria.filter),
     when_unmatched: whenUnmatched,
     run_unchanged: runUnchanged
@@ -127,6 +147,11 @@ export const useUpdatesDraft = ({
     setWhenUnmatched: touching(setWhenUnmatched),
     recurrence,
     setRecurrence: touching(setRecurrence),
+    offersFull,
+    sendsFull,
+    setSendsFull: touching(setSendsFull),
+    fullRecurrence,
+    setFullRecurrence: touching(setFullRecurrence),
     runUnchanged,
     setRunUnchanged: touching(setRunUnchanged),
     own,
