@@ -59,7 +59,7 @@ const post = <T>(path: string, body: unknown) => json<T>(call('POST', path, body
 const set = (id: string, attribute: string, value: unknown) =>
   json(call('PUT', `${base}/entities/${id}/values/${attribute}/*/*/*`, { value }));
 
-const runJobs = async (now?: () => Date) => {
+const runJobs = async (now?: () => Date, { sends = true } = {}) => {
   const senders = {
     ...defaultSenders,
     http: async ({ file }: { file: { bytes: Buffer } }) => {
@@ -70,7 +70,7 @@ const runJobs = async (now?: () => Date) => {
   const server = createJobServer({
     db,
     definitions: [
-      createDeliveryJob(db, config, senders),
+      ...(sends ? [createDeliveryJob(db, config, senders)] : []),
       createLiveDeliveryJob(db),
       createReleaseJob(db)
     ],
@@ -547,14 +547,7 @@ it('makes up for a full delivery that waited for one that was cancelled', async 
   const [underway] = await db.deliveries.listRuns(target.id, 1);
   await triggerSchedule(db, (await schedulesOf(target)).full!.id);
   // The delivery is kept from starting meanwhile
-  const { claimRun } = db.jobs;
-  db.jobs.claimRun = input =>
-    claimRun.call(db.jobs, {
-      ...input,
-      jobTypes: input.jobTypes.filter(type => type === 'live-delivery.run')
-    });
-  await runJobs();
-  db.jobs.claimRun = claimRun;
+  await runJobs(undefined, { sends: false });
   expect(await db.liveDeliveries.getDeliveryOfTarget(target.id)).toMatchObject({ full_due: true });
   await db.jobs.cancelQueuedRun(underway!.job_run_id!, new Date());
   expect(inShort(await runSchedule(target, 'changes'))).toEqual([
