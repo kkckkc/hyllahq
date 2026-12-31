@@ -75,8 +75,6 @@ export const targets = {
   methodAmazon: 'Lists the products on Amazon',
   methodMerchant: 'Updates the products in Merchant Center',
   whereTo: 'Where it goes',
-  rulesOf_one: '{{count, num}} validation rule',
-  rulesOf_other: '{{count, num}} validation rules',
   historyShown: 'Deliveries shown',
   historyFailed: 'Failed',
   historyNoFailed: 'None of the latest deliveries failed.',
@@ -123,8 +121,6 @@ export const targets = {
   channelFields: 'Fields of the channel',
   otherValues: 'Other values',
   wholeExport: 'Every field of the channel is sent, under its name there.',
-  columnCount_one: '{{count, num}} column',
-  columnCount_other: '{{count, num}} columns',
   suggested: 'Suggested columns ({{count, num}})',
   suggestedNone: 'All suggested columns are in the file.',
   order: 'Order',
@@ -145,5 +141,20 @@ export const targets = {
   shown_one: '{{shown, num}} of {{count, num}} target',
   shown_other: '{{shown, num}} of {{count, num}} targets',
   noMatch: 'No targets match.',
-  clearFilters: 'Clear filters'
+  clearFilters: 'Clear filters',
+  layoutAutomatic: 'Automatic',
+  layoutManual: 'Manual',
+  ruleControl: '{{control}}: {{rule}}',
+  fieldOfRule: 'Exported field of rule {{number}}',
+  maxLength: 'Max. length',
+  allowedValues: 'Allowed values',
+  allowedValuesHint:
+    'The field may only hold one of these texts. Without any, every text is allowed.',
+  allowedValueNumber: 'Allowed value {{number}}',
+  removeAllowedValue: 'Remove allowed value {{number}}',
+  anyValue: 'Any',
+  onlyForText: 'Only for the value type Text',
+  applyValues: 'Apply',
+  ruleFieldGone:
+    'The channel no longer has the field {{field}}. Choose another field or remove the rule.'
 };

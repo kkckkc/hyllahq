@@ -1,11 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
-import { useRequirementOwners } from '../entities/channelRequirements';
+import { type RequirementOwner, useRequirementOwners } from '../entities/channelRequirements';
 import { RequirementOwnerLink } from '../entities/RequirementOwnerLink';
 import { t } from '../i18n/i18n';
-import { Pill } from '../lib/Pill';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelOverview.module.css';
+
+/** Which records it holds for, when the name of the entity type or family does not say so. */
+const scopeOf = (owner: RequirementOwner, owners: readonly RequirementOwner[]) => {
+  if (owner.family !== null) return t('channels.requirementsFamily', { type: owner.entityType });
+  return owners.some(other => other.family !== null && other.entityTypeId === owner.entityTypeId)
+    ? t('channels.requirementsAllFamilies')
+    : null;
+};
 
 /** The attributes a channel requires, by the entity type or family where that is set. */
 export const ChannelRequirements = ({ channel }: { channel: string }) => {
@@ -21,27 +28,27 @@ export const ChannelRequirements = ({ channel }: { channel: string }) => {
         <p className={styles.note}>{t('channels.requirementsNone')}</p>
       )}
       {loaded && attributes.data && owners.length > 0 && (
-        <ul className={styles.stack}>
-          {owners.map(owner => (
-            <li key={owner.familyId ?? owner.entityTypeId}>
-              <RequirementOwnerLink owner={owner} className={styles.textLink}>
-                {owner.family === null
-                  ? owner.entityType
-                  : t('channels.requirementsFamily', {
-                      type: owner.entityType,
-                      family: owner.family
-                    })}
-              </RequirementOwnerLink>
-              <span className={styles.pills}>
-                {attributes.data
-                  .filter(attribute => owner.attributeIds.includes(attribute.id))
-                  .map(attribute => (
-                    <Pill key={attribute.id}>{attribute.label}</Pill>
-                  ))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <dl className={styles.facts} data-wide>
+          {owners.map(owner => {
+            const about = scopeOf(owner, owners);
+            return (
+              <div key={owner.familyId ?? owner.entityTypeId} className={styles.fact}>
+                <dt>
+                  <RequirementOwnerLink owner={owner} className={styles.textLink}>
+                    {owner.family ?? owner.entityType}
+                  </RequirementOwnerLink>
+                  {about && <div className={styles.note}>{about}</div>}
+                </dt>
+                <dd>
+                  {attributes.data
+                    .filter(attribute => owner.attributeIds.includes(attribute.id))
+                    .map(attribute => attribute.label)
+                    .join(', ')}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       )}
     </section>
   );

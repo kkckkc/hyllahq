@@ -58,14 +58,12 @@ type PickGroup = {
 
 /** What a condition is about, or how it is tested. */
 const Pick = ({
-  inline,
   label,
   value,
   placeholder,
   groups,
   onChange
 }: {
-  inline: boolean;
   label: string;
   /** Empty while nothing is chosen */
   value: string;
@@ -73,63 +71,31 @@ const Pick = ({
   groups: readonly PickGroup[];
   onChange: (value: string) => void;
 }) => {
-  if (inline) {
-    return (
-      <Select
-        items={groups.flatMap(group => group.options)}
-        value={value === '' ? null : value}
-        onValueChange={next => next !== null && onChange(next)}
-      >
-        <SelectTrigger className={styles.trigger} aria-label={label} placeholder={placeholder} />
-        <SelectContent>
-          {groups.map(group => (
-            <SelectGroup key={group.label ?? ''}>
-              {group.label !== undefined && <SelectGroupLabel>{group.label}</SelectGroupLabel>}
-              {group.options.map(option => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          ))}
-        </SelectContent>
-      </Select>
-    );
-  }
-  const optionsOf = (group: PickGroup) =>
-    group.options.map(option => (
-      <option key={option.value} value={option.value}>
-        {option.label}
-      </option>
-    ));
   return (
-    <select
-      className={styles.select}
-      aria-label={label}
-      value={value}
-      onChange={event => onChange(event.target.value)}
+    <Select
+      items={groups.flatMap(group => group.options)}
+      value={value === '' ? null : value}
+      onValueChange={next => next !== null && onChange(next)}
     >
-      {value === '' && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {groups.map(group =>
-        group.label === undefined ? (
-          optionsOf(group)
-        ) : (
-          <optgroup key={group.label} label={group.label}>
-            {optionsOf(group)}
-          </optgroup>
-        )
-      )}
-    </select>
+      <SelectTrigger className={styles.trigger} aria-label={label} placeholder={placeholder} />
+      <SelectContent>
+        {groups.map(group => (
+          <SelectGroup key={group.label ?? ''}>
+            {group.label !== undefined && <SelectGroupLabel>{group.label}</SelectGroupLabel>}
+            {group.options.map(option => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+      </SelectContent>
+    </Select>
   );
 };
 
 /** One condition: what it is about, how that is tested, and what has to match. */
 const Row = ({
-  inline,
   row,
   number,
   note,
@@ -140,7 +106,6 @@ const Row = ({
   onRemove,
   ...events
 }: RowEvents & {
-  inline: boolean;
   row: ConditionRow;
   /** Its place in the list, from 1 */
   number: number;
@@ -173,7 +138,6 @@ const Row = ({
     >
       <div className={styles.rowHead}>
         <Pick
-          inline={inline}
           label={t('conditions.field')}
           value={chosen}
           placeholder={t('conditions.choose')}
@@ -199,7 +163,6 @@ const Row = ({
         />
         {row.test !== undefined && (field !== 'attribute' || attribute) && (
           <Pick
-            inline={inline}
             label={t('conditions.test')}
             value={row.test}
             groups={[
@@ -295,7 +258,7 @@ export const ConditionEditor = ({
     const row = list.current?.querySelector(`[data-row="${added.current}"]`);
     if (!row) return;
     added.current = null;
-    row.querySelector<HTMLElement>('select, [role="combobox"]')?.focus();
+    row.querySelector<HTMLElement>('[role="combobox"]')?.focus();
   });
 
   return (
@@ -307,7 +270,6 @@ export const ConditionEditor = ({
           return (
             <Row
               key={row.key}
-              inline={inline}
               row={row}
               number={index + 1}
               note={noteOf?.(row)}

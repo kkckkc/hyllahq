@@ -51,7 +51,9 @@ export const ChannelTargets = ({
           <p className={styles.note}>{t('targets.whatItIs')}</p>
         </div>
       ) : (
-        <TargetsTable targets={targets.map(target => ({ channel, target }))} />
+        <div className={styles.flush}>
+          <TargetsTable targets={targets.map(target => ({ channel, target }))} />
+        </div>
       )}
     </ChannelBlock>
   );

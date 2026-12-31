@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 
 /** What the job server does after a change, which does not run here. */
@@ -313,16 +314,16 @@ test('edits the filters as conditions, and goes back to the panel when it can sh
 
   // An unfinished condition does not count, and stays while the popup is closed
   await conditions.getByRole('button', { name: 'Add condition' }).click();
-  await conditions
-    .getByRole('group', { name: 'Condition 2' })
-    .getByRole('combobox', { name: 'Field' })
-    .selectOption({ label: 'Colour' });
+  await pickOption(
+    conditions.getByRole('group', { name: 'Condition 2' }).getByRole('combobox', { name: 'Field' }),
+    'Colour'
+  );
   const colour = conditions.getByRole('group', { name: 'Condition 2: Colour' });
   await expect(colour.getByText('Does not count yet')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await openFilters(page);
-  await colour.getByRole('combobox', { name: 'Test' }).selectOption({ label: 'Is none of' });
+  await pickOption(colour.getByRole('combobox', { name: 'Test' }), 'Is none of');
   await colour.getByRole('checkbox', { name: 'Red' }).click();
   await expect(sweater).toHaveCount(0);
   await expect(backpack).toBeVisible();
@@ -392,10 +393,12 @@ test('opens and changes a view that matches any of its conditions', async ({ pag
     await openFilters(page);
     const conditions = popup.getByRole('region', { name: 'Conditions' });
     await conditions.getByRole('button', { name: 'Add condition' }).click();
-    await conditions
-      .getByRole('group', { name: 'Condition 3' })
-      .getByRole('combobox', { name: 'Field' })
-      .selectOption({ label: 'Colour' });
+    await pickOption(
+      conditions
+        .getByRole('group', { name: 'Condition 3' })
+        .getByRole('combobox', { name: 'Field' }),
+      'Colour'
+    );
     const colour = conditions.getByRole('group', { name: 'Condition 3: Colour' });
     const red = colour.getByRole('checkbox', { name: 'Red' });
     // Named without how many records have it

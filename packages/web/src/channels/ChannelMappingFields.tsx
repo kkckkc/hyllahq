@@ -9,10 +9,10 @@ import { isMeasurementFamily, unitsInFamily } from '@hyllahq/api-types/measureme
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
-import { useId } from 'react';
 import { t } from '../i18n/i18n';
 import { DEFAULT, emptyMapping, type MappingDraft, type ValueEntry } from './channelDraft';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { accessLevelLabel } from './passportLabels';
 
 /** The values an attribute with a fixed set of them can have, or null for free text. */
@@ -124,19 +124,18 @@ const MappingSettings = ({
     return (
       <div className={styles.settings}>
         <div className={styles.link}>
-          <select
-            aria-label={t('channels.unit')}
-            className={styles.select}
+          <ChoiceSelect
+            label={t('channels.unit')}
             value={row.unit}
-            onChange={event => onChange({ unit: event.target.value })}
-          >
-            <option value="">{t('channels.unitAsEntered')}</option>
-            {(isMeasurementFamily(family) ? unitsInFamily(family) : []).map(unit => (
-              <option key={unit} value={unit}>
-                {unit}
-              </option>
-            ))}
-          </select>
+            items={[
+              { value: '', label: t('channels.unitAsEntered') },
+              ...(isMeasurementFamily(family) ? unitsInFamily(family) : []).map(unit => ({
+                value: unit,
+                label: unit
+              }))
+            ]}
+            onChange={unit => onChange({ unit })}
+          />
           {row.unit !== '' && (
             <Input
               aria-label={t('channels.decimals')}
@@ -193,8 +192,6 @@ export const ChannelMappingFields = ({
   passport: boolean;
   onChange: (draft: MappingDraft) => void;
 }) => {
-  const attributeLabelId = useId();
-  const accessLabelId = useId();
   const attribute = attributes.find(candidate => candidate.id === draft.attribute_id);
   const change = (next: Partial<MappingDraft>) => onChange({ ...draft, ...next });
   return (
@@ -211,46 +208,33 @@ export const ChannelMappingFields = ({
           <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
         </Field>
         <Field>
-          <FieldLabel id={attributeLabelId}>{t('common.attribute')}</FieldLabel>
-          <select
-            aria-labelledby={attributeLabelId}
-            className={styles.select}
+          <FieldLabel>{t('common.attribute')}</FieldLabel>
+          <ChoiceSelect
+            label={t('common.attribute')}
             value={draft.attribute_id}
-            onChange={event =>
+            items={[
+              { value: '', label: t('channels.chooseAttribute') },
+              ...attributes.map(choice => ({ value: choice.id, label: choice.label }))
+            ]}
+            onChange={id =>
               // Settings belong to the attribute they were made for
-              onChange({
-                ...emptyMapping(),
-                attribute_id: event.target.value,
-                target_field: draft.target_field
-              })
+              onChange({ ...emptyMapping(), attribute_id: id, target_field: draft.target_field })
             }
-          >
-            <option value="">{t('channels.chooseAttribute')}</option>
-            {attributes.map(choice => (
-              <option key={choice.id} value={choice.id}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
       </div>
       {attribute && (passport || draft.passport_access !== 'public') && (
         <Field>
-          <FieldLabel id={accessLabelId}>{t('channels.passportAccess')}</FieldLabel>
-          <select
-            aria-labelledby={accessLabelId}
-            className={styles.select}
+          <FieldLabel>{t('channels.passportAccess')}</FieldLabel>
+          <ChoiceSelect
+            label={t('channels.passportAccess')}
             value={draft.passport_access}
-            onChange={event =>
-              change({ passport_access: event.target.value as PassportAccessLevel })
-            }
-          >
-            {PASSPORT_ACCESS_LEVELS.map(level => (
-              <option key={level} value={level}>
-                {accessLevelLabel(level)}
-              </option>
-            ))}
-          </select>
+            items={PASSPORT_ACCESS_LEVELS.map(level => ({
+              value: level,
+              label: accessLevelLabel(level)
+            }))}
+            onChange={level => change({ passport_access: level as PassportAccessLevel })}
+          />
         </Field>
       )}
       {attribute && (

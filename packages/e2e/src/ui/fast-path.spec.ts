@@ -6,7 +6,7 @@ test('sets up price and stock updates on a delivery target', async ({ page }) =>
   const enabled = settings.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
   await createTarget(page, 'Stock hook', { updates: /^By releases/ });
   // A file kept for download is not sent anywhere
-  await expect(settings.getByRole('heading', { name: 'File and rules' })).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'File layout' })).toBeVisible();
   await expect(enabled).toBeHidden();
   await editTarget(page, 'Destination', async dialog => {
     await dialog.getByRole('radio', { name: /^HTTP push/ }).check();

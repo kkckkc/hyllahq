@@ -40,88 +40,86 @@ export const TargetsTable = ({
   const localeLabel = (code: string) =>
     locales.data?.find(locale => locale.code === code)?.label ?? code;
   return (
-    <div className={styles.scroll}>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('targets.target')}</TableHead>
-            {withChannel && <TableHead>{t('common.channel')}</TableHead>}
-            <TableHead>{t('channels.language')}</TableHead>
-            <TableHead>{t('targets.updates')}</TableHead>
-            {!withChannel && <TableHead align="end">{t('targets.columns')}</TableHead>}
-            <TableHead>{t('channels.lastDelivery')}</TableHead>
-            <TableHead>{t('releases.next')}</TableHead>
-            {canEdit && (
-              <TableHead>
-                <span className={styles.visuallyHidden}>{t('common.moreActions')}</span>
-              </TableHead>
-            )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {targets.map(({ channel, target }) => (
-            <TableRow key={target.id}>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('targets.target')}</TableHead>
+          {withChannel && <TableHead>{t('common.channel')}</TableHead>}
+          <TableHead>{t('channels.language')}</TableHead>
+          <TableHead>{t('targets.updates')}</TableHead>
+          {!withChannel && <TableHead align="end">{t('targets.columns')}</TableHead>}
+          <TableHead>{t('channels.lastDelivery')}</TableHead>
+          <TableHead>{t('releases.next')}</TableHead>
+          {canEdit && (
+            <TableHead>
+              <span className={styles.visuallyHidden}>{t('common.moreActions')}</span>
+            </TableHead>
+          )}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {targets.map(({ channel, target }) => (
+          <TableRow key={target.id}>
+            <TableCell>
+              <Link
+                to="/$workspace/channels/$channel/targets/$id"
+                params={{ workspace, channel: channel.code, id: target.id }}
+                className={overview.textLink}
+              >
+                {target.name}
+              </Link>
+              <div className={styles.muted}>
+                {METHOD_LABELS[target.method]()} · {FORMAT_NAMES[target.format]()}
+              </div>
+            </TableCell>
+            {withChannel && (
               <TableCell>
                 <Link
-                  to="/$workspace/channels/$channel/targets/$id"
-                  params={{ workspace, channel: channel.code, id: target.id }}
+                  to="/$workspace/channels/$channel"
+                  params={{ workspace, channel: channel.code }}
+                  search={{}}
                   className={overview.textLink}
                 >
-                  {target.name}
+                  {channel.label}
                 </Link>
                 <div className={styles.muted}>
-                  {METHOD_LABELS[target.method]()} · {FORMAT_NAMES[target.format]()}
+                  {channel.catalog_code === null
+                    ? t('catalog.globalCatalog')
+                    : (catalogs.data?.find(({ code }) => code === channel.catalog_code)?.label ??
+                      channel.catalog_code)}
                 </div>
               </TableCell>
-              {withChannel && (
-                <TableCell>
-                  <Link
-                    to="/$workspace/channels/$channel"
-                    params={{ workspace, channel: channel.code }}
-                    search={{}}
-                    className={overview.textLink}
-                  >
-                    {channel.label}
-                  </Link>
-                  <div className={styles.muted}>
-                    {channel.catalog_code === null
-                      ? t('catalog.globalCatalog')
-                      : (catalogs.data?.find(({ code }) => code === channel.catalog_code)?.label ??
-                        channel.catalog_code)}
-                  </div>
-                </TableCell>
-              )}
-              <TableCell>
-                {target.locale === '' ? t('common.none') : localeLabel(target.locale)}
+            )}
+            <TableCell>
+              {target.locale === '' ? t('common.none') : localeLabel(target.locale)}
+            </TableCell>
+            <TableCell>
+              {updatesLabel(target)}
+              <div className={styles.muted}>
+                <UpdatesDetails target={target} />
+              </div>
+            </TableCell>
+            {!withChannel && (
+              <TableCell align="end">
+                {target.output_template === null
+                  ? t('common.all')
+                  : format().number(target.output_template.length)}
               </TableCell>
-              <TableCell>
-                {updatesLabel(target)}
-                <div className={styles.muted}>
-                  <UpdatesDetails target={target} />
-                </div>
+            )}
+            <TableCell>
+              <LastDelivery target={target} />
+            </TableCell>
+            <TableCell>
+              <NextDelivery channel={channel} target={target} />
+            </TableCell>
+            {canEdit && (
+              <TableCell className={styles.actions}>
+                <TargetMenu channel={channel} target={target} withLinks={withChannel} />
               </TableCell>
-              {!withChannel && (
-                <TableCell align="end">
-                  {target.output_template === null
-                    ? t('common.all')
-                    : format().number(target.output_template.length)}
-                </TableCell>
-              )}
-              <TableCell>
-                <LastDelivery target={target} />
-              </TableCell>
-              <TableCell>
-                <NextDelivery channel={channel} target={target} />
-              </TableCell>
-              {canEdit && (
-                <TableCell className={styles.actions}>
-                  <TargetMenu channel={channel} target={target} withLinks={withChannel} />
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+            )}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 };

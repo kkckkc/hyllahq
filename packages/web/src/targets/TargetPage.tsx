@@ -41,6 +41,7 @@ import { DestinationFields } from './DestinationFields';
 import { FileFields } from './FileFields';
 import { NextDelivery } from './NextDelivery';
 import { TargetHistory } from './TargetHistory';
+import { RulesPanel } from './RulesPanel';
 import { TargetProducts } from './TargetProducts';
 import styles from './Targets.module.css';
 import { TargetUpdates } from './TargetUpdates';
@@ -103,10 +104,8 @@ const FileForm = ({
           </p>
         </Note>
       )}
-      <section aria-labelledby="target-file" className={overview.panel}>
-        <h2 id="target-file">{t('targets.file')}</h2>
-        <FileFields draft={draft} fields={fields} />
-      </section>
+      <FileFields draft={draft} fields={fields} />
+      <RulesPanel rows={draft.rules} fields={fields} onChange={draft.setRules} />
       {save.error && (
         <Note tone="bad" role="alert">
           {errorMessage(save.error)}

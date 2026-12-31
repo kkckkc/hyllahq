@@ -126,10 +126,6 @@ export const channels = {
   releaseSnapshotText: 'Freeze the export now. Deliver it later.',
   releaseDeliver: 'Deliver release',
   releaseDeliverText: 'Check the products, then send the export to delivery targets.',
-  publicationPolicy: 'Release sign-off policy',
-  publicationApprover: 'Role required for sign-off',
-  publicationThreshold: 'Require sign-off above this many products',
-  publicationAlways: 'Every release',
   releases: 'Releases',
   createRelease: 'Create release',
   releaseDescription: 'The job captures active records when it starts.',
@@ -287,7 +283,7 @@ export const channels = {
   deliveryFailed: 'Failed',
   noDeliveriesYet: 'No deliveries yet.',
   deliveryRecords: 'Records',
-  deliveryValidation: 'Delivery validation',
+  deliveryValidation: 'Validation rules',
   deliveryValidationHint:
     'Rules use the field names in the channel export. Records that fail a rule are held back.',
   deliveryExportedField: 'Exported field',
@@ -298,20 +294,12 @@ export const channels = {
   deliveryType_boolean: 'Boolean',
   deliveryType_array: 'List',
   deliveryType_object: 'Object',
-  deliveryMaxLength: 'Maximum text length',
-  deliveryAllowedValue: 'Allowed value',
   deliveryAddValue: 'Add allowed value',
-  deliveryRemoveValue: 'Remove allowed value',
-  deliveryAddRule: 'Add validation rule',
+  deliveryAddRule: 'Add rule',
   deliveryRemoveRule: 'Remove rule',
   deliveryLayout: 'File layout',
-  deliveryCustomLayout: 'Choose columns and fields',
-  deliveryLayoutHint:
-    'The file holds these columns in this order. In JSON, a dot in a name makes a nested object, such as price.current.',
   deliveryColumnSource: 'Source',
   deliveryColumnField: 'Channel field',
-  columnsFromChannel: 'The values come from the fields of the channel.',
-  openFields: 'Fields and values of the channel',
   columnFromTemplate: 'Made from {{template}}',
   columnFromMapping: 'From the attribute {{attribute}}, called {{field}} in the channel',
   columnFromAttribute: 'From the attribute {{attribute}}, as it is',
@@ -357,7 +345,6 @@ export const channels = {
   neverDelivered: 'Never delivered',
   deliveryHistory: 'History',
   deliverNow: 'Deliver now',
-  disable: 'Disable',
   batteryPassport: 'Battery passport',
   newBatteryPassport: 'New battery passport',
   batteryPassportDescription:
@@ -558,7 +545,7 @@ export const channels = {
   requirementsHint:
     'What a record needs to be ready for the channel, in each of its languages. Releases leave out what is not ready. It is set on the entity type or family, which a link opens.',
   requirementsNone: 'No attributes are required for this channel.',
-  requirementsFamily: '{{type}}, family {{family}}',
+  requirementsFamily: '{{type}} family',
   nounDeliveryTarget: 'delivery target',
   followsReleasesText: 'Sends only what releases and rollbacks hold.',
   followsOnlyLive: 'This format sends changes of live data, so it cannot be sent releases.',
@@ -652,8 +639,6 @@ export const channels = {
   defaultCatalog: 'Default',
   globalText: 'Everything you sell, everywhere. Channels that are not tied to a market live here.',
   byConditions: 'Chosen by conditions',
-  openCatalog: 'Open catalog',
-  openCatalogNamed: 'Open catalog {{catalog}}',
   newChannelIn: 'New channel in {{catalog}}',
   newChannelInHint:
     'No channels yet. The catalog decides what is sold here; a channel decides where it goes.',
@@ -744,5 +729,6 @@ export const channels = {
   templateUseOne: 'Use {{template}}',
   exampleBeside: 'One after the other',
   exampleBrackets: 'The second in brackets',
-  exampleOptional: 'Square brackets leave out a part whose value is empty'
+  exampleOptional: 'Square brackets leave out a part whose value is empty',
+  requirementsAllFamilies: 'All families'
 };

@@ -26,6 +26,7 @@ import {
 } from './channelDraft';
 import { ChannelSettingsDialog } from './ChannelSettingsDialog';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { useSaveChannel } from './useSaveChannel';
 
 /** Which records a channel sends, at which variant level, and how it categorizes them. */
@@ -56,7 +57,6 @@ export const ChannelProductsDialog = ({
     channel.category_trees.map(link => ({ ...link, id: crypto.randomUUID() }))
   );
   const [requiresCategory, setRequiresCategory] = useState(channel.requires_category);
-  const levelLabelId = useId();
   const requiresHintId = useId();
   const save = useSaveChannel(channel.code, onClose);
 
@@ -99,19 +99,16 @@ export const ChannelProductsDialog = ({
       <ChannelCatalogField value={catalogCode} catalogs={catalogs} onChange={setCatalogCode} />
       <ChannelConditionsField value={conditions} catalog={catalog} onChange={setConditions} />
       <Field>
-        <FieldLabel id={levelLabelId}>{t('channels.sentAsLevel')}</FieldLabel>
-        <select
-          aria-labelledby={levelLabelId}
-          className={styles.select}
-          value={level}
-          onChange={event => setLevel(Number(event.target.value))}
-        >
-          {levelChoices(channel.syndication_level).map(choice => (
-            <option key={choice} value={choice}>
-              {describeLevel(choice)}
-            </option>
-          ))}
-        </select>
+        <FieldLabel>{t('channels.sentAsLevel')}</FieldLabel>
+        <ChoiceSelect
+          label={t('channels.sentAsLevel')}
+          value={String(level)}
+          items={levelChoices(channel.syndication_level).map(choice => ({
+            value: String(choice),
+            label: describeLevel(choice)
+          }))}
+          onChange={choice => setLevel(Number(choice))}
+        />
         <FieldDescription>{t('channels.sentAsLevelHint')}</FieldDescription>
       </Field>
       <Fieldset>
@@ -122,35 +119,26 @@ export const ChannelProductsDialog = ({
           )}
           {rows.map(link => (
             <div key={link.id} className={styles.link}>
-              <select
-                aria-label={t('common.categoryTree')}
-                className={styles.select}
+              <ChoiceSelect
+                label={t('common.categoryTree')}
+                className={styles.grow}
                 value={link.tree_code}
-                onChange={event => changeRow(link.id, { tree_code: event.target.value })}
-              >
-                {[
+                items={[
                   ...available,
                   ...trees.filter(tree => tree.code === link.tree_code && !available.includes(tree))
-                ].map(tree => (
-                  <option key={tree.code} value={tree.code}>
-                    {tree.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={t('common.role')}
-                className={styles.select}
+                ].map(tree => ({ value: tree.code, label: tree.label }))}
+                onChange={code => changeRow(link.id, { tree_code: code })}
+              />
+              <ChoiceSelect
+                label={t('common.role')}
+                className={styles.grow}
                 value={link.role}
-                onChange={event =>
-                  changeRow(link.id, { role: event.target.value as ChannelTreeRole })
-                }
-              >
-                {CHANNEL_TREE_ROLES.map(role => (
-                  <option key={role} value={role}>
-                    {TREE_ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
+                items={CHANNEL_TREE_ROLES.map(role => ({
+                  value: role,
+                  label: TREE_ROLE_LABELS[role]
+                }))}
+                onChange={role => changeRow(link.id, { role: role as ChannelTreeRole })}
+              />
               <Button
                 type="button"
                 variant="ghost"

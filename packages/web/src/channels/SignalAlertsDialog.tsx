@@ -41,6 +41,7 @@ import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import {
   signalAlertRecipientsQuery,
   signalAlertsQuery,
@@ -205,36 +206,28 @@ export const SignalAlertsDialog = ({
           <DialogBody>
             <Field>
               <FieldLabel>{t('signals.kind')}</FieldLabel>
-              <select
-                className={styles.select}
+              <ChoiceSelect
+                label={t('signals.kind')}
                 value={kind}
-                onChange={event => {
-                  const next = event.target.value as SignalKind;
+                items={SIGNAL_KINDS.map(option => ({ value: option, label: kindLabel(option) }))}
+                onChange={option => {
+                  const next = option as SignalKind;
                   setKind(next);
                   if (comparison === 'places' && next !== 'search_rank') compareBy('value');
                 }}
-              >
-                {SIGNAL_KINDS.map(option => (
-                  <option key={option} value={option}>
-                    {kindLabel(option)}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
             <Field>
               <FieldLabel>{t('signals.locale')}</FieldLabel>
-              <select
-                className={styles.select}
+              <ChoiceSelect
+                label={t('signals.locale')}
                 value={locale}
-                onChange={event => setLocale(event.target.value)}
-              >
-                <option value="">{t('signals.alertEveryMarket')}</option>
-                {(locales.data ?? []).map(option => (
-                  <option key={option.code} value={option.code}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('signals.alertEveryMarket') },
+                  ...(locales.data ?? []).map(({ code, label }) => ({ value: code, label }))
+                ]}
+                onChange={setLocale}
+              />
             </Field>
             {isStatus ? (
               <Field>
@@ -253,17 +246,18 @@ export const SignalAlertsDialog = ({
               <>
                 <Field>
                   <FieldLabel>{t('signals.alertCompare')}</FieldLabel>
-                  <select
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('signals.alertCompare')}
                     value={comparison}
-                    onChange={event => compareBy(event.target.value as Comparison)}
-                  >
-                    <option value="value">{t('signals.alertCompareValue')}</option>
-                    <option value="percent">{t('signals.alertComparePercent')}</option>
-                    {kind === 'search_rank' && (
-                      <option value="places">{t('signals.alertComparePlaces')}</option>
-                    )}
-                  </select>
+                    items={[
+                      { value: 'value', label: t('signals.alertCompareValue') },
+                      { value: 'percent', label: t('signals.alertComparePercent') },
+                      ...(kind === 'search_rank'
+                        ? [{ value: 'places', label: t('signals.alertComparePlaces') }]
+                        : [])
+                    ]}
+                    onChange={next => compareBy(next as Comparison)}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel>{numberLabel(kind, comparison)}</FieldLabel>

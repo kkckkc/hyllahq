@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test';
 import { addCondition } from '../support/conditions';
+import { pickOption } from '../support/dropdown';
 
 /** The select of what must match, which follows the one of the field. */
 const matchSelect = (row: Locator) => row.getByRole('combobox').nth(1);
@@ -117,19 +118,22 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   const row = (within: Locator, condition: string) =>
     within.getByRole('group', { name: new RegExp(`^Condition \\d+: ${condition}$`) });
   const range = await addCondition(dialog, 'In the range of channel');
-  await matchSelect(range).selectOption('web');
+  await pickOption(matchSelect(range), 'Web shop');
   const complete = await addCondition(dialog, 'Completeness for');
-  await matchSelect(complete).selectOption('web|en');
+  await pickOption(matchSelect(complete), 'Web shop · en');
   await expect(complete.getByText('Does not count yet')).toBeVisible();
   await complete.getByLabel('Incomplete only').check();
   await complete.getByLabel('Complete to at least, in percent').fill('20');
-  await matchSelect(await addCondition(dialog, 'Translation')).selectOption('sv-SE');
+  await pickOption(
+    matchSelect(await addCondition(dialog, 'Translation')),
+    'Outdated in Swedish (Sweden)'
+  );
   const signal = await addCondition(dialog, 'Signals of channel');
-  await matchSelect(signal).selectOption('web');
-  await signal.getByLabel('Signal', { exact: true }).selectOption('return_rate');
+  await pickOption(matchSelect(signal), 'Web shop');
+  await pickOption(signal.getByLabel('Signal', { exact: true }), 'Return rate');
   await signal.getByLabel('Return rate At least').fill('5');
   await signal.getByLabel('Return rate At least').blur();
-  await signal.getByLabel('Locale of the signal').selectOption('');
+  await pickOption(signal.getByLabel('Locale of the signal'), 'the whole channel');
 
   for (const words of [
     'in the range of channel Web shop',
@@ -145,15 +149,15 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   await expect(dialog).toBeHidden();
 
   const again = await open();
-  await expect(matchSelect(row(again, 'In the range of channel'))).toHaveValue('web');
-  await expect(matchSelect(row(again, 'Completeness for'))).toHaveValue('web|en');
+  await expect(matchSelect(row(again, 'In the range of channel'))).toHaveText('Web shop');
+  await expect(matchSelect(row(again, 'Completeness for'))).toHaveText('Web shop · en');
   await expect(again.getByLabel('Incomplete only')).toBeChecked();
   await expect(again.getByLabel('Complete to at least, in percent')).toHaveValue('20');
-  await expect(matchSelect(row(again, 'Translation'))).toHaveValue('sv-SE');
+  await expect(matchSelect(row(again, 'Translation'))).toHaveText('Outdated in Swedish (Sweden)');
   await expect(again.getByLabel('Return rate At least')).toHaveValue('5');
-  await expect(again.getByLabel('Locale of the signal')).toHaveValue('');
+  await expect(again.getByLabel('Locale of the signal')).toHaveText('the whole channel');
 
-  await again.getByLabel('Signal', { exact: true }).selectOption('listing_status');
+  await pickOption(again.getByLabel('Signal', { exact: true }), 'Listing status');
   await again.getByLabel('Suppressed').check();
   await expect(again.getByText(/Listing status: Suppressed/)).toBeVisible();
 
@@ -174,9 +178,9 @@ test('matches all or any of the conditions, for product models or variants', asy
     await expect(response).toBeOK();
     return (await response.json()) as T;
   };
-  const type = (await get<{ id: string; can_be_categorized: boolean }[]>('/entity-types')).find(
-    one => one.can_be_categorized
-  )!;
+  const type = (
+    await get<{ id: string; label: string; can_be_categorized: boolean }[]>('/entity-types')
+  ).find(one => one.can_be_categorized)!;
   const count = async (rule: object) => {
     const response = await page.request.post(`${base}/category-rule-preview`, {
       data: { rule: { entity_type_id: type.id, ...rule } }
@@ -194,7 +198,7 @@ test('matches all or any of the conditions, for product models or variants', asy
   const dialog = page.getByRole('dialog', { name: 'New category' });
   await dialog.getByLabel('Name', { exact: true }).fill(label);
   await dialog.getByRole('radio', { name: /Smart/ }).click();
-  await dialog.getByLabel('Record type').selectOption(type.id);
+  await pickOption(dialog.getByLabel('Record type'), type.label);
   const now = dialog.getByRole('region', { name: 'Matching products' });
   const total = (number: number) =>
     expect(now.getByText(String(number), { exact: true }).first()).toBeVisible();
@@ -206,7 +210,7 @@ test('matches all or any of the conditions, for product models or variants', asy
   const drafts = await count({ status: 'draft' });
   await expect(first).toContainText(`Matches ${drafts} alone`);
 
-  await match.selectOption('any');
+  await pickOption(match, 'any');
   const second = await addCondition(dialog, 'Status');
   await second.getByLabel('Active').check();
   const active = await count({ status: 'active' });
@@ -214,12 +218,12 @@ test('matches all or any of the conditions, for product models or variants', asy
   await total(drafts + active);
   await expect(now.getByText(/any of: status Draft or status Active/i)).toBeVisible();
   // The same field can be asked twice where all must match, which nothing does here
-  await match.selectOption('all');
+  await pickOption(match, 'all');
   await total(0);
-  await match.selectOption('any');
+  await pickOption(match, 'any');
 
   const any_of = [{ status: 'draft' }, { status: 'active' }];
-  await dialog.getByLabel('What is included').selectOption('variants');
+  await pickOption(dialog.getByLabel('What is included'), 'variants');
   const variants = await count({ applies_to: 'variants', any_of });
   expect(variants).toBeGreaterThan(0);
   expect(variants).not.toBe(drafts + active);
@@ -234,12 +238,12 @@ test('matches all or any of the conditions, for product models or variants', asy
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Edit criteria' }).click();
   const edit = page.getByRole('dialog', { name: `Criteria of ${label}` });
-  await expect(edit.getByLabel('What is included')).toHaveValue('variants');
-  await expect(edit.getByLabel('How many conditions must match')).toHaveValue('any');
+  await expect(edit.getByLabel('What is included')).toHaveText('variants');
+  await expect(edit.getByLabel('How many conditions must match')).toHaveText('any');
   await expect(edit.getByRole('group', { name: /^Condition/ })).toHaveCount(2);
   await edit.getByRole('button', { name: 'Remove condition 1: Status' }).click();
-  await edit.getByLabel('How many conditions must match').selectOption('all');
-  await edit.getByLabel('What is included').selectOption('records');
+  await pickOption(edit.getByLabel('How many conditions must match'), 'all');
+  await pickOption(edit.getByLabel('What is included'), 'product models');
   const matching = edit.getByRole('region', { name: 'Matching products' });
   await expect(matching.getByText(String(active), { exact: true }).first()).toBeVisible();
   await expect(matching.getByRole('status')).toHaveText(/^records? match(es)? now$/);
@@ -294,24 +298,24 @@ test('asks what a product is not and what it lacks, and says when a condition is
 
   const status = await addCondition(dialog, 'Status');
   await status.getByLabel('Draft').check();
-  await status.getByLabel('Test').selectOption('none_of');
+  await pickOption(status.getByLabel('Test'), 'Is none of');
   await expect(status.getByLabel('Draft')).toBeChecked();
   const notDraft = await count({ field: 'status', op: 'none_of', values: ['draft'] });
   await expect(status).toContainText(`Matches ${notDraft} alone`);
   await expect(dialog.getByText('not status Draft')).toBeVisible();
 
   const name = await addCondition(dialog, 'Name');
-  await expect(name.getByLabel('Test')).toHaveValue('equals');
-  await name.getByLabel('Test').selectOption('is_empty');
+  await expect(name.getByLabel('Test')).toHaveText('Equals');
+  await pickOption(name.getByLabel('Test'), 'Is empty');
   const nameId = await attributeId('name');
   const nameless = await count({ field: 'attribute', attribute_id: nameId, op: 'is_empty' });
   await expect(name).toContainText(`Matches ${nameless} alone`);
-  await name.getByLabel('Test').selectOption('is_not_empty');
+  await pickOption(name.getByLabel('Test'), 'Is not empty');
   const named = await count({ field: 'attribute', attribute_id: nameId, op: 'is_not_empty' });
   expect(named).toBeGreaterThan(nameless);
   await expect(name).toContainText(`Matches ${named} alone`);
 
-  await name.getByLabel('Test').selectOption('contains');
+  await pickOption(name.getByLabel('Test'), 'Contains');
   await name.getByLabel('Text to look for').fill('MERINO');
   const found = await count({
     field: 'attribute',
@@ -321,10 +325,10 @@ test('asks what a product is not and what it lacks, and says when a condition is
   });
   expect(found).toBeGreaterThan(0);
   await expect(name).toContainText(`Matches ${found} alone`);
-  await name.getByLabel('Test').selectOption('is_not_empty');
+  await pickOption(name.getByLabel('Test'), 'Is not empty');
 
   const kept = await addCondition(dialog, 'Catalog');
-  await kept.getByLabel('Test').selectOption('none_of');
+  await pickOption(kept.getByLabel('Test'), 'Is none of');
   await kept.getByLabel(catalog).check();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
@@ -381,7 +385,7 @@ test('creates a smart category in a dialog that shows what it would hold', async
 
   // The preview tells the matches apart, and says that drafts are not released yet
   const rules = dialog.getByRole('region', { name: 'Conditions' });
-  await rules.getByLabel('Record type').selectOption(entityTypeId!);
+  await pickOption(rules.getByLabel('Record type'), 'Product');
   const text = await addCondition(rules, 'Contains text (at least 3 characters)');
   await text.getByRole('textbox').fill(name);
   const preview = dialog.getByRole('region', { name: 'Matching products' });

@@ -26,10 +26,6 @@
   color: var(--color-danger-text);
 }
 
-.scroll {
-  overflow-x: auto;
-}
-
 .group {
   display: flex;
   flex-direction: column;
@@ -209,19 +205,12 @@
   flex: 1 1 14rem;
 }
 
-.more > summary {
-  cursor: pointer;
-}
-
 .columnHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
-}
-
-.columnHead > :first-child {
-  flex: 1;
 }
 
 .columnTable td {
@@ -260,6 +249,41 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.source {
+  inline-size: 100%;
+}
+
+.ruleField {
+  inline-size: 100%;
+  min-inline-size: 9rem;
+}
+
+.ruleType {
+  inline-size: 100%;
+  min-inline-size: 7rem;
+}
+
+.ruleLength {
+  inline-size: 5rem;
+}
+
+/* As much of the values as fits */
+.ruleValues {
+  max-inline-size: 8rem;
+}
+
+.ruleValuesText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.allowedValue {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .visuallyHidden {

@@ -53,7 +53,7 @@ export const TargetHistory = ({ target: { channel, id, name } }: { target: Deliv
         <p className={styles.muted}>{t('targets.historyNoFailed')}</p>
       )}
       {listed.length > 0 && (
-        <div className={styles.scroll}>
+        <div className={overview.flush}>
           <Table>
             <TableHeader>
               <TableRow>

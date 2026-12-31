@@ -131,10 +131,6 @@ export const channels: Translation<typeof en.channels> = {
   releaseSnapshotText: 'Frys exporten nu. Leverera den senare.',
   releaseDeliver: 'Leverera utgåvan',
   releaseDeliverText: 'Kontrollera produkterna och skicka sedan exporten till leveransmål.',
-  publicationPolicy: 'Policy för godkännande av publicering',
-  publicationApprover: 'Roll som får godkänna',
-  publicationThreshold: 'Kräv godkännande vid fler än detta antal produkter',
-  publicationAlways: 'Varje publicering',
   releases: 'Utgåvor',
   createRelease: 'Skapa utgåva',
   releaseDescription: 'Jobbet sparar aktiva poster när det startar.',
@@ -291,7 +287,7 @@ export const channels: Translation<typeof en.channels> = {
   deliveryFailed: 'Misslyckades',
   noDeliveriesYet: 'Inga leveranser ännu.',
   deliveryRecords: 'Poster',
-  deliveryValidation: 'Leveransvalidering',
+  deliveryValidation: 'Valideringsregler',
   deliveryValidationHint:
     'Reglerna använder fältnamnen i kanalens export. Poster som bryter mot en regel hålls tillbaka.',
   deliveryExportedField: 'Exporterat fält',
@@ -302,20 +298,12 @@ export const channels: Translation<typeof en.channels> = {
   deliveryType_boolean: 'Booleskt värde',
   deliveryType_array: 'Lista',
   deliveryType_object: 'Objekt',
-  deliveryMaxLength: 'Maximal textlängd',
-  deliveryAllowedValue: 'Tillåtet värde',
   deliveryAddValue: 'Lägg till tillåtet värde',
-  deliveryRemoveValue: 'Ta bort tillåtet värde',
-  deliveryAddRule: 'Lägg till valideringsregel',
+  deliveryAddRule: 'Lägg till regel',
   deliveryRemoveRule: 'Ta bort regel',
   deliveryLayout: 'Filens upplägg',
-  deliveryCustomLayout: 'Välj kolumner och fält',
-  deliveryLayoutHint:
-    'Filen innehåller dessa kolumner i denna ordning. I JSON ger en punkt i ett namn ett nästlat objekt, till exempel price.current.',
   deliveryColumnSource: 'Källa',
   deliveryColumnField: 'Kanalens fält',
-  columnsFromChannel: 'Värdena kommer från kanalens fält.',
-  openFields: 'Kanalens fält och värden',
   columnFromTemplate: 'Skapas från {{template}}',
   columnFromMapping: 'Från attributet {{attribute}}, som heter {{field}} i kanalen',
   columnFromAttribute: 'Från attributet {{attribute}}, som det är',
@@ -361,7 +349,6 @@ export const channels: Translation<typeof en.channels> = {
   neverDelivered: 'Aldrig levererad',
   deliveryHistory: 'Historik',
   deliverNow: 'Leverera nu',
-  disable: 'Inaktivera',
   batteryPassport: 'Batteripass',
   newBatteryPassport: 'Nytt batteripass',
   batteryPassportDescription:
@@ -562,7 +549,7 @@ export const channels: Translation<typeof en.channels> = {
   requirementsHint:
     'Vad en post behöver för att vara redo för kanalen, på vart och ett av dess språk. Utgåvor utelämnar det som inte är redo. Det anges på entitetstypen eller familjen, som länken öppnar.',
   requirementsNone: 'Inga attribut krävs för den här kanalen.',
-  requirementsFamily: '{{type}}, familjen {{family}}',
+  requirementsFamily: 'Familj i {{type}}',
   nounDeliveryTarget: 'leveransmål',
   followsReleasesText: 'Skickar bara det som utgåvor och återställningar innehåller.',
   followsOnlyLive:
@@ -656,8 +643,6 @@ export const channels: Translation<typeof en.channels> = {
   defaultCatalog: 'Standard',
   globalText: 'Allt du säljer, överallt. Här finns kanaler som inte hör till en viss marknad.',
   byConditions: 'Väljs med villkor',
-  openCatalog: 'Öppna katalogen',
-  openCatalogNamed: 'Öppna katalogen {{catalog}}',
   newChannelIn: 'Ny kanal i {{catalog}}',
   newChannelInHint:
     'Inga kanaler än. Katalogen avgör vad som säljs här, en kanal avgör vart det skickas.',
@@ -747,5 +732,6 @@ export const channels: Translation<typeof en.channels> = {
   templateUseOne: 'Använd {{template}}',
   exampleBeside: 'Det ena efter det andra',
   exampleBrackets: 'Det andra inom parentes',
-  exampleOptional: 'Hakparenteser utelämnar en del vars värde är tomt'
+  exampleOptional: 'Hakparenteser utelämnar en del vars värde är tomt',
+  requirementsAllFamilies: 'Alla familjer'
 };

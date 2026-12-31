@@ -1,5 +1,6 @@
 import { NOT_IN_CATEGORIES } from '@hyllahq/api-types/categoriesContract';
 import { useQuery } from '@tanstack/react-query';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { ConditionEditor } from '../criteria/ConditionEditor';
 import { withoutRow, withTest } from '../criteria/conditionRows';
 import { MatchSelect } from '../criteria/MatchSelect';
@@ -83,28 +84,24 @@ export const RuleConditions = ({
     <>
       <div className={styles.sentence}>
         <span>{t('categories.ruleInclude')}</span>
-        <select
-          aria-label={t('categories.ruleRecordType')}
+        <ChoiceSelect
+          label={t('categories.ruleRecordType')}
+          className={styles.short}
           value={draft.entityTypeId}
-          onChange={event => onChange(withEntityType(draft, event.target.value))}
-        >
-          {types.map(one => (
-            <option key={one.id} value={one.id}>
-              {one.label}
-            </option>
-          ))}
-        </select>
+          items={types.map(one => ({ value: one.id, label: one.label }))}
+          onChange={type => onChange(withEntityType(draft, type))}
+        />
         {levels && (
-          <select
-            aria-label={t('categories.ruleLevel')}
+          <ChoiceSelect
+            label={t('categories.ruleLevel')}
+            className={styles.short}
             value={draft.appliesTo}
-            onChange={event =>
-              onChange({ ...draft, appliesTo: event.target.value as RuleDraft['appliesTo'] })
-            }
-          >
-            <option value="records">{t('categories.ruleLevelRecords')}</option>
-            <option value="variants">{t('categories.ruleLevelVariants')}</option>
-          </select>
+            items={[
+              { value: 'records', label: t('categories.ruleLevelRecords') },
+              { value: 'variants', label: t('categories.ruleLevelVariants') }
+            ]}
+            onChange={level => onChange({ ...draft, appliesTo: level as RuleDraft['appliesTo'] })}
+          />
         )}
         <span>{t('categories.ruleThatMatch')}</span>
         <MatchSelect match={draft.match} onChange={match => onChange({ ...draft, match })} />

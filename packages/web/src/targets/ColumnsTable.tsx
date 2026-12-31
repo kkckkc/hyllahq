@@ -1,8 +1,14 @@
-import { MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectTrigger
+} from '@hyllahq/components/Select';
 import { SuggestInput } from '@hyllahq/components/SuggestInput';
 import {
   Table,
@@ -12,25 +18,20 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import channelStyles from '../channels/ChannelsPage.module.css';
-import type { DeliveryRuleRow } from '../channels/DeliveryRuleEditor';
+import overview from '../channels/ChannelOverview.module.css';
+import type { DeliveryRuleRow } from '../channels/deliveryRules';
 import {
   brokenColumns,
-  columnRow,
   type ColumnRow,
   type ColumnType,
   type ExportField,
   type FieldOrigin,
-  moveColumn,
-  suggestedColumns,
-  withAllFields
+  moveColumn
 } from '../channels/deliveryTemplateDraft';
 import { format, t } from '../i18n/i18n';
 import { MoveButtons, MoveStatus } from '../lib/MoveButtons';
 import { useRowMoves } from '../lib/useRowMoves';
-import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ruleWords } from './ruleText';
 import styles from './Targets.module.css';
 
@@ -69,44 +70,61 @@ const SourceField = ({
 }) => {
   const field = fields?.find(({ key }) => key === row.field);
   const describedBy = `${row.id}-origin`;
+  const channelFields = (fields ?? []).map(({ key, label: name }) => ({
+    value: `${FIELD}${key}`,
+    label: name
+  }));
+  // A field saved earlier that the channel no longer offers
+  if (row.type === 'field' && row.field !== '' && field === undefined) {
+    channelFields.push({ value: `${FIELD}${row.field}`, label: row.field });
+  }
+  const others = OTHERS.map(type => ({ value: type, label: OTHER_SOURCES[type]() }));
   return (
     <div className={styles.sourceCell}>
-      <select
+      <Select
+        // Named, as the browser leaves out what has no name when it checks the form
+        name={`${row.id}-source`}
         required
-        aria-label={label}
-        aria-invalid={broken || undefined}
-        aria-describedby={row.type === 'field' ? describedBy : undefined}
-        title={field && originText(field.origin)}
-        className={channelStyles.select}
-        value={row.type === 'field' ? (row.field === '' ? '' : `${FIELD}${row.field}`) : row.type}
-        onChange={({ target: { value } }) =>
+        items={[...channelFields, ...others]}
+        value={row.type !== 'field' ? row.type : row.field === '' ? null : `${FIELD}${row.field}`}
+        onValueChange={value => {
+          if (value === null) return;
           onChange(
-            value === '' || value.startsWith(FIELD)
+            value.startsWith(FIELD)
               ? { type: 'field', field: value.slice(FIELD.length) }
               : { type: value as ColumnType }
-          )
-        }
+          );
+        }}
       >
-        <option value="">{t('channels.deliveryChooseField')}</option>
-        <optgroup label={t('targets.channelFields')}>
-          {fields?.map(({ key, label: name }) => (
-            <option key={key} value={`${FIELD}${key}`}>
-              {name}
-            </option>
-          ))}
-          {/* A field saved earlier that the channel no longer offers */}
-          {row.type === 'field' && row.field !== '' && field === undefined && (
-            <option value={`${FIELD}${row.field}`}>{row.field}</option>
+        <SelectTrigger
+          aria-label={label}
+          aria-invalid={broken || undefined}
+          aria-describedby={row.type === 'field' ? describedBy : undefined}
+          title={field && originText(field.origin)}
+          className={styles.source}
+          placeholder={t('channels.deliveryChooseField')}
+        />
+        <SelectContent>
+          {channelFields.length > 0 && (
+            <SelectGroup>
+              <SelectGroupLabel>{t('targets.channelFields')}</SelectGroupLabel>
+              {channelFields.map(({ value, label: name }) => (
+                <SelectItem key={value} value={value}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           )}
-        </optgroup>
-        <optgroup label={t('targets.otherValues')}>
-          {OTHERS.map(type => (
-            <option key={type} value={type}>
-              {OTHER_SOURCES[type]()}
-            </option>
-          ))}
-        </optgroup>
-      </select>
+          <SelectGroup>
+            <SelectGroupLabel>{t('targets.otherValues')}</SelectGroupLabel>
+            {others.map(({ value, label: name }) => (
+              <SelectItem key={value} value={value}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
       {row.type === 'field' && (
         <span id={describedBy} className={broken ? styles.error : styles.visuallyHidden}>
           {broken
@@ -127,55 +145,29 @@ const SourceField = ({
   );
 };
 
-/** The columns or fields of a delivery's file, in order; null for the whole export. */
+/** The columns or fields of a delivery's file, in order. */
 export const ColumnsTable = ({
-  channel,
   rows,
   rules,
   fields,
   names,
   onChange
 }: {
-  channel: string;
-  rows: ColumnRow[] | null;
+  rows: ColumnRow[];
   /** What the values are checked for */
   rules: readonly DeliveryRuleRow[];
   /** What the channel has to send; undefined until that is known */
   fields: ExportField[] | undefined;
   /** The names that the format has for its columns; null for any */
   names: readonly string[] | null;
-  onChange: (rows: ColumnRow[] | null) => void;
+  onChange: (rows: ColumnRow[]) => void;
 }) => {
-  const workspace = useWorkspaceId();
-  const { container, status, moved } = useRowMoves((rows ?? []).map(({ id }) => id));
+  const { container, status, moved } = useRowMoves(rows.map(({ id }) => id));
   /** The column whose handle is held, as the text in its fields can be selected otherwise */
   const [held, setHeld] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
-  const chosen = (
-    <label className={channelStyles.inline}>
-      <input
-        type="checkbox"
-        checked={rows !== null}
-        onChange={event =>
-          onChange(event.target.checked ? [columnRow({ name: 'id', type: 'entity_id' })] : null)
-        }
-      />
-      {t('channels.deliveryCustomLayout')}
-    </label>
-  );
-  if (rows === null) {
-    return (
-      <>
-        {chosen}
-        <p className={styles.muted}>{t('targets.wholeExport')}</p>
-      </>
-    );
-  }
-
   const broken = fields ? brokenColumns(rows, fields) : [];
-  const suggested = fields ? suggestedColumns(rows, fields, names) : [];
-  const isFull = rows.length >= MAX_DELIVERY_COLUMNS;
   const indexOf = (id: string) => rows.findIndex(row => row.id === id);
   const change = (id: string, patch: Partial<ColumnRow>) =>
     onChange(rows.map(row => (row.id === id ? { ...row, ...patch } : row)));
@@ -188,48 +180,8 @@ export const ColumnsTable = ({
 
   return (
     <>
-      <div className={styles.columnHead}>
-        {chosen}
-        <span className={styles.muted}>{t('targets.columnCount', { count: rows.length })}</span>
-        <Menu>
-          <MenuTrigger
-            render={
-              <Button variant="outline" tone="neutral" size="sm" disabled={!fields || isFull} />
-            }
-          >
-            {t('targets.suggested', { count: suggested.length })}
-          </MenuTrigger>
-          <MenuContent align="end">
-            {suggested.length === 0 && <MenuItem disabled>{t('targets.suggestedNone')}</MenuItem>}
-            {suggested.map(({ key, name, label }) => (
-              <MenuItem
-                key={key}
-                onClick={() => onChange([...rows, columnRow({ name, field: key })])}
-              >
-                <code>{name}</code> ← {label}
-              </MenuItem>
-            ))}
-            {names === null && fields && (
-              <>
-                <MenuSeparator />
-                <MenuItem onClick={() => onChange(withAllFields(rows, fields))}>
-                  {t('channels.deliveryAddAllFields')}
-                </MenuItem>
-              </>
-            )}
-          </MenuContent>
-        </Menu>
-        <Button
-          variant="outline"
-          tone="neutral"
-          size="sm"
-          disabled={isFull}
-          onClick={() => onChange([...rows, columnRow()])}
-        >
-          {t('channels.deliveryAddColumn')}
-        </Button>
-      </div>
-      <div className={styles.scroll}>
+      <MoveStatus>{status}</MoveStatus>
+      <div className={overview.flush}>
         <Table className={styles.columnTable}>
           <TableHeader>
             <TableRow>
@@ -365,18 +317,6 @@ export const ColumnsTable = ({
           </TableBody>
         </Table>
       </div>
-      <MoveStatus>{status}</MoveStatus>
-      <p className={styles.muted}>
-        {t('channels.deliveryLayoutHint')} {t('channels.columnsFromChannel')}{' '}
-        <Link
-          to="/$workspace/channels/$channel"
-          params={{ workspace, channel }}
-          search={{ tab: 'products' }}
-          className={channelStyles.textLink}
-        >
-          {t('channels.openFields')}
-        </Link>
-      </p>
     </>
   );
 };

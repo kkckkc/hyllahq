@@ -7,6 +7,7 @@ import { createPublicationJob } from '../../../server/src/domain/releases/public
 import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob';
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
+import { pickOption } from '../support/dropdown';
 import { createTarget, editTarget, fileForm, openTargets, saveFile } from '../support/targets';
 
 const SLOW = { timeout: 20_000 };
@@ -214,10 +215,30 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
 test('configures a target rule and opens its rejection report', async ({ page }) => {
   await createTarget(page, 'Validated file', { updates: /^By hand/ });
   const settings = fileForm(page);
-  await settings.getByText('0 validation rules').click();
-  await settings.getByRole('button', { name: 'Add validation rule' }).click();
-  await settings.getByRole('textbox', { name: 'Exported field' }).fill('missing_target_title');
+  await settings.getByRole('button', { name: 'Add rule' }).click();
+  await pickOption(settings.getByRole('combobox', { name: 'Exported field of rule 1' }), 'Name');
+  // The length and the values of a text only
+  const length = settings.getByRole('spinbutton', { name: 'Max. length: Name' });
+  const allowed = settings.getByRole('button', { name: 'Allowed values: Name' });
+  await expect(length).toBeDisabled();
+  await expect(allowed).toBeDisabled();
+  await pickOption(settings.getByRole('combobox', { name: 'Value type: Name' }), 'Text');
+  await length.fill('40');
+  await allowed.click();
+  const values = page.getByRole('dialog', { name: 'Allowed values: Name' });
+  await values.getByRole('textbox', { name: 'Allowed value 1' }).fill('Small');
+  await values.getByRole('button', { name: 'Add allowed value' }).click();
+  await values.getByRole('textbox', { name: 'Allowed value 2' }).fill('Large');
+  // What is left empty is not one of them
+  await values.getByRole('button', { name: 'Add allowed value' }).click();
+  await values.getByRole('button', { name: 'Apply' }).click();
+  // Only taken over, and saved with the rest of the file
+  await expect(page.getByText('Unsaved changes.')).toBeVisible();
+  await expect(allowed).toHaveText('Small, Large');
   await saveFile(page);
+  await page.reload();
+  await expect(length).toHaveValue('40');
+  await expect(allowed).toHaveText('Small, Large');
 
   await page.getByRole('button', { name: 'Deliver now' }).click();
   await expect(page.getByText(/ · Queued/)).toBeVisible();
@@ -227,16 +248,21 @@ test('configures a target rule and opens its rejection report', async ({ page })
   const report = page.getByRole('dialog', { name: 'Validated file' });
   await expect(report.getByRole('heading', { name: 'Rejection report' })).toBeVisible();
   await expect(
-    report.getByRole('row').filter({ hasText: 'missing_target_title' }).first()
-  ).toContainText('A required value is missing');
+    report.getByRole('row').filter({ hasText: 'Value is outside the allowed list' }).first()
+  ).toBeVisible();
 });
 
 test('saves the file layout of a delivery target', async ({ page }) => {
   await createTarget(page, 'Own layout', { updates: /^By hand/ });
   const saved = fileForm(page);
   const names = saved.getByRole('textbox', { name: /^Name of column/ });
-  await saved.getByRole('checkbox', { name: 'Choose columns and fields' }).check();
+  await saved.getByRole('tab', { name: 'Manual' }).click();
   await names.fill('sku');
+  // A look at the other layout keeps the columns
+  await saved.getByRole('tab', { name: 'Automatic' }).click();
+  await expect(names).toHaveCount(0);
+  await saved.getByRole('tab', { name: 'Manual' }).click();
+  await expect(names).toHaveValue('sku');
   await saved.getByRole('button', { name: /^Suggested columns/ }).click();
   await page.getByRole('menuitem', { name: 'Add all fields' }).click();
   await saveFile(page);
@@ -253,6 +279,17 @@ test('saves the file layout of a delivery target', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Edit: Destination' })).toHaveCount(0);
   await saved.getByRole('button', { name: 'Discard' }).click();
   await expect(names.first()).toHaveValue('sku');
+  // Not saved before every column has something to take its values from
+  await saved.getByRole('button', { name: 'Add column' }).click();
+  await names.last().fill('kind');
+  await saved.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Unsaved changes.')).toBeVisible();
+  const source = saved.getByRole('combobox', { name: 'Channel field for kind' });
+  expect(await saved.evaluate((form: HTMLFormElement) => form.checkValidity())).toBe(false);
+  await pickOption(source, 'Fixed text');
+  await expect(saved.getByRole('textbox', { name: 'Fixed text' })).toBeVisible();
+  expect(await saved.evaluate((form: HTMLFormElement) => form.checkValidity())).toBe(true);
+  await saved.getByRole('button', { name: 'Discard' }).click();
   // Dragged by its handle
   const handles = saved.locator('[data-move-id] td:first-child > span');
   await handles.nth(1).dragTo(handles.first());
@@ -342,6 +379,41 @@ test('rolls a release back on all its channels, with one reason', async ({ page 
 
   // It still holds the product, which other tests expect to be live in the web shop only
   await expect(await page.request.delete(`${base}/channels/${code}/deliveries/${leftId}`)).toBeOK();
+});
+
+test('sets who signs releases off, under Settings', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const label = `Release approver ${Date.now()}`;
+  await page.goto('/default/settings');
+  await page.getByRole('link', { name: 'Release sign-off', exact: true }).click();
+  const main = page.getByRole('main');
+  const role = main.getByRole('combobox', { name: 'Role required for sign-off' });
+  const above = main.getByRole('spinbutton', { name: /^Require sign-off above/ });
+  const save = main.getByRole('button', { name: 'Save' });
+  await expect(role).toContainText('No sign-off');
+  await expect(above).toBeHidden();
+  // None of the roles that come with a workspace can approve
+  await expect(main.getByText('No role can sign off releases yet.')).toBeVisible();
+  const created = await page.request.post(`${base}/roles`, {
+    data: { label, capabilities: ['workspace.view', 'data.view', 'data.approve'] }
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  try {
+    await page.reload();
+    await role.click();
+    await page.getByRole('option', { name: label }).click();
+    await above.fill('100');
+    await save.click();
+    await expect(page.getByText('Release sign-off saved')).toBeVisible();
+    await page.reload();
+    await expect(above).toHaveValue('100');
+  } finally {
+    // Other tests release without anyone to approve
+    const cleared = await page.request.put(`${base}/release-policy`, { data: { policy: null } });
+    await expect(cleared).toBeOK();
+    await expect(await page.request.delete(`${base}/roles/${id}`)).toBeOK();
+  }
 });
 
 test('sets up a shopping feed and reports what it lacks', async ({ page }) => {

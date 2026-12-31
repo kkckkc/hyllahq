@@ -43,46 +43,48 @@ export const ChannelRuns = ({ channel }: { channel: string }) => {
       {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
       {runs.data?.total === 0 && <p className={styles.note}>{t('channels.noDeliveriesYet')}</p>}
       {runs.data && runs.data.items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('channels.runWhen')}</TableHead>
-              <TableHead>{t('channels.runTarget')}</TableHead>
-              <TableHead>{t('channels.runWhat')}</TableHead>
-              <TableHead align="end">{t('channels.deliveryRecords')}</TableHead>
-              <TableHead>{t('channels.runResult')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {runs.data.items.map(run => (
-              <TableRow key={run.id}>
-                <TableCell className={styles.time}>
-                  {format().dateTime(run.started_at ?? run.created_at)}
-                </TableCell>
-                <TableCell>
-                  <Link
-                    to="/$workspace/channels/$channel/targets/$id"
-                    params={{ workspace, channel, id: run.target_id }}
-                    className={styles.textLink}
-                  >
-                    {run.target}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  {run.release_id === null ? (
-                    deliveryKind(run)
-                  ) : (
-                    <ReleaseHistoryLabel channel={channel} id={run.release_id} />
-                  )}
-                </TableCell>
-                <TableCell align="end">{format().number(run.records)}</TableCell>
-                <TableCell>
-                  <RunResult run={run} onRejections={() => setReport(run)} />
-                </TableCell>
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('channels.runWhen')}</TableHead>
+                <TableHead>{t('channels.runTarget')}</TableHead>
+                <TableHead>{t('channels.runWhat')}</TableHead>
+                <TableHead align="end">{t('channels.deliveryRecords')}</TableHead>
+                <TableHead>{t('channels.runResult')}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {runs.data.items.map(run => (
+                <TableRow key={run.id}>
+                  <TableCell className={styles.time}>
+                    {format().dateTime(run.started_at ?? run.created_at)}
+                  </TableCell>
+                  <TableCell>
+                    <Link
+                      to="/$workspace/channels/$channel/targets/$id"
+                      params={{ workspace, channel, id: run.target_id }}
+                      className={styles.textLink}
+                    >
+                      {run.target}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    {run.release_id === null ? (
+                      deliveryKind(run)
+                    ) : (
+                      <ReleaseHistoryLabel channel={channel} id={run.release_id} />
+                    )}
+                  </TableCell>
+                  <TableCell align="end">{format().number(run.records)}</TableCell>
+                  <TableCell>
+                    <RunResult run={run} onRejections={() => setReport(run)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
       {runs.data && runs.data.total > LATEST && (
         <Pagination offset={offset} total={runs.data.total} size={LATEST} onChange={setOffset} />

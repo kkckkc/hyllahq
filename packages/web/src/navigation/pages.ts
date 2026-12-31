@@ -379,6 +379,18 @@ export const PAGES = [
     visible: canManageMembers
   },
   {
+    id: 'release-policy',
+    get label() {
+      return t('settings.releasePolicy');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/release-policy',
+    visible: canManageMembers,
+    get keywords() {
+      return t('settings.releasePolicyKeywords');
+    }
+  },
+  {
     id: 'service-accounts',
     get label() {
       return t('common.serviceAccounts');

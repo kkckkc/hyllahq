@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickOption } from '../support/dropdown';
 
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
@@ -127,20 +128,20 @@ test('sets alerts on a drop from the previous value', async ({ page }) => {
   await page.getByRole('button', { name: 'More for Web shop' }).click();
   await page.getByRole('menuitem', { name: 'Alerts' }).click();
   const dialog = page.getByRole('dialog', { name: 'Alerts for Web shop' });
-  const choice = (option: string) =>
-    dialog.locator('select').filter({ has: page.locator(`option[value="${option}"]`) });
+  const signal = dialog.getByRole('combobox', { name: 'Signal' });
+  const comparison = dialog.getByRole('combobox', { name: 'Compare with' });
 
-  await choice('search_rank').selectOption('search_rank');
-  await choice('percent').selectOption('places');
+  await pickOption(signal, 'Search rank');
+  await pickOption(comparison, 'The previous value, in places');
   await dialog.getByRole('spinbutton', { name: 'Alert when it falls by (places)' }).fill('5');
   await dialog.getByRole('checkbox').first().click();
   await dialog.getByRole('button', { name: 'Add alert' }).click();
   await expect(dialog.getByRole('row', { name: /Search rank.*Falls 5 places/ })).toBeVisible();
 
   // Places are for search rank only
-  await choice('search_rank').selectOption('content_score');
-  await expect(choice('percent')).toHaveValue('value');
-  await choice('percent').selectOption('percent');
+  await pickOption(signal, 'Content score');
+  await expect(comparison).toHaveText('A fixed value');
+  await pickOption(comparison, 'The previous value, in percent');
   await dialog.getByRole('spinbutton', { name: 'Alert when it drops by (%)' }).fill('20');
   await dialog.getByRole('checkbox').first().click();
   await dialog.getByRole('button', { name: 'Add alert' }).click();

@@ -82,6 +82,7 @@ import { NewEntityPage } from './catalog/NewEntityPage';
 import { AiSettingsPage } from './ai/AiSettingsPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ChangePolicyPage } from './settings/ChangePolicyPage';
+import { ReleasePolicyPage } from './settings/ReleasePolicyPage';
 import { WorkspaceAppearancePage } from './workspaces/WorkspaceAppearancePage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { ExternalConnectorsPage } from './settings/ExternalConnectorsPage';
@@ -685,6 +686,13 @@ const changePolicyRoute = createRoute({
   component: ChangePolicyPage
 });
 
+const releasePolicyRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/release-policy',
+  component: ReleasePolicyPage
+});
+
 const serviceAccountsRoute = createRoute({
   beforeLoad: requireCan('members.manage'),
   getParentRoute: () => settingsRoute,
@@ -1210,6 +1218,7 @@ export const router = createRouter({
           serviceAccountsRoute,
           workspaceAppearanceRoute,
           changePolicyRoute,
+          releasePolicyRoute,
           usersRoute,
           apiTokensRoute,
           webhooksRoute,

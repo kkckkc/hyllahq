@@ -30,20 +30,15 @@ import { channelsQuery } from './channelQueries';
 import { undecidedTargetsQuery } from './deliveryQueries';
 import { MixedTargetsNote } from './MixedTargetsNote';
 import { PassportTemplateDialog } from './PassportTemplateDialog';
-import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 
 type Dialogs =
-  | { kind: 'catalog' }
-  | { kind: 'channel'; catalogCode: string | null }
-  | { kind: 'passport' }
-  | { kind: 'policy' };
+  { kind: 'catalog' } | { kind: 'channel'; catalogCode: string | null } | { kind: 'passport' };
 
 /** Every catalog with the channels that publish from it. */
 export const ChannelsPage = () => {
   const workspace = useWorkspaceId();
   const canView = useCanSomewhere('data.view');
   const canEdit = useCan('schema.edit');
-  const canManagePolicy = useCan('members.manage');
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const catalogs = useQuery(catalogsQuery(workspace));
@@ -160,18 +155,6 @@ export const ChannelsPage = () => {
             )}
           </dl>
           {catalog?.criteria && <CatalogProblems catalog={catalog} />}
-          {catalog !== null && (
-            <div>
-              <Link
-                to="/$workspace/channels/catalogs/$catalog"
-                params={{ workspace, catalog: catalog.code }}
-                className={styles.textLink}
-                aria-label={t('channels.openCatalogNamed', { catalog: name })}
-              >
-                {t('channels.openCatalog')}
-              </Link>
-            </div>
-          )}
         </div>
         <ChannelCards
           name={name}
@@ -195,21 +178,13 @@ export const ChannelsPage = () => {
         title={t('common.catalogsChannels')}
         subtitle={<span className={styles.intro}>{t('channels.catalogsChannelsIntro')}</span>}
       >
-        {canManagePolicy && (
-          <Button variant="ghost" onClick={() => setDialog({ kind: 'policy' })}>
-            {t('channels.publicationPolicy')}
-          </Button>
-        )}
         {canEdit && (
           <>
             <Button variant="ghost" onClick={() => setDialog({ kind: 'passport' })}>
               {t('channels.newBatteryPassport')}
             </Button>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'catalog' })}>
+            <Button onClick={() => setDialog({ kind: 'catalog' })}>
               {t('catalogs.newCatalog')}
-            </Button>
-            <Button onClick={() => setDialog({ kind: 'channel', catalogCode: null })}>
-              {t('channels.newChannel')}
             </Button>
           </>
         )}
@@ -307,7 +282,6 @@ export const ChannelsPage = () => {
           onClose={close}
         />
       )}
-      {dialog?.kind === 'policy' && <ReleasePolicyDialog onClose={close} />}
     </div>
   );
 };

@@ -1654,7 +1654,7 @@
       who watch the channel are told in their inbox on the first run and when the outcome changes.
 
     - @id:hh.integration.release-signoff
-      A workspace policy can require another member with a designated role to approve the frozen export and its
+      A workspace policy, set under Settings, can require another member with a designated role to approve the frozen export and its
       delivery plan, for every release or above a product count, in which a product that goes to several channels counts
       once. One sign-off covers all channels of a release, and is needed again before it is sent to a failed target that was edited. The release records who approved it and when. Members
       who may approve are told in their inbox when a release waits for them.

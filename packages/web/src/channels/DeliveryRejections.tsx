@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { deliveryRejectionsQuery } from './deliveryQueries';
-import { deliveryTypeLabel } from './DeliveryRuleEditor';
+import { deliveryTypeLabel } from './deliveryRules';
 
 export const reasonLabel = (reason: DeliveryRejection['reason']) => {
   switch (reason.code) {

@@ -241,7 +241,7 @@ export const ChannelIssues = ({
         </Note>
       )}
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      <p role="status" className={styles.note}>
+      <p role="status" className={`${styles.note} ${styles.pending}`}>
         {data && data.pending > 0 && t('channels.issuesPending', { count: data.pending })}
       </p>
       {data?.total === 0 && data.pending === 0 && (
@@ -250,130 +250,134 @@ export const ChannelIssues = ({
         </p>
       )}
       {!byRecord && groups.data && groups.data.items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('channels.issue')}</TableHead>
-              <TableHead>{t('channels.issueField')}</TableHead>
-              <TableHead>{t('channels.language')}</TableHead>
-              <TableHead align="end">{t('common.records')}</TableHead>
-              <TableHead>
-                <span className={styles.visuallyHidden}>{t('channels.issueFix')}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {groups.data.items.map(group => {
-              const { issue, records } = group;
-              const title = groupTitle(group);
-              return (
-                <TableRow key={JSON.stringify([issue, group.rejected_field])}>
-                  <TableCell>
-                    <Severity severity={issue.severity}>{title}</Severity>
-                    {issue.code === 'rejected' && issue.message !== null && (
-                      <div className={styles.note}>{issue.message}</div>
-                    )}
-                  </TableCell>
-                  <TableCell>{group.rejected_field ?? fieldOf(issue.attribute_id)}</TableCell>
-                  <TableCell>{localeText(issue)}</TableCell>
-                  <TableCell align="end">{format().number(records)}</TableCell>
-                  <TableCell align="end">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('channels.issueShowRecordsOf', { issue: title })}
-                      onClick={() =>
-                        ask({
-                          view: 'records',
-                          severity: issue.severity,
-                          issue: issue.code,
-                          ...(issue.locale !== null && { locale: issue.locale }),
-                          ...(issue.attribute_id !== null && { attribute: issue.attribute_id })
-                        })
-                      }
-                    >
-                      {t('channels.issueShowRecords')}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('channels.issue')}</TableHead>
+                <TableHead>{t('channels.issueField')}</TableHead>
+                <TableHead>{t('channels.language')}</TableHead>
+                <TableHead align="end">{t('common.records')}</TableHead>
+                <TableHead>
+                  <span className={styles.visuallyHidden}>{t('channels.issueFix')}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {groups.data.items.map(group => {
+                const { issue, records } = group;
+                const title = groupTitle(group);
+                return (
+                  <TableRow key={JSON.stringify([issue, group.rejected_field])}>
+                    <TableCell>
+                      <Severity severity={issue.severity}>{title}</Severity>
+                      {issue.code === 'rejected' && issue.message !== null && (
+                        <div className={styles.note}>{issue.message}</div>
+                      )}
+                    </TableCell>
+                    <TableCell>{group.rejected_field ?? fieldOf(issue.attribute_id)}</TableCell>
+                    <TableCell>{localeText(issue)}</TableCell>
+                    <TableCell align="end">{format().number(records)}</TableCell>
+                    <TableCell align="end">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('channels.issueShowRecordsOf', { issue: title })}
+                        onClick={() =>
+                          ask({
+                            view: 'records',
+                            severity: issue.severity,
+                            issue: issue.code,
+                            ...(issue.locale !== null && { locale: issue.locale }),
+                            ...(issue.attribute_id !== null && { attribute: issue.attribute_id })
+                          })
+                        }
+                      >
+                        {t('channels.issueShowRecords')}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
       {byRecord && data && data.items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('common.record')}</TableHead>
-              <TableHead>{t('channels.issue')}</TableHead>
-              <TableHead>{t('channels.issueField')}</TableHead>
-              <TableHead>{t('channels.language')}</TableHead>
-              <TableHead>{t('channels.issueFix')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.items.map(item => {
-              const { issue, product } = item;
-              const records = recordsText(item);
-              return (
-                <TableRow key={issueKey(item)}>
-                  <TableCell>
-                    <Link
-                      to="/$workspace/catalog/$entityTypeId/$entityId"
-                      params={{
-                        workspace,
-                        entityTypeId: product.entity_type_id,
-                        entityId: product.id
-                      }}
-                      search={{ tab: 'readiness' }}
-                      className={styles.link}
-                    >
-                      {product.title ?? product.identifier ?? product.id}
-                    </Link>
-                    {product.title !== null && product.identifier !== null && (
-                      <div className={styles.note}>{product.identifier}</div>
-                    )}
-                    {records !== null && <div className={styles.note}>{records}</div>}
-                  </TableCell>
-                  <TableCell>
-                    <Severity severity={issue.severity}>
-                      {issueTitle(issue, namesFor(item))}
-                    </Severity>
-                    <div className={styles.note}>
-                      <IssueDetail
-                        issue={issue}
-                        channelLabel={channel.label}
-                        owners={owners}
-                        entityTypeId={product.entity_type_id}
-                        familyId={product.family_id}
+        <div className={styles.flush}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('common.record')}</TableHead>
+                <TableHead>{t('channels.issue')}</TableHead>
+                <TableHead>{t('channels.issueField')}</TableHead>
+                <TableHead>{t('channels.language')}</TableHead>
+                <TableHead>{t('channels.issueFix')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.items.map(item => {
+                const { issue, product } = item;
+                const records = recordsText(item);
+                return (
+                  <TableRow key={issueKey(item)}>
+                    <TableCell>
+                      <Link
+                        to="/$workspace/catalog/$entityTypeId/$entityId"
+                        params={{
+                          workspace,
+                          entityTypeId: product.entity_type_id,
+                          entityId: product.id
+                        }}
+                        search={{ tab: 'readiness' }}
                         className={styles.link}
+                      >
+                        {product.title ?? product.identifier ?? product.id}
+                      </Link>
+                      {product.title !== null && product.identifier !== null && (
+                        <div className={styles.note}>{product.identifier}</div>
+                      )}
+                      {records !== null && <div className={styles.note}>{records}</div>}
+                    </TableCell>
+                    <TableCell>
+                      <Severity severity={issue.severity}>
+                        {issueTitle(issue, namesFor(item))}
+                      </Severity>
+                      <div className={styles.note}>
+                        <IssueDetail
+                          issue={issue}
+                          channelLabel={channel.label}
+                          owners={owners}
+                          entityTypeId={product.entity_type_id}
+                          familyId={product.family_id}
+                          className={styles.link}
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell>{fieldOf(issue.attribute_id)}</TableCell>
+                    <TableCell>{localeText(issue)}</TableCell>
+                    <TableCell>
+                      <ReadinessFixes
+                        issue={issue}
+                        channel={channel.code}
+                        shownId={product.id}
+                        entityTypeId={product.entity_type_id}
+                        canEdit={item.can_edit}
+                        dismissing={dismiss.isPending}
+                        onDismiss={rejectionId =>
+                          dismiss.mutate({ entityId: product.id, rejectionId })
+                        }
+                        onChannelSetup={onChannelSetup}
                       />
-                    </div>
-                  </TableCell>
-                  <TableCell>{fieldOf(issue.attribute_id)}</TableCell>
-                  <TableCell>{localeText(issue)}</TableCell>
-                  <TableCell>
-                    <ReadinessFixes
-                      issue={issue}
-                      channel={channel.code}
-                      shownId={product.id}
-                      entityTypeId={product.entity_type_id}
-                      canEdit={item.can_edit}
-                      dismissing={dismiss.isPending}
-                      onDismiss={rejectionId =>
-                        dismiss.mutate({ entityId: product.id, rejectionId })
-                      }
-                      onChannelSetup={onChannelSetup}
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
-      {listed !== undefined && listed > 0 && (
+      {listed !== undefined && listed > PAGE && (
         <Pagination
           offset={((search.page ?? 1) - 1) * PAGE}
           total={listed}

@@ -78,8 +78,6 @@ export const targets: Translation<typeof en.targets> = {
   methodAmazon: 'Lägger upp produkterna på Amazon',
   methodMerchant: 'Uppdaterar produkterna i Merchant Center',
   whereTo: 'Vart det går',
-  rulesOf_one: '{{count, num}} valideringsregel',
-  rulesOf_other: '{{count, num}} valideringsregler',
   historyShown: 'Leveranser som visas',
   historyFailed: 'Misslyckade',
   historyNoFailed: 'Ingen av de senaste leveranserna misslyckades.',
@@ -124,8 +122,6 @@ export const targets: Translation<typeof en.targets> = {
   channelFields: 'Kanalens fält',
   otherValues: 'Andra värden',
   wholeExport: 'Alla kanalens fält skickas, med sina namn där.',
-  columnCount_one: '{{count, num}} kolumn',
-  columnCount_other: '{{count, num}} kolumner',
   suggested: 'Föreslagna kolumner ({{count, num}})',
   suggestedNone: 'Alla föreslagna kolumner finns i filen.',
   order: 'Ordning',
@@ -146,5 +142,20 @@ export const targets: Translation<typeof en.targets> = {
   shown_one: '{{shown, num}} av {{count, num}} mål',
   shown_other: '{{shown, num}} av {{count, num}} mål',
   noMatch: 'Inga mål matchar.',
-  clearFilters: 'Rensa filtren'
+  clearFilters: 'Rensa filtren',
+  layoutAutomatic: 'Automatisk',
+  layoutManual: 'Manuell',
+  ruleControl: '{{control}}: {{rule}}',
+  fieldOfRule: 'Exporterat fält för regel {{number}}',
+  maxLength: 'Maxlängd',
+  allowedValues: 'Tillåtna värden',
+  allowedValuesHint:
+    'Fältet får bara innehålla en av dessa texter. Utan några är alla texter tillåtna.',
+  allowedValueNumber: 'Tillåtet värde {{number}}',
+  removeAllowedValue: 'Ta bort tillåtet värde {{number}}',
+  anyValue: 'Alla',
+  onlyForText: 'Endast för värdetypen Text',
+  applyValues: 'Använd',
+  ruleFieldGone:
+    'Kanalen har inte längre fältet {{field}}. Välj ett annat fält eller ta bort regeln.'
 };

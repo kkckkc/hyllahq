@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { addCondition } from '../support/conditions';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 
 /** What the job server does after a change, which does not run here. */
@@ -51,7 +52,9 @@ test('adds a catalog and a channel in it, and removes both', async ({ page }) =>
 
   const catalog = page.getByRole('region', { name: 'Overview market' });
   await catalog.getByRole('button', { name: 'New channel in Overview market' }).click();
-  await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveValue('overview_market');
+  await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveText(
+    'Overview market (overview_market)'
+  );
   await creation.getByRole('textbox', { name: 'Name', exact: true }).fill('Overview outlet');
   await creation.getByRole('button', { name: 'Create channel' }).click();
   // The rest is set on the page of the channel, which opens
@@ -114,7 +117,7 @@ test('shows a catalog on a page of its own', async ({ page, browser }) => {
   const outlet = `Catalog outlet ${stamp}`;
   await channels.getByRole('button', { name: 'New channel' }).click();
   const creation = page.getByRole('dialog');
-  await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveValue('retail');
+  await expect(creation.getByRole('combobox', { name: 'Catalog' })).toHaveText('Retail (retail)');
   await creation.getByRole('textbox', { name: 'Name', exact: true }).fill(outlet);
   await creation.getByRole('button', { name: 'Create channel' }).click();
   await expect(page.getByRole('heading', { name: outlet, level: 1 })).toBeVisible();
@@ -395,7 +398,7 @@ test('narrows a channel to the records that match conditions', async ({ page }) 
   await products.getByRole('button', { name: /^Edit/ }).click();
   const save = dialog.getByRole('button', { name: 'Save' });
   await dialog.getByRole('radio', { name: /^Only records that match/ }).click();
-  await dialog.getByLabel('Record type').selectOption({ label: 'Product' });
+  await pickOption(dialog.getByLabel('Record type'), 'Product');
   const row = await addCondition(dialog, 'Contains text (at least 3 characters)');
   // Saved without it, the channel would send more than was meant
   await expect(save).toBeDisabled();
@@ -439,10 +442,10 @@ test('tells where a missing value is required, and opens it', async ({ page }) =
   // The page of the channel lists all that it requires
   await page.goto('/default/channels/web?tab=products');
   const required = page.getByRole('region', { name: 'Required attributes' });
-  const items = required.getByRole('listitem');
-  await expect(items.filter({ hasText: 'Short description' })).toHaveCount(1);
-  await expect(items.filter({ hasText: 'Material' })).toContainText('Product, family Apparel');
-  await items.getByRole('link', { name: 'Product, family Apparel' }).click();
+  const rows = required.locator('dl > div');
+  await expect(rows.filter({ hasText: 'Short description' })).toContainText('All families');
+  await expect(rows.filter({ hasText: 'Material' })).toContainText('Product family');
+  await required.getByRole('link', { name: 'Apparel', exact: true }).click();
   await expect(page).toHaveURL(/\/entity-types\/[^/]+\/families\/[^/]+$/);
 });
 
@@ -501,7 +504,7 @@ test('sets up a channel block by block after it is created', async ({ page }) =>
     await expect(dialog).toBeHidden();
   };
   await page.goto('/default/channels');
-  await page.getByRole('button', { name: 'New channel', exact: true }).click();
+  await page.getByRole('button', { name: 'New channel in Global' }).click();
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
   await expect(dialog.getByRole('button', { name: 'Add mapping' })).toHaveCount(0);
   await dialog.getByRole('checkbox', { name: 'English' }).check();
@@ -513,7 +516,7 @@ test('sets up a channel block by block after it is created', async ({ page }) =>
   const add = dialog.getByRole('button', { name: 'Add', exact: true });
   await mappings.getByRole('button', { name: 'Add mapping' }).click();
   await expect(add).toBeDisabled();
-  await dialog.getByRole('combobox', { name: 'Attribute' }).selectOption({ label: 'Name' });
+  await pickOption(dialog.getByRole('combobox', { name: 'Attribute' }), 'Name');
   await dialog.getByRole('textbox', { name: 'Field name in the channel' }).fill('title');
   await add.click();
   await expect(dialog).toBeHidden();
@@ -547,7 +550,7 @@ test('sets up a channel block by block after it is created', async ({ page }) =>
 
   const products = block('Products');
   await products.getByRole('button', { name: /^Edit/ }).click();
-  await dialog.getByRole('combobox', { name: 'Level sent' }).selectOption('Variants, level 2');
+  await pickOption(dialog.getByRole('combobox', { name: 'Level sent' }), 'Variants, level 2');
   await dialog.getByRole('button', { name: 'Add category tree' }).click();
   await dialog.getByRole('checkbox', { name: 'Requires a category' }).check();
   await save();
@@ -614,9 +617,9 @@ test('has the columns of a target follow the fields of its channel', async ({ pa
     .getByRole('link', { name: 'Price list', exact: true })
     .click();
   const source = page.getByRole('combobox', { name: 'Channel field for Title' });
-  await expect(source).toHaveValue('field:slogan');
+  await expect(source).toContainText('slogan');
   await expect(source).toHaveAccessibleDescription('Made from New: {name}');
-  await page.getByRole('link', { name: 'Fields and values of the channel' }).click();
+  await page.goto(`/default/channels/${code}?tab=products`);
 
   await fields.getByRole('button', { name: 'Actions for slogan' }).click();
   await page.getByRole('menuitem', { name: /^Remove/ }).click();

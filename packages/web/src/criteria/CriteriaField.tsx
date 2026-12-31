@@ -34,7 +34,7 @@ export const CriteriaField = ({
   useEffect(() => {
     if (!switched.current) return;
     switched.current = false;
-    field.current?.querySelector<HTMLElement>('select, button')?.focus();
+    field.current?.querySelector<HTMLElement>('button')?.focus();
   }, [editing]);
   const switchTo = (action: () => void) => () => {
     switched.current = true;

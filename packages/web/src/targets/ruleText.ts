@@ -1,5 +1,5 @@
-import type { DeliveryRuleRow } from '../channels/DeliveryRuleEditor';
-import { deliveryTypeLabel } from '../channels/DeliveryRuleEditor';
+import type { DeliveryRuleRow } from '../channels/deliveryRules';
+import { deliveryTypeLabel } from '../channels/deliveryRules';
 import { t } from '../i18n/i18n';
 
 /** What the values of a field are checked for, such as `Required · Text · at most 150 characters`. */

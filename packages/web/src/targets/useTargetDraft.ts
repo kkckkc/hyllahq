@@ -18,7 +18,7 @@ import {
   fastPathWithin,
   offerFieldsOf
 } from '../channels/amazonDraft';
-import { type DeliveryRuleRow, validationRulesOf } from '../channels/DeliveryRuleEditor';
+import { type DeliveryRuleRow, validationRulesOf } from '../channels/deliveryRules';
 import { columnRowsOf, templateOf } from '../channels/deliveryTemplateDraft';
 import { gdsnDraftOf, gdsnSettingsOf } from '../channels/gdsnDraft';
 import { merchantDraftOf, merchantSettingsOf } from '../channels/merchantDraft';
