@@ -16,7 +16,7 @@ import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { ChannelBlock } from '../channels/ChannelBlock';
@@ -176,6 +176,7 @@ const PartDialog = ({
                 draft={updates}
                 offersChanges={draft.offersChanges}
                 dropsFastPath={draft.dropsFastPath}
+                missing={draft.missing}
                 rollback={draft.rollback}
                 onRollbackChange={draft.setRollback}
               />
@@ -328,6 +329,9 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
   const failure = run.error ?? toggle.error ?? respond.error;
   const methods = useQuery(deliveryMethodsQuery(workspace));
   const deliveries = targetDeliveries(channel, target);
+  const { missing_sources } = target;
+  const lacking = useId();
+  const isLacking = missing_sources.length > 0;
   const locales = useQuery(localesQuery(workspace));
   const copy = () =>
     void navigate({
@@ -371,7 +375,10 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
             <Button
               variant="outline"
               tone="neutral"
-              disabled={toggle.isPending}
+              disabled={toggle.isPending || !deliveries.toggle.ready}
+              // What is held can be reached, for what it is held for to be read
+              focusableWhenDisabled={!deliveries.toggle.ready}
+              aria-describedby={deliveries.toggle.ready ? undefined : lacking}
               onClick={() => toggle.mutate({ id, enabled: paused })}
             >
               {t(paused ? 'recurring.resume' : 'recurring.pause')}
@@ -391,6 +398,8 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
                 variant="outline"
                 tone="neutral"
                 disabled={run.isPending || !deliveries.live.ready}
+                focusableWhenDisabled={isLacking}
+                aria-describedby={isLacking ? lacking : undefined}
                 onClick={() => run.mutate({ id })}
               >
                 {t('channels.deliverNow')}
@@ -430,6 +439,29 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {isLacking && (
+        <Note
+          tone="warn"
+          action={
+            canEdit && (
+              <Button
+                variant="outline"
+                tone="neutral"
+                size="sm"
+                onClick={() => document.getElementById('target-file')?.focus()}
+              >
+                {t('targets.showLayout')}
+              </Button>
+            )
+          }
+        >
+          <p id={lacking}>
+            <strong>{t('targets.requiredMissing', { count: missing_sources.length })}</strong>{' '}
+            {t(live !== null && !paused ? 'targets.scheduledFails' : 'targets.requiredMissingText')}{' '}
+            {t('targets.requiredNames', { attributes: format().list(missing_sources) })}
+          </p>
+        </Note>
+      )}
       {channel.paused && <Note tone="warn">{t('channels.pausedCannotDeliver')}</Note>}
       {methods.data && !methods.data.includes(target.method) && (
         <Note tone="warn">{t('targets.localUnavailable')}</Note>

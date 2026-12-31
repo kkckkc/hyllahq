@@ -1176,13 +1176,10 @@ it('delivers and releases a shopping feed with image links, variant groups and i
   await runJobs(undefined, deliveryJob);
   expect(await download(frozen.id)).toContain(`${fileKey}.jpg</g:image_link>`);
 
-  // Without images, the feed takes nothing
-  const refused = await post<DeliveryRun>(`${delivery}/run`, {});
-  await runJobs(undefined, deliveryJob);
-  const rejections = await json<{ items: { field: string }[] }>(
-    call('GET', `${delivery}/runs/${refused.id}/rejections`)
-  );
-  expect(rejections.items.map(item => item.field)).toContain('image_link');
+  // Without images, the feed is sent no live data
+  const refused = await call('POST', `${delivery}/run`, {});
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ data: { missing_sources: ['image_link'] } });
 });
 
 it('shows in the history of a record which version was released and is live', async () => {

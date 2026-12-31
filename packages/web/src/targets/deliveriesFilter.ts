@@ -23,9 +23,12 @@ export const NO_FILTER: DeliveriesFilter = { group: 'all', text: '', catalog: ''
 
 const isIn: Record<TargetGroup, (listed: ListedTarget) => boolean> = {
   all: () => true,
-  // Something went wrong, or someone has to choose
-  attention: ({ target: { follows, last_run } }) =>
-    follows === null || last_run?.status === 'failed' || (last_run?.rejected_records ?? 0) > 0,
+  // Something went wrong or is missing, or someone has to choose
+  attention: ({ target: { follows, last_run, missing_sources } }) =>
+    follows === null ||
+    missing_sources.length > 0 ||
+    last_run?.status === 'failed' ||
+    (last_run?.rejected_records ?? 0) > 0,
   releases: ({ target }) => target.follows === 'releases',
   paused: ({ channel, target }) => channel.paused !== null || isPaused(target)
 };

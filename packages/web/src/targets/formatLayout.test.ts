@@ -1,4 +1,3 @@
-import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { Fill, SetFormat } from '@hyllahq/api-types/formatAttributes';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,10 +7,9 @@ import {
   templateOf
 } from '../channels/deliveryTemplateDraft';
 import {
-  fillsOf,
   groupOf,
   layoutRows,
-  missingAttributes,
+  missingIn,
   rowsForFormat,
   sourceOf,
   suggestedFields,
@@ -64,7 +62,7 @@ describe('the rows of a layout', () => {
     expect(layout.rows.slice(-2).map(({ name }) => name)).toEqual(['color', 'brand']);
     // The channel has the field, but it is not in the layout
     expect(rowOf(layout.rows, 'description').type).toBe('none');
-    expect(missingAttributes(layout)).toContain('description');
+    expect(missingIn(layout)).toContain('description');
     expect(templateOf(layout.rows).map(({ name }) => name)).toEqual([
       'price',
       'title',
@@ -83,13 +81,13 @@ describe('where the values come from', () => {
     expect(of('id')).toMatchObject({ type: 'field', field: { key: 'id' } });
     expect(of('image_link')).toEqual({ type: 'fill', fill: 'main_image' });
     expect(of('price')).toEqual({ type: 'missing' });
-    expect(missingAttributes(layout)).toEqual(['description', 'link', 'availability', 'price']);
+    expect(missingIn(layout)).toEqual(['description', 'link', 'availability', 'price']);
   });
 
   it('is nothing for images that have no links', () => {
     const layout = layoutOf('google_xml', null, [], new Set<Fill>(['record_id']));
-    expect(missingAttributes(layout)).toContain('image_link');
-    expect(missingAttributes({ ...layout, fills: undefined })).toBeUndefined();
+    expect(missingIn(layout)).toContain('image_link');
+    expect(missingIn({ ...layout, fills: undefined })).toBeUndefined();
   });
 
   it('is nothing for an empty text or a field that is gone', () => {
@@ -102,7 +100,7 @@ describe('where the values come from', () => {
       ],
       []
     );
-    expect(missingAttributes(layout)).toEqual(['title', 'description', 'link', 'availability']);
+    expect(missingIn(layout)).toEqual(['title', 'description', 'link', 'availability']);
   });
 
   it('is the category before the field that was chosen for a GPC brick', () => {
@@ -128,7 +126,7 @@ describe('where the values come from', () => {
 
   it('counts either way of giving a price once', () => {
     const lacks = (...names: string[]) =>
-      missingAttributes(
+      missingIn(
         layoutOf('bmecat_xml', null, [
           ...['supplier_aid', 'description_short', 'order_unit', ...names].map(name => field(name))
         ])
@@ -143,40 +141,7 @@ describe('where the values come from', () => {
     const layout = layoutOf('google_xml', null, []);
     expect(groupOf('google_xml', 'availability_date')).toBe('sometimes');
     expect(sourceOf(layout, rowOf(layout.rows, 'availability_date')).type).toBe('missing');
-    expect(missingAttributes(layout)).not.toContain('availability_date');
-  });
-});
-
-describe('what the channel fills in', () => {
-  const channel = {
-    category_trees: [
-      { tree_code: 'shop', role: 'navigation' },
-      { tree_code: 'own', role: 'classification' },
-      { tree_code: 'products', role: 'classification' }
-    ]
-  } as Channel;
-  const none = { public_images: false, renditions: [] };
-
-  it('is the category of the taxonomy it classifies by', () => {
-    const fills = fillsOf(channel, none, [
-      { code: 'shop', source: 'gpc' },
-      { code: 'own', source: null },
-      { code: 'products', source: 'google' }
-    ]);
-    expect(fills.has('google_category')).toBe(true);
-    expect(fills.has('channel_category')).toBe(true);
-    expect(fills.has('gpc_brick')).toBe(false);
-  });
-
-  it('is its images once they have public links and a rendition', () => {
-    const renditions = [{ code: 'large' }] as never;
-    expect(fillsOf(channel, { public_images: true, renditions }, []).has('main_image')).toBe(true);
-    expect(fillsOf(channel, { public_images: true, renditions: [] }, []).has('main_image')).toBe(
-      false
-    );
-    expect(fillsOf(channel, { public_images: false, renditions }, []).has('main_image')).toBe(
-      false
-    );
+    expect(missingIn(layout)).not.toContain('availability_date');
   });
 });
 

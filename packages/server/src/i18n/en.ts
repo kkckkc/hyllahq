@@ -94,6 +94,8 @@ export const en = {
     liveReason_not_ready: 'The criteria ask for records that are not ready.',
     liveReason_owner_access:
       'The owner may no longer publish. Someone who may can resume it and become its owner.',
+    liveReason_missing_sources:
+      'Attributes that the format of the target requires have no source. Its page shows which.',
     liveReason_no_targets: 'It has no targets left. Choose where it delivers to, and resume it.',
     liveReason_disabled: 'The target is paused.',
     liveReason_error: 'It stopped with an error.',

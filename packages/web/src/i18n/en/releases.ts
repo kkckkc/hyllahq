@@ -24,6 +24,8 @@ export const releases = {
   refusalsText:
     'What Amazon or Google refused when the release was sent, or found wrong with it later. They are asked every 15 minutes.',
   parentRecord: 'Parent product',
+  problem_missing_sources:
+    'Nothing can be sent to it: its format requires attributes that have no source. Give them one in the file layout of the target, and check the release again. Missing: {{attributes}}',
   problem_schema_unavailable:
     'Amazon could not be asked what its product types take. Check the credential of the target, and check the release again.',
   otherIssues_one: '{{count, num}} warning or excluded product',

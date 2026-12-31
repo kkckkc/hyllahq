@@ -27,6 +27,8 @@ export const releases: Translation<typeof en.releases> = {
   refusalsText:
     'Det som Amazon eller Google avvisade när utgåvan skickades, eller hittade fel på senare. De tillfrågas var 15:e minut.',
   parentRecord: 'Överordnad produkt',
+  problem_missing_sources:
+    'Inget kan skickas till målet: dess format kräver attribut som saknar källa. Ge dem en i filens upplägg på målets sida och kontrollera releasen igen. Saknas: {{attributes}}',
   problem_schema_unavailable:
     'Amazon kunde inte tillfrågas om vad produkttyperna tar emot. Kontrollera målets inloggningsuppgifter och kontrollera utgåvan igen.',
   otherIssues_one: '{{count, num}} varning eller utelämnad produkt',

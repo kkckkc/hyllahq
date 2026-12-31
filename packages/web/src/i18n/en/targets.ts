@@ -151,7 +151,14 @@ export const targets = {
   required: 'Required',
   requiredMissing_one: '{{count, num}} required attribute has no source.',
   requiredMissing_other: '{{count, num}} required attributes have no source.',
-  requiredMissingText: 'Products without them are held back.',
+  requiredMissingText: 'Nothing can be delivered until each has one.',
+  scheduledFails: 'Scheduled deliveries fail until each has one.',
+  requiredNames: 'Missing: {{attributes}}.',
+  showLayout: 'Go to the file layout',
+  automaticHeld:
+    'Automatic updates can be turned on once every attribute that the format requires has a source in the file layout.',
+  automaticHeldNew:
+    'Automatic updates can be turned on once every attribute that the format requires has a source. Make the target first, and choose the sources in its file layout.',
   requiredComplete: 'Every required attribute has a source.',
   either: '{{first}}, or {{second}}',
   eitherRequired: 'One is enough: {{options}}',

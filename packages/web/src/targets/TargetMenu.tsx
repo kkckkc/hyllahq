@@ -33,9 +33,11 @@ export const TargetMenu = ({
   const canReadReleases = useCan('data.view');
   const [open, setOpen] = useState<'delete' | 'release' | null>(null);
   const { run, toggle } = useDeliveryMutations(workspace, channel.code);
-  const { live, release } = targetDeliveries(channel, target);
+  const { live, release, toggle: toggling } = targetDeliveries(channel, target);
   const paused = isPaused(target);
-  const { id } = target;
+  const { id, missing_sources } = target;
+  const isLacking = missing_sources.length > 0;
+  const lacks = t('targets.requiredMissing', { count: missing_sources.length });
   // What is done next clears what went wrong before
   const act = (action: () => void) => () => {
     run.reset();
@@ -66,11 +68,15 @@ export const TargetMenu = ({
             >
               <MenuText
                 text={t('channels.deliverNow')}
-                hint={t(
-                  target.send === 'changes'
-                    ? 'targets.deliverChangesHint'
-                    : 'targets.deliverNowHint'
-                )}
+                hint={
+                  isLacking
+                    ? lacks
+                    : t(
+                        target.send === 'changes'
+                          ? 'targets.deliverChangesHint'
+                          : 'targets.deliverNowHint'
+                      )
+                }
               />
             </MenuItem>
           )}
@@ -91,11 +97,28 @@ export const TargetMenu = ({
             </MenuItem>
           )}
           <MenuItem
-            disabled={toggle.isPending}
+            disabled={toggle.isPending || !toggling.ready}
             onClick={act(() => toggle.mutate({ id, enabled: paused }))}
           >
-            {t(paused ? 'recurring.resume' : 'recurring.pause')}
+            {toggling.ready ? (
+              t(paused ? 'recurring.resume' : 'recurring.pause')
+            ) : (
+              <MenuText text={t('recurring.resume')} hint={lacks} />
+            )}
           </MenuItem>
+          {isLacking && (
+            <MenuItem
+              render={
+                <Link
+                  to="/$workspace/channels/$channel/targets/$id"
+                  params={{ workspace, channel: channel.code, id }}
+                  hash="target-file"
+                />
+              }
+            >
+              {t('targets.showLayout')}
+            </MenuItem>
+          )}
           <MenuItem
             onClick={() =>
               void navigate({

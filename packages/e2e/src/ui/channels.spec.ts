@@ -5,7 +5,7 @@ import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
 import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
-import { createTarget, fileForm, saveFile } from '../support/targets';
+import { createTarget, fileForm, pickSources, saveFile } from '../support/targets';
 
 /** What the job server does after a change, which does not run here. */
 const evaluateReadiness = async () => {
@@ -708,6 +708,13 @@ test('shows what a feed requires before and after its target is made', async ({ 
     destination: form =>
       pickOption(form.getByRole('combobox', { name: 'Format' }), 'Google Shopping (XML)'),
     review: async form => {
+      // Said where updates are chosen, before the target is made
+      await form.getByRole('button', { name: 'Back' }).click();
+      await expect(form.getByRole('radio', { name: /^Automatic/ })).toBeDisabled();
+      await expect(form.getByText('Automatic updates can be turned on once')).toContainText(
+        'price'
+      );
+      await form.getByRole('button', { name: 'Continue' }).click();
       await expect(form.getByText('5 required attributes have no source.')).toBeVisible();
       await expect(form.getByRole('status').getByRole('listitem')).toHaveText(missing);
     }
@@ -733,6 +740,17 @@ test('shows what a feed requires before and after its target is made', async ({ 
   await page.reload();
   await expect(file.getByText('4 required attributes have no source.')).toBeVisible();
   await expect(description).toContainText('slogan');
+
+  // Held until each has a source, with the way to where they are chosen
+  const deliver = page.getByRole('button', { name: 'Deliver now' });
+  await expect(deliver).toBeDisabled();
+  await expect(deliver).toHaveAccessibleDescription(/link, image_link, availability,? and price/);
+  await page.getByRole('button', { name: 'Go to the file layout' }).click();
+  await expect(page.getByRole('heading', { name: 'File layout' })).toBeFocused();
+  await pickSources(page, Object.fromEntries(missing.slice(1).map(name => [name, 'slogan'])));
+  await saveFile(page);
+  await expect(deliver).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Go to the file layout' })).toHaveCount(0);
 
   await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
 });

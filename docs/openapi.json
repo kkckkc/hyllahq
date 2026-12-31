@@ -75333,6 +75333,13 @@
                         ],
                         "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                       },
+                      "missing_sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The attributes that the format requires of every product and that nothing is sent for. Until there are none, the target is sent no live data and its automatic updates cannot be turned on"
+                      },
                       "gdsn": {
                         "anyOf": [
                           {
@@ -76180,7 +76187,8 @@
                                       "broken_criteria",
                                       "not_scored",
                                       "not_ready",
-                                      "owner_access"
+                                      "owner_access",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -76188,7 +76196,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why it was skipped, or why its criteria could not be used"
+                                "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                               },
                               "error": {
                                 "anyOf": [
@@ -76384,7 +76392,8 @@
                                       "broken_criteria",
                                       "not_scored",
                                       "not_ready",
-                                      "owner_access"
+                                      "owner_access",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -76392,7 +76401,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why it was skipped, or why its criteria could not be used"
+                                "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                               },
                               "error": {
                                 "anyOf": [
@@ -76477,6 +76486,7 @@
                       "config",
                       "validation_rules",
                       "output_template",
+                      "missing_sources",
                       "gdsn",
                       "amazon",
                       "merchant",
@@ -76500,7 +76510,7 @@
       },
       "post": {
         "operationId": "deliveries.create",
-        "description": "The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks. Automatic updates are refused, with the names in missing_sources of the error, while attributes that the format requires have no source\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -77757,6 +77767,13 @@
                       ],
                       "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                     },
+                    "missing_sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The attributes that the format requires of every product and that nothing is sent for. Until there are none, the target is sent no live data and its automatic updates cannot be turned on"
+                    },
                     "gdsn": {
                       "anyOf": [
                         {
@@ -78604,7 +78621,8 @@
                                     "broken_criteria",
                                     "not_scored",
                                     "not_ready",
-                                    "owner_access"
+                                    "owner_access",
+                                    "missing_sources"
                                   ],
                                   "type": "string"
                                 },
@@ -78612,7 +78630,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Why it was skipped, or why its criteria could not be used"
+                              "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                             },
                             "error": {
                               "anyOf": [
@@ -78808,7 +78826,8 @@
                                     "broken_criteria",
                                     "not_scored",
                                     "not_ready",
-                                    "owner_access"
+                                    "owner_access",
+                                    "missing_sources"
                                   ],
                                   "type": "string"
                                 },
@@ -78816,7 +78835,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Why it was skipped, or why its criteria could not be used"
+                              "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                             },
                             "error": {
                               "anyOf": [
@@ -78901,6 +78920,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "missing_sources",
                     "gdsn",
                     "amazon",
                     "merchant",
@@ -79026,7 +79046,7 @@
     "/workspaces/{workspace}/channels/{channel}/deliveries/{id}": {
       "patch": {
         "operationId": "deliveries.update",
-        "description": "Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target. Turning automatic updates on, or resuming them, is refused as in create; updates that are on already stay on\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -80284,6 +80304,13 @@
                       ],
                       "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                     },
+                    "missing_sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The attributes that the format requires of every product and that nothing is sent for. Until there are none, the target is sent no live data and its automatic updates cannot be turned on"
+                    },
                     "gdsn": {
                       "anyOf": [
                         {
@@ -81131,7 +81158,8 @@
                                     "broken_criteria",
                                     "not_scored",
                                     "not_ready",
-                                    "owner_access"
+                                    "owner_access",
+                                    "missing_sources"
                                   ],
                                   "type": "string"
                                 },
@@ -81139,7 +81167,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Why it was skipped, or why its criteria could not be used"
+                              "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                             },
                             "error": {
                               "anyOf": [
@@ -81335,7 +81363,8 @@
                                     "broken_criteria",
                                     "not_scored",
                                     "not_ready",
-                                    "owner_access"
+                                    "owner_access",
+                                    "missing_sources"
                                   ],
                                   "type": "string"
                                 },
@@ -81343,7 +81372,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Why it was skipped, or why its criteria could not be used"
+                              "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                             },
                             "error": {
                               "anyOf": [
@@ -81428,6 +81457,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "missing_sources",
                     "gdsn",
                     "amazon",
                     "merchant",
@@ -81502,7 +81532,7 @@
     "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run": {
       "post": {
         "operationId": "deliveries.run",
-        "description": "Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Returns the run, which is followed with runs.list\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Refused while attributes that the format requires have no source, with their names in missing_sources of the error. Returns the run, which is followed with runs.list\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -81682,7 +81712,8 @@
                             "broken_criteria",
                             "not_scored",
                             "not_ready",
-                            "owner_access"
+                            "owner_access",
+                            "missing_sources"
                           ],
                           "type": "string"
                         },
@@ -81690,7 +81721,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Why it was skipped, or why its criteria could not be used"
+                      "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                     },
                     "error": {
                       "anyOf": [
@@ -81877,7 +81908,7 @@
     "/workspaces/{workspace}/channels/{channel}/deliver": {
       "post": {
         "operationId": "deliveries.deliver",
-        "description": "Queues a delivery to every enabled target of the channel that takes live data. Refused while the channel is paused\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Queues a delivery to every enabled target of the channel that takes live data. Targets that lack a source for an attribute their format requires are left out. Refused while the channel is paused\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -82035,7 +82066,8 @@
                                   "broken_criteria",
                                   "not_scored",
                                   "not_ready",
-                                  "owner_access"
+                                  "owner_access",
+                                  "missing_sources"
                                 ],
                                 "type": "string"
                               },
@@ -82043,7 +82075,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Why it was skipped, or why its criteria could not be used"
+                            "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                           },
                           "error": {
                             "anyOf": [
@@ -82123,7 +82155,8 @@
                             "enum": [
                               "disabled",
                               "follows_releases",
-                              "in_progress"
+                              "in_progress",
+                              "missing_sources"
                             ],
                             "type": "string"
                           }
@@ -82337,7 +82370,8 @@
                                   "broken_criteria",
                                   "not_scored",
                                   "not_ready",
-                                  "owner_access"
+                                  "owner_access",
+                                  "missing_sources"
                                 ],
                                 "type": "string"
                               },
@@ -82345,7 +82379,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Why it was skipped, or why its criteria could not be used"
+                            "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                           },
                           "error": {
                             "anyOf": [
@@ -83361,7 +83395,8 @@
                               "broken_criteria",
                               "not_scored",
                               "not_ready",
-                              "owner_access"
+                              "owner_access",
+                              "missing_sources"
                             ],
                             "type": "string"
                           },
@@ -83369,7 +83404,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Why it was skipped, or why its criteria could not be used"
+                        "description": "Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names"
                       },
                       "error": {
                         "anyOf": [
@@ -84500,7 +84535,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -84508,7 +84544,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -84524,7 +84567,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -85156,7 +85200,8 @@
                                   "anyOf": [
                                     {
                                       "enum": [
-                                        "schema_unavailable"
+                                        "schema_unavailable",
+                                        "missing_sources"
                                       ],
                                       "type": "string"
                                     },
@@ -85164,7 +85209,14 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                  "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                },
+                                "missing_sources": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "The attributes without a source, when that is the problem"
                                 }
                               },
                               "required": [
@@ -85180,7 +85232,8 @@
                                 "unchanged",
                                 "removed",
                                 "held_after",
-                                "problem"
+                                "problem",
+                                "missing_sources"
                               ]
                             }
                           },
@@ -85777,7 +85830,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -85785,7 +85839,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -85801,7 +85862,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -86394,7 +86456,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -86402,7 +86465,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -86418,7 +86488,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -86976,7 +87047,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -86984,7 +87056,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -87000,7 +87079,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -88785,7 +88865,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -88793,7 +88874,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -88809,7 +88897,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -90117,7 +90206,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -90125,7 +90215,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -90141,7 +90238,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -90757,7 +90855,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -90765,7 +90864,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -90781,7 +90887,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -91397,7 +91504,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -91405,7 +91513,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -91421,7 +91536,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -92501,7 +92617,8 @@
                                 "anyOf": [
                                   {
                                     "enum": [
-                                      "schema_unavailable"
+                                      "schema_unavailable",
+                                      "missing_sources"
                                     ],
                                     "type": "string"
                                   },
@@ -92509,7 +92626,14 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                              },
+                              "missing_sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The attributes without a source, when that is the problem"
                               }
                             },
                             "required": [
@@ -92525,7 +92649,8 @@
                               "unchanged",
                               "removed",
                               "held_after",
-                              "problem"
+                              "problem",
+                              "missing_sources"
                             ]
                           }
                         },
@@ -94249,7 +94374,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -94257,7 +94383,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -94273,7 +94406,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -95206,7 +95340,8 @@
                                         "anyOf": [
                                           {
                                             "enum": [
-                                              "schema_unavailable"
+                                              "schema_unavailable",
+                                              "missing_sources"
                                             ],
                                             "type": "string"
                                           },
@@ -95214,7 +95349,14 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                        "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                      },
+                                      "missing_sources": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "description": "The attributes without a source, when that is the problem"
                                       }
                                     },
                                     "required": [
@@ -95230,7 +95372,8 @@
                                       "unchanged",
                                       "removed",
                                       "held_after",
-                                      "problem"
+                                      "problem",
+                                      "missing_sources"
                                     ]
                                   }
                                 },
@@ -96138,7 +96281,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -96146,7 +96290,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -96162,7 +96313,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -98543,7 +98695,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -98551,7 +98704,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -98567,7 +98727,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -100990,7 +101151,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -100998,7 +101160,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -101014,7 +101183,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -101941,7 +102111,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -101949,7 +102120,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -101965,7 +102143,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -102892,7 +103071,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -102900,7 +103080,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -102916,7 +103103,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -103852,7 +104040,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -103860,7 +104049,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -103876,7 +104072,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },
@@ -105158,7 +105355,8 @@
                                       "anyOf": [
                                         {
                                           "enum": [
-                                            "schema_unavailable"
+                                            "schema_unavailable",
+                                            "missing_sources"
                                           ],
                                           "type": "string"
                                         },
@@ -105166,7 +105364,14 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes"
+                                      "description": "Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source"
+                                    },
+                                    "missing_sources": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The attributes without a source, when that is the problem"
                                     }
                                   },
                                   "required": [
@@ -105182,7 +105387,8 @@
                                     "unchanged",
                                     "removed",
                                     "held_after",
-                                    "problem"
+                                    "problem",
+                                    "missing_sources"
                                   ]
                                 }
                               },

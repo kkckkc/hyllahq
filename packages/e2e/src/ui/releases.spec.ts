@@ -8,7 +8,14 @@ import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
 import { pickOption } from '../support/dropdown';
-import { createTarget, editTarget, fileForm, openTargets, saveFile } from '../support/targets';
+import {
+  createTarget,
+  editTarget,
+  fileForm,
+  openTargets,
+  pickSources,
+  saveFile
+} from '../support/targets';
 
 const SLOW = { timeout: 20_000 };
 
@@ -431,6 +438,17 @@ test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
   await form.getByRole('button', { name: 'Continue' }).click();
   await form.getByRole('button', { name: 'Create target' }).click();
 
+  await expect(page.getByRole('button', { name: 'Deliver now' })).toBeDisabled();
+  await pickSources(page, {
+    title: 'Name',
+    description: 'Name',
+    link: 'Name',
+    availability: 'Name',
+    price: 'List price',
+    // Which not every product has
+    image_link: 'Nutrition facts (per 100 g)'
+  });
+  await saveFile(page);
   await page.getByRole('button', { name: 'Deliver now' }).click();
   await expect(page.getByText(/ · Queued/)).toBeVisible();
   await runJobs();

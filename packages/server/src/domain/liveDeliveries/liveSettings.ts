@@ -9,6 +9,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf, isTokenCall } from '../../middleware/auth';
 import { recordAudit } from '../audit/auditService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { missingSourcesOf, missingSourcesRefusal } from '../deliveries/missingSources';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { followedView } from '../releases/releaseCriteria';
 import { requireCriteria } from '../releases/requireCriteria';
@@ -191,6 +192,16 @@ const switchSchedule = async (
 };
 
 /**
+ * Refuses to turn on updates that can only fail. Those that are on already stay so, for the target
+ * to be mended or for its runs to tell what is wrong.
+ */
+const requireSources = async (tx: DatabaseAdapter, target: DeliveryTargetDb) => {
+  const channel = await tx.locales.getChannel(target.workspace_id, target.channel_code);
+  const missing = channel === null ? [] : await missingSourcesOf(tx, channel)(target);
+  if (missing.length > 0) throw missingSourcesRefusal(target, missing);
+};
+
+/**
  * Saves how a target is kept up to date along with the target itself, which the audit log records.
  * Settings that are left out stay, and null ends it.
  */
@@ -226,6 +237,9 @@ export const applyLive = async (
   }
   const after = await audited(tx, target.id);
   if (JSON.stringify(before) === JSON.stringify(after)) return;
+  if (after !== null && (before === null || (before.paused && !after.paused))) {
+    await requireSources(tx, target);
+  }
   await recordAudit(tx, auditContextOf(event, target.workspace_id), [
     {
       kind: 'delivery_target',

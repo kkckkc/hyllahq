@@ -1487,7 +1487,7 @@
       Deliver now or through the API, or by releases. Targets are delivered to, paused, resumed, copied and deleted there, or from
       the menu of each target in the lists. A target
       takes one language. The Deliveries page lists the targets of all channels, with how each is updated and how the
-      last delivery went. It counts those that need attention, follow releases or are paused, and can be limited to
+      last delivery went. It counts those that need attention, also as required attributes have no source, follow releases or are paused, and can be limited to
       these, to a catalog or a way of updating, and searched by target and channel. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
@@ -1544,6 +1544,9 @@
       fills in by itself, such as the record id, main image, variant group and category, is shown as the source.
       Attributes that only some products need say when they are required. A required attribute without a chosen source
       takes a field that gets its name in the channel later; other such fields are suggested.
+      A target can be saved without all sources, but Deliver now, and turning on or resuming automatic updates, wait
+      until every attribute that all products need has one. The target, its menu, the lists and the steps of making one
+      say which or how many are missing, with a way to the file layout. The pre-check of a release tells it once for the target.
 
     - @id:hh.integration.delivery-links
       Links to records and images can be used by the receiver of a JSON or CSV file, and in the channel export, without
@@ -1688,7 +1691,9 @@
       changed, unless it is set to be sent everything anyway. Its next run is shown, and what every
       earlier one did. Changes, pausing and resuming are in the audit log. Runs act as whoever last chose the schedule or
       products; when that person may no longer publish, it is paused until someone else resumes it. The owner and those
-      who watch the channel are told in their inbox on the first run and when the outcome changes.
+      who watch the channel are told in their inbox on the first run and when the outcome changes. A target that loses
+      the source of an attribute its format requires stays automatic, and its runs fail with that reason (see
+      `hh.integration.required-attributes`).
 
     - @id:hh.integration.release-signoff
       A workspace policy, set under Settings, can require another member with a designated role to approve the frozen export and its

@@ -1,5 +1,3 @@
-import type { ChannelAssetConfig } from '@hyllahq/api-types/assetDeliveryContract';
-import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryFormat } from '@hyllahq/api-types/deliveriesContract';
 import {
   attributeNamesOf,
@@ -10,13 +8,18 @@ import {
   REQUIREMENTS,
   type SetFormat
 } from '@hyllahq/api-types/formatAttributes';
-import type { TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
+import {
+  type AttributeSource,
+  attributeSource,
+  missingAttributes,
+  type SourceContext
+} from '@hyllahq/api-types/formatSources';
 import {
   columnRow,
   type ColumnRow,
   type ExportField,
-  hasParts,
-  suggestedColumns
+  suggestedColumns,
+  templateOf
 } from '../channels/deliveryTemplateDraft';
 
 /** What an attribute is to its format; the rows of a layout are in this order. */
@@ -90,37 +93,6 @@ export const layoutRows = (
   return [...always, ...others];
 };
 
-/** What the channel has for HyllaHQ to fill attributes with. */
-export const fillsOf = (
-  channel: Pick<Channel, 'category_trees'>,
-  assets: Pick<ChannelAssetConfig, 'public_images' | 'renditions'>,
-  trees: readonly { code: string; source: TaxonomySource | null }[]
-): ReadonlySet<Fill> => {
-  const linked = channel.category_trees
-    .filter(({ role }) => role === 'classification')
-    .map(({ tree_code }) => tree_code);
-  // The first of them is the one that is exported
-  const taxonomy = trees
-    .filter(({ code, source }) => source !== null && linked.includes(code))
-    .toSorted((a, b) => (a.code < b.code ? -1 : 1))[0]?.source;
-  return new Set<Fill>([
-    'record_id',
-    'variant_group',
-    'has_variants',
-    'variant_options',
-    ...(assets.public_images && assets.renditions.length > 0
-      ? (['main_image', 'other_images'] as const)
-      : []),
-    ...(taxonomy ? (['channel_category'] as const) : []),
-    ...(taxonomy === 'google' ? (['google_category'] as const) : []),
-    ...(taxonomy === 'etim' ? (['etim_class'] as const) : []),
-    ...(taxonomy === 'gpc' ? (['gpc_brick'] as const) : [])
-  ]);
-};
-
-/** The fills that go before what is chosen, as the category of a record does in these formats. */
-const FIRST: readonly Fill[] = ['etim_class', 'gpc_brick'];
-
 export type Layout = {
   format: SetFormat;
   rows: readonly ColumnRow[];
@@ -130,53 +102,27 @@ export type Layout = {
 };
 
 export type RowSource =
-  | { type: 'field'; field: ExportField }
-  | { type: 'fill'; fill: Fill }
-  /** Something else that was chosen, such as a fixed text */
-  | { type: 'other' }
-  /** Attributes nested in it have columns of their own */
-  | { type: 'parts' }
-  | { type: 'missing' };
+  Exclude<AttributeSource, { type: 'field' }> | { type: 'field'; field: ExportField };
+
+const contextOf = ({ format, rows, fields, fills }: Layout): SourceContext => ({
+  format,
+  template: templateOf(rows),
+  fields: new Set(fields.map(({ key }) => key)),
+  fills
+});
 
 /** Where the value of an attribute comes from, as it is when the target is delivered to. */
-export const sourceOf = (
-  { format, rows, fields, fills }: Layout,
-  row: Pick<ColumnRow, 'name' | 'type' | 'field' | 'value'>
-): RowSource => {
-  const own = FILLED[format][row.name];
-  const fill =
-    own !== undefined && fills?.has(own) ? { type: 'fill' as const, fill: own } : undefined;
-  if (fill !== undefined && FIRST.includes(fill.fill)) return fill;
-  const isField = row.type === 'field' || row.type === 'automatic';
-  if (!isField && row.type !== 'none') {
-    if (row.type !== 'text' || row.value.trim() !== '') return { type: 'other' };
-    return fill ?? { type: 'missing' };
-  }
-  if (row.type !== 'field' && hasParts(rows, row.name)) return { type: 'parts' };
-  const key = row.type === 'field' ? row.field : row.name;
-  const field = isField ? fields.find(one => one.key === key) : undefined;
-  if (field !== undefined) return { type: 'field', field };
-  return fill ?? { type: 'missing' };
+export const sourceOf = (layout: Layout, row: ColumnRow): RowSource => {
+  // An automatic row with parts is not in the template, and still has them for its source
+  const source =
+    row.type === 'automatic' ? { type: row.type } : (templateOf([row])[0]?.source ?? null);
+  const found = attributeSource(contextOf(layout), row.name, source);
+  if (found.type !== 'field') return found;
+  return { type: 'field', field: layout.fields.find(({ key }) => key === found.field)! };
 };
 
-/**
- * The attributes that every product needs and that nothing is sent for. Of sets of which one is
- * enough, those that the most complete one lacks. Undefined until it is known.
- */
-export const missingAttributes = (layout: Layout): string[] | undefined => {
-  if (layout.fills === undefined) return undefined;
-  const isMissing = (name: string) => {
-    const row = layout.rows.find(one => one.name === name) ?? columnRow({ name, type: 'none' });
-    return sourceOf(layout, row).type === 'missing';
-  };
-  return REQUIREMENTS[layout.format].flatMap(need => {
-    if (need.type === 'sometimes') return [];
-    if (need.type === 'always') return isMissing(need.name) ? [need.name] : [];
-    return need.options
-      .map(option => option.filter(isMissing))
-      .reduce((least, lacks) => (lacks.length < least.length ? lacks : least));
-  });
-};
+/** The attributes that every product needs and that nothing is sent for, once that is known. */
+export const missingIn = (layout: Layout) => missingAttributes(contextOf(layout));
 
 /** The rows whose place is still open: no field goes to them. */
 const openRows = (rows: readonly ColumnRow[], fields: readonly ExportField[]) =>

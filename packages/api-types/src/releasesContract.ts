@@ -192,11 +192,14 @@ export const publicationTargetSchema = z.object({
     .nullable()
     .describe('Records the target holds once the release is sent'),
   problem: z
-    .enum(['schema_unavailable'])
+    .enum(['schema_unavailable', 'missing_sources'])
     .nullable()
     .describe(
-      'Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes'
-    )
+      'Why nothing could be checked for the target. schema_unavailable: Amazon could not be asked what a product type takes. missing_sources: attributes that its format requires have no source'
+    ),
+  missing_sources: z
+    .array(z.string())
+    .describe('The attributes without a source, when that is the problem')
 });
 export type PublicationTarget = z.infer<typeof publicationTargetSchema>;
 

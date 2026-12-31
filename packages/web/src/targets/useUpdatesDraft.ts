@@ -25,12 +25,16 @@ const lacksDay = ({ type, days }: RecurrenceDraft) => type === 'weekdays' && day
 
 /** How a target is updated, as it is being chosen. */
 export const useUpdatesDraft = ({
+  target,
   source,
   channel,
   locale,
   onlyLive,
-  canSendChanges
+  canSendChanges,
+  lacksSources
 }: {
+  /** Null for a new one */
+  target: DeliveryTarget | null;
   /** The target that is edited or copied; null for one made from nothing */
   source: DeliveryTarget | null;
   channel: string;
@@ -39,6 +43,8 @@ export const useUpdatesDraft = ({
   onlyLive: boolean;
   /** Whether the method and format can be sent only changes */
   canSendChanges: boolean;
+  /** Whether attributes the format requires have no source */
+  lacksSources: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const canEdit = useCan('schema.edit');
@@ -48,7 +54,10 @@ export const useUpdatesDraft = ({
   const live = source?.live ?? null;
   const settings = live?.settings ?? null;
   const [chosen, setMode] = useState<Updates | null>(() => source && updatesOf(source));
-  const mode = onlyLive && chosen === 'releases' ? null : chosen;
+  // One that is automatic already stays so, for its runs to tell what is wrong
+  const holdsAutomatic = lacksSources && target?.live == null;
+  const isTaken = (onlyLive && chosen === 'releases') || (holdsAutomatic && chosen === 'automatic');
+  const mode = isTaken ? null : chosen;
   const [send, setSend] = useState<DeliverySend>(source?.send ?? 'everything');
   const [products, setProducts] = useState<'everything' | 'criteria'>(
     settings?.selection ? 'criteria' : 'everything'
@@ -128,6 +137,8 @@ export const useUpdatesDraft = ({
     canPublish,
     mode,
     setMode,
+    /** Whether it cannot be made automatic yet */
+    holdsAutomatic,
     send,
     setSend,
     products,
