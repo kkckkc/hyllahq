@@ -40,6 +40,12 @@ export type LiveRunStatus = 'running' | 'sent' | 'partial' | 'skipped' | 'failed
 /** How a target that follows live data is kept up to date by itself. */
 export const liveSettingsSchema = z.object({
   recurrence: recurringRecurrenceSchema,
+  full_recurrence: recurringRecurrenceSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'When a target that is sent only changes is sent everything as well, also when nothing changed. Null for never; refused for other targets'
+    ),
   selection: liveSelectionSchema
     .nullable()
     .default(null)
@@ -62,6 +68,13 @@ export const liveStateSchema = z.object({
     .nullable()
     .describe('Set when it was paused by itself, as its owner may no longer publish'),
   next_run_at: z.string().nullable().describe('Null while paused'),
+  full_recurrence: recurringRecurrenceSchema
+    .nullable()
+    .describe('When a target that is sent only changes is sent everything as well; null for never'),
+  next_full_run_at: z
+    .string()
+    .nullable()
+    .describe('When it is sent everything next; null while paused, or without such a schedule'),
   settings: z
     .object({
       selection: savedLiveSelectionSchema

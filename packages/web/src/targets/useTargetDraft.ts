@@ -73,7 +73,8 @@ export const useTargetDraft = ({
     source,
     channel: channel.code,
     locale,
-    onlyLive: !supportsReleases(format)
+    onlyLive: !supportsReleases(format),
+    canSendChanges: supportsChanges(method, format)
   });
   const isAmazon = format === 'amazon_listings';
   const isMerchant = format === 'google_merchant';

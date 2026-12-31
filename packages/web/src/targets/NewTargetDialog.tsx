@@ -176,6 +176,11 @@ const Review = ({
             {SENDS[draft.send]()}
           </Fact>
         )}
+        {settings.full_recurrence && (
+          <Fact label={t('targets.fullDeliveries')} onChange={() => onStep(1)}>
+            {recurrenceText(settings.full_recurrence)}
+          </Fact>
+        )}
         {updates.mode === 'automatic' && (
           <Fact label={t('common.products')} onChange={() => onStep(1)}>
             {updates.products === 'everything' ? (

@@ -9,7 +9,7 @@ import { currentReleasesQuery } from '../releases/releaseQueries';
 import { releaseNumber, releaseTime } from '../releases/releaseText';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './Targets.module.css';
-import { isPaused } from './targetText';
+import { isPaused, nextRunOf } from './targetText';
 
 /** The release that comes next in the language of a target. */
 const NextRelease = ({ target: { channel, locale } }: { target: DeliveryTarget }) => {
@@ -47,6 +47,6 @@ export const NextDelivery = ({ channel, target }: { channel: Channel; target: De
     );
   }
   if (target.follows === 'releases') return <NextRelease target={target} />;
-  const next = target.live?.next_run_at ?? null;
+  const next = nextRunOf(target);
   return next === null ? '—' : format().dateTime(next);
 };

@@ -7,6 +7,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
+import { startDueFull } from '../liveDeliveries/dueFull';
 import { settleLiveRun } from '../liveDeliveries/liveRun';
 import type { DeliveryFile } from './deliveryOutput';
 import { needsSecret } from './deliveryConfig';
@@ -138,5 +139,7 @@ export const failDeliveryRun = async (db: DatabaseAdapter, jobRun: JobRunDb) => 
       finished_at: new Date()
     });
     await settleLiveRun(tx, run.live_run_id);
+    const target = await tx.deliveries.getTargetById(run.target_id);
+    if (target !== null) await startDueFull(tx, target);
   });
 };

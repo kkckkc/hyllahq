@@ -52,6 +52,7 @@ export class PostgresLiveDeliveriesDatabase
     await this.sql`
       UPDATE live_delivery SET name = ${delivery.name}, selection = ${json(delivery.selection)},
         when_unmatched = ${delivery.when_unmatched}, run_unchanged = ${delivery.run_unchanged},
+        full_due = ${delivery.full_due},
         owner_id = ${delivery.owner_id}, pause_reason = ${delivery.pause_reason},
         updated_at = ${delivery.updated_at}
       WHERE id = ${delivery.id}

@@ -43,6 +43,11 @@ export const targets: Translation<typeof en.targets> = {
     'Allt en gång, och sedan bara produkter som är nya, ändrade eller borta. Mottagaren måste föra in ändringarna i det den har.',
   sendChangesNoFastPath:
     'Målets pris- och lageruppdateringar stängs av, eftersom varje leverans innehåller alla ändringar. Leverera med 5 minuters intervall för samma takt.',
+  alsoFull: 'Skicka också allt vid bestämda tider',
+  alsoFullText:
+    'Rättar till en mottagare som har missat något. Allt skickas även om inget har ändrats.',
+  fullDeliveries: 'Fullständiga leveranser',
+  nextFull: 'Nästa fullständiga leverans',
   sendsAgain: 'Nästa leverans skickar allt igen, eftersom mottagaren inte kan använda det den har.',
   sendAll: 'Skicka allt igen',
   sendAllHint: 'För när mottagaren har tappat bort sig',

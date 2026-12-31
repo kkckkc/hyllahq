@@ -145,8 +145,15 @@ Everything is sent again when:
 - the method, address, format, locale or columns of the target change, or it is switched to sending only changes
 - a field gets another name in the channel and the target has no columns of its own
 - someone asks for it, with **Send everything again** or `everything: true` when it is delivered to
+- its schedule for full deliveries says so
 
 Until such a delivery has arrived, the next one is a full one too.
+
+A target that is kept up to date by itself can have a schedule for full deliveries, `live.full_recurrence`, so that a
+receiver that missed something is put right without anyone noticing. It is off by default, and refused for targets that
+are sent everything each time. Everything is sent then, even if nothing changed, and later changes are counted from
+there. When both schedules are due, only the full delivery is sent. One that comes due while another delivery is
+underway is sent once that one ends. `live.next_full_run_at` tells when the next one is.
 
 ## Keeping delivery targets up to date
 
@@ -154,7 +161,8 @@ A delivery target that follows live data can be kept up to date by itself. That 
 `/api/workspaces/{workspace}/channels/{channel}/deliveries`: which products (`selection`: a `record_filter`, a followed
 `view_id`, or null for everything), how often (`recurrence`), and what becomes of those that no longer match
 (`when_unmatched`). With `live: null` it is only delivered to by hand. It runs on a schedule named `live-delivery:<id>`
-with the job type `live-delivery.run`. `enabled: false` pauses the target and its schedule.
+with the job type `live-delivery.run`, and full deliveries of a target that is sent only changes on one named
+`live-delivery-full:<id>`. `enabled: false` pauses the target and its schedules.
 
 The criteria only narrow what the channel publishes. They also apply when the target is delivered to by hand.
 `…/deliveries/preview` counts what they match before they are saved. What came of each run is in the runs of the target:
@@ -167,6 +175,8 @@ The criteria only narrow what the channel publishes. They also apply when the ta
 | Nothing matches                                        | Skipped; the target keeps what it holds           |
 | Some of what it holds no longer matches                | Taken off, unless `when_unmatched` is `keep`      |
 | A delivery to it is already underway                   | Skipped; during a price and stock update it waits |
+| The same, when a scheduled full delivery is due        | Sent once the other delivery ends                 |
+| A scheduled full delivery is due at the same time      | Only the full delivery is sent                    |
 | The view is gone, or the criteria cannot be used       | Failed, with the reason; it keeps what it holds   |
 | Its channel is paused                                  | Skipped; sent once when the channel is resumed    |
 | The owner may no longer publish                        | The schedule is paused until someone resumes it   |

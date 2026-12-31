@@ -40,6 +40,11 @@ export const targets = {
     'Everything once, and then only products that are new, changed or gone. The receiver has to apply the changes to what it has.',
   sendChangesNoFastPath:
     'The price and stock updates of this target are turned off, as each delivery holds all changes. For the same pace, deliver at an interval of 5 minutes.',
+  alsoFull: 'Also send everything at regular times',
+  alsoFullText:
+    'Puts a receiver that missed something right. Everything is sent even if nothing changed.',
+  fullDeliveries: 'Full deliveries',
+  nextFull: 'Next full delivery',
   sendsAgain: 'The next delivery sends everything again, as the receiver cannot use what it has.',
   sendAll: 'Send everything again',
   sendAllHint: 'For when the receiver has lost track',

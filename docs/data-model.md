@@ -857,6 +857,8 @@ frozen, approved set at a chosen time.
   (`unconfirmed`). Only products that changed since, started to match or are unconfirmed are looked at. Without a
   baseline, or with one of another layout, everything is sent. `delivery_run.content` tells which it was, and
   `removed_records` how many records it took off.
+- **Scheduled full deliveries** (#725) have a job schedule of their own, `live-delivery-full:<id>`, which deletes the
+  baseline. `live_delivery.full_due` is set while one waits for another delivery to end.
 - **What no longer matches** is marked `unmatched` in `channel_listing`, and taken off as archived records are, unless
   the target is set to leave it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
 - **Only live data** goes to GDSN, where publishing is an exchange of messages.

@@ -1558,7 +1558,15 @@
       Nothing is sent when nothing changed for the target. A delivery that failed is made up for by the next. Everything
       is sent again when the destination or layout changes or a field in the file gets another name, which is told
       before it is saved, or when someone asks for it. Delivery history tells which kind each delivery was, and how many
-      records were sent and removed. Such a target has no price and stock updates of their own.
+      records were sent and removed. Such a target has no price and stock updates of their own. It can be sent
+      everything at regular times too (see `hh.integration.scheduled-full-deliveries`).
+
+    - @id:hh.integration.scheduled-full-deliveries
+      A delivery target that is kept up to date by itself with only changes can also have a schedule for full
+      deliveries, such as every Sunday at 03:00, so that a receiver that missed something is put right. It is off by
+      default. Everything is sent then, even if nothing changed; when both are due only the full delivery is sent, and one
+      that comes due during another delivery follows it. The target shows when the next full delivery is, and its
+      history tells the two apart. Pausing the target or the channel pauses both schedules.
 
     - @id:hh.integration.openai-feed
       A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the

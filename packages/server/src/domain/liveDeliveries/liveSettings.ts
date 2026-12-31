@@ -9,7 +9,6 @@ import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf, isTokenCall } from '../../middleware/auth';
 import { recordAudit } from '../audit/auditService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
-import { setScheduleEnabled } from '../jobs/scheduling';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { followedView } from '../releases/releaseCriteria';
 import { requireCriteria } from '../releases/requireCriteria';
@@ -18,9 +17,12 @@ import type { LiveDeliveryDb } from './db/liveDeliveriesDatabase';
 import { countMatches, reasonOf } from './liveCriteria';
 import {
   deleteLiveSchedule,
+  fullSchedule,
   liveSchedule,
   liveScheduleName,
-  saveLiveSchedule
+  saveFullSchedule,
+  saveLiveSchedule,
+  setLiveEnabled
 } from './liveDeliverySchedule';
 
 type LiveSettings = z.output<typeof liveSettingsSchema>;
@@ -46,11 +48,14 @@ export const liveStateOf = async (
   const live = await db.liveDeliveries.getDeliveryOfTarget(targetId);
   const schedule = live && (await db.jobs.getScheduleByName(liveScheduleName(live.id)));
   if (!live || !schedule) return null;
+  const full = await fullSchedule(db, live.id);
   const state = {
     recurrence: schedule.recurrence as RecurringRecurrence,
     paused: !schedule.enabled,
     pause_reason: schedule.enabled ? null : live.pause_reason,
-    next_run_at: schedule.enabled ? schedule.next_occurrence_at.toISOString() : null
+    next_run_at: schedule.enabled ? schedule.next_occurrence_at.toISOString() : null,
+    full_recurrence: (full?.recurrence ?? null) as RecurringRecurrence | null,
+    next_full_run_at: full?.enabled ? full.next_occurrence_at.toISOString() : null
   };
   if (!mayPublish(access)) return { ...state, settings: null };
   const owner = await db.auth.getUser(live.owner_id);
@@ -76,8 +81,17 @@ const audited = async (tx: DatabaseAdapter, targetId: string) => {
   const live = await tx.liveDeliveries.getDeliveryOfTarget(targetId);
   if (live === null) return null;
   const { recurrence, enabled } = await liveSchedule(tx, live.id);
+  const full_recurrence = (await fullSchedule(tx, live.id))?.recurrence ?? null;
   const { selection, when_unmatched, run_unchanged, owner_id } = live;
-  return { recurrence, paused: !enabled, selection, when_unmatched, run_unchanged, owner_id };
+  return {
+    recurrence,
+    full_recurrence,
+    paused: !enabled,
+    selection,
+    when_unmatched,
+    run_unchanged,
+    owner_id
+  };
 };
 
 /** The criteria are searched as whoever saves them, so that has to be a person. */
@@ -102,7 +116,7 @@ const saveSettings = async (
   event: AuthenticatedEvent,
   target: DeliveryTargetDb,
   existing: LiveDeliveryDb | null,
-  { recurrence, ...settings }: LiveSettings
+  { recurrence, full_recurrence, ...settings }: LiveSettings
 ) => {
   requirePerson(event);
   if (target.follows !== 'live') {
@@ -111,6 +125,11 @@ const saveSettings = async (
         target.follows === null
           ? `Choose first whether ${target.name} follows live data or releases`
           : `${target.name} follows releases and cannot be sent live data`
+    });
+  }
+  if (full_recurrence !== null && target.send !== 'changes') {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Only a target that is sent only changes can have a schedule for full deliveries'
     });
   }
   const { workspace_id, channel_code, locale } = target;
@@ -134,21 +153,23 @@ const saveSettings = async (
     name: target.name,
     owner_id: event.context.user.id,
     pause_reason: null,
+    full_due: full_recurrence !== null && (existing?.full_due ?? false),
     created_at: existing?.created_at ?? now,
     updated_at: now
   };
   if (existing === null) await tx.liveDeliveries.createDelivery(saved, target.id);
   else await tx.liveDeliveries.updateDelivery(saved);
   await saveLiveSchedule(tx, saved.id, recurrence);
+  await saveFullSchedule(tx, saved.id, full_recurrence);
   // What no longer matches is found again by the new criteria
   await tx.listings.markUnmatched(target.id, null);
   // Whoever saves it can run it, which is all it was waiting for
   if (existing?.pause_reason === 'owner_access' && target.enabled) {
-    await setScheduleEnabled(tx, (await liveSchedule(tx, saved.id)).id, true);
+    await setLiveEnabled(tx, saved.id, true);
   }
 };
 
-/** Pauses or resumes the schedule along with its target. */
+/** Pauses or resumes the schedules along with its target. */
 const switchSchedule = async (
   tx: DatabaseAdapter,
   event: AuthenticatedEvent,
@@ -166,7 +187,7 @@ const switchSchedule = async (
       updated_at: new Date()
     });
   }
-  await setScheduleEnabled(tx, schedule.id, enabled);
+  await setLiveEnabled(tx, live.id, enabled);
 };
 
 /**
@@ -191,7 +212,15 @@ export const applyLive = async (
   } else if (existing !== null && existing.name !== target.name) {
     await tx.liveDeliveries.updateDelivery({ ...existing, name: target.name });
   }
-  const current = await tx.liveDeliveries.getDeliveryOfTarget(target.id);
+  let current = await tx.liveDeliveries.getDeliveryOfTarget(target.id);
+  // Each delivery is a full one, so it needs no others
+  if (current !== null && target.send !== 'changes') {
+    await saveFullSchedule(tx, current.id, null);
+    if (current.full_due) {
+      current = { ...current, full_due: false };
+      await tx.liveDeliveries.updateDelivery(current);
+    }
+  }
   if (current !== null && (enabled !== undefined || !target.enabled)) {
     await switchSchedule(tx, event, current, target.enabled);
   }

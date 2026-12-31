@@ -6,6 +6,7 @@ import {
   type RollbackSetup,
   supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { errorMessage } from '../attributes/attributeQueries';
 import channelStyles from '../channels/ChannelsPage.module.css';
@@ -241,6 +242,23 @@ export const UpdatesFields = ({
               offersChanges && draft.send === 'changes' ? undefined : draft.setRunUnchanged
             }
           />
+          {draft.offersFull && (
+            <div>
+              <Checkbox checked={draft.sendsFull} onCheckedChange={draft.setSendsFull}>
+                {t('targets.alsoFull')}
+              </Checkbox>
+              <p className={styles.muted}>{t('targets.alsoFullText')}</p>
+            </div>
+          )}
+          {draft.offersFull && draft.sendsFull && (
+            <fieldset className={styles.group}>
+              <legend>{t('targets.fullDeliveries')}</legend>
+              <RecurrenceFields
+                recurrence={draft.fullRecurrence}
+                onChange={draft.setFullRecurrence}
+              />
+            </fieldset>
+          )}
           <ProductsFields draft={draft} format={format} />
           <p className={styles.muted}>{t('targets.actsAsYou')}</p>
         </>

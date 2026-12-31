@@ -34,6 +34,7 @@ import { policyApplies, publicationOf, targetVersion } from '../releases/publica
 import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
 import { liveMatches, reasonOf } from '../liveDeliveries/liveCriteria';
+import { startDueFull } from '../liveDeliveries/dueFull';
 import { settleLiveRun } from '../liveDeliveries/liveRun';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryBaselineDb, DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -220,6 +221,8 @@ export const createDeliveryJob = (
       reason: null,
       rejected_records: 0,
       validation_reach: null,
+      // The target may have been set to be sent everything each time since it was queued
+      content: target.send === 'changes' ? run.content : null,
       started_at: new Date(),
       finished_at: null
     };
@@ -235,6 +238,7 @@ export const createDeliveryJob = (
           finished_at: new Date()
         });
         await settleLiveRun(tx, started.live_run_id);
+        await startDueFull(tx, target);
       } else await tx.deliveries.updateRun(started);
       return { checkpoint: context.checkpoint, done: 0 };
     });
@@ -394,7 +398,10 @@ export const createDeliveryJob = (
         if (result.status === 'succeeded') {
           await queueDelistRun(tx, target, target.owner_user_id);
         }
-        if (result.status !== 'queued') await settleLiveRun(tx, started.live_run_id);
+        if (result.status !== 'queued') {
+          await settleLiveRun(tx, started.live_run_id);
+          await startDueFull(tx, target);
+        }
         return { checkpoint: null, done: 0 };
       });
     };
