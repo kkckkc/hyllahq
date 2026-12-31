@@ -357,6 +357,15 @@ Set these in `packages/server/.env`. The server refuses to start with any of the
 | `DEV_USER_SWITCHER_ENABLED=true`    | Enables "Switch user (dev)" for local developers                                  |
 | `DEV_USER_SWITCHER_KEY`             | Required when the switcher is enabled. Generate one with `openssl rand -hex 32`   |
 | `DEV_USER_SWITCHER_TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of proxies the switcher trusts for `X-Forwarded-For` |
+| `DEV_DELIVERY_DIR`                  | Offers the delivery method "Local folder", which writes below this folder         |
+
+With `DEV_DELIVERY_DIR` a delivery target can write its files to disk, to look at what is sent without
+running a receiver. It takes the formats that SFTP takes and gets the same files. `pnpm dev` sets the
+folder to `packages/server/data/deliveries` (in `packages/server/.env.development`, which `.env`
+overrides); an empty `DEV_DELIVERY_DIR=` turns the method off. Relative paths start in
+`packages/server`. A target can name a subfolder, and otherwise gets
+`targets/<workspace>/<channel>/<target id>`. The delivery history shows the path. The job server, which
+writes the files, needs the setting too, and also refuses it in production.
 
 For `pnpm dev`, set `DEV_USER_SWITCHER_TRUSTED_PROXIES=127.0.0.1` for the Vite proxy. Open
 `http://localhost:5180`, sign in, and open **Switch user (dev)** from the user menu or the workspace
@@ -822,7 +831,7 @@ an administrator chooses. See [docs/data-model.md](docs/data-model.md#deliveries
 
 ### Price and stock updates
 
-A JSON or CSV delivery target that uses `http`, `s3` or `sftp` can have a `fast_path`, so that volatile
+A JSON or CSV delivery target that uses `http`, `s3`, `sftp` or `local` can have a `fast_path`, so that volatile
 values reach the channel without a full export:
 
 ```json

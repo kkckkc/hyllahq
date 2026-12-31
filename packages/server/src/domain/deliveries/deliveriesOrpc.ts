@@ -2,6 +2,7 @@ import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
   type ChannelRun,
+  DELIVERY_METHODS,
   type DeliveryTarget,
   type LeftOutReason,
   deliveriesContract,
@@ -68,6 +69,7 @@ import { merchantStatusOf } from './merchant/merchantStatus';
 import { amazonSecretSchema, createSpApiClient, type SpApiClient } from './amazon/spApiClient';
 import { merchantSecretSchema } from '@hyllahq/api-types/googleMerchant';
 import { DeliveryError } from './deliveryErrors';
+import { NO_LOCAL_FOLDER_MESSAGE } from './deliverySending';
 import { applyGdsnResponse, gdsnStatusOf } from './gdsnResponses';
 import { GdsnResponseError, MAX_RESPONSE_BYTES, parseGdsnResponse } from './gdsnResponse';
 
@@ -310,7 +312,7 @@ const checkFastPath = ({
   if (fast_path === null) return;
   if (!supportsFastPath(method, format)) {
     throw badRequest(
-      'Only Amazon targets, and JSON and CSV targets that use http, s3 or sftp, take a fast path'
+      'Only Amazon targets, and JSON and CSV targets that use http, s3, sftp or local, take a fast path'
     );
   }
   if (amazon !== null) {
@@ -403,6 +405,10 @@ const prepareTarget = async (
   const access = context.event.context.access!;
   const method = input.method ?? existing?.method;
   if (method === undefined) throw badRequest('A method is required');
+  // One that was copied from another installation can still be paused or renamed
+  if (input.method === 'local' && context.config.devDeliveryDir === undefined) {
+    throw badRequest(NO_LOCAL_FOLDER_MESSAGE);
+  }
   const locale = input.locale ?? existing?.locale ?? '';
   if (locale !== '' && !channel.locale_codes.includes(locale)) {
     throw badRequest('The locale is not one of the locales of the channel');
@@ -449,7 +455,9 @@ const prepareTarget = async (
       destinationOf(method, config, amazon, merchant);
   let secret = sameDestination ? existing.secret_encrypted : null;
   if (!needsSecret(method)) {
-    if (typeof input.secret === 'string') throw badRequest('The file method takes no credential');
+    if (typeof input.secret === 'string') {
+      throw badRequest(`The ${method} method takes no credential`);
+    }
   } else if (typeof input.secret === 'string') {
     const { encryption } = context.config.ai;
     if (!encryption) {
@@ -551,6 +559,13 @@ const router = base.router({
       return toApiTargets(
         context,
         await context.db.deliveries.listTargets(input.workspace, input.channel)
+      );
+    }),
+
+    methods: base.deliveries.methods.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return DELIVERY_METHODS.filter(
+        method => method !== 'local' || context.config.devDeliveryDir !== undefined
       );
     }),
 

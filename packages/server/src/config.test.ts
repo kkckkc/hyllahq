@@ -479,3 +479,26 @@ describe('loadDemoAiConfig', () => {
     expect(() => loadDemoAiConfig(env)).not.toThrow('hunter2');
   });
 });
+
+describe('DEV_DELIVERY_DIR', () => {
+  const loaders = [
+    ['server', (env: Record<string, string>) => loadServerConfig({ JWT_SECRET: secret, ...env })],
+    ['job server', (env: Record<string, string>) => loadJobServerConfig(env)]
+  ] as const;
+
+  it.each(loaders)('is read by the %s', (_name, load) => {
+    expect(load({}).devDeliveryDir).toBeUndefined();
+    expect(load({ DEV_DELIVERY_DIR: '' }).devDeliveryDir).toBeUndefined();
+    expect(load({ DEV_DELIVERY_DIR: '/tmp/deliveries' }).devDeliveryDir).toBe('/tmp/deliveries');
+    expect(load({ DEV_DELIVERY_DIR: './data/deliveries' }).devDeliveryDir).toBe(
+      resolve(import.meta.dirname, '../data/deliveries')
+    );
+  });
+
+  it.each(loaders)('is refused in production by the %s', (_name, load) => {
+    expect(() => load({ NODE_ENV: 'production', DEV_DELIVERY_DIR: './data' })).toThrow(
+      'not allowed in production: DEV_DELIVERY_DIR'
+    );
+    expect(load({ NODE_ENV: 'production', DEV_DELIVERY_DIR: '' }).devDeliveryDir).toBeUndefined();
+  });
+});

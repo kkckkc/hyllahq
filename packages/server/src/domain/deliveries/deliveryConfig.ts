@@ -16,6 +16,30 @@ const HOST_NAME = /^[A-Za-z0-9._:-]+$/;
 
 export const SFTP_DEFAULT_PORT = 22;
 
+/** Holds the folders of targets that name none, so no other target may be put in it. */
+export const OWN_FOLDERS = 'targets';
+
+/** A folder below the one of the installation; undefined for one of the target's own. */
+const localPathOf = (path: string | undefined) => {
+  if (path === undefined || path === '') return undefined;
+  if (/^(\/|[A-Za-z]:)/.test(path) || path.includes('\\') || path.includes('\0')) {
+    throw new DeliveryConfigError('The path must be a folder below the one of the installation');
+  }
+  const segments = path
+    .split('/')
+    .map(segment => segment.trim())
+    .filter(segment => segment !== '' && segment !== '.');
+  if (segments.includes('..')) {
+    throw new DeliveryConfigError('The path must not contain ..');
+  }
+  if (segments[0]?.toLowerCase() === OWN_FOLDERS) {
+    throw new DeliveryConfigError(
+      `${OWN_FOLDERS} holds the folders of targets without a path; choose another`
+    );
+  }
+  return segments.length === 0 ? undefined : segments.join('/');
+};
+
 const needed = <T>(method: DeliveryMethod, field: string, value: T | undefined): T => {
   if (value === undefined || value === '') {
     throw new DeliveryConfigError(`${field} is required for the ${method} method`);
@@ -45,6 +69,10 @@ export const normalizeConfig = (method: DeliveryMethod, config: DeliveryConfig):
         ...(prefix !== '' && { prefix: prefix.endsWith('/') ? prefix : `${prefix}/` }),
         ...(config.endpoint !== undefined && { endpoint: config.endpoint })
       };
+    }
+    case 'local': {
+      const path = localPathOf(config.path);
+      return path === undefined ? {} : { path };
     }
     case 'sftp': {
       const host = needed(method, 'host', config.host);
@@ -82,6 +110,7 @@ export const destinationOf = (
     case 'amazon':
       return JSON.stringify([method, amazon?.marketplace_id, amazon?.seller_id, amazon?.client_id]);
     case 'file':
+    case 'local':
       return JSON.stringify([method]);
     case 'http':
       return JSON.stringify([method, config.url]);
@@ -98,8 +127,8 @@ export const destinationOf = (
   }
 };
 
-/** Whether a method sends credentials. The file method stays inside the installation. */
-export const needsSecret = (method: DeliveryMethod) => method !== 'file';
+/** Whether a method sends credentials. The others stay inside the installation. */
+export const needsSecret = (method: DeliveryMethod) => method !== 'file' && method !== 'local';
 
 /**
  * Why the destination cannot be used, or null. Checks what can be told without looking names up;
@@ -113,6 +142,7 @@ export const networkProblem = (
   switch (method) {
     // The hosts are Amazon's and Google's
     case 'file':
+    case 'local':
     case 'amazon':
     case 'google_merchant':
       return null;

@@ -9,8 +9,10 @@ import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
 import { settleLiveRun } from '../liveDeliveries/liveRun';
 import type { DeliveryFile } from './deliveryOutput';
+import { needsSecret } from './deliveryConfig';
 import type { DeliverySender } from './senders/deliverySender';
 import { sendHttp } from './senders/httpSender';
+import { writeLocalFiles } from './senders/localSender';
 import { sendS3 } from './senders/s3Sender';
 import { sendSftp } from './senders/sftpSender';
 
@@ -24,6 +26,8 @@ export type DeliveryEnvironment = {
   ai: Pick<AiConfig, 'encryption'>;
   webhooks: WebhookConfig;
   publicAppUrl?: string;
+  /** The folder the local method writes below; unset when there is no such method. */
+  devDeliveryDir?: string | undefined;
   /** Replaces the hosts of Amazon, for tests. */
   amazonApiUrl?: string | undefined;
   /** Replaces the Merchant API and the token endpoint of Google, for tests. */
@@ -44,6 +48,14 @@ export const isPermanent = (error: unknown) =>
   error instanceof ORPCError ||
   (error instanceof DeliveryError && error.permanent);
 
+export const NO_LOCAL_FOLDER_MESSAGE =
+  'The installation has no folder for local deliveries: DEV_DELIVERY_DIR is not set';
+
+const localFolderOf = (env: Pick<DeliveryEnvironment, 'devDeliveryDir'>) => {
+  if (env.devDeliveryDir === undefined) throw new DeliveryError(NO_LOCAL_FOLDER_MESSAGE, true);
+  return env.devDeliveryDir;
+};
+
 export const secretOf = (target: DeliveryTargetDb, env: Pick<DeliveryEnvironment, 'ai'>) => {
   if (target.secret_encrypted === null) {
     throw new DeliveryError('The target has no credential stored', true);
@@ -61,12 +73,26 @@ export const secretOf = (target: DeliveryTargetDb, env: Pick<DeliveryEnvironment
   }
 };
 
-/** Sends the files of a run in order. What it throws holds no credential. */
+/** The credential a delivery needs, or null. Throws when the installation cannot deliver to it. */
+export const prepareSend = (
+  target: DeliveryTargetDb,
+  env: Pick<DeliveryEnvironment, 'ai' | 'devDeliveryDir'>
+) => {
+  if (target.method === 'local') localFolderOf(env);
+  return needsSecret(target.method) ? secretOf(target, env) : null;
+};
+
+/**
+ * Sends the files of a run in order, and returns where they were written when that was on the disk
+ * of the server. What it throws holds no credential.
+ */
 export const sendFiles = async (
-  sender: DeliverySender,
+  senders: DeliverySenders,
+  method: keyof DeliverySenders | 'local',
   request: {
     target: DeliveryTargetDb;
-    secret: string;
+    /** Null for a method that takes none. */
+    secret: string | null;
     files: readonly DeliveryFile[];
     runId: string;
     env: DeliveryEnvironment;
@@ -74,11 +100,14 @@ export const sendFiles = async (
   }
 ) => {
   const { target, secret, files, runId, env, signal } = request;
+  if (method === 'local') {
+    return writeLocalFiles({ root: localFolderOf(env), target, files, runId, signal });
+  }
   try {
     for (const [index, file] of files.entries()) {
-      await sender({
+      await senders[method]({
         config: target.config,
-        secret,
+        secret: secret ?? '',
         file,
         // A receiver ignores repeats by the id, so each file needs its own
         deliveryId: index === 0 ? runId : `${runId}-${index + 1}`,
@@ -86,6 +115,7 @@ export const sendFiles = async (
         signal
       });
     }
+    return null;
   } catch (error) {
     if (error instanceof DeliveryError) {
       throw new DeliveryError(scrubMessage(error.message, [secret]), error.permanent);

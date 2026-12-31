@@ -19,6 +19,7 @@ export const newDeliveryRun = (
   validation_reach: null,
   bytes: 0,
   file_id: null,
+  written_path: null,
   error: null,
   created_at: new Date(),
   started_at: null,

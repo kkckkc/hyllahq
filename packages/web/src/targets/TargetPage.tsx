@@ -22,7 +22,11 @@ import { useCan } from '../auth/workspaceAccess';
 import { ChannelBlock } from '../channels/ChannelBlock';
 import { ChannelBreadcrumb } from '../channels/ChannelBreadcrumb';
 import overview from '../channels/ChannelOverview.module.css';
-import { deliveriesQuery, useDeliveryMutations } from '../channels/deliveryQueries';
+import {
+  deliveriesQuery,
+  deliveryMethodsQuery,
+  useDeliveryMutations
+} from '../channels/deliveryQueries';
 import { deliveryProblem, deliveryStatus } from '../channels/deliveryRunText';
 import { brokenColumns, exportFieldsOf } from '../channels/deliveryTemplateDraft';
 import { DeliverReleaseDialog } from '../channels/ReleaseDialogs';
@@ -224,7 +228,7 @@ const Destination = ({
             </dd>
           </>
         )}
-        {method !== 'file' && (
+        {method !== 'file' && method !== 'local' && (
           <>
             <dt>{t('targets.credentials')}</dt>
             <dd>{t(has_secret ? 'targets.credentialsSet' : 'targets.credentialsMissing')}</dd>
@@ -301,6 +305,7 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
   const params = { workspace, channel: channel.code };
   const paused = isPaused(target);
   const failure = run.error ?? toggle.error ?? respond.error;
+  const methods = useQuery(deliveryMethodsQuery(workspace));
   const deliveries = targetDeliveries(channel, target);
   const locales = useQuery(localesQuery(workspace));
   const copy = () =>
@@ -397,6 +402,9 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {channel.paused && <Note tone="warn">{t('channels.pausedCannotDeliver')}</Note>}
+      {methods.data && !methods.data.includes(target.method) && (
+        <Note tone="warn">{t('targets.localUnavailable')}</Note>
+      )}
       {paused && live?.pause_reason !== 'owner_access' && (
         <Note tone="warn">{t('targets.pausedText')}</Note>
       )}

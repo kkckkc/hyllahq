@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runSqliteMigrations } from './migrate';
 
 const dir = join(import.meta.dirname, 'migrations');
 const at = '2026-01-01T00:00:00.000Z';
@@ -67,7 +66,8 @@ describe('147_target_live_settings migration (SQLite)', () => {
     live('several', ['a', 'b', 'off']);
     live('stopped', ['c'], 0);
     live('empty', []);
-    runSqliteMigrations(db);
+    // Only this migration: later ones check foreign keys, which the fixtures do not satisfy
+    db.exec(readFileSync(join(dir, '147_target_live_settings.sqlite.sql'), 'utf8'));
 
     const kept = db
       .prepare(

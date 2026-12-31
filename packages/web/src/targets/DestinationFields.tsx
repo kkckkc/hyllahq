@@ -9,6 +9,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
 import { AmazonSettingsFields } from '../channels/AmazonSettingsFields';
 import styles from '../channels/ChannelsPage.module.css';
+import { deliveryMethodsQuery } from '../channels/deliveryQueries';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { GdsnSettingsFields } from '../channels/GdsnSettingsFields';
 import { MerchantSettingsFields } from '../channels/MerchantSettingsFields';
@@ -97,6 +98,11 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
     merchant,
     setMerchant
   } = draft;
+  const offered = useQuery(deliveryMethodsQuery(useWorkspaceId()));
+  // Only development installations have the local one, but a target from there keeps showing it
+  const methods = DELIVERY_METHODS.filter(
+    value => value !== 'local' || value === target?.method || offered.data?.includes(value)
+  );
   const isAmazon = format === 'amazon_listings';
   const isMerchant = format === 'google_merchant';
   return (
@@ -104,7 +110,7 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
       <Modes
         legend={t('targets.whereTo')}
         value={method}
-        modes={DELIVERY_METHODS.map(value => ({
+        modes={methods.map(value => ({
           value,
           label: METHOD_LABELS[value](),
           text: METHOD_TEXTS[value]()
@@ -203,6 +209,13 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
           />
         </>
       )}
+      {method === 'local' && (
+        <Field>
+          <FieldLabel>{t('targets.subfolder')}</FieldLabel>
+          <Input value={field('path')} onChange={event => setField('path')(event.target.value)} />
+          <FieldDescription>{t('targets.subfolderHint')}</FieldDescription>
+        </Field>
+      )}
       {format === 'gdsn_xml' && (
         <GdsnSettingsFields
           channel={channel}
@@ -221,7 +234,7 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
         />
       )}
       {isMerchant && <MerchantSettingsFields draft={merchant} onChange={setMerchant} />}
-      {method !== 'file' && (
+      {method !== 'file' && method !== 'local' && (
         <Field>
           <FieldLabel>{SECRET_LABELS[method]()}</FieldLabel>
           <Input

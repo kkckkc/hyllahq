@@ -110,8 +110,14 @@ const devEnvKeys = [
   'DEV_API_DELAY_VARIANCE_MS',
   'DEV_USER_SWITCHER_ENABLED',
   'DEV_USER_SWITCHER_KEY',
-  'DEV_USER_SWITCHER_TRUSTED_PROXIES'
+  'DEV_USER_SWITCHER_TRUSTED_PROXIES',
+  'DEV_DELIVERY_DIR'
 ];
+
+const devOptionsRefused = (keys: readonly string[]) =>
+  new Error(
+    `Invalid configuration:\nDevelopment options are not allowed in production: ${keys.join(', ')}`
+  );
 
 const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
@@ -299,6 +305,8 @@ export type ServerConfig = {
   publicAppUrl?: string | undefined;
   webhooks: WebhookConfig;
   externalConnectors: ExternalConnectorConfig;
+  /** The folder the local delivery method writes below; unset when there is no such method. */
+  devDeliveryDir?: string | undefined;
   /** Replaces the hosts of Amazon's Selling Partner API, for tests. */
   amazonApiUrl?: string | undefined;
   /** Replaces the Merchant API and the token endpoint of Google, for tests. */
@@ -467,6 +475,19 @@ export const loadAmazonSandboxConfig = (env: Env) => {
     clientSecret: values.AMAZON_SANDBOX_CLIENT_SECRET,
     refreshToken: values.AMAZON_SANDBOX_REFRESH_TOKEN
   };
+};
+
+const devDeliveryEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  DEV_DELIVERY_DIR: z.string().optional()
+});
+
+/** Read by the API server, to know whether to offer it, and by the job server, which writes. */
+const loadDevDeliveryDir = (env: Env) => {
+  const values = parse(devDeliveryEnvSchema, withoutEmpty(env));
+  if (values.DEV_DELIVERY_DIR === undefined) return undefined;
+  if (values.NODE_ENV === 'production') throw devOptionsRefused(['DEV_DELIVERY_DIR']);
+  return resolve(serverPackageDir, values.DEV_DELIVERY_DIR);
 };
 
 const loadMerchantApiUrl = (env: Env) =>
@@ -676,9 +697,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
   const isProduction = values.NODE_ENV === 'production';
   const usedDevKeys = devEnvKeys.filter(key => key in present);
   if (isProduction && usedDevKeys.length > 0) {
-    throw new Error(
-      `Invalid configuration:\nDevelopment options are not allowed in production: ${usedDevKeys.join(', ')}`
-    );
+    throw devOptionsRefused(usedDevKeys);
   }
   const userSwitcherEnabled = values.DEV_USER_SWITCHER_ENABLED === 'true';
   if (userSwitcherEnabled && !values.DEV_USER_SWITCHER_KEY) {
@@ -720,6 +739,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     publicAppUrl: loadPublicAppUrl(env),
     webhooks: loadWebhookConfig(env),
     externalConnectors: loadExternalConnectorConfig(env),
+    devDeliveryDir: loadDevDeliveryDir(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     merchantApiUrl: loadMerchantApiUrl(env),
     auditRetentionDays: loadAuditRetentionDays(env),
@@ -766,6 +786,7 @@ export const loadJobServerConfig = (env: Env) => {
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
     externalConnectors: loadExternalConnectorConfig(env),
+    devDeliveryDir: loadDevDeliveryDir(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     merchantApiUrl: loadMerchantApiUrl(env),
     spellCheck: loadSpellCheckConfig(env),

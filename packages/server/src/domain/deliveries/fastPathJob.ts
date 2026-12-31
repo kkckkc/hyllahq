@@ -25,6 +25,8 @@ import {
   failDeliveryRun,
   isPermanent,
   messageOf,
+  NO_LOCAL_FOLDER_MESSAGE,
+  prepareSend,
   secretOf,
   sendFiles
 } from './deliverySending';
@@ -114,6 +116,10 @@ export const createFastPathJob = (
       (method === 'amazon' ? target.amazon === null : format !== 'json' && format !== 'csv')
     ) {
       throw new PermanentJobError('The target does not take a fast path');
+    }
+    // Not a failed delivery, which there would be one of every few minutes
+    if (method === 'local' && env.devDeliveryDir === undefined) {
+      return { skipped: NO_LOCAL_FOLDER_MESSAGE };
     }
     const paused = { skipped: 'The channel is paused' };
     // What changes meanwhile is found once it is resumed
@@ -290,10 +296,11 @@ export const createFastPathJob = (
       fastPath,
       target.output_template
     );
+    let writtenPath: string | null;
     try {
-      await sendFiles(senders[method], {
+      writtenPath = await sendFiles(senders, method, {
         target,
-        secret: secretOf(target, env),
+        secret: prepareSend(target, env),
         files: [file],
         runId: run.id,
         env,
@@ -305,7 +312,13 @@ export const createFastPathJob = (
     const bytes = file.bytes.byteLength;
     await finish(
       run,
-      { ...report, status: 'succeeded', records: accepted.length, bytes },
+      {
+        ...report,
+        status: 'succeeded',
+        records: accepted.length,
+        bytes,
+        written_path: writtenPath
+      },
       async tx => {
         await tx.deliveries.replaceRejections(run.id, rejections);
         // A record a release put there is still of that release

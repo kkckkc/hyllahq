@@ -87,6 +87,8 @@ export type DeliveryRunDb = {
   bytes: number;
   /** The file kept for a download. */
   file_id: string | null;
+  /** Where the local method wrote: the file, or the folder of several. */
+  written_path: string | null;
   error: string | null;
   created_at: Date;
   started_at: Date | null;

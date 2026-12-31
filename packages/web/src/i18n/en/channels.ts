@@ -251,6 +251,7 @@ export const channels = {
   deliveryMethodHttp: 'HTTP push',
   deliveryMethodS3: 'S3 upload',
   deliveryMethodSftp: 'SFTP upload',
+  deliveryMethodLocal: 'Local folder',
   signingSecret: 'Signing secret',
   secretAccessKey: 'Secret access key',
   passwordOrPrivateKey: 'Password or private key',

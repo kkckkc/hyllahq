@@ -75,6 +75,7 @@ import {
   failDeliveryRun,
   isPermanent,
   messageOf,
+  prepareSend,
   secretOf,
   sendFiles
 } from './deliverySending';
@@ -169,7 +170,7 @@ const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
 
 /**
  * Delivers what a channel exports to the target: keeps it as a file, or sends it to the URL, the
- * bucket or the server. It holds what the owner of the target can see within the reach stored with
+ * bucket, the server or a local folder. It holds what the owner of the target can see within the reach stored with
  * it, narrowed by the criteria of the live delivery the target is in, and stops for good when the
  * owner is no longer active.
  */
@@ -266,7 +267,7 @@ export const createDeliveryJob = (
     let heldAsIs = false;
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'> &
-        Partial<Pick<DeliveryRunDb, 'reason'>>,
+        Partial<Pick<DeliveryRunDb, 'reason' | 'written_path'>>,
       store?: (tx: DatabaseAdapter) => Promise<string>,
       sent?: (tx: DatabaseAdapter) => Promise<void>
     ) => {
@@ -402,7 +403,7 @@ export const createDeliveryJob = (
       sent?: (tx: DatabaseAdapter) => Promise<void>
     ) => {
       const { userId, workspaceId } = owner!;
-      const secret = target.method === 'file' ? null : secretOf(target, env);
+      const secret = prepareSend(target, env);
       await context.commitChunk(async tx => {
         await markRollbackSend(tx, target, started.id, {
           generation: rollback?.generation,
@@ -412,15 +413,15 @@ export const createDeliveryJob = (
       });
       context.signal.throwIfAborted();
 
+      let writtenPath: string | null = null;
       if (
         target.method !== 'file' &&
         target.method !== 'amazon' &&
         target.method !== 'google_merchant'
       ) {
-        const sender = senders[target.method];
-        await sendFiles(sender, {
+        writtenPath = await sendFiles(senders, target.method, {
           target,
-          secret: secret!,
+          secret,
           files,
           runId: started.id,
           env,
@@ -429,7 +430,7 @@ export const createDeliveryJob = (
       }
       const bytes = files.reduce((total, file) => total + file.bytes.byteLength, 0);
       await saveOutcome(
-        { status: 'succeeded', error: null, records, bytes },
+        { status: 'succeeded', error: null, records, bytes, written_path: writtenPath },
         target.method === 'file'
           ? tx =>
               storeDeliveryFile(
