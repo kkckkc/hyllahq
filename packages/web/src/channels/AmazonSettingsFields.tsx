@@ -14,6 +14,7 @@ import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import type { AmazonDraft, AmazonProductTypeDraft } from './amazonDraft';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { amazonProductTypeQuery } from './deliveryQueries';
 import {
   columnRow,
@@ -30,41 +31,35 @@ const SOURCE_LABELS: Partial<Record<ColumnType, () => string>> = {
   category_path: () => t('channels.deliverySourceCategoryPath')
 };
 
+/** The fields to choose from, with one saved earlier that the channel no longer offers. */
+const choicesOf = (fields: ExportField[], chosen: string) => [
+  ...fields.map(({ key, label }) => ({ value: key, label })),
+  ...(chosen !== '' && !fields.some(field => field.key === chosen)
+    ? [{ value: chosen, label: chosen }]
+    : [])
+];
+
 const FieldSelect = ({
   label,
   value,
   fields,
   emptyLabel,
-  required,
   onChange
 }: {
   label: string;
   value: string;
   fields: ExportField[];
   emptyLabel: string;
-  required?: boolean;
   onChange: (value: string) => void;
 }) => (
   <Field>
     <FieldLabel>{label}</FieldLabel>
-    <select
-      aria-label={label}
-      required={required}
-      className={styles.select}
+    <ChoiceSelect
+      label={label}
       value={value}
-      onChange={event => onChange(event.target.value)}
-    >
-      <option value="">{emptyLabel}</option>
-      {fields.map(field => (
-        <option key={field.key} value={field.key}>
-          {field.label}
-        </option>
-      ))}
-      {/* A field saved earlier that the channel no longer offers */}
-      {value !== '' && !fields.some(field => field.key === value) && (
-        <option value={value}>{value}</option>
-      )}
-    </select>
+      items={[{ value: '', label: emptyLabel }, ...choicesOf(fields, value)]}
+      onChange={onChange}
+    />
   </Field>
 );
 
@@ -120,22 +115,17 @@ const ProductType = ({
         </Field>
         <Field>
           <FieldLabel>{t('channels.amazonVariationTheme')}</FieldLabel>
-          <select
-            aria-label={t('channels.amazonVariationTheme')}
-            className={styles.select}
+          <ChoiceSelect
+            label={t('channels.amazonVariationTheme')}
             value={entry.variationTheme}
-            onChange={event => onChange({ ...entry, variationTheme: event.target.value })}
-          >
-            <option value="">{t('channels.amazonNoVariations')}</option>
-            {themes.map(theme => (
-              <option key={theme} value={theme}>
-                {theme}
-              </option>
-            ))}
-            {entry.variationTheme !== '' && !themes.includes(entry.variationTheme) && (
-              <option value={entry.variationTheme}>{entry.variationTheme}</option>
-            )}
-          </select>
+            items={[
+              { value: '', label: t('channels.amazonNoVariations') },
+              ...[
+                ...new Set([...themes, ...(entry.variationTheme ? [entry.variationTheme] : [])])
+              ].map(theme => ({ value: theme, label: theme }))
+            ]}
+            onChange={variationTheme => onChange({ ...entry, variationTheme })}
+          />
         </Field>
         {entry.columns.map(row => (
           <div key={row.id} className={styles.link}>
@@ -147,36 +137,28 @@ const ProductType = ({
               value={row.name}
               onValueChange={name => change(row.id, { name })}
             />
-            <select
-              aria-label={t('channels.deliveryColumnSource')}
-              className={styles.select}
+            <ChoiceSelect
+              label={t('channels.deliveryColumnSource')}
+              className={styles.grow}
               value={row.type}
-              onChange={event => change(row.id, { type: event.target.value as ColumnType })}
-            >
-              {Object.entries(SOURCE_LABELS).map(([source, label]) => (
-                <option key={source} value={source}>
-                  {label()}
-                </option>
-              ))}
-            </select>
+              items={Object.entries(SOURCE_LABELS).map(([source, label]) => ({
+                value: source,
+                label: label()
+              }))}
+              onChange={type => change(row.id, { type: type as ColumnType })}
+            />
             {row.type === 'field' && (
-              <select
-                required
-                aria-label={t('channels.deliveryColumnField')}
-                className={styles.select}
+              <ChoiceSelect
+                label={t('channels.deliveryColumnField')}
+                className={styles.grow}
+                required={{
+                  name: `${row.id}-field`,
+                  placeholder: t('channels.deliveryChooseField')
+                }}
                 value={row.field}
-                onChange={event => change(row.id, { field: event.target.value })}
-              >
-                <option value="">{t('channels.deliveryChooseField')}</option>
-                {fields.map(field => (
-                  <option key={field.key} value={field.key}>
-                    {field.label}
-                  </option>
-                ))}
-                {row.field !== '' && !fields.some(field => field.key === row.field) && (
-                  <option value={row.field}>{row.field}</option>
-                )}
-              </select>
+                items={choicesOf(fields, row.field)}
+                onChange={field => change(row.id, { field })}
+              />
             )}
             {row.type === 'text' && (
               <Input
@@ -276,20 +258,16 @@ export const AmazonSettingsFields = ({
       <div className={styles.links}>
         <Field>
           <FieldLabel>{t('channels.amazonMarketplace')}</FieldLabel>
-          <select
-            required
-            aria-label={t('channels.amazonMarketplace')}
-            className={styles.select}
+          <ChoiceSelect
+            label={t('channels.amazonMarketplace')}
+            required={{
+              name: 'amazon-marketplace',
+              placeholder: t('channels.amazonChooseMarketplace')
+            }}
             value={draft.marketplaceId}
-            onChange={event => onChange({ ...draft, marketplaceId: event.target.value })}
-          >
-            <option value="">{t('channels.amazonChooseMarketplace')}</option>
-            {AMAZON_MARKETPLACES.map(item => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+            items={AMAZON_MARKETPLACES.map(({ id, name }) => ({ value: id, label: name }))}
+            onChange={marketplaceId => onChange({ ...draft, marketplaceId })}
+          />
         </Field>
         <Field>
           <FieldLabel>{t('channels.amazonSellerId')}</FieldLabel>

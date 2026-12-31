@@ -3,6 +3,7 @@ import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliveryJob';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 import { createTarget } from '../support/targets';
 
@@ -51,7 +52,7 @@ test('sends to a data pool and shows its answer on the record', async ({ page })
   await createTarget(page, 'Data pool', {
     updates: /^By hand/,
     destination: async form => {
-      await form.getByRole('combobox', { name: 'Format' }).selectOption('gdsn_xml');
+      await pickOption(form.getByRole('combobox', { name: 'Format' }), 'GS1 GDSN (XML)');
       await form
         .getByRole('textbox', { name: 'GLN of the information provider' })
         .fill('7300000000004');

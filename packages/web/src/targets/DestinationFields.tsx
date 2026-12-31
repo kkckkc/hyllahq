@@ -114,18 +114,12 @@ export const DestinationFields = ({ draft }: { draft: TargetDraft }) => {
       <div className={targetStyles.trio}>
         <Field>
           <FieldLabel>{t('common.format')}</FieldLabel>
-          <select
-            aria-label={t('common.format')}
-            className={styles.select}
+          <ChoiceSelect
+            label={t('common.format')}
             value={format}
-            onChange={event => changeFormat(event.target.value as DeliveryFormat)}
-          >
-            {DELIVERY_FORMATS.map(value => (
-              <option key={value} value={value}>
-                {FORMAT_NAMES[value]()}
-              </option>
-            ))}
-          </select>
+            items={DELIVERY_FORMATS.map(value => ({ value, label: FORMAT_NAMES[value]() }))}
+            onChange={value => changeFormat(value as DeliveryFormat)}
+          />
         </Field>
         <LanguagesField draft={draft} />
         <TextField label={t('common.name')} required value={draft.name} onChange={draft.setName} />

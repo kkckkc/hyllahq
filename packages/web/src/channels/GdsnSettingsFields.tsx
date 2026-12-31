@@ -7,6 +7,7 @@ import { t } from '../i18n/i18n';
 import { relationTypesQuery } from '../relations/relationQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import type { GdsnDraft } from './gdsnDraft';
 
 /** What a GDSN target sends besides where its files go. */
@@ -91,42 +92,32 @@ export const GdsnSettingsFields = ({
         )}
         <Field>
           <FieldLabel>{t('channels.gdsnHierarchy')}</FieldLabel>
-          <select
-            aria-label={t('channels.gdsnHierarchy')}
-            className={styles.select}
+          <ChoiceSelect
+            label={t('channels.gdsnHierarchy')}
             value={draft.relationType}
-            onChange={event => {
-              const type = packaging.find(item => item.code === event.target.value);
+            items={[
+              { value: '', label: t('channels.gdsnNoHierarchy') },
+              ...packaging.map(({ code, label }) => ({ value: code, label }))
+            ]}
+            onChange={relationType => {
+              const type = packaging.find(item => item.code === relationType);
               onChange({
                 ...draft,
-                relationType: event.target.value,
+                relationType,
                 quantityField: type?.fields.find(field => field.kind === 'integer')?.key ?? ''
               });
             }}
-          >
-            <option value="">{t('channels.gdsnNoHierarchy')}</option>
-            {packaging.map(type => (
-              <option key={type.code} value={type.code}>
-                {type.label}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         {quantities.length > 1 && (
           <Field>
             <FieldLabel>{t('channels.gdsnQuantityField')}</FieldLabel>
-            <select
-              aria-label={t('channels.gdsnQuantityField')}
-              className={styles.select}
+            <ChoiceSelect
+              label={t('channels.gdsnQuantityField')}
               value={draft.quantityField}
-              onChange={event => onChange({ ...draft, quantityField: event.target.value })}
-            >
-              {quantities.map(field => (
-                <option key={field.key} value={field.key}>
-                  {field.key}
-                </option>
-              ))}
-            </select>
+              items={quantities.map(({ key }) => ({ value: key, label: key }))}
+              onChange={quantityField => onChange({ ...draft, quantityField })}
+            />
           </Field>
         )}
         {sftp && (

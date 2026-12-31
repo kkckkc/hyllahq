@@ -421,9 +421,7 @@ test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
   await page.getByRole('button', { name: 'Add target' }).click();
   const form = page.getByRole('form', { name: 'New delivery target' });
   await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Google feed');
-  await form
-    .getByRole('combobox', { name: 'Format' })
-    .selectOption({ label: 'Google Shopping (XML)' });
+  await pickOption(form.getByRole('combobox', { name: 'Format' }), 'Google Shopping (XML)');
   await expect(form.getByText('Google replaces its products')).toBeVisible();
   await form.getByRole('button', { name: 'Continue' }).click();
   await form.getByRole('radio', { name: /^By releases/ }).check();

@@ -213,16 +213,16 @@ export const UpdatesFields = ({
       {rollback !== null && mode !== 'automatic' && mode !== 'manual' && (
         <Field>
           <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
-          <select
-            aria-label={t('channels.rollbackTracking')}
-            className={channelStyles.select}
+          <ChoiceSelect
+            label={t('channels.rollbackTracking')}
             value={rollback}
-            onChange={event => onRollbackChange(event.target.value as RollbackSetup)}
-          >
-            <option value="off">{t('channels.rollbackTrackingOff')}</option>
-            <option value="track">{t('channels.rollbackTrackingOn')}</option>
-            <option value="empty">{t('channels.rollbackTrackingEmpty')}</option>
-          </select>
+            items={[
+              { value: 'off', label: t('channels.rollbackTrackingOff') },
+              { value: 'track', label: t('channels.rollbackTrackingOn') },
+              { value: 'empty', label: t('channels.rollbackTrackingEmpty') }
+            ]}
+            onChange={value => onRollbackChange(value as RollbackSetup)}
+          />
         </Field>
       )}
     </>
