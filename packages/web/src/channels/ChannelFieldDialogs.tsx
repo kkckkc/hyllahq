@@ -40,7 +40,7 @@ import { ChannelMappingFields } from './ChannelMappingFields';
 import { ChannelSettingsDialog } from './ChannelSettingsDialog';
 import { ChannelTemplateFields } from './ChannelTemplateFields';
 import { deliveriesQuery } from './deliveryQueries';
-import { usesField } from './deliveryTemplateDraft';
+import { fieldOfColumn, usesField } from './deliveryTemplateDraft';
 import { passportQuery } from './passportQueries';
 import { useSaveChannel } from './useSaveChannel';
 
@@ -193,7 +193,7 @@ export const RemoveFieldDialog = ({
   const using = (targets.data ?? []).filter(target => usesField(target, field));
   const columnsOf = ({ output_template }: DeliveryTarget) =>
     (output_template ?? [])
-      .filter(({ source }) => source.type === 'field' && source.field === field)
+      .filter(column => fieldOfColumn(column) === field)
       .map(({ name }) => name);
   const others = <T extends { target_field: string }>(fields: readonly T[]) =>
     fields.filter(one => one.target_field !== field);

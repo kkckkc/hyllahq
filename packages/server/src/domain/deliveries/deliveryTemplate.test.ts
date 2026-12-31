@@ -20,6 +20,15 @@ describe('applyTemplate', () => {
     expect(applyTemplate(columns('constructor'), { values: {} }, 'json')).toEqual({});
   });
 
+  it('goes by the name of a column that nobody chose a source for', () => {
+    const template: DeliveryTemplateColumn[] = [
+      { name: 'title', source: { type: 'automatic' } },
+      { name: 'link', source: { type: 'automatic' } }
+    ];
+    const row = { values: { title: 'Chair', brand: 'Acme' } };
+    expect(applyTemplate(template, row, 'google_xml')).toEqual({ title: 'Chair' });
+  });
+
   it('keeps a dotted name whole for CSV', () => {
     expect(applyTemplate(columns('a.b'), { values: { 'a.b': 1 } }, 'csv')).toEqual({ 'a.b': 1 });
   });

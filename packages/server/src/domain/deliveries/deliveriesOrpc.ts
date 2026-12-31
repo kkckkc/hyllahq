@@ -36,6 +36,7 @@ import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { isBmecatFeedName } from '@hyllahq/api-types/bmecatFeed';
+import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import { isGdsnName } from '@hyllahq/api-types/gdsn';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import {
@@ -342,6 +343,17 @@ const checkFastPath = ({
   }
 };
 
+/** Refuses columns that go by their name in a format that has no names of its own. */
+const checkAutomaticColumns = ({ format, output_template }: DeliveryTargetDb) => {
+  if (hasSetAttributes(format)) return;
+  const column = output_template?.find(({ source }) => source.type === 'automatic');
+  if (column !== undefined) {
+    throw badRequest(
+      `${column.name} has no source, which only formats with attribute names of their own can do without`
+    );
+  }
+};
+
 /** Refuses columns with a part of a link in a format that has no such thing. */
 const checkLinkParts = ({ format, output_template }: DeliveryTargetDb) => {
   const column = output_template?.find(
@@ -591,6 +603,7 @@ const prepareTarget = async (
     updated_at: now
   };
   checkFastPath(prepared);
+  checkAutomaticColumns(prepared);
   checkLinkParts(prepared);
   checkChanges(prepared);
   return prepared;

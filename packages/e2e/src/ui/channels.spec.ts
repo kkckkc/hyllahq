@@ -5,6 +5,7 @@ import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
 import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
+import { createTarget, fileForm, saveFile } from '../support/targets';
 
 /** What the job server does after a change, which does not run here. */
 const evaluateReadiness = async () => {
@@ -660,11 +661,17 @@ test('suggests every attribute of a feed for its columns', async ({ page }) => {
   await page.goto(`/default/channels/${code}?tab=targets`);
   await page.getByRole('main').getByRole('link', { name: 'Shopping', exact: true }).click();
 
-  const name = page.getByRole('combobox', { name: 'Name of column 1' });
-  await expect(name).toHaveValue('id');
+  // What is always shown keeps its name and its place in the file
+  const file = fileForm(page);
+  await expect(file.getByRole('row', { name: /^\S* ?id Required/ })).toBeVisible();
+  await expect(file.getByRole('button', { name: 'Remove id' })).toHaveCount(0);
+  await expect(file.getByRole('tab', { name: 'Manual' })).toHaveCount(0);
+
+  await file.getByRole('button', { name: 'Add column' }).click();
+  const name = file.getByRole('combobox', { name: /^Name of column/ });
+  await expect(name).toHaveValue('');
   await name.click();
-  // Not only those with the "id" it holds
-  await expect(page.getByRole('option', { name: 'availability', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'brand', exact: true })).toBeVisible();
   expect(await page.getByRole('option').count()).toBeGreaterThan(50);
   await name.fill('sale');
   await expect(page.getByRole('option')).toHaveText(['sale_price', 'sale_price_effective_date']);
@@ -674,6 +681,58 @@ test('suggests every attribute of a feed for its columns', async ({ page }) => {
   await name.fill('shipping.price');
   await expect(page.getByRole('option')).toHaveCount(0);
   await expect(name).toHaveValue('shipping.price');
+
+  await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
+});
+
+test('shows what a feed requires before and after its target is made', async ({ page }) => {
+  const code = `required_${Date.now()}`;
+  const api = '/api/workspaces/default/channels';
+  await expect(
+    await page.request.post(api, {
+      data: {
+        code,
+        label: code,
+        locale_codes: ['en'],
+        templates: [
+          { target_field: 'title', template: '{name}', locale_templates: {} },
+          { target_field: 'slogan', template: 'New: {name}', locale_templates: {} }
+        ]
+      }
+    })
+  ).toBeOK();
+  const missing = ['description', 'link', 'image_link', 'availability', 'price'];
+  await createTarget(page, 'Shopping', {
+    channel: code,
+    updates: /^By hand/,
+    destination: form =>
+      pickOption(form.getByRole('combobox', { name: 'Format' }), 'Google Shopping (XML)'),
+    review: async form => {
+      await expect(form.getByText('5 required attributes have no source.')).toBeVisible();
+      await expect(form.getByRole('status').getByRole('listitem')).toHaveText(missing);
+    }
+  });
+
+  const file = fileForm(page);
+  await expect(file.getByText('5 required attributes have no source.')).toBeVisible();
+  await expect(file).not.toContainText('Every field of the channel is sent');
+  await expect(file.getByRole('combobox', { name: 'Channel field for title' })).toContainText(
+    'Automatic: title'
+  );
+  await expect(file.getByRole('combobox', { name: 'Channel field for id' })).toContainText(
+    'Automatic: Record id'
+  );
+  // Nothing is changed by looking at it
+  await expect(page.getByText('Unsaved changes.')).toHaveCount(0);
+
+  const description = file.getByRole('combobox', { name: 'Channel field for description' });
+  await expect(description).toHaveAccessibleDescription('No source');
+  await pickOption(description, 'slogan');
+  await expect(file.getByText('4 required attributes have no source.')).toBeVisible();
+  await saveFile(page);
+  await page.reload();
+  await expect(file.getByText('4 required attributes have no source.')).toBeVisible();
+  await expect(description).toContainText('slogan');
 
   await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
 });

@@ -8,7 +8,8 @@ import {
   MAX_DELIVERY_COLUMNS
 } from '@hyllahq/api-types/deliveriesContract';
 
-export type ColumnType = DeliveryTemplateColumn['source']['type'];
+/** Where a column takes its values from; `none` for an attribute that is shown but not in the file. */
+export type ColumnType = DeliveryTemplateColumn['source']['type'] | 'none';
 export type ColumnRow = {
   id: string;
   name: string;
@@ -35,16 +36,30 @@ export const columnRowsOf = (template: DeliveryTemplateColumn[] | null) =>
 /** The rows without parts of links, for a format that takes links as ids. */
 export const withoutLinkParts = (rows: ColumnRow[]) => rows.map(row => ({ ...row, part: null }));
 
-export const templateOf = (rows: ColumnRow[]): DeliveryTemplateColumn[] =>
-  rows.map(({ name, type, field, value, part }) => ({
-    name,
-    source:
-      type === 'field'
-        ? { type, field, ...(part === null ? {} : { part }) }
-        : type === 'text'
-          ? { type, value }
-          : { type }
-  }));
+/** Whether attributes nested in one, as `price.amount` is in `price`, have columns of their own. */
+export const hasParts = (rows: readonly ColumnRow[], name: string) =>
+  rows.some(row => row.type !== 'none' && row.name.startsWith(`${name}.`));
+
+export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[] =>
+  rows.flatMap(({ name, type, field, value, part }): DeliveryTemplateColumn[] => {
+    switch (type) {
+      case 'none':
+        return [];
+      case 'field':
+        return [{ name, source: { type, field, ...(part === null ? {} : { part }) } }];
+      case 'text':
+        return [{ name, source: { type, value } }];
+      case 'automatic':
+        // Its parts take its place
+        return hasParts(rows, name) ? [] : [{ name, source: { type } }];
+      default:
+        return [{ name, source: { type } }];
+    }
+  });
+
+/** The field of the channel that a column takes its values from, if any. */
+export const fieldOfColumn = ({ name, source }: DeliveryTemplateColumn) =>
+  source.type === 'field' ? source.field : source.type === 'automatic' ? name : null;
 
 /** Where the channel takes the value of a field from. */
 export type FieldOrigin =
@@ -124,7 +139,7 @@ export const usesField = (
   field: string
 ) =>
   [
-    ...(output_template ?? []).map(({ source }) => (source.type === 'field' ? source.field : null)),
+    ...(output_template ?? []).map(fieldOfColumn),
     ...validation_rules.map(rule => rule.field),
     amazon?.sku_field,
     amazon?.price_field,
@@ -134,7 +149,7 @@ export const usesField = (
   ].includes(field);
 
 /** The rows with a column added for every field that has none yet, up to the limit. */
-export const withAllFields = (rows: ColumnRow[], fields: ExportField[]) => {
+export const withAllFields = (rows: readonly ColumnRow[], fields: ExportField[]) => {
   const used = new Set(rows.filter(row => row.type === 'field').map(row => row.field));
   const names = new Set(rows.map(row => row.name));
   const added: ColumnRow[] = [];

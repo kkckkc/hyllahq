@@ -20,17 +20,19 @@ export const createTarget = async (
   page: Page,
   name: string,
   {
+    channel,
     updates,
     destination,
     review
   }: {
+    channel?: string;
     /** Which way it is updated; left out when there is only one for the format */
     updates: RegExp;
     destination?: (form: Locator) => Promise<void>;
     review?: (form: Locator) => Promise<void>;
   }
 ) => {
-  await openTargets(page);
+  await openTargets(page, channel);
   await page.getByRole('button', { name: 'Add target' }).click();
   const form = page.getByRole('form', { name: 'New delivery target' });
   await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);

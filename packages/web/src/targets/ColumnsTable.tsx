@@ -19,6 +19,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
+import { attributeNamesOf } from '@hyllahq/api-types/formatAttributes';
 import { useState } from 'react';
 import overview from '../channels/ChannelOverview.module.css';
 import type { DeliveryRuleRow } from '../channels/deliveryRules';
@@ -29,22 +30,29 @@ import {
   type ExportField,
   type FieldOrigin,
   LINK_TARGET_PARTS,
-  moveColumn
+  moveColumn,
+  templateOf
 } from '../channels/deliveryTemplateDraft';
 import { format, t } from '../i18n/i18n';
+import { Pill } from '../lib/Pill';
 import { MoveButtons, MoveStatus } from '../lib/MoveButtons';
 import { useRowMoves } from '../lib/useRowMoves';
+import { automaticText, optionsText, whenText } from './attributeText';
+import { fixedAttribute, groupOf, type Layout, missingAttributes, sourceOf } from './formatLayout';
 import { ruleWords } from './ruleText';
 import styles from './Targets.module.css';
 
-const OTHER_SOURCES: Record<Exclude<ColumnType, 'field'>, () => string> = {
+/** The sources that anything can take; the others go with the attributes of a format. */
+type OtherType = Exclude<ColumnType, 'field' | 'automatic' | 'none'>;
+
+const OTHER_SOURCES: Record<OtherType, () => string> = {
   entity_id: () => t('channels.deliverySourceEntityId'),
   level: () => t('channels.deliverySourceLevel'),
   category_id: () => t('channels.deliverySourceCategoryId'),
   category_path: () => t('channels.deliverySourceCategoryPath'),
   text: () => t('channels.deliverySourceText')
 };
-const OTHERS = Object.keys(OTHER_SOURCES) as Exclude<ColumnType, 'field'>[];
+const OTHERS = Object.keys(OTHER_SOURCES) as OtherType[];
 
 /** Sets a field apart from a source of another kind, among the choices of one list. */
 const FIELD = 'field:';
@@ -73,6 +81,8 @@ const SourceField = ({
   partLabel,
   fields,
   broken,
+  layout,
+  required,
   linkParts,
   onChange
 }: {
@@ -83,6 +93,10 @@ const SourceField = ({
   linkParts: boolean;
   fields: ExportField[] | undefined;
   broken: boolean;
+  /** The attributes of a format with names of its own */
+  layout: Layout | null;
+  /** Whether every product lacks something without it */
+  required: boolean;
   onChange: (change: Partial<ColumnRow>) => void;
 }) => {
   const field = fields?.find(({ key }) => key === row.field);
@@ -101,15 +115,48 @@ const SourceField = ({
   if (row.type === 'field' && row.field !== '' && field === undefined) {
     channelFields.push({ value: `${FIELD}${row.field}`, label: row.field });
   }
-  const others = OTHERS.map(type => ({ value: type, label: OTHER_SOURCES[type]() }));
+  const isFixed = layout !== null && fixedAttribute(layout.format, row.name) !== null;
+  const byItself =
+    layout !== null && (isFixed || row.type === 'automatic')
+      ? sourceOf(layout, { ...row, type: 'automatic' })
+      : null;
+  const now = layout && sourceOf(layout, row);
+  // Known only once it is known what the channel fills in
+  const isMissing = now?.type === 'missing' && layout?.fills !== undefined;
+  // The channel's category is sent instead of what is chosen
+  const isOverruled =
+    now?.type === 'fill' && row.type !== 'automatic' && row.type !== 'none' && !broken;
+  const automatic = byItself && automaticText(byItself);
+  const others = [
+    ...(byItself === null
+      ? []
+      : [
+          {
+            value: 'automatic',
+            label:
+              automatic === null
+                ? t('targets.automaticNothing')
+                : t('targets.automaticFrom', { source: automatic })
+          }
+        ]),
+    ...OTHERS.map(type => ({ value: type as string, label: OTHER_SOURCES[type]() }))
+  ];
+  const origin = field ?? (now?.type === 'field' ? now.field : undefined);
   return (
     <div className={styles.sourceCell}>
       <Select
         // Named, as the browser leaves out what has no name when it checks the form
         name={`${row.id}-source`}
-        required
+        // The attributes that are always shown can wait for one
+        required={!isFixed}
         items={[...channelFields, ...others]}
-        value={row.type !== 'field' ? row.type : row.field === '' ? null : `${FIELD}${row.field}`}
+        value={
+          row.type === 'none' || (row.type === 'field' && row.field === '')
+            ? null
+            : row.type === 'field'
+              ? `${FIELD}${row.field}`
+              : row.type
+        }
         onValueChange={value => {
           if (value === null) return;
           onChange(
@@ -122,10 +169,14 @@ const SourceField = ({
         <SelectTrigger
           aria-label={label}
           aria-invalid={broken || undefined}
-          aria-describedby={row.type === 'field' ? describedBy : undefined}
-          title={field && originText(field.origin)}
+          aria-describedby={describedBy}
+          title={origin && originText(origin.origin)}
           className={styles.source}
-          placeholder={t('channels.deliveryChooseField')}
+          placeholder={
+            now === null
+              ? t('channels.deliveryChooseField')
+              : (automaticText(now) ?? t('targets.chooseSource'))
+          }
         />
         <SelectContent>
           {channelFields.length > 0 && (
@@ -148,13 +199,20 @@ const SourceField = ({
           </SelectGroup>
         </SelectContent>
       </Select>
-      {row.type === 'field' && (
-        <span id={describedBy} className={broken ? styles.error : styles.visuallyHidden}>
-          {broken
-            ? t('channels.columnFieldGone', { field: row.field })
-            : field && originText(field.origin)}
-        </span>
-      )}
+      <span
+        id={describedBy}
+        className={
+          broken ? styles.error : required || isOverruled ? styles.muted : styles.visuallyHidden
+        }
+      >
+        {broken
+          ? t('channels.columnFieldGone', { field: row.field })
+          : isMissing
+            ? t('targets.noSource')
+            : isOverruled
+              ? t('targets.categoryFirst')
+              : origin && originText(origin.origin)}
+      </span>
       {parts !== null && (
         <Select
           name={`${row.id}-part`}
@@ -192,16 +250,16 @@ export const ColumnsTable = ({
   rows,
   rules,
   fields,
-  names,
+  layout,
   onChange
 }: {
-  rows: ColumnRow[];
+  rows: readonly ColumnRow[];
   /** What the values are checked for */
   rules: readonly DeliveryRuleRow[];
   /** What the channel has to send; undefined until that is known */
   fields: ExportField[] | undefined;
-  /** The names that the format has for its columns; null for any */
-  names: readonly string[] | null;
+  /** The attributes of a format with names of its own; null for one that takes any */
+  layout: Layout | null;
   onChange: (rows: ColumnRow[]) => void;
 }) => {
   const { container, status, moved } = useRowMoves(rows.map(({ id }) => id));
@@ -209,6 +267,16 @@ export const ColumnsTable = ({
   const [held, setHeld] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
+  const names =
+    layout &&
+    (attributeNamesOf(layout.format) ?? []).filter(
+      name => fixedAttribute(layout.format, name) === null
+    );
+  const missing = (layout && missingAttributes(layout)) ?? [];
+  /** Rows are only moved among those of the same kind */
+  const isBeside = (row: ColumnRow, other: ColumnRow | undefined) =>
+    other !== undefined &&
+    (layout === null || groupOf(layout.format, row.name) === groupOf(layout.format, other.name));
   const broken = fields ? brokenColumns(rows, fields) : [];
   const indexOf = (id: string) => rows.findIndex(row => row.id === id);
   const change = (id: string, patch: Partial<ColumnRow>) =>
@@ -242,6 +310,8 @@ export const ColumnsTable = ({
             {rows.map((row, index) => {
               const name = nameOf(row, index);
               const isBroken = broken.includes(row);
+              const fixed = layout && fixedAttribute(layout.format, row.name);
+              const takes = held !== null && isBeside(row, rows[indexOf(held)]);
               const move = (to: number) => onChange(moveColumn(rows, row.id, to));
               return (
                 <TableRow
@@ -249,6 +319,7 @@ export const ColumnsTable = ({
                   className={styles.column}
                   data-move-id={row.id}
                   data-broken={isBroken || undefined}
+                  data-missing={missing.includes(row.name) || undefined}
                   data-dragged={held === row.id || undefined}
                   data-drop={
                     held === null || over !== row.id || held === row.id
@@ -263,12 +334,12 @@ export const ColumnsTable = ({
                     event.dataTransfer.setData('text/plain', name);
                   }}
                   onDragOver={event => {
-                    if (held === null) return;
+                    if (!takes) return;
                     event.preventDefault();
                     if (over !== row.id) setOver(row.id);
                   }}
                   onDrop={event => {
-                    if (held === null) return;
+                    if (held === null || !takes) return;
                     event.preventDefault();
                     onChange(moveColumn(rows, held, index));
                     endDrag();
@@ -287,7 +358,22 @@ export const ColumnsTable = ({
                     </span>
                   </TableCell>
                   <TableCell>
-                    {names === null ? (
+                    {fixed ? (
+                      <span className={styles.attribute}>
+                        <code>{row.name}</code>
+                        {fixed.group === 'required' && (
+                          <Pill tone={missing.includes(row.name) ? 'warn' : undefined}>
+                            {t('targets.required')}
+                          </Pill>
+                        )}
+                        {fixed.options && (
+                          <span className={styles.muted}>
+                            {t('targets.eitherRequired', { options: optionsText(fixed.options) })}
+                          </span>
+                        )}
+                        {fixed.when && <span className={styles.muted}>{whenText(fixed.when)}</span>}
+                      </span>
+                    ) : names === null ? (
                       <Input
                         required
                         aria-label={t('targets.nameOfColumn', { number: index + 1 })}
@@ -312,7 +398,9 @@ export const ColumnsTable = ({
                       label={t('targets.fieldOfColumn', { column: name })}
                       partLabel={t('targets.linkPartOf', { column: name })}
                       // Formats with names of their own take links as ids
-                      linkParts={names === null}
+                      linkParts={layout === null}
+                      layout={layout}
+                      required={missing.includes(row.name)}
                       fields={fields}
                       broken={isBroken}
                       onChange={patch => change(row.id, patch)}
@@ -320,7 +408,9 @@ export const ColumnsTable = ({
                   </TableCell>
                   <TableCell>
                     <span className={styles.muted}>
-                      {(row.type === 'field' && ruleWords(rules, row.field)) || t('targets.asIs')}
+                      {(row.type === 'field' && ruleWords(rules, row.field)) || (
+                        <span className={styles.asIs}>{t('targets.asIs')}</span>
+                      )}
                     </span>
                   </TableCell>
                   <TableCell>
@@ -328,8 +418,8 @@ export const ColumnsTable = ({
                       <MoveButtons
                         upLabel={t('targets.moveColumnUp', { column: name })}
                         downLabel={t('targets.moveColumnDown', { column: name })}
-                        first={index === 0}
-                        last={index === rows.length - 1}
+                        first={!isBeside(row, rows[index - 1])}
+                        last={!isBeside(row, rows[index + 1])}
                         onMove={direction => {
                           const to = index + (direction === 'up' ? -1 : 1);
                           moved(
@@ -344,16 +434,19 @@ export const ColumnsTable = ({
                           move(to);
                         }}
                       />
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        aria-label={t('targets.removeColumn', { column: name })}
-                        disabled={rows.length === 1}
-                        onClick={() => onChange(rows.filter(other => other.id !== row.id))}
-                      >
-                        <CloseIcon />
-                      </Button>
+                      {!fixed && (
+                        <Button
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          aria-label={t('targets.removeColumn', { column: name })}
+                          // A layout holds something
+                          disabled={templateOf(rows.filter(other => other !== row)).length === 0}
+                          onClick={() => onChange(rows.filter(other => other !== row))}
+                        >
+                          <CloseIcon />
+                        </Button>
+                      )}
                     </span>
                   </TableCell>
                 </TableRow>

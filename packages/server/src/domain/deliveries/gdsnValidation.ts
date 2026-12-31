@@ -4,6 +4,7 @@ import {
   GDSN_MEASUREMENT_ATTRIBUTES,
   GDSN_UNIT_DESCRIPTORS
 } from '@hyllahq/api-types/gdsn';
+import { requiredNames } from '@hyllahq/api-types/formatAttributes';
 import { uneceOfMeasurement } from '@hyllahq/api-types/etimUnits';
 import { isValidGtin } from '@hyllahq/api-types/validation';
 import type { GdsnItem } from './gdsnItem';
@@ -11,7 +12,7 @@ import { isEmpty, isObject } from './feedValues';
 
 type Problem = Pick<DeliveryRejection, 'field' | 'reason'>;
 
-const REQUIRED_TEXTS = ['functional_name', 'description_short'];
+const REQUIRED = requiredNames('gdsn_xml');
 const TEXT_LIMITS: Record<string, number> = {
   functional_name: 35,
   description_short: 35,
@@ -33,25 +34,29 @@ const problemsOf = (item: GdsnItem) => {
   const reject = (field: string, reason: Problem['reason']) => problems.push({ field, reason });
   const { fields, texts } = item;
 
-  if (item.gtin === '') reject('gtin', { code: 'required' });
-  else if (!isValidGtin(item.gtin)) reject('gtin', { code: 'format' });
+  const sent: Record<string, unknown> = {
+    ...fields,
+    ...texts,
+    gtin: item.gtin,
+    gpc_brick: item.brick
+  };
+  for (const name of REQUIRED) {
+    if (isEmpty(sent[name])) reject(name, { code: 'required' });
+  }
 
-  if (item.brick === null) reject('gpc_brick', { code: 'required' });
-  else if (!/^\d{8}$/.test(item.brick)) reject('gpc_brick', { code: 'format' });
+  if (item.gtin !== '' && !isValidGtin(item.gtin)) reject('gtin', { code: 'format' });
+  if (item.brick !== null && !/^\d{8}$/.test(item.brick)) reject('gpc_brick', { code: 'format' });
 
   const brand = fields['brand_name'];
-  if (isEmpty(brand)) reject('brand_name', { code: 'required' });
-  else if ([...String(brand)].length > 70) reject('brand_name', { code: 'max_length', limit: 70 });
+  if (!isEmpty(brand) && [...String(brand)].length > 70) {
+    reject('brand_name', { code: 'max_length', limit: 70 });
+  }
 
   const descriptor = fields['trade_item_unit_descriptor'];
-  if (isEmpty(descriptor)) reject('trade_item_unit_descriptor', { code: 'required' });
-  else if (!(GDSN_UNIT_DESCRIPTORS as readonly unknown[]).includes(descriptor)) {
+  if (!isEmpty(descriptor) && !(GDSN_UNIT_DESCRIPTORS as readonly unknown[]).includes(descriptor)) {
     reject('trade_item_unit_descriptor', { code: 'allowed_values' });
   }
 
-  for (const name of REQUIRED_TEXTS) {
-    if (texts[name] === undefined) reject(name, { code: 'required' });
-  }
   for (const [name, limit] of Object.entries(TEXT_LIMITS)) {
     if (texts[name]?.some(({ text }) => [...text].length > limit)) {
       reject(name, { code: 'max_length', limit });

@@ -75305,6 +75305,18 @@
                                         "type",
                                         "value"
                                       ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "const": "automatic"
+                                        }
+                                      },
+                                      "required": [
+                                        "type"
+                                      ],
+                                      "description": "For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything"
                                     }
                                   ]
                                 }
@@ -75319,7 +75331,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                        "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                       },
                       "gdsn": {
                         "anyOf": [
@@ -76784,6 +76796,18 @@
                                     "type",
                                     "value"
                                   ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "automatic"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "description": "For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything"
                                 }
                               ]
                             }
@@ -77705,6 +77729,18 @@
                                       "type",
                                       "value"
                                     ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "automatic"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ],
+                                    "description": "For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything"
                                   }
                                 ]
                               }
@@ -77719,7 +77755,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                      "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                     },
                     "gdsn": {
                       "anyOf": [
@@ -79289,6 +79325,18 @@
                                     "type",
                                     "value"
                                   ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "automatic"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "description": "For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything"
                                 }
                               ]
                             }
@@ -80208,6 +80256,18 @@
                                       "type",
                                       "value"
                                     ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "automatic"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ],
+                                    "description": "For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything"
                                   }
                                 ]
                               }
@@ -80222,7 +80282,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                      "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
                     },
                     "gdsn": {
                       "anyOf": [

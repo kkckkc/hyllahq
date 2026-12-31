@@ -73,6 +73,22 @@ describe('withRenamedFields', () => {
     });
   });
 
+  it('keeps sending a field that a column found by its name', () => {
+    const automatic = (name: string) => ({ name, source: { type: 'automatic' as const } });
+    const updated = withRenamedFields(
+      target({ output_template: [automatic('title'), automatic('brand')] }),
+      new Map([
+        ['title', 'headline'],
+        ['a2', 'brand']
+      ]),
+      fields({ a1: 'headline', a2: 'brand' })
+    );
+    expect(updated.output_template).toEqual([
+      { name: 'title', source: { type: 'field', field: 'headline' } },
+      automatic('brand')
+    ]);
+  });
+
   it('keeps every earlier name, until a field takes it again', () => {
     const once = withRenamedFields(target(), new Map([['a1', 'title']]), fields({ a1: 'title' }));
     const twice = withRenamedFields(once, new Map([['title', 'name']]), fields({ a1: 'name' }));

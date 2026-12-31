@@ -43,6 +43,7 @@ import { addressOf, FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
 import { DeleteTargetDialog } from './DeleteTargetDialog';
 import { DestinationFields } from './DestinationFields';
 import { FileFields } from './FileFields';
+import { withoutBroken } from './formatLayout';
 import { NextDelivery } from './NextDelivery';
 import { TargetHistory } from './TargetHistory';
 import { RulesPanel } from './RulesPanel';
@@ -73,6 +74,7 @@ const FileForm = ({
   const attributes = useQuery(attributesQuery(useWorkspaceId()));
   const fields = attributes.data && exportFieldsOf(channel, attributes.data);
   const broken = columns && fields ? brokenColumns(columns, fields) : [];
+  const kept = withoutBroken(draft.format, columns ?? [], broken);
   useEffect(() => onChanged(fileChanged), [fileChanged, onChanged]);
   return (
     <form
@@ -88,14 +90,11 @@ const FileForm = ({
           tone="bad"
           role="alert"
           action={
-            columns.length > broken.length && (
-              <Button
-                variant="outline"
-                tone="neutral"
-                size="sm"
-                onClick={() => setColumns(columns.filter(row => !broken.includes(row)))}
-              >
-                {t('targets.removeBroken', { count: broken.length })}
+            kept.length > 0 && (
+              <Button variant="outline" tone="neutral" size="sm" onClick={() => setColumns(kept)}>
+                {kept.length > columns.length - broken.length
+                  ? t('targets.releaseBroken')
+                  : t('targets.removeBroken', { count: broken.length })}
               </Button>
             )
           }

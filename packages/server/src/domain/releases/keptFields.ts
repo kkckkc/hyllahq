@@ -1,5 +1,6 @@
 import { type FeedFormat, isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { sourceOfColumn } from '../deliveries/deliveryTemplate';
 import { withFastValues } from '../deliveries/fastPathPlan';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -30,7 +31,9 @@ export const keptFields = ({
   if (isFeedFormat(format)) {
     const names = FEED_NAMES[format];
     if (output_template === null) for (const name of names) kept.add(name);
-    for (const { name, source } of output_template ?? []) {
+    for (const column of output_template ?? []) {
+      const { name } = column;
+      const source = sourceOfColumn(column);
       // Dots make nested attributes
       if (source.type === 'field' && names.includes(name.split('.')[0]!)) kept.add(source.field);
     }

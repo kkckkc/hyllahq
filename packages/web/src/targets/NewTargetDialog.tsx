@@ -1,5 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import {
   Dialog,
   DialogActions,
@@ -27,11 +28,14 @@ import { Pill } from '../lib/Pill';
 import { localesQuery } from '../locales/localeQueries';
 import { recurrenceText } from '../recurring/recurrenceText';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { columnNamesOf, FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
+import { FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
 import { DestinationFields } from './DestinationFields';
+import { sourceOf } from './formatLayout';
+import { MissingAttributes } from './MissingAttributes';
 import styles from './Targets.module.css';
 import { type Updates, withoutPlace } from './targetText';
 import { SENDS, UpdatesFields } from './UpdatesFields';
+import { useFormatLayout } from './useFormatLayout';
 import { type TargetDraft, useTargetDraft } from './useTargetDraft';
 
 const STEPS = [
@@ -46,14 +50,25 @@ const FIRST_DELIVERY: Record<Updates, () => string> = {
   releases: () => t('targets.firstReleases')
 };
 
-/** Which columns the file starts with, as far as the format and the channel tell. */
-const Columns = ({ draft: { channel, columns, format: kind } }: { draft: TargetDraft }) => {
+/** What the channel has to send; undefined until it is known. */
+const useExportFields = ({ channel }: TargetDraft) => {
   const attributes = useQuery(attributesQuery(useWorkspaceId()));
-  if (kind === 'amazon_listings' || !attributes.data) return null;
-  const names = columnNamesOf(kind);
+  return attributes.data && exportFieldsOf(channel, attributes.data);
+};
+
+/** Which columns the file starts with, as far as the format and the channel tell. */
+const Columns = ({ draft }: { draft: TargetDraft }) => {
+  const { columns, format: kind } = draft;
+  const fields = useExportFields(draft);
+  const layout = useFormatLayout(draft, fields);
+  if (kind === 'amazon_listings' || !fields) return null;
+  const isSet = hasSetAttributes(kind);
   const found =
     columns?.map(({ name }) => name) ??
-    suggestedColumns([], exportFieldsOf(channel, attributes.data), names).map(({ name }) => name);
+    (layout === null
+      ? suggestedColumns([], fields, null)
+      : layout.rows.filter(row => sourceOf(layout, row).type === 'field')
+    ).map(({ name }) => name);
   return (
     <div className={styles.group}>
       <span>
@@ -71,7 +86,7 @@ const Columns = ({ draft: { channel, columns, format: kind } }: { draft: TargetD
       <span className={styles.muted}>
         {columns !== null
           ? t('targets.columnsCopied')
-          : names === null
+          : !isSet
             ? t('targets.columnsAll')
             : found.length === 0
               ? t('targets.columnsNone')
@@ -133,6 +148,12 @@ const Fact = ({
     </dd>
   </>
 );
+
+/** What the format requires that nothing is sent for yet. */
+const Requirements = ({ draft }: { draft: TargetDraft }) => {
+  const layout = useFormatLayout(draft, useExportFields(draft));
+  return layout && <MissingAttributes listed layout={layout} channel={draft.channel} />;
+};
 
 /** What is about to be made, before it is. */
 const Review = ({
@@ -207,6 +228,7 @@ const Review = ({
           </Fact>
         )}
       </dl>
+      <Requirements draft={draft} />
       {updates.mode !== null && <Note>{FIRST_DELIVERY[updates.mode]()}</Note>}
       <p className={styles.muted}>
         {copied === null

@@ -374,7 +374,9 @@ export const deliveryTargetSchema = z.object({
   validation_rules: validationRulesSchema,
   output_template: outputTemplateSchema
     .nullable()
-    .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
+    .describe(
+      'The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names'
+    ),
   gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
   amazon: amazonSettingsSchema.nullable().describe('The settings of an amazon_listings target'),
   merchant: merchantSettingsSchema.nullable().describe('The settings of a google_merchant target'),

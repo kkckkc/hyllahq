@@ -2,25 +2,18 @@ import type {
   DeliveryRejection,
   DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
+import {
+  requiredNames,
+  type RequiredWhen,
+  sometimesRequired
+} from '@hyllahq/api-types/formatAttributes';
 import { OPENAI_FEED_ATTRIBUTES } from '@hyllahq/api-types/openaiFeed';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { applyTemplate } from './deliveryTemplate';
 import type { FeedItem } from './googleFeed';
 import { absoluteImages, amountText, isEmpty, isObject, isWebAddress, PRICE } from './feedValues';
 
-const REQUIRED = [
-  'item_id',
-  'title',
-  'description',
-  'url',
-  'brand',
-  'seller_name',
-  'image_url',
-  'availability',
-  'price',
-  'target_countries',
-  'store_country'
-];
+const REQUIRED = requiredNames('openai_jsonl');
 const ALLOWED: Record<string, readonly string[]> = {
   availability: ['in_stock', 'out_of_stock', 'pre_order', 'backorder', 'unknown'],
   condition: ['new', 'refurbished', 'used'],
@@ -153,11 +146,16 @@ const problemsOf = (item: FeedItem, images: readonly string[]) => {
   const problems: Pick<DeliveryRejection, 'field' | 'reason'>[] = [];
   const reject = (field: string, reason: DeliveryRejection['reason']) =>
     problems.push({ field, reason });
+  const applies: Partial<Record<RequiredWhen, boolean>> = {
+    checkout: item['is_eligible_checkout'] === true,
+    weight: !isEmpty(item['weight']),
+    dimensions: DIMENSIONS.some(name => !isEmpty(item[name]))
+  };
   const required = [
     ...REQUIRED,
-    ...(item['is_eligible_checkout'] === true ? ['seller_privacy_policy', 'seller_tos'] : []),
-    ...(isEmpty(item['weight']) ? [] : ['item_weight_unit']),
-    ...(DIMENSIONS.some(name => !isEmpty(item[name])) ? ['dimensions_unit'] : [])
+    ...sometimesRequired('openai_jsonl')
+      .filter(({ when }) => applies[when])
+      .map(({ name }) => name)
   ];
   for (const field of required) {
     if (isEmpty(item[field])) reject(field, { code: 'required' });

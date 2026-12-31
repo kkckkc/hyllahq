@@ -64,6 +64,15 @@ describe('feedItem', () => {
     expect(item).toMatchObject({ id: 'SKU-1', image_link: 'https://cdn.example/a.jpg' });
   });
 
+  it('sends the same with columns that go by their names as without a layout', () => {
+    const template = [...Object.keys(values), 'id', 'image_link', 'item_group_id'].map(name => ({
+      name,
+      source: { type: 'automatic' as const }
+    }));
+    const entity = product({ group_id: 'root' });
+    expect(feedItem(entity, template)).toEqual(feedItem(entity, null));
+  });
+
   it('takes its attributes from a layout, where dots nest them', () => {
     const template: DeliveryTemplateColumn[] = [
       { name: 'title', source: { type: 'field', field: 'heading' } },
