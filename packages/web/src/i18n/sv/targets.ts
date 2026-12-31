@@ -75,6 +75,12 @@ export const targets: Translation<typeof en.targets> = {
   methodHttp: 'Skickas till en webbadress',
   methodS3: 'Laddas upp till en bucket',
   methodSftp: 'Laddas upp till en mapp',
+  methodLocal: 'Skrivs till en mapp på servern, för utveckling',
+  subfolder: 'Undermapp',
+  subfolderHint:
+    'Under den mapp som är angiven för installationen. Lämnas den tom får målet en egen mapp.',
+  localUnavailable:
+    'Installationen har ingen mapp för lokala leveranser, eftersom DEV_DELIVERY_DIR inte är angiven. Inget skickas till det här målet.',
   methodAmazon: 'Lägger upp produkterna på Amazon',
   methodMerchant: 'Uppdaterar produkterna i Merchant Center',
   whereTo: 'Vart det går',

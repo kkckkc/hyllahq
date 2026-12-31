@@ -15,6 +15,7 @@ export const METHOD_LABELS: Record<DeliveryMethod, () => string> = {
   http: () => t('channels.deliveryMethodHttp'),
   s3: () => t('channels.deliveryMethodS3'),
   sftp: () => t('channels.deliveryMethodSftp'),
+  local: () => t('channels.deliveryMethodLocal'),
   amazon: () => t('channels.deliveryMethodAmazon'),
   google_merchant: () => t('channels.deliveryMethodMerchant')
 };
@@ -24,6 +25,7 @@ export const METHOD_TEXTS: Record<DeliveryMethod, () => string> = {
   http: () => t('targets.methodHttp'),
   s3: () => t('targets.methodS3'),
   sftp: () => t('targets.methodSftp'),
+  local: () => t('targets.methodLocal'),
   amazon: () => t('targets.methodAmazon'),
   google_merchant: () => t('targets.methodMerchant')
 };
@@ -45,7 +47,7 @@ export const FEED_HINTS: Record<FeedFormat, () => string> = {
   bmecat_xml: () => t('channels.deliveryBmecatHint')
 };
 
-export const SECRET_LABELS: Record<Exclude<DeliveryMethod, 'file'>, () => string> = {
+export const SECRET_LABELS: Record<Exclude<DeliveryMethod, 'file' | 'local'>, () => string> = {
   http: () => t('channels.signingSecret'),
   s3: () => t('channels.secretAccessKey'),
   sftp: () => t('channels.passwordOrPrivateKey'),
@@ -95,6 +97,7 @@ export const configOf = (
       host_key_sha256: text('host_key_sha256')
     };
   }
+  if (method === 'local') return { path: text('path') };
   return {};
 };
 
@@ -106,6 +109,8 @@ export const addressOf = (method: DeliveryMethod, config: DeliveryConfig): strin
       return url ?? null;
     case 's3':
       return [bucket, prefix].filter(Boolean).join('/') || null;
+    case 'local':
+      return path ?? null;
     case 'sftp':
       return [host, path].filter(Boolean).join(':') || null;
     default:

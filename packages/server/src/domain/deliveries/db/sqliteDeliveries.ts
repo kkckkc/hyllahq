@@ -181,8 +181,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-         delist, fast_path, history_sequence, live_run_id, reason, content_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -204,7 +204,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.history_sequence,
         run.live_run_id,
         run.reason,
-        run.content_hash
+        run.content_hash,
+        run.written_path
       ]
     );
   }
@@ -225,7 +226,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
          started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?,
-         history_sequence = ?, reason = ?, content_hash = ?
+         history_sequence = ?, reason = ?, content_hash = ?, written_path = ?
        WHERE id = ?`,
       [
         run.status,
@@ -240,6 +241,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.history_sequence,
         run.reason,
         run.content_hash,
+        run.written_path,
         run.id
       ]
     );

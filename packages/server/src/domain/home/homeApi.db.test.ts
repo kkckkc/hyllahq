@@ -205,6 +205,7 @@ describe('home channels', () => {
       validation_reach: null,
       bytes: 10,
       file_id: null,
+      written_path: null,
       error: null,
       created_at: now,
       started_at: now,

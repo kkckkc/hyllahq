@@ -103,12 +103,12 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-        delist, fast_path, history_sequence, live_run_id, reason, content_hash)
+        delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
         ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
         ${run.delist}, ${run.fast_path}, ${run.history_sequence}, ${run.live_run_id}, ${run.reason},
-        ${run.content_hash})
+        ${run.content_hash}, ${run.written_path})
     `.catch(normalizePostgresError);
   }
 
@@ -133,7 +133,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         started_at = ${run.started_at}, finished_at = ${run.finished_at}, rejected_records = ${run.rejected_records},
         validation_reach = ${this.json(run.validation_reach)},
         history_sequence = ${run.history_sequence}, reason = ${run.reason},
-        content_hash = ${run.content_hash}
+        content_hash = ${run.content_hash}, written_path = ${run.written_path}
       WHERE id = ${run.id}
     `.catch(normalizePostgresError);
   }

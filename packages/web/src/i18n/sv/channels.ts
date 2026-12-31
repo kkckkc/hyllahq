@@ -255,6 +255,7 @@ export const channels: Translation<typeof en.channels> = {
   deliveryMethodHttp: 'HTTP-push',
   deliveryMethodS3: 'S3-uppladdning',
   deliveryMethodSftp: 'SFTP-uppladdning',
+  deliveryMethodLocal: 'Lokal mapp',
   signingSecret: 'Signeringshemlighet',
   secretAccessKey: 'Hemlig åtkomstnyckel',
   passwordOrPrivateKey: 'Lösenord eller privat nyckel',

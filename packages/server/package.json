@@ -8,7 +8,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
+    "dev": "node --watch --env-file=.env.development --env-file-if-exists=.env --import tsx src/main.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "load-test": "node --import tsx src/scripts/loadTest/run.ts",
     "bootstrap": "node --env-file-if-exists=.env --import tsx src/scripts/bootstrap.ts",

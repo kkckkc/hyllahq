@@ -63,6 +63,8 @@ export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTar
       return `Amazon ${amazon?.seller_id ?? ''}`.trim();
     case 'file':
       return 'file';
+    case 'local':
+      return ['local folder', config.path].filter(Boolean).join(': ');
     case 'http': {
       const url = new URL(config.url!);
       return url.origin + url.pathname;

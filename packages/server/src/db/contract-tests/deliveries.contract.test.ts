@@ -110,6 +110,7 @@ for (const { driver, create, skip } of databases) {
       validation_reach: null,
       bytes: 0,
       file_id: null,
+      written_path: null,
       error: null,
       created_at: now,
       started_at: null,
@@ -397,6 +398,16 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
     });
 
+    it('stores a target of the local method', async () => {
+      const target = newTarget({
+        method: 'local',
+        config: { path: 'shop' },
+        secret_encrypted: null
+      });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toEqual(target);
+    });
+
     it('stores the settings of a merchant target', async () => {
       const merchant = {
         merchant_id: '42',
@@ -682,6 +693,7 @@ for (const { driver, create, skip } of databases) {
         records: 3,
         bytes: 120,
         history_sequence: 8,
+        written_path: '/deliveries/web.json',
         started_at: now,
         finished_at: later
       };

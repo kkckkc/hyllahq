@@ -75045,6 +75045,7 @@
                           "http",
                           "s3",
                           "sftp",
+                          "local",
                           "amazon",
                           "google_merchant"
                         ],
@@ -75129,7 +75130,7 @@
                           "path": {
                             "type": "string",
                             "maxLength": 500,
-                            "description": "The directory the file is put in"
+                            "description": "The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own"
                           },
                           "username": {
                             "type": "string",
@@ -75697,7 +75698,7 @@
                       },
                       "has_secret": {
                         "type": "boolean",
-                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
+                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). file and local have none. It is never returned"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -76019,6 +76020,17 @@
                                 "type": "boolean",
                                 "description": "The caller may download the file: they can see all the data it holds"
                               },
+                              "written_path": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                              },
                               "reason": {
                                 "anyOf": [
                                   {
@@ -76088,6 +76100,7 @@
                               "bytes",
                               "file_id",
                               "can_download",
+                              "written_path",
                               "reason",
                               "error",
                               "created_at",
@@ -76188,6 +76201,17 @@
                                 "type": "boolean",
                                 "description": "The caller may download the file: they can see all the data it holds"
                               },
+                              "written_path": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                              },
                               "reason": {
                                 "anyOf": [
                                   {
@@ -76257,6 +76281,7 @@
                               "bytes",
                               "file_id",
                               "can_download",
+                              "written_path",
                               "reason",
                               "error",
                               "created_at",
@@ -76312,7 +76337,7 @@
       },
       "post": {
         "operationId": "deliveries.create",
-        "description": "The credentials of every method but file need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -76349,6 +76374,7 @@
                       "http",
                       "s3",
                       "sftp",
+                      "local",
                       "amazon",
                       "google_merchant"
                     ],
@@ -76429,7 +76455,7 @@
                       "path": {
                         "type": "string",
                         "maxLength": 500,
-                        "description": "The directory the file is put in"
+                        "description": "The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own"
                       },
                       "username": {
                         "type": "string",
@@ -76993,7 +77019,7 @@
                       }
                     ],
                     "default": null,
-                    "description": "For JSON and CSV targets that use http, s3 or sftp"
+                    "description": "For JSON and CSV targets that use http, s3, sftp or local"
                   },
                   "rollback": {
                     "enum": [
@@ -77175,6 +77201,7 @@
                         "http",
                         "s3",
                         "sftp",
+                        "local",
                         "amazon",
                         "google_merchant"
                       ],
@@ -77259,7 +77286,7 @@
                         "path": {
                           "type": "string",
                           "maxLength": 500,
-                          "description": "The directory the file is put in"
+                          "description": "The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own"
                         },
                         "username": {
                           "type": "string",
@@ -77827,7 +77854,7 @@
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). file and local have none. It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -78149,6 +78176,17 @@
                               "type": "boolean",
                               "description": "The caller may download the file: they can see all the data it holds"
                             },
+                            "written_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                            },
                             "reason": {
                               "anyOf": [
                                 {
@@ -78218,6 +78256,7 @@
                             "bytes",
                             "file_id",
                             "can_download",
+                            "written_path",
                             "reason",
                             "error",
                             "created_at",
@@ -78318,6 +78357,17 @@
                               "type": "boolean",
                               "description": "The caller may download the file: they can see all the data it holds"
                             },
+                            "written_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                            },
                             "reason": {
                               "anyOf": [
                                 {
@@ -78387,6 +78437,7 @@
                             "bytes",
                             "file_id",
                             "can_download",
+                            "written_path",
                             "reason",
                             "error",
                             "created_at",
@@ -78433,6 +78484,46 @@
                     "created_at",
                     "updated_at"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/delivery-methods": {
+      "get": {
+        "operationId": "deliveries.methods",
+        "description": "The methods this installation can deliver by\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "file",
+                      "http",
+                      "s3",
+                      "sftp",
+                      "local",
+                      "amazon",
+                      "google_merchant"
+                    ],
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -78549,6 +78640,7 @@
                       "http",
                       "s3",
                       "sftp",
+                      "local",
                       "amazon",
                       "google_merchant"
                     ],
@@ -78626,7 +78718,7 @@
                       "path": {
                         "type": "string",
                         "maxLength": 500,
-                        "description": "The directory the file is put in"
+                        "description": "The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own"
                       },
                       "username": {
                         "type": "string",
@@ -79369,6 +79461,7 @@
                         "http",
                         "s3",
                         "sftp",
+                        "local",
                         "amazon",
                         "google_merchant"
                       ],
@@ -79453,7 +79546,7 @@
                         "path": {
                           "type": "string",
                           "maxLength": 500,
-                          "description": "The directory the file is put in"
+                          "description": "The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own"
                         },
                         "username": {
                           "type": "string",
@@ -80021,7 +80114,7 @@
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). file and local have none. It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -80343,6 +80436,17 @@
                               "type": "boolean",
                               "description": "The caller may download the file: they can see all the data it holds"
                             },
+                            "written_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                            },
                             "reason": {
                               "anyOf": [
                                 {
@@ -80412,6 +80516,7 @@
                             "bytes",
                             "file_id",
                             "can_download",
+                            "written_path",
                             "reason",
                             "error",
                             "created_at",
@@ -80512,6 +80617,17 @@
                               "type": "boolean",
                               "description": "The caller may download the file: they can see all the data it holds"
                             },
+                            "written_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                            },
                             "reason": {
                               "anyOf": [
                                 {
@@ -80581,6 +80697,7 @@
                             "bytes",
                             "file_id",
                             "can_download",
+                            "written_path",
                             "reason",
                             "error",
                             "created_at",
@@ -80819,6 +80936,17 @@
                       "type": "boolean",
                       "description": "The caller may download the file: they can see all the data it holds"
                     },
+                    "written_path": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                    },
                     "reason": {
                       "anyOf": [
                         {
@@ -80888,6 +81016,7 @@
                     "bytes",
                     "file_id",
                     "can_download",
+                    "written_path",
                     "reason",
                     "error",
                     "created_at",
@@ -81137,6 +81266,17 @@
                             "type": "boolean",
                             "description": "The caller may download the file: they can see all the data it holds"
                           },
+                          "written_path": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                          },
                           "reason": {
                             "anyOf": [
                               {
@@ -81210,6 +81350,7 @@
                           "bytes",
                           "file_id",
                           "can_download",
+                          "written_path",
                           "reason",
                           "error",
                           "created_at",
@@ -81404,6 +81545,17 @@
                             "type": "boolean",
                             "description": "The caller may download the file: they can see all the data it holds"
                           },
+                          "written_path": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                          },
                           "reason": {
                             "anyOf": [
                               {
@@ -81477,6 +81629,7 @@
                           "bytes",
                           "file_id",
                           "can_download",
+                          "written_path",
                           "reason",
                           "error",
                           "created_at",
@@ -82393,6 +82546,17 @@
                         "type": "boolean",
                         "description": "The caller may download the file: they can see all the data it holds"
                       },
+                      "written_path": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Where the local method wrote on the disk of the server: the file, or the folder of several"
+                      },
                       "reason": {
                         "anyOf": [
                           {
@@ -82462,6 +82626,7 @@
                       "bytes",
                       "file_id",
                       "can_download",
+                      "written_path",
                       "reason",
                       "error",
                       "created_at",

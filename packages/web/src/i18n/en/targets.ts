@@ -72,6 +72,12 @@ export const targets = {
   methodHttp: 'Sent to a web address',
   methodS3: 'Uploaded to a bucket',
   methodSftp: 'Uploaded to a folder',
+  methodLocal: 'Written to a folder of the server, for development',
+  subfolder: 'Subfolder',
+  subfolderHint:
+    'Below the folder set for the installation. Left empty, the target gets a folder of its own.',
+  localUnavailable:
+    'This installation has no folder for local deliveries, as DEV_DELIVERY_DIR is not set. Nothing is sent to this target.',
   methodAmazon: 'Lists the products on Amazon',
   methodMerchant: 'Updates the products in Merchant Center',
   whereTo: 'Where it goes',

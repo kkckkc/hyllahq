@@ -15,11 +15,13 @@ import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMercha
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
 export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
 
+/** local writes to a folder of the server, and is there only in development installations. */
 export const DELIVERY_METHODS = [
   'file',
   'http',
   's3',
   'sftp',
+  'local',
   'amazon',
   'google_merchant'
 ] as const;
@@ -64,7 +66,7 @@ export const FAST_PATH_MINUTES = 5;
 export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat) =>
   (method === 'amazon' && format === 'amazon_listings') ||
   ((format === 'json' || format === 'csv') &&
-    (method === 'http' || method === 's3' || method === 'sftp'));
+    (method === 'http' || method === 's3' || method === 'sftp' || method === 'local'));
 
 /** What decides the content of a target: the data as it is now, or what releases froze. */
 export const deliveryFollowsSchema = z.enum(['live', 'releases']);
@@ -139,8 +141,8 @@ export type DeliveryReason = z.infer<typeof deliveryReasonSchema>;
 /**
  * Where a delivery goes, without its credentials. Which fields are used depends on the method:
  * http takes url; s3 takes bucket, region, access_key_id and optionally prefix and endpoint; sftp
- * takes host, port, path (the directory), username and host_key_sha256. Fields a method does not
- * use are dropped.
+ * takes host, port, path (the directory), username and host_key_sha256; local optionally takes path.
+ * Fields a method does not use are dropped.
  */
 export const deliveryConfigSchema = z.object({
   url: z
@@ -158,7 +160,14 @@ export const deliveryConfigSchema = z.object({
   access_key_id: z.string().trim().min(1).max(200).optional(),
   host: z.string().trim().min(1).max(255).optional(),
   port: z.number().int().min(1).max(65_535).optional(),
-  path: z.string().trim().max(500).optional().describe('The directory the file is put in'),
+  path: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .describe(
+      'The directory the file is put in. For local, a folder below the one of the installation; without it the target gets one of its own'
+    ),
   username: z.string().trim().min(1).max(200).optional(),
   host_key_sha256: z
     .string()
@@ -275,6 +284,12 @@ export const deliveryRunSchema = z.object({
   can_download: z
     .boolean()
     .describe('The caller may download the file: they can see all the data it holds'),
+  written_path: z
+    .string()
+    .nullable()
+    .describe(
+      'Where the local method wrote on the disk of the server: the file, or the folder of several'
+    ),
   reason: deliveryReasonSchema
     .nullable()
     .describe('Why it was skipped, or why its criteria could not be used'),
@@ -344,7 +359,7 @@ export const deliveryTargetSchema = z.object({
   has_secret: z
     .boolean()
     .describe(
-      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned'
+      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). file and local have none. It is never returned'
     ),
   enabled: z.boolean().describe('A disabled target is paused: it is not sent anything by itself'),
   live: liveStateSchema
@@ -389,6 +404,15 @@ export const deliveriesContract = {
       })
       .input(channelParams)
       .output(z.array(deliveryTargetSchema)),
+    methods: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/delivery-methods',
+        description: 'The methods this installation can deliver by'
+      })
+      .input(workspaceParam)
+      .output(z.array(deliveryMethodSchema)),
     undecided: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -408,7 +432,7 @@ export const deliveriesContract = {
         path: '/workspaces/{workspace}/channels/{channel}/deliveries',
         successStatus: 201,
         description:
-          'The credentials of every method but file need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks'
+          'The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks'
       })
       .input(
         channelParams.extend({
@@ -428,7 +452,7 @@ export const deliveriesContract = {
           fast_path: fastPathSchema
             .nullable()
             .default(null)
-            .describe('For JSON and CSV targets that use http, s3 or sftp'),
+            .describe('For JSON and CSV targets that use http, s3, sftp or local'),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),

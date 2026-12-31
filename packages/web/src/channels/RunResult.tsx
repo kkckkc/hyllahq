@@ -19,6 +19,11 @@ export const RunResult = ({
       <StatusDot tone={deliveryTone(run)} />
       {deliveryStatus(run)}
       {problem !== null && <div className={styles.note}>{problem}</div>}
+      {run.written_path !== null && (
+        <div className={styles.note}>
+          <code>{run.written_path}</code>
+        </div>
+      )}
       {run.rejected_records !== null && run.rejected_records > 0 && (
         <div>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onRejections}>

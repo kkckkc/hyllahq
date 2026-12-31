@@ -37,6 +37,7 @@ export const toApiRun = (
   rejected_records: rejectedCount(access, run),
   bytes: run.bytes,
   file_id: run.file_id,
+  written_path: run.written_path,
   // What the file holds is what the owner could see, so a download needs all of that
   can_download:
     run.file_id !== null &&

@@ -10,6 +10,14 @@ export const deliveriesQuery = (workspace: string, channel: string) =>
     refetchInterval: 5000
   });
 
+/** The methods the installation can deliver by. */
+export const deliveryMethodsQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['delivery-methods', workspace],
+    queryFn: () => api.deliveries.methods({ workspace }),
+    staleTime: Number.POSITIVE_INFINITY
+  });
+
 /** The targets of every channel that wait for someone to choose what they follow. */
 export const undecidedTargetsQuery = (workspace: string) =>
   queryOptions({
