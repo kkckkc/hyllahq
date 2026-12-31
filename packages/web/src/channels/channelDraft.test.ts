@@ -7,35 +7,27 @@ import {
   describeLevel,
   eligibleTrees,
   emptyMapping,
+  levelChoices,
   type MappingDraft,
   mappingDraft,
   mappingProblem,
   nextTreeLink,
   parseCurrencies,
-  parseSyndicationLevel
+  withField
 } from './channelDraft';
 
-describe('parseSyndicationLevel', () => {
-  it('reads blank as the root', () => {
-    expect(parseSyndicationLevel('  ')).toEqual({ level: null, problem: null });
-  });
-
-  it('reads a whole number', () => {
-    expect(parseSyndicationLevel('0')).toEqual({ level: 0, problem: null });
-    expect(parseSyndicationLevel(' 2 ')).toEqual({ level: 2, problem: null });
-  });
-
-  it('explains anything else', () => {
-    for (const text of ['-1', '1.5', 'two']) {
-      expect(parseSyndicationLevel(text).problem).toMatch(/whole number/);
-    }
+describe('describeLevel', () => {
+  it('names the main product, and the variants below it by their level', () => {
+    expect(describeLevel(null)).toBe('Main product');
+    expect(describeLevel(0)).toBe('Main product');
+    expect(describeLevel(1)).toBe('Variants, level 2');
   });
 });
 
-describe('describeLevel', () => {
-  it('names the root and the levels', () => {
-    expect(describeLevel(null)).toBe('Root');
-    expect(describeLevel(2)).toBe('Level 2');
+describe('levelChoices', () => {
+  it('reaches the level of the channel, however deep', () => {
+    expect(levelChoices(null)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(levelChoices(7).at(-1)).toBe(7);
   });
 });
 
@@ -222,5 +214,22 @@ describe('templates', () => {
     ]);
     expect(problemOf([], [limited('250')])).toBeNull();
     expect(problemOf([], [limited('0')])).toMatch(/whole number/);
+  });
+});
+
+describe('withField', () => {
+  const fields = [{ target_field: 'title' }, { target_field: 'weight' }];
+
+  it('changes a field in its place, also when it is renamed', () => {
+    expect(withField(fields, 'title', { target_field: 'name' })).toEqual([
+      { target_field: 'name' },
+      { target_field: 'weight' }
+    ]);
+  });
+
+  it('adds a new one last', () => {
+    expect(withField(fields, null, { target_field: 'size' }).at(-1)).toEqual({
+      target_field: 'size'
+    });
   });
 });

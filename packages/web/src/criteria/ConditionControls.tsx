@@ -9,7 +9,7 @@ import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useAccess } from '../auth/workspaceAccess';
 import { AtLeast, Options, Range } from '../catalog/FacetPanel';
 import type { ListFilter } from '../catalog/entitySearchQueries';
@@ -20,6 +20,7 @@ import { catalogsQuery } from '../catalogs/catalogQueries';
 import { CategoryPicker } from '../categories/CategoryPicker';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { identifierTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
@@ -77,35 +78,26 @@ const Choose = ({
   options: readonly Option[];
   onChange: (value: string | undefined) => void;
 }) => {
-  const id = useId();
   // What is no longer offered still shows in the condition that holds it
   const kept =
     value === undefined || options.some(option => option.value === value)
       ? []
       : [{ value, label: value.replace('|', ' · ') }];
-  return (
-    <div className={styles.field}>
-      {labelled && (
-        <label htmlFor={id} className={styles.muted}>
-          {label}
-        </label>
-      )}
-      <select
-        id={id}
-        className={styles.select}
-        aria-label={labelled ? undefined : label}
-        value={value ?? none.value}
-        onChange={event =>
-          onChange(event.target.value === none.value ? undefined : event.target.value)
-        }
-      >
-        {[none, ...kept, ...options].map(option => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
+  const select = (
+    <ChoiceSelect
+      label={label}
+      value={value ?? none.value}
+      items={[none, ...kept, ...options]}
+      onChange={next => onChange(next === none.value ? undefined : next)}
+    />
+  );
+  return labelled ? (
+    <Field>
+      <FieldLabel className={styles.muted}>{label}</FieldLabel>
+      {select}
+    </Field>
+  ) : (
+    select
   );
 };
 
@@ -424,18 +416,12 @@ const Categories = ({
         </span>
       ))}
       {trees.length > 1 && (
-        <select
-          className={styles.select}
-          aria-label={t('catalog.categoryTree')}
-          value={tree}
-          onChange={event => setPicked(event.target.value)}
-        >
-          {trees.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <ChoiceSelect
+          label={t('catalog.categoryTree')}
+          value={tree ?? ''}
+          items={trees}
+          onChange={setPicked}
+        />
       )}
       {tree !== undefined && (
         <CategoryPicker

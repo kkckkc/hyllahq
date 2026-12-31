@@ -1,10 +1,14 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import { authorize, localesOf } from '@hyllahq/api-types/permissions';
-import type { ChannelIssue, ChannelIssuesFilter } from '@hyllahq/api-types/readinessContract';
+import type {
+  ChannelIssue,
+  ChannelIssueGroup,
+  ChannelIssuesFilter
+} from '@hyllahq/api-types/readinessContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { reachedSearch } from '../entities/searchReach';
 import { visibleTo } from '../workspace/recordAccess';
-import type { IssueFilter, IssueRow } from './db/readinessDatabase';
+import type { IssueFilter, IssueGroupRow, IssueRow } from './db/readinessDatabase';
 
 /** How many of the records that share an issue are named. */
 const RECORDS_NAMED = 3;
@@ -15,12 +19,13 @@ export const issueFilterFor = async (
   access: Access,
   workspace: string,
   channel: string,
-  { severity, code, locale }: ChannelIssuesFilter
+  { severity, code, locale, attribute_id }: ChannelIssuesFilter
 ): Promise<IssueFilter> => ({
   channel,
   severity,
   code,
   locale,
+  attribute_id,
   reach: (await reachedSearch(db, access, workspace, {})).value_reach
 });
 
@@ -79,6 +84,31 @@ export const linkedAssetNames = async (
   return (id: string | null) => (id === null ? null : (names.get(id) ?? null));
 };
 
+/** The groups without what only one of their records has. */
+export const describeGroups = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  rows: readonly IssueGroupRow[],
+  filter: Pick<IssueFilter, 'reach'>
+): Promise<ChannelIssueGroup[]> => {
+  const titleOf = await componentTitles(
+    db,
+    access,
+    workspace,
+    rows.map(row => row.issue),
+    filter
+  );
+  return rows.map(({ issue, records }) => {
+    const { rejection, asset_link_id: _, asset_expires: __, ...shared } = issue;
+    return {
+      issue: { ...shared, component_title: titleOf(issue.component_id) },
+      rejected_field: rejection?.field ?? null,
+      records
+    };
+  });
+};
+
 /** What a page of the report shows of each issue besides the issue itself. */
 export const describeIssues = async (
   db: DatabaseAdapter,
@@ -97,20 +127,21 @@ export const describeIssues = async (
     db.entities.getEntities(workspace, productIds),
     db.catalogs.listEffectiveForEntities(workspace, productIds)
   ]);
-  const typeOf = new Map(products.map(product => [product.id, product.entity_type_id]));
+  const productOf = new Map(products.map(product => [product.id, product]));
   const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
   // The product, or at least its values in some locale
   const canEditSome = (catalogs: string[]) =>
     authorize(access, 'data.edit', { catalogs }) ||
     localesOf(access, 'data.edit', { catalogs }).length > 0;
   return rows.flatMap(({ root_id, issue }) => {
-    const entity_type_id = typeOf.get(root_id);
+    const product = productOf.get(root_id);
     // Deleted since the page was read
-    if (entity_type_id === undefined) return [];
+    if (product === undefined) return [];
+    const { entity_type_id, family_id } = product;
     return [
       {
         issue: { ...issue, component_title: titleOf(issue.component_id) },
-        product: { ...nameOf(root_id), entity_type_id },
+        product: { ...nameOf(root_id), entity_type_id, family_id },
         records: issue.entity_ids.slice(0, RECORDS_NAMED).map(nameOf),
         asset_name: assetOf(issue.asset_link_id),
         can_edit: canEditSome((catalogsOf.get(root_id) ?? []).map(row => row.catalog_code))

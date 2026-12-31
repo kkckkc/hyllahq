@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addCondition } from '../support/conditions';
+import { pickOption } from '../support/dropdown';
 
 // Creates its own records and catalog, so the seeded ones stay as they are
 test('fills a catalog by conditions and keeps a product out of it', async ({ page }) => {
@@ -27,7 +28,7 @@ test('fills a catalog by conditions and keeps a product out of it', async ({ pag
   const dialog = page.getByRole('dialog', { name: 'New catalog' });
   await dialog.getByLabel('Name', { exact: true }).fill(label);
   await dialog.getByRole('radio', { name: /^By conditions/ }).click();
-  await dialog.getByLabel('Record type').selectOption({ label: 'Product' });
+  await pickOption(dialog.getByLabel('Record type'), 'Product');
   const row = await addCondition(dialog, 'Contains text (at least 3 characters)');
   await row.getByRole('textbox').fill(`Rain ${unique}`);
   await expect(dialog.getByText('2 join on save · 0 leave on save')).toBeVisible();
@@ -36,15 +37,15 @@ test('fills a catalog by conditions and keeps a product out of it', async ({ pag
   await dialog.getByRole('searchbox', { name: 'Find products' }).fill(names[1]!);
   await dialog.getByRole('button', { name: `Never include ${names[1]}` }).click();
   await expect(dialog.getByText('1 joins on save · 0 leave on save')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create catalog' }).click();
   await expect(dialog).toBeHidden();
   const section = page.getByRole('region', { name: label });
-  await expect(section).toContainText('Conditions');
+  await expect(section).toContainText('Chosen by conditions');
 
   // Reopened, it shows what was saved, and saving again moves nothing
   await section.getByRole('link', { name: label, exact: true }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const edit = page.getByRole('dialog', { name: label });
+  await page.getByRole('button', { name: 'Edit rules' }).click();
+  const edit = page.getByRole('dialog', { name: 'Assortment rules' });
   await expect(edit.getByRole('list', { name: 'Never include' })).toContainText(names[1]!);
   await expect(edit.getByText('0 join on save · 0 leave on save')).toBeVisible();
   await edit.getByRole('button', { name: 'Cancel' }).click();
@@ -73,13 +74,13 @@ test('keeps the conditions of a record type when another is removed', async ({ p
   await page.getByRole('button', { name: 'New catalog' }).click();
   const dialog = page.getByRole('dialog', { name: 'New catalog' });
   await dialog.getByRole('radio', { name: /^By conditions/ }).click();
-  await dialog.getByLabel('Record type').selectOption({ label: 'Product' });
+  await pickOption(dialog.getByLabel('Record type'), 'Product');
   const product = dialog.getByRole('region', { name: 'Conditions for Product' });
   const text = 'Contains text (at least 3 characters)';
   await (await addCondition(product, text)).getByRole('textbox').fill('first');
 
   await dialog.getByRole('button', { name: 'Add another record type' }).click();
-  await dialog.getByLabel('Record type').nth(1).selectOption({ label: 'Brand' });
+  await pickOption(dialog.getByLabel('Record type').nth(1), 'Brand');
   const brand = dialog.getByRole('region', { name: 'Conditions for Brand' });
   await (await addCondition(brand, text)).getByRole('textbox').fill('second');
 

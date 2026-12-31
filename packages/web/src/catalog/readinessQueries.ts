@@ -12,6 +12,14 @@ export const readinessQuery = (workspace: string, entityId: string) =>
     staleTime: 0
   });
 
+/** The targets that go by criteria, and whether the product matches them. */
+export const targetMatchesQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readiness', entityId, 'targets'],
+    queryFn: () => api.readiness.targets({ workspace, id: entityId }),
+    staleTime: 0
+  });
+
 /** What the channel is sent of one record in a locale. */
 export const readinessPreviewQuery = (
   workspace: string,

@@ -15,18 +15,6 @@ export class PostgresLiveDeliveriesDatabase
   extends PostgresDatabaseBase
   implements LiveDeliveriesDatabase
 {
-  async listDeliveries(workspaceId: string, channelCode?: string) {
-    const reaching =
-      channelCode === undefined
-        ? this.sql``
-        : this.sql`AND id IN (SELECT m.live_delivery_id FROM live_delivery_target m
-            JOIN delivery_target t ON t.id = m.target_id WHERE t.channel_code = ${channelCode})`;
-    const rows = await this.sql<DeliveryRow[]>`
-      SELECT * FROM live_delivery WHERE workspace_id = ${workspaceId} ${reaching} ORDER BY name, id
-    `.catch(normalizePostgresError);
-    return rows.map(mapDelivery);
-  }
-
   private async delivery(id: string, lock: boolean) {
     const rows = await this.sql<DeliveryRow[]>`
       SELECT * FROM live_delivery WHERE id = ${id} ${lock ? this.sql`FOR UPDATE` : this.sql``}
@@ -50,9 +38,13 @@ export class PostgresLiveDeliveriesDatabase
     return rows[0] === undefined ? null : mapDelivery(rows[0]);
   }
 
-  async createDelivery(delivery: LiveDeliveryDb) {
+  async createDelivery(delivery: LiveDeliveryDb, targetId: string) {
     await this.sql`
       INSERT INTO live_delivery ${this.sql({ ...delivery, selection: json(delivery.selection) })}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      INSERT INTO live_delivery_target (target_id, live_delivery_id)
+      VALUES (${targetId}, ${delivery.id})
     `.catch(normalizePostgresError);
   }
 
@@ -70,22 +62,12 @@ export class PostgresLiveDeliveriesDatabase
     await this.sql`DELETE FROM live_delivery WHERE id = ${id}`.catch(normalizePostgresError);
   }
 
-  async listTargets(id: string) {
+  async getTarget(id: string) {
     const rows = await this.sql<DeliveryTargetDb[]>`
       SELECT t.* FROM delivery_target t JOIN live_delivery_target m ON m.target_id = t.id
-      WHERE m.live_delivery_id = ${id} ORDER BY t.channel_code, t.name, t.id
+      WHERE m.live_delivery_id = ${id}
     `.catch(normalizePostgresError);
-    return [...rows];
-  }
-
-  async setTargets(id: string, targetIds: readonly string[]) {
-    await this.sql`DELETE FROM live_delivery_target WHERE live_delivery_id = ${id}`.catch(
-      normalizePostgresError
-    );
-    await this.sql`
-      INSERT INTO live_delivery_target (target_id, live_delivery_id)
-      SELECT target_id, ${id} FROM unnest(${[...targetIds]}::text[]) AS chosen (target_id)
-    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
   }
 
   async createRun(run: LiveRunDb) {
@@ -133,17 +115,6 @@ export class PostgresLiveDeliveriesDatabase
       ORDER BY created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
-  }
-
-  async listRuns(id: string, limit: number, offset: number) {
-    const items = await this.sql<LiveRunDb[]>`
-      SELECT * FROM live_delivery_run WHERE live_delivery_id = ${id}
-      ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}
-    `.catch(normalizePostgresError);
-    const [count] = await this.sql<{ total: number }[]>`
-      SELECT COUNT(*)::int AS total FROM live_delivery_run WHERE live_delivery_id = ${id}
-    `.catch(normalizePostgresError);
-    return { items: [...items], total: count?.total ?? 0 };
   }
 
   async targetRuns(runIds: readonly string[]) {

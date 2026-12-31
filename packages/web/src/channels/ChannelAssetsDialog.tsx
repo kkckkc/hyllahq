@@ -39,6 +39,7 @@ import {
 import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 
 const MODE_LABELS = {
   get file() {
@@ -46,6 +47,15 @@ const MODE_LABELS = {
   },
   get link() {
     return t('channels.sendALink');
+  }
+};
+
+const MODE_KINDS = {
+  get video() {
+    return t('common.video');
+  },
+  get document() {
+    return t('common.documents');
   }
 };
 
@@ -103,49 +113,42 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                   )
                 });
               return (
-                <div key={row.key} className={styles.link}>
+                <div key={row.key} className={styles.rendition}>
                   <Input
                     aria-label={t('channels.renditionCode')}
                     value={row.code}
                     onChange={event => edit({ code: event.target.value })}
                   />
-                  <select
-                    aria-label={t('common.format')}
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('common.format')}
+                    className={styles.grow}
                     value={row.format}
-                    onChange={event => edit({ format: event.target.value as typeof row.format })}
-                  >
-                    {RENDITION_FORMATS.map(format => (
-                      <option key={format} value={format}>
-                        {FORMAT_LABELS[format]}
-                      </option>
-                    ))}
-                  </select>
+                    items={RENDITION_FORMATS.map(format => ({
+                      value: format,
+                      label: FORMAT_LABELS[format]
+                    }))}
+                    onChange={format => edit({ format: format as typeof row.format })}
+                  />
                   <Input
                     aria-label={t('channels.maximumWidthInPixels')}
                     inputMode="numeric"
                     value={row.max_width}
                     onChange={event => edit({ max_width: event.target.value })}
                   />
-                  ×
+                  <span>×</span>
                   <Input
                     aria-label={t('channels.maximumHeightInPixels')}
                     inputMode="numeric"
                     value={row.max_height}
                     onChange={event => edit({ max_height: event.target.value })}
                   />
-                  <select
-                    aria-label={t('channels.fit')}
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('channels.fit')}
+                    className={styles.grow}
                     value={row.fit}
-                    onChange={event => edit({ fit: event.target.value as typeof row.fit })}
-                  >
-                    {RENDITION_FITS.map(fit => (
-                      <option key={fit} value={fit}>
-                        {FIT_LABELS[fit]}
-                      </option>
-                    ))}
-                  </select>
+                    items={RENDITION_FITS.map(fit => ({ value: fit, label: FIT_LABELS[fit] }))}
+                    onChange={fit => edit({ fit: fit as typeof row.fit })}
+                  />
                   <Input
                     aria-label={t('common.quality')}
                     inputMode="numeric"
@@ -199,20 +202,16 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
           <FieldsetLegend>{t('channels.videoAndDocuments')}</FieldsetLegend>
           <div className={styles.checks}>
             {(['video', 'document'] as const).map(kind => (
-              <label key={kind} className={styles.inline}>
-                {kind === 'video' ? t('common.video') : t('common.documents')}
-                <select
-                  className={styles.select}
+              <div key={kind} className={styles.inline}>
+                {MODE_KINDS[kind]}
+                <ChoiceSelect
+                  label={MODE_KINDS[kind]}
+                  className={styles.grow}
                   value={current[kind]}
-                  onChange={event => change({ [kind]: event.target.value })}
-                >
-                  {DELIVERY_MODES.map(mode => (
-                    <option key={mode} value={mode}>
-                      {MODE_LABELS[mode]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  items={DELIVERY_MODES.map(mode => ({ value: mode, label: MODE_LABELS[mode] }))}
+                  onChange={mode => change({ [kind]: mode })}
+                />
+              </div>
             ))}
           </div>
         </Fieldset>
@@ -230,18 +229,16 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
               const counted = row.type === 'min_count' || row.type === 'max_count';
               return (
                 <div key={row.id} className={styles.link}>
-                  <select
-                    aria-label={t('channels.rule')}
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('channels.rule')}
+                    className={styles.grow}
                     value={row.type}
-                    onChange={event => edit({ type: event.target.value as typeof row.type })}
-                  >
-                    {ASSET_RULE_TYPES.map(type => (
-                      <option key={type} value={type}>
-                        {RULE_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
+                    items={ASSET_RULE_TYPES.map(type => ({
+                      value: type,
+                      label: RULE_TYPE_LABELS[type]
+                    }))}
+                    onChange={type => edit({ type: type as typeof row.type })}
+                  />
                   {counted && (
                     <Input
                       aria-label={t('channels.numberOfAssets')}
@@ -250,21 +247,19 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                       onChange={event => edit({ count: event.target.value })}
                     />
                   )}
-                  <select
-                    aria-label={t('common.role')}
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('common.role')}
+                    className={styles.grow}
                     value={row.role ?? ''}
-                    onChange={event =>
-                      edit({ role: event.target.value === '' ? null : event.target.value })
-                    }
-                  >
-                    <option value="">{t('channels.inAnyRole')}</option>
-                    {(roles.data ?? []).map(role => (
-                      <option key={role.code} value={role.code}>
-                        {t('channels.in', { role: role.label })}
-                      </option>
-                    ))}
-                  </select>
+                    items={[
+                      { value: '', label: t('channels.inAnyRole') },
+                      ...(roles.data ?? []).map(role => ({
+                        value: role.code,
+                        label: t('channels.in', { role: role.label })
+                      }))
+                    ]}
+                    onChange={role => edit({ role: role === '' ? null : role })}
+                  />
                   <Button
                     type="button"
                     variant="ghost"

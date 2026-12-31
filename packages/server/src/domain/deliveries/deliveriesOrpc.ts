@@ -54,8 +54,14 @@ import {
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
 import { canReadRejections, toApiRun } from './deliveryRunApi';
-import { liveScheduleName } from '../liveDeliveries/liveDeliverySchedule';
-import type { RecurringRecurrence } from '@hyllahq/api-types/recurringContract';
+import {
+  applyLive,
+  deleteLive,
+  liveStateOf,
+  lockLive,
+  previewLive
+} from '../liveDeliveries/liveSettings';
+import { requirePublisher } from '../workspacePublications/publicationAccess';
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
 import { amazonStatusOf } from './amazon/amazonStatus';
 import { merchantStatusOf } from './merchant/merchantStatus';
@@ -142,21 +148,6 @@ const requireTarget = async (context: Context, workspace: string, channel: strin
   );
 };
 
-const liveDeliveryOf = async (
-  db: Context['db'],
-  targetId: string
-): Promise<DeliveryTarget['live_delivery']> => {
-  const live = await db.liveDeliveries.getDeliveryOfTarget(targetId);
-  const schedule = live && (await db.jobs.getScheduleByName(liveScheduleName(live.id)));
-  if (!live || !schedule) return null;
-  return {
-    id: live.id,
-    name: live.name,
-    recurrence: schedule.recurrence as RecurringRecurrence,
-    paused: !schedule.enabled
-  };
-};
-
 const toApiTargets = async (
   context: Context,
   targets: DeliveryTargetDb[]
@@ -191,7 +182,7 @@ const toApiTargets = async (
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
-        live_delivery: await liveDeliveryOf(context.db, target.id),
+        live: await liveStateOf(context.db, context.event.context.access!, target.id),
         owner: owners.get(target.owner_user_id) ?? target.owner_user_id,
         last_run: lastRun ? toApiRun(context.event.context.access!, target, lastRun) : null,
         last_fast_run: lastFastRun
@@ -520,6 +511,7 @@ const prepareTarget = async (
     amazon,
     merchant,
     fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
+    renamed_fields: existing?.renamed_fields ?? null,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     owner_user_id: context.event.context.user.id,
@@ -574,7 +566,7 @@ const router = base.router({
     }),
 
     create: base.deliveries.create.handler(async ({ input, context }) => {
-      const { workspace, channel, rollback, ...fields } = input;
+      const { workspace, channel, rollback, live, ...fields } = input;
       if (rollback !== undefined && rollback !== 'off')
         requireReleaseAccess(context.event.context.access!);
       const target = await prepareTarget(context, workspace, channel, null, fields);
@@ -583,6 +575,7 @@ const router = base.router({
         context.db.core.transaction(async tx => {
           await tx.deliveries.createTarget(target);
           await configureRollback(tx, target, rollback);
+          await applyLive(tx, context.event, target, null, { live });
         }),
         target.name
       );
@@ -592,9 +585,10 @@ const router = base.router({
     }),
 
     update: base.deliveries.update.handler(async ({ input, context }) => {
-      const { workspace, channel, id, rollback, ...fields } = input;
+      const { workspace, channel, id, rollback, live, ...fields } = input;
       if (rollback !== undefined) requireReleaseAccess(context.event.context.access!);
       const target = await context.db.core.transaction(async tx => {
+        const existingLive = await lockLive(tx, id);
         const existing = found(
           await tx.deliveries.getTarget(workspace, channel, id, true),
           'Delivery target not found'
@@ -624,6 +618,10 @@ const router = base.router({
         const saved = await orNameTaken(tx.deliveries.updateTarget(updated), updated.name);
         if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
         await configureRollback(tx, updated, rollback);
+        await applyLive(tx, context.event, updated, existingLive, {
+          live,
+          enabled: fields.enabled
+        });
         // Other fields, rules or access may tell of changes that were passed over
         const baseline = await tx.deliveries.getBaseline(id);
         if (baseline !== null) await tx.deliveries.saveBaseline({ ...baseline, position: null });
@@ -637,6 +635,7 @@ const router = base.router({
     delete: base.deliveries.delete.handler(async ({ input, context }) => {
       const { workspace, channel, id } = input;
       await context.db.core.transaction(async tx => {
+        const live = await lockLive(tx, id);
         found(
           await tx.deliveries.getTarget(workspace, channel, id, true),
           'Delivery target not found'
@@ -649,6 +648,7 @@ const router = base.router({
             message: 'A delivery of this target is already underway'
           });
         }
+        if (live !== null) await deleteLive(tx, live, id);
         await tx.deliveries.deleteTarget(workspace, channel, id);
         const responses = await tx.jobs.getScheduleByName(gdsnResponseScheduleName(id));
         if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
@@ -714,6 +714,17 @@ const router = base.router({
         const created = await startDelivery(tx, target, context.event.context.user.id, release_id);
         return toApiRun(context.event.context.access!, target, created);
       });
+    }),
+
+    preview: base.deliveries.preview.handler(async ({ input, context }) => {
+      const { workspace, locale, selection } = input;
+      const channel = await requireChannel(context, workspace, input.channel);
+      requirePublisher(context.event.context.access!);
+      found(
+        await context.db.entities.getEntityType(workspace, selection.entity_type_id),
+        'Entity type not found'
+      );
+      return previewLive(context.db, context.event, channel, locale, selection);
     }),
 
     deliver: base.deliveries.deliver.handler(async ({ input, context }) => {

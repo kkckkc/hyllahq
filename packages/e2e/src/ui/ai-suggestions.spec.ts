@@ -6,6 +6,7 @@ import { testPdf, testScannedPdf } from '../../../server/src/domain/ai/testPdf';
 import { createMemoryStorage } from '../../../server/src/storage/memoryStorage';
 import { askModel } from '../../../server/src/domain/ai/aiModel';
 import { createGenerateContentJob } from '../../../server/src/domain/aiSuggestions/generateContentJob';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 
 /** A small red PNG. */
@@ -122,12 +123,12 @@ const chooseRetail = async (page: Page) => {
 };
 
 test('configures channel content generation and reviews a generated title', async ({ page }) => {
-  await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.goto('/default/channels/web?tab=products');
+  await page.getByRole('button', { name: 'Set up: AI content' }).click();
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Tone of voice').fill('Friendly and concise');
   const titleSettings = settings.getByRole('group', { name: 'Title', exact: true });
-  await titleSettings.getByRole('combobox').selectOption('short_description');
+  await pickOption(titleSettings.getByRole('combobox'), 'Short description (short_description)');
   await titleSettings.getByLabel('Maximum characters').fill('40');
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings).toBeHidden();

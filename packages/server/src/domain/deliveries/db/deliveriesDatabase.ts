@@ -43,6 +43,11 @@ export type DeliveryTargetDb = {
   merchant: MerchantSettings | null;
   /** The fields whose changes are sent between full deliveries. */
   fast_path: FastPath | null;
+  /**
+   * What fields of the channel are called now, by the names they had before, which rows that were
+   * stored still have. Null or left out when none was renamed.
+   */
+  renamed_fields?: Record<string, string> | null;
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;

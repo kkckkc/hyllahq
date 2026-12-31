@@ -125,5 +125,17 @@ export const settings = {
   tokenStatus_revoked: 'Revoked',
   tokenStatus_expired: 'Expired',
   tokenStatus_active: 'Active',
-  you: 'You'
+  you: 'You',
+  releasePolicy: 'Release sign-off',
+  releasePolicyHelp:
+    'Have someone other than the person who made a release approve it before it is sent to any channel.',
+  releasePolicyKeywords: 'policy approval approve channels',
+  releasePolicyNone: 'No sign-off',
+  releasePolicyRole: 'Role required for sign-off',
+  releasePolicyRoleHint: 'Only roles that can both see records and approve changes are listed.',
+  releasePolicyAbove: 'Require sign-off above this many products',
+  releasePolicyAlways: 'Every release',
+  releasePolicySaved: 'Release sign-off saved',
+  releasePolicyNoRoles:
+    'No role can sign off releases yet. Add one that can view records and approve changes, and give it to someone.'
 };

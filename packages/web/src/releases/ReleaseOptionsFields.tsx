@@ -1,11 +1,11 @@
-import type { LivePreview } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { LivePreview } from '@hyllahq/api-types/deliveriesContract';
 import type { PublicationOptions } from '@hyllahq/api-types/releasesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
-import type { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import type { useChannelTargets } from '../targets/targetQueries';
 import { ReleaseTargetsField } from './ReleaseTargetsField';
 
 const localTime = (iso: string) => {

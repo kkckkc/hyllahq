@@ -228,7 +228,7 @@ test('configures a workspace and resumes skipped setup steps', async ({ page }) 
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill('Webshop');
   await dialog.getByRole('checkbox', { name: 'English' }).check();
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create channel' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Invitations', exact: true })).toBeVisible();

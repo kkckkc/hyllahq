@@ -123,6 +123,21 @@ for (const { driver, create, skip } of databases) {
       expect(await pending()).toEqual([]);
     });
 
+    it('changes the layout of what was sent in it', async () => {
+      const target = randomUUID();
+      const rows = [
+        { ...sent('a', 'a'), layout: 'old' },
+        { ...sent('b', 'b'), layout: 'older' }
+      ];
+      await db.listings.record('default', target, rows, 'run', null, now);
+      await db.listings.changeLayout(target, 'old', 'new');
+      const listed = await db.listings.listed(target);
+      expect(listed.map(item => [item.entity_id, item.layout]).toSorted()).toEqual([
+        ['a', 'new'],
+        ['b', 'older']
+      ]);
+    });
+
     it('has pending what is archived, below an archived record, or gone', async () => {
       const target = randomUUID();
       await db.listings.record(

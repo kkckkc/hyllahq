@@ -1,9 +1,12 @@
-import { type DeliveryTarget, isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
-import type { LivePreview } from '@hyllahq/api-types/liveDeliveriesContract';
+import {
+  type DeliveryTarget,
+  isFeedFormat,
+  type LivePreview
+} from '@hyllahq/api-types/deliveriesContract';
 import { ChannelTargetsField } from '../channels/ChannelTargetsField';
 import { releaseProblem } from '../channels/deliveryFollows';
 import { t } from '../i18n/i18n';
-import type { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import type { useChannelTargets } from '../targets/targetQueries';
 
 const problemOf = (target: DeliveryTarget) =>
   releaseProblem(target) ?? (target.enabled ? null : t('channels.deliveryDisabled'));
@@ -34,7 +37,6 @@ export const ReleaseTargetsField = ({
         ? t('channels.publicationAlwaysComplete')
         : null
     }
-    missing={false}
     onChange={onChange}
   />
 );

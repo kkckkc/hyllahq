@@ -137,7 +137,10 @@ export const notificationSchema = z.object({
     .nullable()
     .describe('The comment thread it is about, while the reader can see it'),
   tree_code: z.string().nullable().describe('The imported taxonomy it is about'),
-  live_delivery_id: z.string().nullable().describe('The live delivery it is about'),
+  delivery_target: z
+    .object({ channel: z.string(), id: z.string() })
+    .nullable()
+    .describe('The delivery target it is about'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

@@ -34,6 +34,7 @@ for (const { driver, create, skip } of databases) {
         amazon: null,
         merchant: null,
         fast_path: null,
+        renamed_fields: null,
         secret_encrypted: null,
         enabled: true,
         owner_user_id: user,
@@ -167,66 +168,55 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.comparableRun(one.id, '')).toBeNull();
     });
 
-    it('keeps what is delivered to targets of several channels', async () => {
+    it('keeps how a target is kept up to date', async () => {
       const web = await newTarget('web', 'Shop');
-      const print = await newTarget('print', 'Catalog');
-      const feeds = delivery({
+      const shop = delivery({
         selection: {
           entity_type_id: 'type',
           record_filter: { match: 'all', conditions: [{ field: 'text', text: 'shirt' }] }
         }
       });
-      const empty = delivery({ name: 'Empty' });
-      for (const one of [feeds, empty]) await db.liveDeliveries.createDelivery(one);
-      await db.liveDeliveries.setTargets(feeds.id, [web.id, print.id]);
-
-      expect(await db.liveDeliveries.listDeliveries('default')).toEqual([empty, feeds]);
-      expect(await db.liveDeliveries.listDeliveries('default', 'print')).toEqual([feeds]);
-      expect(await db.liveDeliveries.listDeliveries('other')).toEqual([]);
-      expect(await db.liveDeliveries.listTargets(feeds.id)).toEqual([print, web]);
-      expect(await db.liveDeliveries.getDeliveryOfTarget(web.id)).toEqual(feeds);
+      await db.liveDeliveries.createDelivery(shop, web.id);
+      expect(await db.liveDeliveries.getTarget(shop.id)).toEqual(web);
+      expect(await db.liveDeliveries.getDeliveryOfTarget(web.id)).toEqual(shop);
 
       const changed: LiveDeliveryDb = {
-        ...feeds,
+        ...shop,
         name: 'All',
         selection: null,
         when_unmatched: 'keep',
         run_unchanged: true,
         owner_id: 'bo',
-        pause_reason: 'no_targets',
+        pause_reason: 'owner_access',
         updated_at: at(1)
       };
       await db.liveDeliveries.updateDelivery(changed);
-      expect(await db.liveDeliveries.getDelivery(feeds.id)).toEqual(changed);
+      expect(await db.liveDeliveries.getDelivery(shop.id)).toEqual(changed);
       expect(
-        await db.core.transaction(tx => tx.liveDeliveries.getDeliveryForUpdate(feeds.id))
+        await db.core.transaction(tx => tx.liveDeliveries.getDeliveryForUpdate(shop.id))
       ).toEqual(changed);
-      await db.liveDeliveries.deleteDelivery(feeds.id);
+      await db.liveDeliveries.deleteDelivery(shop.id);
       expect(await db.liveDeliveries.getDeliveryOfTarget(web.id)).toBeNull();
       expect(await db.deliveries.getTargetById(web.id)).toEqual(web);
     });
 
-    it('has each target in one live delivery at most', async () => {
+    it('has one for each target at most, which can lose its target', async () => {
       const web = await newTarget('web', 'Shop');
-      const print = await newTarget('print', 'Catalog');
-      const [one, two] = [delivery(), delivery({ name: 'Other' })];
-      for (const live of [one, two]) await db.liveDeliveries.createDelivery(live);
-      await db.liveDeliveries.setTargets(one.id, [web.id]);
+      const live = delivery();
+      await db.liveDeliveries.createDelivery(live, web.id);
       await expect(
-        db.core.transaction(tx => tx.liveDeliveries.setTargets(two.id, [print.id, web.id]))
+        db.core.transaction(tx => tx.liveDeliveries.createDelivery(delivery(), web.id))
       ).rejects.toMatchObject({ code: 'unique' });
-      await db.liveDeliveries.setTargets(one.id, [print.id]);
-      await db.liveDeliveries.setTargets(two.id, [web.id]);
-      expect(await db.liveDeliveries.getDeliveryOfTarget(web.id)).toEqual(two);
       await db.deliveries.deleteTarget('default', 'web', web.id);
-      expect(await db.liveDeliveries.listTargets(two.id)).toEqual([]);
+      expect(await db.liveDeliveries.getTarget(live.id)).toBeNull();
+      expect(await db.liveDeliveries.getDelivery(live.id)).toEqual(live);
     });
 
     it('records each job run once, with what it did for each target', async () => {
       const web = await newTarget('web', 'Shop');
       const print = await newTarget('print', 'Catalog');
       const live = delivery();
-      await db.liveDeliveries.createDelivery(live);
+      await db.liveDeliveries.createDelivery(live, web.id);
       const old = run(live.id, 1);
       const newer = run(live.id, 2, { status: 'skipped', outcome: 'skipped' });
       const running = run(live.id, 3, { status: 'running', outcome: null, finished_at: null });
@@ -238,7 +228,6 @@ for (const { driver, create, skip } of databases) {
       expect(await db.liveDeliveries.unfinishedRuns(live.id)).toEqual([running]);
       expect(await db.liveDeliveries.previousRun(running)).toEqual(newer);
       expect(await db.liveDeliveries.previousRun(old)).toBeNull();
-      expect(await db.liveDeliveries.listRuns(live.id, 1, 1)).toEqual({ items: [newer], total: 3 });
 
       const started = [web, print].map(target =>
         newDeliveryRun({
@@ -269,7 +258,8 @@ for (const { driver, create, skip } of databases) {
 
       // The newest one stays to compare with, and deliveries outlive the run that started them
       expect(await db.liveDeliveries.deleteRunsBefore(at(9))).toBe(2);
-      expect((await db.liveDeliveries.listRuns(live.id, 9, 0)).items).toEqual([failed]);
+      expect(await db.liveDeliveries.getRunByJob(old.job_run_id)).toBeNull();
+      expect(await db.liveDeliveries.getRunByJob(failed.job_run_id)).toEqual(failed);
       await db.liveDeliveries.deleteDelivery(live.id);
       expect(await db.deliveries.getRun(web.id, started[0]!.id)).toEqual({
         ...started[0],

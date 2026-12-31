@@ -1112,9 +1112,9 @@ test('sets a default for a catalog from its page, for the records in it', async 
     });
 
     await page.goto(`/default/channels/catalogs/${catalog}`);
-    const row = values.getByRole('listitem').filter({ hasText: label });
-    await expect(row).toContainText('1 with the default');
-    await expect(row).toContainText('Default: 30 days');
+    const row = values.getByRole('row').filter({ hasText: label });
+    await expect(row).toContainText('used by 1 record');
+    await expect(row).toContainText('30 days');
     await row.getByRole('link', { name: 'Edit default: Outlet returns' }).click();
     await expect(page).toHaveURL(new RegExp(`/rules/${code}/edit$`));
     await expect(form.getByLabel('Default value')).toHaveValue('30 days');

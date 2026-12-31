@@ -129,5 +129,17 @@ export const settings: Translation<typeof en.settings> = {
   tokenStatus_revoked: 'Återkallad',
   tokenStatus_expired: 'Utgången',
   tokenStatus_active: 'Aktiv',
-  you: 'Du'
+  you: 'Du',
+  releasePolicy: 'Godkännande av utgåvor',
+  releasePolicyHelp:
+    'Låt någon annan än den som gjort en utgåva godkänna den innan den skickas till någon kanal.',
+  releasePolicyKeywords: 'policy godkänna publicering kanaler',
+  releasePolicyNone: 'Inget godkännande',
+  releasePolicyRole: 'Roll som får godkänna',
+  releasePolicyRoleHint: 'Bara roller som får både se poster och godkänna ändringar visas.',
+  releasePolicyAbove: 'Kräv godkännande vid fler än detta antal produkter',
+  releasePolicyAlways: 'Varje utgåva',
+  releasePolicySaved: 'Godkännande av utgåvor sparat',
+  releasePolicyNoRoles:
+    'Ingen roll kan godkänna utgåvor än. Lägg till en som får se poster och godkänna ändringar, och ge den till någon.'
 };

@@ -115,21 +115,22 @@ export const criteriaSearch = async (
 /**
  * The products the criteria match now, however many, and the criteria as used. What is stored of
  * readiness can be behind, so it is left out of the search: with `ready` the caller checks each
- * product instead.
+ * product instead. With `ids`, only those products are looked at.
  */
 export const searchCriteria = async (
   db: DatabaseAdapter,
   access: Access,
   asked: AskedCriteria,
-  channel: ChannelDb
+  channel: ChannelDb,
+  ids?: readonly string[]
 ) => {
   const criteria = await currentCriteria(db, asked, channel);
   const { match, conditions } = criteria.record_filter;
   const others = conditions.filter(one => one.field !== 'readiness');
-  const products = await db.entities.searchEntityIds(
-    asked.workspace_id,
-    await criteriaSearch(db, access, asked, { match, conditions: others })
-  );
+  const products = await db.entities.searchEntityIds(asked.workspace_id, {
+    ...(await criteriaSearch(db, access, asked, { match, conditions: others })),
+    ...(ids && { ids })
+  });
   return {
     products,
     criteria,

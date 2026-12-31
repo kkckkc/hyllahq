@@ -1159,6 +1159,7 @@ export const EntityDetailPage = ({
             <ReadinessPanel
               entityId={entityId}
               entityTypeId={entityTypeId}
+              familyId={entity.data.family_id}
               tree={tree.data}
               definition={definition ?? undefined}
               attributes={attributes.data ?? []}

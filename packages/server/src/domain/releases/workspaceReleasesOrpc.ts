@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LivePreview } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { LivePreview } from '@hyllahq/api-types/deliveriesContract';
 import type { PublicationOptions, ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import { workspaceReleasesContract } from '@hyllahq/api-types/workspaceReleasesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -14,7 +14,7 @@ import { readTitles } from '../variants/variantTree';
 import { publicationOf } from './publicationPlan';
 import { receiverRefusals } from './receiverRefusals';
 import { requireReleaseAccess } from './releaseAccess';
-import { criteriaOf, isBlocking, toReleaseApi } from './releaseApi';
+import { criteriaOf, issueKind, toReleaseApi } from './releaseApi';
 import {
   approveRelease,
   badRequest,
@@ -212,7 +212,7 @@ const router = base.router({
           ? await receiverRefusals(db, rows)
           : rows.flatMap(row =>
               (publicationOf(row)?.issues ?? [])
-                .filter(issue => kind === undefined || isBlocking(issue) === (kind === 'blocking'))
+                .filter(issue => kind === undefined || issueKind(issue) === kind)
                 .map(issue => ({ ...issue, channel: row.channel_code, locale: row.locale }))
             );
       const page = issues.slice(offset, offset + limit);

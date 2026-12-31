@@ -28,6 +28,7 @@ import { ago } from '../lib/ago';
 import { RecordPicker } from '../search/RecordPicker';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { accessLevelLabel, audienceLabel } from './passportLabels';
 import { passportGrantsQuery, useCreateGrant, useRevokeGrant } from './passportQueries';
 
@@ -108,20 +109,17 @@ const NewCode = ({
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-audience`}>{t('channels.accessCodeReader')}</FieldLabel>
-          <select
-            id={`${id}-audience`}
-            aria-describedby={`${id}-opens`}
-            className={styles.select}
+          <FieldLabel>{t('channels.accessCodeReader')}</FieldLabel>
+          <ChoiceSelect
+            label={t('channels.accessCodeReader')}
+            describedBy={`${id}-opens`}
             value={audience}
-            onChange={event => setAudience(event.target.value as PassportAudience)}
-          >
-            {PASSPORT_AUDIENCES.map(option => (
-              <option key={option} value={option}>
-                {audienceLabel(option)}
-              </option>
-            ))}
-          </select>
+            items={PASSPORT_AUDIENCES.map(option => ({
+              value: option,
+              label: audienceLabel(option)
+            }))}
+            onChange={option => setAudience(option as PassportAudience)}
+          />
           <span id={`${id}-opens`} className={styles.muted}>
             {t('channels.accessCodeOpens', {
               data: AUDIENCE_ACCESS[audience].map(accessLevelLabel).join('; ')

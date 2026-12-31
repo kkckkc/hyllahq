@@ -1,30 +1,30 @@
 import { expect, test } from '@playwright/test';
+import { chooseForTarget, createTarget, editTarget, fileForm, saveFile } from '../support/targets';
 
 test('sets up price and stock updates on a delivery target', async ({ page }) => {
-  await page.goto('/default/channels/web');
-  await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
-  await page.getByRole('button', { name: 'New delivery target' }).click();
-  const editor = page.getByRole('dialog', { name: 'New delivery target' });
-  const enabled = editor.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
-  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Stock hook');
-  await editor.getByRole('radio', { name: /^Releases/ }).check();
+  const settings = fileForm(page);
+  const enabled = settings.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
+  await createTarget(page, 'Stock hook', { updates: /^By releases/ });
   // A file kept for download is not sent anywhere
+  await expect(settings.getByRole('heading', { name: 'File layout' })).toBeVisible();
   await expect(enabled).toBeHidden();
-  await editor.getByRole('combobox').first().selectOption('http');
-  await editor.getByRole('textbox', { name: 'URL' }).fill('https://example.com/receive');
-  await editor.locator('input[type=password]').fill('delivery-signing-secret');
+  await editTarget(page, 'Destination', async dialog => {
+    await dialog.getByRole('radio', { name: /^HTTP push/ }).check();
+    await dialog.getByRole('textbox', { name: 'URL' }).fill('https://example.com/receive');
+    await dialog.locator('input[type=password]').fill('delivery-signing-secret');
+  });
 
   await enabled.check();
-  // A rollback leaves the updated fields as they are, so it can be tracked too
-  await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeVisible();
-  const updated = editor.getByRole('combobox', { name: 'Fields to update' });
+  const updated = settings.getByRole('combobox', { name: 'Fields to update' });
   const field = await updated.locator('option').nth(1).getAttribute('value');
   await updated.selectOption(field);
-  await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(editor).toBeHidden();
+  await saveFile(page);
+  // A rollback leaves the updated fields as they are, so it can be tracked too
+  await editTarget(page, 'Updates', dialog =>
+    expect(dialog.getByRole('combobox', { name: 'Rollback tracking' })).toBeVisible()
+  );
 
-  const row = page.getByRole('row').filter({ hasText: 'Stock hook' });
-  await expect(row).toContainText('Price and stock updates: None sent yet');
+  await expect(page.getByText('Price and stock updates: None sent yet')).toBeVisible();
   const response = await page.request.get('/api/workspaces/default/channels/web/deliveries');
   const targets = (await response.json()) as { name: string; fast_path: unknown }[];
   expect(targets.find(target => target.name === 'Stock hook')?.fast_path).toEqual({
@@ -32,6 +32,8 @@ test('sets up price and stock updates on a delivery target', async ({ page }) =>
     key_fields: []
   });
 
-  await row.getByRole('button', { name: 'Delete' }).click();
-  await expect(row).toBeHidden();
+  await chooseForTarget(page, 'Stock hook', /^Delete/);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL(/\/channels\/web\?tab=targets$/);
+  await expect(page.getByRole('link', { name: 'Stock hook' })).toHaveCount(0);
 });

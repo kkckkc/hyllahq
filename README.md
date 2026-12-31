@@ -399,36 +399,37 @@ Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/
 or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
 runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).
 
-### Live deliveries
+### Keeping delivery targets up to date
 
-A live delivery (`/api/workspaces/{workspace}/live-deliveries`) keeps delivery targets of one or more channels up to
-date: which products (`selection`: a `record_filter`, a followed `view_id`, or null for everything), to which `targets`,
-and how often (`recurrence`). It runs on a schedule named `live-delivery:<id>` with the job type `live-delivery.run`,
-which starts one delivery per target. Each target belongs to at most one live delivery.
+A delivery target that follows live data can be kept up to date by itself. That is a setting of the target, `live`, in
+`/api/workspaces/{workspace}/channels/{channel}/deliveries`: which products (`selection`: a `record_filter`, a followed
+`view_id`, or null for everything), how often (`recurrence`), and what becomes of those that no longer match
+(`when_unmatched`). With `live: null` it is only delivered to by hand. It runs on a schedule named `live-delivery:<id>`
+with the job type `live-delivery.run`. `enabled: false` pauses the target and its schedule.
 
-The criteria only narrow what the channel of each target publishes. They also apply when the target is delivered to on
-its own. Every run is recorded with what came of each target:
+The criteria only narrow what the channel publishes. They also apply when the target is delivered to by hand.
+`…/deliveries/preview` counts what they match before they are saved. What came of each run is in the runs of the target:
 
-| Situation                                               | Outcome for the target                            |
-| ------------------------------------------------------- | ------------------------------------------------- |
-| It would be sent something else than it holds           | Sent                                              |
-| It holds the same already                               | Skipped, unless `run_unchanged`                   |
-| The last delivery failed, or refused records at Google  | Sent                                              |
-| Nothing matches                                         | Skipped; the target keeps what it holds           |
-| Some of what it holds no longer matches                 | Taken off, unless `when_unmatched` is `keep`      |
-| A delivery to it is already underway                    | Skipped; during a price and stock update it waits |
-| The view is gone, or the criteria cannot be used        | Failed, with the reason; it keeps what it holds   |
-| Its channel is paused                                   | Skipped; sent once when the channel is resumed    |
-| The owner may no longer publish, or no targets are left | The run fails, and the live delivery is paused    |
+| Situation                                              | Outcome                                           |
+| ------------------------------------------------------ | ------------------------------------------------- |
+| It would be sent something else than it holds          | Sent                                              |
+| It holds the same already                              | Skipped, unless `run_unchanged`                   |
+| The last delivery failed, or refused records at Google | Sent                                              |
+| Nothing matches                                        | Skipped; the target keeps what it holds           |
+| Some of what it holds no longer matches                | Taken off, unless `when_unmatched` is `keep`      |
+| A delivery to it is already underway                   | Skipped; during a price and stock update it waits |
+| The view is gone, or the criteria cannot be used       | Failed, with the reason; it keeps what it holds   |
+| Its channel is paused                                  | Skipped; sent once when the channel is resumed    |
+| The owner may no longer publish                        | The schedule is paused until someone resumes it   |
 
 A Merchant Center target is also sent unchanged products when the oldest were last sent a week ago, as Google drops
-products that are not refreshed. The owner and those who watch a channel it reaches are told on the first run and
+products that are not refreshed. The owner and those who watch the channel are told on the first run and
 when the outcome differs from the run before.
 
 ### Pausing a channel
 
 `POST /api/workspaces/{workspace}/channels/{channel}/pause` has nothing sent to any target of the channel until
-`…/resume`: no live deliveries, price and stock updates, releases, rollbacks or removals of archived records. A
+`…/resume`: no scheduled deliveries, price and stock updates, releases, rollbacks or removals of archived records. A
 delivery that is running finishes. On resume live data is sent once, as it is then, and the releases that waited are
 sent, oldest first. What others fetch, such as exports and product passports, is not affected.
 
@@ -439,8 +440,9 @@ schedule named `recurring:<id>` with the job type `recurring.run`. A run is skip
 nothing changed since the last version unless `run_unchanged`, and fails with a reason when the view is gone, too many
 records match or the other workspace has disconnected.
 
-Live deliveries and recurring publications act as their owner: whoever saved them last, or resumed them after the
-owner lost access. Creating, editing and resuming therefore need a signed-in user, not an API token. Times are stored
+The schedules of targets and recurring publications act as their owner: whoever saved them last, or resumed them after
+the owner lost access. Setting them therefore needs a signed-in user, not an API token. Saving something else of a
+target leaves its schedule and owner as they are. Times are stored
 in UTC, so the local time moves by an hour when the clocks change.
 
 ### Quality and spell checking
@@ -743,7 +745,8 @@ require the attribute, or be named or identified by it.
 
 ### Requirements, scope and dormant values
 
-Requirements say which attributes are required per channel. They are set on an entity type or a
+Requirements say which attributes are required per channel. `.../channels/{channel}/requirements` lists
+them for one channel, with where each is set. They are set on an entity type or a
 family (`.../requirements`), and a family's effective requirements are the union of both, so it can
 tighten but not loosen. `.../families/{id}/effective` returns the attribute set and the effective
 requirements. Attributes and groups have a scope (global, entity type, family or plugin): entity
@@ -799,15 +802,16 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
-A delivery target follows either live data or releases (`follows`), so that a live delivery never
+A delivery target follows either live data or releases (`follows`), so that a scheduled delivery never
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it
-is `live` unless `releases` is given. Only a target that follows live data can belong to a live delivery. GDSN
+is `live` unless `releases` is given. Only a target that follows live data can be kept up to date on a schedule. GDSN
 targets always follow live data. To have an Amazon or Merchant Center target that follows live data follow releases,
 disable or delete it and make a new one for the same account, so that two targets do not send the same products. Price and stock updates, and taking off archived records,
 apply to both kinds.
 
 A release goes to targets of one or more channels, and is frozen for all of them at the same moment, with one
-sign-off. Targets that failed can be sent it again, and a new release can be made from an existing one. It
+sign-off. What the catalog or the conditions of a channel leave out is counted apart from what is blocked, as there is
+nothing to mend. Targets that failed can be sent it again, and a new release can be made from an existing one. It
 sends its products or takes them off its targets, and leaves the rest of what each target holds. It
 sends everything in it, or only the products that changed in what the target receives; complete files (Google
 Shopping, OpenAI and BMEcat) always hold everything. A target that holds nothing yet can be sent all the

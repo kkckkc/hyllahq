@@ -3,9 +3,7 @@ import type { Translation } from '../translation';
 
 export const releases: Translation<typeof en.releases> = {
   live: 'Publicerad',
-  liveNone: 'Inget publicerat ännu',
   next: 'Nästa',
-  nextNone: 'Inget planerat',
   channelPaused: 'Väntar eftersom kanalen är pausad. Den skickas när kanalen återupptas.',
   countedPerTarget:
     'Hur många produkter som matchar visas vid varje mål nedan, med målets egen kanal och eget språk.',
@@ -33,6 +31,17 @@ export const releases: Translation<typeof en.releases> = {
     'Amazon kunde inte tillfrågas om vad produkttyperna tar emot. Kontrollera målets inloggningsuppgifter och kontrollera utgåvan igen.',
   otherIssues_one: '{{count, num}} varning eller utelämnad produkt',
   otherIssues_other: '{{count, num}} varningar och utelämnade produkter',
+  outsideIssues_one: '{{count, num}} gång ingår en produkt inte i en kanals sortiment',
+  outsideIssues_other: '{{count, num}} gånger ingår en produkt inte i en kanals sortiment',
+  outsideText:
+    'Kanalens katalog eller villkor utelämnar dem, så det finns inget att åtgärda. Utgåvans övriga kanaler får dem ändå.',
+  release: 'Utgåva',
+  steps: 'Det som är kvar efter varje steg',
+  stepSelected: '{{count, num}} valda',
+  stepAssortment: '{{count, num}} i sortimentet',
+  stepPassed: '{{count, num}} klarade kontrollerna',
+  stepBlocked: '{{count, num}} blockerade',
+  stepExcluded: '{{count, num}} utelämnade',
   exclude: 'Utelämna',
   excludeNamed: 'Utelämna {{product}}',
   include: 'Ta med igen',
@@ -60,7 +69,7 @@ export const releases: Translation<typeof en.releases> = {
   placeMatched_one: '{{count, num}} produkt',
   placeMatched_other: '{{count, num}} produkter',
   placeBlocked: '{{count, num}} inte redo',
-  placeOutside: '{{count, num}} publiceras inte där',
+  placeOutside: '{{count, num}} ingår inte i sortimentet',
   signOff: 'Måste godkännas av: {{role}}',
   noSignOff: 'Behöver inget godkännande',
   rollback: 'Återställning',

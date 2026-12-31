@@ -23,7 +23,7 @@ import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
-import { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import { useChannelTargets } from '../targets/targetQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { optionsComplete, ReleaseOptionsFields } from '../releases/ReleaseOptionsFields';
 import { useCreateRelease, useRefreshReleases, useTargetMatches } from '../releases/releaseQueries';

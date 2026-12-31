@@ -1,0 +1,35 @@
+.pill {
+  --tone: var(--color-foreground-muted);
+
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  padding: 0.0625rem 0.5rem;
+  border: var(--border-width) solid color-mix(in oklab, var(--tone) 45%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--tone) 14%, transparent);
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size-hint);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.pill[data-tone="info"] {
+  --tone: var(--color-primary-bg);
+}
+
+.pill[data-tone="good"] {
+  --tone: oklch(0.62 0.14 145);
+}
+
+.pill[data-tone="warn"] {
+  --tone: oklch(0.7 0.14 75);
+}
+
+.pill[data-tone="bad"] {
+  --tone: var(--color-danger-text);
+}
+
+.pill[data-tone="special"] {
+  --tone: oklch(0.6 0.14 300);
+}

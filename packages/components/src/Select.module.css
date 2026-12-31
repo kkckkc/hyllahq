@@ -6,6 +6,7 @@
     justify-content: space-between;
     gap: calc(var(--spacing) * 3);
     min-width: 11rem;
+    max-width: 100%;
     cursor: pointer;
   }
 
@@ -15,7 +16,11 @@
 
   .value {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
     text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     &[data-placeholder] {
       color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
     }

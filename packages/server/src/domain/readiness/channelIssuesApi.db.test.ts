@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ChannelIssueGroups,
   ChannelIssues,
   ChannelReadiness,
   ReadinessIssue
@@ -294,6 +295,40 @@ const document = async (expires: string) => {
   return id;
 };
 
+describe('the requirements of a channel', () => {
+  const required = () =>
+    json<{ attribute_id: string }[]>('GET', `${base}/channels/web/requirements`);
+
+  it('tell whether the entity type or a family sets them', async () => {
+    expect(await required()).toEqual([]);
+    const family = (await db.entities.getDefaultFamily('default', typeId))!.id;
+    const set = (owner: string, attribute_id: string) =>
+      json('PUT', `${base}/${owner}/requirements`, {
+        requirements: [{ channel: 'web', attribute_id }]
+      });
+    await set(`families/${family}`, secret);
+    await set(`entity-types/${typeId}`, name);
+    const ofType = { attribute_id: name, entity_type_id: typeId, family_id: null };
+    const rows = await required();
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        ofType,
+        { attribute_id: secret, entity_type_id: typeId, family_id: family }
+      ])
+    );
+
+    // The family inherits what the type comes to require
+    await set(`entity-types/${typeId}`, secret);
+    expect(await required()).toEqual([{ ...ofType, attribute_id: secret }]);
+
+    // An attribute that left the groups of the type is not required any more
+    await db.entities.setEntityTypeGroups('default', typeId, [group]);
+    expect(await required()).toEqual([]);
+    expect((await send('GET', `${base}/channels/gone/requirements`)).status).toBe(404);
+  });
+});
+
 describe('the issues of a channel', () => {
   it('are those the record shows, for an administrator', async () => {
     await breakThings();
@@ -304,7 +339,12 @@ describe('the issues of a channel', () => {
     expect(items).toMatchObject([
       {
         issue: { attribute_id: secret },
-        product: { id: product, title: 'Chair', entity_type_id: typeId },
+        product: {
+          id: product,
+          title: 'Chair',
+          entity_type_id: typeId,
+          family_id: (await db.entities.getDefaultFamily('default', typeId))!.id
+        },
         can_edit: true
       }
     ]);
@@ -346,6 +386,32 @@ describe('the issues of a channel', () => {
     const page = await json<ChannelIssues>('GET', `${base}/channels/web/issues?limit=1&offset=1`);
     expect(page.items).toEqual([all.items[1]]);
     expect((await send('GET', `${base}/channels/gone/issues`)).status).toBe(404);
+  });
+
+  it('are grouped by what is wrong, without what only one record has', async () => {
+    await breakThings();
+    const { items, total } = await json<ChannelIssueGroups>(
+      'GET',
+      `${base}/channels/web/issues/groups?limit=100`
+    );
+    expect(total).toBe(items.length);
+    expect(items.find(item => item.issue.attribute_id === secret)).toMatchObject({
+      issue: { code: 'required' },
+      records: 2
+    });
+    const rejected = items.find(item => item.issue.code === 'rejected')!;
+    expect(rejected).toMatchObject({ rejected_field: expect.any(String), records: 1 });
+    expect(rejected.issue).not.toHaveProperty('rejection');
+    const open = await json<ChannelIssueGroups>(
+      'GET',
+      `${base}/channels/web/issues/groups`,
+      undefined,
+      await reader('narrow', { attribute_groups: [group] })
+    );
+    expect(open.items.some(item => item.issue.attribute_id === secret)).toBe(false);
+    const about = await report(`&attribute_id=${secret}`);
+    expect(about.items.every(item => item.issue.attribute_id === secret)).toBe(true);
+    expect(about.total).toBe(1);
   });
 
   it('go at once when a rejection is dismissed, and tell what is still to be checked', async () => {

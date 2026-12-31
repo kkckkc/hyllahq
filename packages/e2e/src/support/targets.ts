@@ -1,0 +1,86 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export const openTargets = async (page: Page, channel = 'web') => {
+  await page.goto(`/default/channels/${channel}`);
+  await page.getByRole('tab', { name: /^Delivery targets/ }).click();
+};
+
+/** Opens the page of a target from the list of its channel. */
+export const openTarget = async (page: Page, name: string, channel = 'web') => {
+  await openTargets(page, channel);
+  await page
+    .getByRole('region', { name: 'Delivery targets' })
+    .getByRole('link', { name, exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+};
+
+/** Makes a target step by step, and ends on its page. */
+export const createTarget = async (
+  page: Page,
+  name: string,
+  {
+    updates,
+    destination,
+    review
+  }: {
+    /** Which way it is updated; left out when there is only one for the format */
+    updates: RegExp;
+    destination?: (form: Locator) => Promise<void>;
+    review?: (form: Locator) => Promise<void>;
+  }
+) => {
+  await openTargets(page);
+  await page.getByRole('button', { name: 'Add target' }).click();
+  const form = page.getByRole('form', { name: 'New delivery target' });
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  await destination?.(form);
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await form.getByRole('radio', { name: updates }).check();
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(form.getByRole('heading', { name: 'Review' })).toBeFocused();
+  await review?.(form);
+  await form.getByRole('button', { name: 'Create target' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+};
+
+const saving = (page: Page) =>
+  page.waitForResponse(
+    response => response.request().method() === 'PATCH' && response.url().includes('/deliveries/')
+  );
+
+/** The form with what the file of a target holds, on its page. */
+export const fileForm = (page: Page) => page.getByRole('form', { name: 'File and rules' });
+
+/** Saves what the file of a target holds, and waits until it is. */
+export const saveFile = async (page: Page) => {
+  const saved = saving(page);
+  const save = fileForm(page).getByRole('button', { name: 'Save changes' });
+  await save.click();
+  expect((await saved).ok()).toBe(true);
+  await expect(save).toBeHidden();
+};
+
+/** Changes where a target is or how it is updated, in the dialog of that. */
+export const editTarget = async (
+  page: Page,
+  part: 'Destination' | 'Updates',
+  change: (dialog: Locator) => Promise<void>
+) => {
+  await page.getByRole('button', { name: `Edit: ${part}` }).click();
+  const dialog = page.getByRole('dialog');
+  await change(dialog);
+  const saved = saving(page);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+};
+
+/** Chooses something from the menu on the page of a target. */
+export const chooseForTarget = async (page: Page, name: string, action: RegExp) => {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: `More for ${name}` })
+    .click();
+  await page.getByRole('menuitem', { name: action }).click();
+};

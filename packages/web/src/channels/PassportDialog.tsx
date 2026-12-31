@@ -12,6 +12,8 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { Button } from '@hyllahq/components/Button';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -22,6 +24,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { PassportAccessSection } from './PassportAccessSection';
 import { passportQuery, qrDownloadUrl, useSavePassport } from './passportQueries';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 
 type Draft = {
   enabled: boolean;
@@ -128,32 +131,28 @@ const Editor = ({
                 ['serial_attribute', 'channels.linkSerial']
               ] as const
             ).map(([field, label]) => (
-              <label key={field} className={styles.inline}>
-                {t(label)}
-                <select
-                  className={styles.select}
+              <Field key={field}>
+                <FieldLabel optional>{t(label)}</FieldLabel>
+                <ChoiceSelect
+                  label={t(label)}
                   value={link[field] ?? ''}
-                  onChange={event => setLink({ [field]: event.target.value || null })}
-                >
-                  <option value="">{t('channels.linkNone')}</option>
-                  {textAttributes.map(attribute => (
-                    <option key={attribute.id} value={attribute.code}>
-                      {attribute.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  items={[
+                    { value: '', label: t('channels.linkNone') },
+                    ...textAttributes.map(({ code, label }) => ({ value: code, label }))
+                  ]}
+                  onChange={code => setLink({ [field]: code || null })}
+                />
+              </Field>
             ))}
-            <label className={styles.inline}>
-              {t('channels.linkTarget')}
-              <input
+            <Field>
+              <FieldLabel optional>{t('channels.linkTarget')}</FieldLabel>
+              <Input
                 type="url"
-                className={styles.select}
                 placeholder="https://brand.example/p/{gtin}/{batch}"
                 value={link.target_template ?? ''}
                 onChange={event => setLink({ target_template: event.target.value || null })}
               />
-            </label>
+            </Field>
             <span className={styles.muted}>{t('channels.linkTargetHint')}</span>
             {targetProblem !== null && (
               <p className={dialogStyles.error} role="alert">

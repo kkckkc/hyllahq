@@ -2,7 +2,7 @@ import type { PublicationOptions, Release } from '@hyllahq/api-types/releasesCon
 import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { currentUserQuery } from '../auth/session';
@@ -12,7 +12,7 @@ import { ReleaseCriteriaPanel } from '../channels/ReleaseCriteria';
 import { publicationError } from '../channels/releaseText';
 import { useCriteria } from '../criteria/useCriteria';
 import { format, t } from '../i18n/i18n';
-import { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import { useChannelTargets } from '../targets/targetQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CopyReleaseDialog } from './CopyReleaseDialog';
@@ -38,6 +38,7 @@ import {
   releaseTitle,
   timingLabel
 } from './releaseText';
+import { ReleaseBreadcrumb } from './ReleaseBreadcrumb';
 import { RollbackRelease } from './RollbackRelease';
 import { RollbackDetails } from './RollbackReport';
 
@@ -54,26 +55,22 @@ const ReleaseHeader = ({
   release: WorkspaceRelease;
   children?: ReactNode;
 }) => {
-  const workspace = useWorkspaceId();
   return (
-    <PageHeader
-      eyebrow={
-        <nav aria-label={t('catalog.breadcrumb')} className={overview.breadcrumb}>
-          <Link to="/$workspace/releases" params={{ workspace }} search={{}}>
-            {t('channels.releases')}
-          </Link>
-        </nav>
-      }
-      title={releaseTitle(release)}
-      subtitle={
-        <>
-          <span role="status">{releaseStatus(release)}</span>
-          {release.options !== null && ` · ${timingLabel(release.options)}`}
-        </>
-      }
-    >
-      {children}
-    </PageHeader>
+    <>
+      <ReleaseBreadcrumb page={releaseTitle(release)} />
+      <PageHeader
+        eyebrow={t('releases.release')}
+        title={releaseTitle(release)}
+        subtitle={
+          <>
+            <span role="status">{releaseStatus(release)}</span>
+            {release.options !== null && ` · ${timingLabel(release.options)}`}
+          </>
+        }
+      >
+        {children}
+      </PageHeader>
+    </>
   );
 };
 
@@ -98,7 +95,7 @@ const PlannedRelease = ({ release }: { release: Planned }) => {
     plans.every(plan => plan.captured_at === null) &&
     ['checked', 'blocked', 'failed', 'waiting_reviews'].includes(release.state);
 
-  const available = useChannelTargets(editable);
+  const available = useChannelTargets({ enabled: editable });
   const known = new Set(available.channels.flatMap(one => one.targets.map(target => target.id)));
   // One that was deleted since cannot be left out by hand, as it is not listed
   const options = available.loaded

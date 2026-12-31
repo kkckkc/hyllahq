@@ -1,4 +1,4 @@
-import type { LiveRunReason, LiveRunStatus } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { LiveRunReason, LiveRunStatus } from '@hyllahq/api-types/liveDelivery';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryRunDb } from '../deliveries/db/deliveriesDatabase';
 import type { LiveRunDb, LiveTargetRunDb } from './db/liveDeliveriesDatabase';

@@ -24,6 +24,7 @@ import { publicationError } from '../channels/releaseText';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import releaseStyles from './Releases.module.css';
 import { publicationStatus } from './releaseText';
 
 const PublicationComparison = ({
@@ -91,6 +92,24 @@ const FirstReleaseNote = ({
   </p>
 );
 
+/** How many of the products of a release are left after each step on the way to the channel. */
+const Steps = ({ counts }: { counts: NonNullable<Publication['counts']> }) => {
+  const { selected, in_assortment, excluded, blocked, sendable } = counts;
+  return (
+    <ol className={releaseStyles.steps} aria-label={t('releases.steps')}>
+      <li>{t('releases.stepSelected', { count: selected })}</li>
+      <li>{t('releases.stepAssortment', { count: in_assortment })}</li>
+      <li>
+        {[
+          t('releases.stepPassed', { count: sendable }),
+          ...(blocked > 0 ? [t('releases.stepBlocked', { count: blocked })] : []),
+          ...(excluded > 0 ? [t('releases.stepExcluded', { count: excluded })] : [])
+        ].join(', ')}
+      </li>
+    </ol>
+  );
+};
+
 /** What a release holds for one channel and locale, and how far each of its targets has come. */
 export const ReleaseChannel = ({
   release,
@@ -122,6 +141,7 @@ export const ReleaseChannel = ({
     <section aria-labelledby={heading} className={styles.releases}>
       <h3 id={heading}>{label}</h3>
       {plan.state !== state && <p>{publicationStatus(plan.state)}</p>}
+      {plan.counts !== null && <Steps counts={plan.counts} />}
       {isWaiting && <p>{t('releases.channelPaused')}</p>}
       {error !== null && <p role="alert">{publicationError(error)}</p>}
       {download.error && <p role="alert">{errorMessage(download.error)}</p>}

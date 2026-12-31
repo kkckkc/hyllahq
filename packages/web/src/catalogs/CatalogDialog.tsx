@@ -34,6 +34,7 @@ import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
+import { Note } from '../lib/Note';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CatalogMatches } from './CatalogMatches';
 import { catalogCriteriaOf, draftsOf, exceptionChanges, shownExceptions } from './catalogDraft';
@@ -42,24 +43,31 @@ import { TypedConditions } from './TypedConditions';
 
 const NONE: CatalogException[] = [];
 
-/** Creates a catalog, or changes the name of an existing one and what fills it. */
+/** Creates a catalog, perhaps like another, or changes what fills an existing one. */
 export const CatalogDialog = ({
   catalog,
+  copied = null,
+  onCreated,
   onClose
 }: {
   /** Null to create a new catalog */
   catalog: Catalog | null;
+  /** What a new one starts as: its conditions and its market */
+  copied?: Catalog | null;
+  /** Called with the code of a new one, once it is there */
+  onCreated?: (code: string) => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const source = catalog ?? copied;
   const [label, setLabel] = useState(catalog?.label ?? '');
   const { code, setCode, locked } = useCodeDraft(label, catalog?.code);
-  const [kind, setKind] = useState<Kind>(catalog?.criteria ? 'smart' : 'manual');
+  const [kind, setKind] = useState<Kind>(source?.criteria ? 'smart' : 'manual');
   const [changed, setDrafts] = useState<RuleDraft[] | null>(
-    catalog?.criteria ? draftsOf(catalog.criteria) : null
+    source?.criteria ? draftsOf(source.criteria) : null
   );
   const firstType = types[0]?.id;
   const drafts = changed ?? (firstType === undefined ? [] : [newRuleDraft(firstType)]);
@@ -87,12 +95,23 @@ export const CatalogDialog = ({
   }).data;
   const save = useMutation({
     mutationFn: () => {
-      const filled = { label, criteria: smart ? criteria : null, exceptions: smart ? changes : [] };
+      const filled = { criteria: smart ? criteria : null, exceptions: smart ? changes : [] };
       return catalog
         ? api.catalogs.update({ workspace, catalog: catalog.code, ...filled })
-        : api.catalogs.create({ workspace, code, ...filled });
+        : api.catalogs.create({
+            workspace,
+            code,
+            label,
+            ...(copied && {
+              country: copied.country,
+              size_system: copied.size_system,
+              locale_codes: copied.locale_codes,
+              currency_codes: copied.currency_codes
+            }),
+            ...filled
+          });
     },
-    onSuccess: async () => {
+    onSuccess: async saved => {
       // Which catalogs a record is in also decides what is asked of it, and who sees it
       await Promise.all(
         [['catalogs'], ['entities'], ['completeness'], ['history', workspace]].map(queryKey =>
@@ -100,6 +119,7 @@ export const CatalogDialog = ({
         )
       );
       onClose();
+      if (!catalog) onCreated?.(saved.code);
     }
   });
 
@@ -112,24 +132,38 @@ export const CatalogDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className={styles.dialog}>
         <CategoryDialogHeader
-          title={catalog ? catalog.label : t('catalogs.newCatalog')}
-          description={t('catalogs.aCatalogGroupsAnAssortment')}
+          title={
+            catalog
+              ? t('catalogs.rules')
+              : copied
+                ? t('catalogs.copyOf', { catalog: copied.label })
+                : t('catalogs.newCatalog')
+          }
+          description={
+            catalog
+              ? t('catalogs.rulesText', { catalog: catalog.label })
+              : t('catalogs.aCatalogGroupsAnAssortment')
+          }
         />
         <DialogForm onSubmit={submit}>
           <DialogBody className={styles.split}>
             <div className={styles.setup}>
-              <DialogField label={t('common.name')}>
-                {id => (
-                  <Input
-                    id={id}
-                    autoFocus
-                    required
-                    value={label}
-                    onChange={event => setLabel(event.target.value)}
-                  />
-                )}
-              </DialogField>
-              <CodeLine code={code} locked={locked} onChange={setCode} />
+              {!catalog && (
+                <>
+                  <DialogField label={t('common.name')}>
+                    {id => (
+                      <Input
+                        id={id}
+                        autoFocus
+                        required
+                        value={label}
+                        onChange={event => setLabel(event.target.value)}
+                      />
+                    )}
+                  </DialogField>
+                  <CodeLine code={code} locked={locked} onChange={setCode} />
+                </>
+              )}
               <KindPicker
                 kind={kind}
                 texts={{
@@ -169,6 +203,7 @@ export const CatalogDialog = ({
                   )}
                 </>
               )}
+              {!catalog && <Note>{t('catalogs.createNext')}</Note>}
               <FormError error={save.error} />
             </div>
             <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
@@ -202,7 +237,7 @@ export const CatalogDialog = ({
                 (smart && (!ready || criteria.length === 0))
               }
             >
-              {catalog ? t('common.save') : t('common.create')}
+              {catalog ? t('catalogs.saveRules') : t('catalogs.create')}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { inCurrentNames } from '../deliveries/fieldRenames';
 import type { PublicationOptions, ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -252,7 +253,7 @@ const retryProblem = async (
   const rows =
     planned.rollback?.operations.flatMap(operation => operationRow(operation) ?? []) ??
     (JSON.parse(snapshot ?? '[]') as ExportedEntity[]).filter(one => ids.has(one.entity_id));
-  return checkDelivery(rows, target).rejections.length > 0
+  return checkDelivery(rows.map(inCurrentNames(target)), target).rejections.length > 0
     ? `The rules of ${name} now hold back products of the release`
     : null;
 };

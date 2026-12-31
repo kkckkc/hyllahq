@@ -4,6 +4,7 @@ import type {
   RollbackPreview,
   RollbackSelection
 } from '@hyllahq/api-types/releasesContract';
+import { heldInCurrentNames, inCurrentNames } from '../deliveries/fieldRenames';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
@@ -208,7 +209,12 @@ export const buildRollback = async (
     if (feed) planned.held_run = holds.run;
     const held = new Map(holds.held.map(listing => [listing.entity_id, listing]));
     const keeps = keptFields(target);
-    const asKept = keepHeld(keeps, held);
+    const current = inCurrentNames(target);
+    const kept = keepHeld(
+      keeps,
+      new Map(heldInCurrentNames(target, holds.held).map(listing => [listing.entity_id, listing]))
+    );
+    const asKept = (row: ExportedEntity) => kept(current(row));
     const delivered = new Map(
       rowsForTarget.flatMap(({ run_id: run, destination, epoch, rows: changes }) =>
         changes.map((row): [string, Change] => {

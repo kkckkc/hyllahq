@@ -1,0 +1,19 @@
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { releaseProblem } from '../channels/deliveryFollows';
+
+/**
+ * How the target can be delivered to: `available` when it is of the kind for it, and `ready` when
+ * nothing stands in the way now.
+ */
+export const targetDeliveries = (
+  { paused }: Pick<Channel, 'paused'>,
+  target: Pick<DeliveryTarget, 'follows' | 'format' | 'last_run'>
+) => {
+  const status = target.last_run?.status;
+  const isUnderway = status === 'queued' || status === 'running';
+  return {
+    live: { available: target.follows !== 'releases', ready: paused === null && !isUnderway },
+    release: { available: releaseProblem(target) === null, ready: paused === null }
+  };
+};

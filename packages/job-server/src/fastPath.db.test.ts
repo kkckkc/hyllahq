@@ -237,7 +237,7 @@ it('sends variants what they inherit, and everything that a mapping changes', as
   await set(chair, stock, 2);
   expect((await update(target)).map(item => item.entity_id).sort()).toEqual([red, blue].sort());
 
-  // The field is gone under its old name
+  // The target follows the name, under which it was sent nothing yet
   await json(
     call('PATCH', `${base}/channels/web`, {
       attribute_mappings: [{ attribute_id: stock, target_field: 'quantity' }]
@@ -245,7 +245,8 @@ it('sends variants what they inherit, and everything that a mapping changes', as
   );
   const updates = await update(target);
   expect(updates).toHaveLength(3);
-  expect(updates.every(item => item.values[stock] === null)).toBe(true);
+  expect(updates.every(item => typeof item.values['quantity'] === 'number')).toBe(true);
+  expect(await update(target)).toEqual([]);
 });
 
 it('sends what failed again with the next run', async () => {
@@ -317,19 +318,17 @@ it('follows a release that holds an older stock with the current one', async () 
   ]);
 });
 
-it('makes the delivery of a live delivery wait for an update, not skip its time', async () => {
-  const target = await newTarget();
-  const live = await post<{ id: string }>(`${base}/live-deliveries`, {
-    name: 'Daily',
-    recurrence: { type: 'daily', timeUtc: '04:00' },
-    targets: [target.id]
+it('makes a scheduled delivery wait for an update, not skip its time', async () => {
+  const target = await newTarget({
+    live: { recurrence: { type: 'daily', timeUtc: '04:00' } }
   });
   await deliver(target);
   await set(lamp, stock, 6);
   const run = (await db.deliveries.latestRun(target.id, false))!;
   const underway = { ...run, id: crypto.randomUUID(), job_run_id: null, fast_path: true };
   await db.deliveries.createRun({ ...underway, status: 'running', finished_at: null });
-  await post(`${base}/live-deliveries/${live.id}/run`, {});
+  const live = (await db.liveDeliveries.getDeliveryOfTarget(target.id))!;
+  await triggerSchedule(db, (await db.jobs.getScheduleByName(`live-delivery:${live.id}`))!.id);
   await runJobs();
   expect(await db.deliveries.latestRun(target.id, false)).toMatchObject({ status: 'queued' });
 

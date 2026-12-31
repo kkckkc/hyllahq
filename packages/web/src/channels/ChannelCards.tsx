@@ -9,6 +9,7 @@ export const ChannelCards = ({
   name,
   channels,
   health,
+  canEdit = false,
   onAdd
 }: {
   /** What the channels are in */
@@ -16,6 +17,7 @@ export const ChannelCards = ({
   channels: readonly Channel[];
   /** Left out while it loads, or for someone who cannot see records */
   health: readonly HomeChannel[] | undefined;
+  canEdit?: boolean;
   /** Left out for someone who cannot add channels */
   onAdd?: () => void;
 }) => (
@@ -24,12 +26,17 @@ export const ChannelCards = ({
       <ChannelCard
         key={channel.code}
         channel={channel}
+        canEdit={canEdit}
         health={health?.find(row => row.channel === channel.code)}
       />
     ))}
     {onAdd ? (
       <button type="button" className={styles.add} onClick={onAdd}>
-        {t('channels.addChannelTo', { catalog: name })}
+        <span aria-hidden="true">+</span>
+        {t('channels.newChannelIn', { catalog: name })}
+        {channels.length === 0 && (
+          <span className={styles.note}>{t('channels.newChannelInHint')}</span>
+        )}
       </button>
     ) : (
       channels.length === 0 && <p className={styles.note}>{t('channels.noChannelsHere')}</p>

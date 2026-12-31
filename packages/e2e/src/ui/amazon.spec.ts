@@ -4,7 +4,9 @@ import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliveryJob';
 import { startFakeSpApi } from '../../../server/src/domain/deliveries/amazon/testing/fakeSpApi';
+import { pickOption } from '../support/dropdown';
 import { amazonPort, e2eEnv } from '../support/env';
+import { createTarget, editTarget, fileForm, saveFile } from '../support/targets';
 
 /** Runs the queued delivery, and tells which record it sent first. */
 const deliver = async (targetId: string) => {
@@ -60,45 +62,43 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
   ]);
   let targetId: string | undefined;
   try {
-    await page.goto('/default/channels/web');
-    const deliveries = page.getByRole('button', { name: 'Deliveries', exact: true });
-    await deliveries.click();
-    await page.getByRole('button', { name: 'New delivery target' }).click();
-    const creator = page.getByRole('dialog', { name: 'New delivery target' });
-    await creator.getByRole('textbox', { name: 'Name', exact: true }).fill('Amazon DE');
-    await creator.getByRole('combobox', { name: 'Format' }).selectOption('amazon_listings');
-    await creator.getByRole('radio', { name: /^Live data/ }).check();
-    await creator.getByRole('textbox', { name: 'Locale' }).fill('en');
-    await creator.getByRole('combobox', { name: 'Marketplace' }).selectOption({ label: 'Germany' });
-    await creator.getByRole('textbox', { name: 'Seller id' }).fill('SELLER');
-    await creator.getByRole('textbox', { name: 'Client id of the application' }).fill('client');
-    await creator.getByLabel('Client secret').fill('secret');
-    await creator.getByLabel('Refresh token').fill('refresh');
-    await creator.getByRole('button', { name: 'Save' }).click();
-    await expect(creator).toBeHidden();
+    await createTarget(page, 'Amazon DE', {
+      updates: /^By hand/,
+      destination: async form => {
+        await pickOption(form.getByRole('combobox', { name: 'Format' }), 'Amazon listings');
+        await pickOption(form.getByRole('combobox', { name: 'Marketplace' }), 'Germany');
+        await form.getByRole('textbox', { name: 'Seller id' }).fill('SELLER');
+        await form.getByRole('textbox', { name: 'Client id of the application' }).fill('client');
+        await form.getByLabel('Client secret').fill('secret');
+        await form.getByLabel('Refresh token').fill('refresh');
+      }
+    });
 
-    const target = page.getByRole('row').filter({ hasText: 'Amazon DE' });
-    await target.getByRole('button', { name: 'Edit' }).click();
-    const editor = page.getByRole('dialog', { name: 'Amazon DE' });
-    await editor.getByRole('textbox', { name: 'Search product types' }).fill('bag');
-    await editor.getByRole('button', { name: 'Search', exact: true }).click();
-    await editor.getByRole('button', { name: 'Add Luggage' }).click();
-    await editor.getByRole('button', { name: 'Add required attributes' }).click();
-    await editor.getByRole('combobox', { name: 'Source' }).selectOption('text');
-    await editor.getByRole('textbox', { name: 'Fixed text' }).fill('Gear');
-    const updates = editor.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
+    const updates = fileForm(page).getByRole('checkbox', {
+      name: 'Send changes every 5 minutes'
+    });
     // There is nothing to update until a price or stock field is chosen
     await expect(updates).toBeHidden();
-    const stock = editor.getByRole('combobox', { name: 'Stock quantity from' });
-    const stockField = (await stock.locator('option').nth(1).getAttribute('value'))!;
-    await stock.selectOption(stockField);
+    await editTarget(page, 'Destination', async editor => {
+      await editor.getByRole('textbox', { name: 'Search product types' }).fill('bag');
+      await editor.getByRole('button', { name: 'Search', exact: true }).click();
+      await editor.getByRole('button', { name: 'Add Luggage' }).click();
+      await editor.getByRole('button', { name: 'Add required attributes' }).click();
+      await pickOption(editor.getByRole('combobox', { name: 'Source' }), 'Fixed text');
+      await editor.getByRole('textbox', { name: 'Fixed text' }).fill('Gear');
+      await editor.getByRole('combobox', { name: 'Stock quantity from' }).click();
+      await page.getByRole('option').nth(1).click();
+    });
     await updates.check();
     await expect(
-      editor.getByRole('combobox', { name: 'Fields that identify the record' })
+      fileForm(page).getByRole('combobox', { name: 'Fields that identify the record' })
     ).toBeHidden();
-    await editor.getByRole('combobox', { name: 'Fields to update' }).selectOption(stockField);
-    await editor.getByRole('button', { name: 'Save' }).click();
-    await expect(editor).toBeHidden();
+    // The stock field is the only one to choose
+    const updated = fileForm(page).getByRole('combobox', { name: 'Fields to update' });
+    await expect(updated.locator('option')).toHaveCount(2);
+    const stockField = await updated.locator('option').nth(1).getAttribute('value');
+    await updated.selectOption(stockField);
+    await saveFile(page);
 
     const api = '/api/workspaces/default/channels/web/deliveries';
     const targets = (await (await page.request.get(api)).json()) as {
@@ -110,7 +110,7 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
     expect(fast_path).toEqual({ fields: [stockField], key_fields: [] });
     targetId = id;
 
-    await target.getByRole('button', { name: 'Deliver now' }).click();
+    await page.getByRole('button', { name: 'Deliver now' }).click();
     let record: Awaited<ReturnType<typeof deliver>> = null;
     await expect
       .poll(

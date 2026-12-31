@@ -13,6 +13,7 @@ import {
 import { createPublicationJob } from '../../../server/src/domain/releases/publicationJob';
 import { enqueueJob } from '../../../server/src/domain/jobs/enqueueJob';
 import { e2eEnv, merchantPort } from '../support/env';
+import { openTarget } from '../support/targets';
 
 const withDatabase = async <T>(work: (db: DatabaseAdapter) => Promise<T>) => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
@@ -179,12 +180,8 @@ test('shows what Google disapproves after a delivery, until it clears', async ({
     const { id } = (await created.json()) as { id: string };
     targetId = id;
 
-    const openTarget = async () => {
-      await page.goto('/default/channels/web');
-      await page.getByRole('button', { name: 'Deliveries', exact: true }).click();
-      return page.getByRole('row').filter({ hasText: name });
-    };
-    await (await openTarget()).getByRole('button', { name: 'Deliver now' }).click();
+    await openTarget(page, name);
+    await page.getByRole('button', { name: 'Deliver now' }).click();
     await expect
       .poll(
         async () => {
@@ -222,9 +219,12 @@ test('shows what Google disapproves after a delivery, until it clears', async ({
       refused.getByText('image_link: The image cannot be fetched (DE)').first()
     ).toBeVisible();
 
-    await (await openTarget()).getByRole('button', { name: 'History' }).click();
+    await openTarget(page, name);
+    await page
+      .getByRole('region', { name: 'History' })
+      .getByRole('button', { name: /^Rejected records/ })
+      .click();
     const history = page.getByRole('dialog', { name });
-    await history.getByRole('button', { name: /reject/i }).click();
     await expect(
       history.getByText('Disapproved by the receiver: The image cannot be fetched').first()
     ).toBeVisible();

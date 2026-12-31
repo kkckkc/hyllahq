@@ -97,11 +97,20 @@
     width: var(--anchor-width, 14rem);
     max-height: min(16rem, var(--available-height, 16rem));
     overflow: auto;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   .item {
     composes: item from "./shared.module.css";
     justify-content: space-between;
+  }
+
+  .itemLabel {
+    color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+    text-align: end;
   }
 
   .indicator {

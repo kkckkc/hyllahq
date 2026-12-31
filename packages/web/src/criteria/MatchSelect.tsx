@@ -1,4 +1,5 @@
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import styles from './ConditionEditor.module.css';
 
@@ -11,15 +12,16 @@ export const MatchSelect = ({
   onChange: (match: RecordFilter['match']) => void;
 }) => (
   <>
-    <select
-      className={styles.select}
-      aria-label={t('conditions.match')}
+    <ChoiceSelect
+      label={t('conditions.match')}
+      className={styles.short}
       value={match}
-      onChange={event => onChange(event.target.value as RecordFilter['match'])}
-    >
-      <option value="all">{t('conditions.matchAll')}</option>
-      <option value="any">{t('conditions.matchAny')}</option>
-    </select>
+      items={[
+        { value: 'all', label: t('conditions.matchAll') },
+        { value: 'any', label: t('conditions.matchAny') }
+      ]}
+      onChange={next => onChange(next as RecordFilter['match'])}
+    />
     <span>{t('conditions.matchOf')}</span>
   </>
 );

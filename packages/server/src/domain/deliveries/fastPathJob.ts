@@ -5,6 +5,7 @@ import {
   supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import { z } from 'zod';
+import { heldInCurrentNames } from './fieldRenames';
 import type { DatabaseAdapter } from '../../db/database';
 import { exportChannel } from '../channels/channelExport';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
@@ -198,7 +199,8 @@ export const createFastPathJob = (
       });
       const channel = await db.locales.getChannel(workspaceId, target.channel_code);
       if (channel === null) throw new PermanentJobError('The channel is gone');
-      const listed = await db.listings.listed(target.id);
+      const stored = await db.listings.listed(target.id);
+      const listed = heldInCurrentNames(target, stored);
       const roots =
         baseline.position === null
           ? undefined
@@ -221,7 +223,8 @@ export const createFastPathJob = (
             );
       const changed =
         target.amazon === null
-          ? planFastPath(exported, listed, fastPath)
+          ? // Without a layout it is sent the names too, so a value is to be sent under a new one
+            planFastPath(exported, target.output_template === null ? stored : listed, fastPath)
           : offers.map(offer => offer.entity);
       return {
         access,

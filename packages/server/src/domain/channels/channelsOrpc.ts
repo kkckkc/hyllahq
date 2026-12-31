@@ -14,6 +14,7 @@ import {
   type SettingSource
 } from '@hyllahq/api-types/channelsContract';
 import { implement, ORPCError } from '@orpc/server';
+import { followRenamedFields } from './channelTargets';
 import type { DatabaseAdapter } from '../../db/database';
 import { modelLabeller } from '../locales/modelLabels';
 import { DatabaseError } from '../../db/databaseError';
@@ -433,6 +434,12 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
           await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          await followRenamedFields(
+            tx,
+            auditContextOf(context.event, input.workspace),
+            existing,
+            updated
+          );
           if (updated.catalog_code !== existing.catalog_code || input.criteria) {
             await requireNoCycle(tx, input.workspace);
           }

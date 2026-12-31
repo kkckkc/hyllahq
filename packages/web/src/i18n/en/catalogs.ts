@@ -1,7 +1,7 @@
 export const catalogs = {
   newCatalog: 'New catalog',
   aCatalogGroupsAnAssortment:
-    'A catalog groups an assortment and its channels within the workspace, such as the products sold in one country.',
+    'A catalog is a market: what you sell there, in which languages and currencies. Channels are added to it afterwards.',
   aCatalogThatAChannel: 'A catalog that a channel still belongs to cannot be deleted.',
   howProductsGetIn: 'How products get into it',
   byHand: 'By hand',
@@ -22,7 +22,6 @@ export const catalogs = {
   leaveOnSave_one: '{{count}} leaves on save',
   leaveOnSave_other: '{{count}} leave on save',
   market: 'Market',
-  marketOf: 'Market of {{catalog}}',
   marketHint:
     'Channels follow the languages and currencies of their catalog unless they have their own.',
   editMarket: 'Edit market',
@@ -31,7 +30,7 @@ export const catalogs = {
   sizeSystemHint: 'The size system is for information. Sizes are not converted.',
   notSet: 'Not set',
   languageFallback: '{{language}}, falls back to {{fallback}}',
-  affectedChannels: 'Channels that change on save',
+  affectedChannels: 'What changes when you save',
   noChannelsAffected: 'No channel changes on save.',
   unaffectedChannels_one: '{{count, num}} other channel has its own settings and stays as it is.',
   unaffectedChannels_other:
@@ -40,33 +39,68 @@ export const catalogs = {
   removesLanguages: 'removes {{languages}}',
   changesCurrencies: 'currencies change from {{before}} to {{after}}',
   anyCurrency: 'any',
-  filledBy: 'Filled by',
-  filledByConditions: 'Conditions',
   variantCount_one: '{{count, num}} variant',
   variantCount_other: '{{count, num}} variants',
   recordCount_one: '{{count, num}} record',
   recordCount_other: '{{count, num}} records',
-  openInList: 'Open in record list',
-  openTypeInList: 'Open {{type}} in record list',
+  openTypeInList: '{{type}}: open {{count, num}} in record list',
   valuesIn: 'Values that differ in {{catalog}}',
   valuesHint:
-    'How many records have a value of their own for this catalog, set on the record. A default, set by a rule, is used for the rest.',
-  default: 'Default',
-  defaultedCount_one: '{{count, num}} with the default',
-  defaultedCount_other: '{{count, num}} with the default',
+    'These win over the shared value for every channel in {{catalog}}. A channel can still set its own. A default, set by a rule, is used for records without a value of their own.',
+  defaultedCount_one: 'used by {{count, num}} record',
+  defaultedCount_other: 'used by {{count, num}} records',
   setDefault: 'Set default',
   setDefaultFor: 'Set default for {{attribute}}',
   editDefault: 'Edit default',
   editDefaultOf: 'Edit default: {{rule}}',
   noValuesCanDiffer:
     'No attribute can have a value for one catalog. Allow it on the attribute, under Attributes.',
-  readyFor: 'Ready for {{catalog}}',
-  readyHint: 'Records with every value that a channel requires, in each of its languages.',
+  readyFor: 'Ready for each channel',
+  readyHint:
+    'Share of records with every value that the channel requires, per language. Select a share to open the records that lack something.',
   readyNoChannels: 'The catalog has no channels yet. What they require decides what is complete.',
   readyNothingRequired: 'The channels of the catalog require nothing of its records.',
-  completeOf: '{{share}} · {{complete}} of {{records}} complete',
   incompleteOfType_one: '{{type}}: {{count, num}} incomplete',
   incompleteOfType_other: '{{type}}: {{count, num}} incomplete',
   conditionsBroken:
-    'Some conditions of this catalog cannot be used, so its products stay as they are:'
+    'Some conditions of this catalog cannot be used, so its products stay as they are:',
+  create: 'Create catalog',
+  createNext:
+    'Set the languages and currencies on the page of the catalog. Nothing is delivered until a channel with a delivery target is added.',
+  edit: 'Edit catalog',
+  editText:
+    'The market and the assortment have their own dialogs, since they change what channels send.',
+  copy: 'Copy as new catalog',
+  copyHint: 'Same rules and market, no channels',
+  copyOf: 'Copy of {{catalog}}',
+  delete: 'Delete catalog…',
+  stillHasChannels_one:
+    '{{catalog}} still has {{count, num}} channel. Move it to another catalog or delete it first.',
+  stillHasChannels_other:
+    '{{catalog}} still has {{count, num}} channels. Move them to another catalog or delete them first.',
+  openChannel: 'Open channel',
+  openChannelNamed: 'Open channel {{channel}}',
+  rules: 'Assortment rules',
+  rulesText: 'Which records are sold in {{catalog}}. The count updates as you change the rules.',
+  editRules: 'Edit rules',
+  saveRules: 'Save rules',
+  includedWhen: 'Included when',
+  everyRecord: 'Every record',
+  addedByHand: 'Added by hand',
+  recordsUnit_one: 'record',
+  recordsUnit_other: 'records',
+  channelsStartHere:
+    'Every channel in {{catalog}} starts from these records. Channels can narrow them, never add to them.',
+  editMarketText:
+    'The country, languages and currencies of {{catalog}}. Channels follow the languages and currencies unless they have their own, so those that change are listed before you save.',
+  saveMarket: 'Save market',
+  nothingChanged: 'Nothing yet. Change a language or currency to see which channels change.',
+  lastDelivered: 'last delivery {{when}}',
+  rejectedCount_one: '{{count, num}} rejected',
+  rejectedCount_other: '{{count, num}} rejected',
+  openReadiness: 'Open completeness',
+  openIncomplete_one: '{{name}}: {{share}} complete, open {{count, num}} incomplete',
+  openIncomplete_other: '{{name}}: {{share}} complete, open {{count, num}} incomplete',
+  defaultIn: 'Default in {{catalog}}',
+  ownValues: 'With a value of their own'
 };

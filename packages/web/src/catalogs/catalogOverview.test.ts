@@ -2,7 +2,12 @@ import { recordFilterInputSchema } from '@hyllahq/api-types/recordFilter';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import { validateCatalogSearch } from '../catalog/catalogSearch';
-import { catalogDefaults, catalogRecordsSearch, readinessByLanguage } from './catalogOverview';
+import {
+  catalogDefaults,
+  catalogRecordsSearch,
+  readinessMatrix,
+  readinessTone
+} from './catalogOverview';
 
 describe('catalogRecordsSearch', () => {
   it('gives a search that the record list takes as it is', () => {
@@ -16,7 +21,7 @@ describe('catalogRecordsSearch', () => {
   });
 });
 
-describe('readinessByLanguage', () => {
+describe('readinessMatrix', () => {
   const row = (channel: string, locale: string, entity_type_id: string, incomplete: number) => ({
     channel,
     locale,
@@ -28,38 +33,45 @@ describe('readinessByLanguage', () => {
 
   it('adds up the record types of a channel, and names those that fall short', () => {
     expect(
-      readinessByLanguage([
+      readinessMatrix([
         row('app', 'sv', 'product', 0),
         row('web', 'en', 'product', 1),
         row('web', 'sv', 'product', 3),
         row('web', 'sv', 'part', 0)
       ])
-    ).toEqual([
-      {
-        locale: 'sv',
-        channels: [
-          { channel: 'app', records: 4, complete: 4, incomplete: [] },
-          {
-            channel: 'web',
-            records: 8,
-            complete: 5,
-            incomplete: [{ entityTypeId: 'product', products: 3 }]
-          }
-        ]
-      },
-      {
-        locale: 'en',
-        channels: [
-          {
-            channel: 'web',
-            records: 4,
-            complete: 3,
-            incomplete: [{ entityTypeId: 'product', products: 1 }]
-          }
-        ]
-      }
-    ]);
+    ).toEqual({
+      locales: ['sv', 'en'],
+      channels: [
+        { channel: 'app', cells: [{ records: 4, complete: 4, incomplete: [] }, null] },
+        {
+          channel: 'web',
+          cells: [
+            {
+              records: 8,
+              complete: 5,
+              incomplete: [{ entityTypeId: 'product', products: 3 }]
+            },
+            {
+              records: 4,
+              complete: 3,
+              incomplete: [{ entityTypeId: 'product', products: 1 }]
+            }
+          ]
+        }
+      ]
+    });
   });
+});
+
+it('tells how good a share of complete records is', () => {
+  expect([100, 95, 94, 85, 84, 0].map(readinessTone)).toEqual([
+    'good',
+    'good',
+    'warn',
+    'warn',
+    'bad',
+    'bad'
+  ]);
 });
 
 describe('catalogDefaults', () => {

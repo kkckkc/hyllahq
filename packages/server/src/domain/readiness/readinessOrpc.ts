@@ -10,6 +10,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { targetMatchesOf } from '../liveDeliveries/targetMatches';
 import { subtree } from '../values/valueService';
 import { exportEntityValues, loadExportShaping } from '../variants/flattenExport';
 import {
@@ -52,6 +53,13 @@ const router = base.router({
           context.event.context.access!
         )
       };
+    }),
+
+    targets: base.readiness.targets.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireEntity(db, input.workspace, input.id);
+      const { rootId } = await loadRecordTree(db, input.workspace, input.id);
+      return { targets: await targetMatchesOf(db, input.workspace, rootId) };
     }),
 
     preview: base.readiness.preview.handler(async ({ input, context }) => {

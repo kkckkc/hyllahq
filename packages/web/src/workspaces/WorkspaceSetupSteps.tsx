@@ -9,7 +9,6 @@ import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueri
 import { authConfigQuery } from '../auth/session';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
-import { categoryTreesQuery } from '../categories/categoryQueries';
 import { ChannelDialog } from '../channels/ChannelDialog';
 import { channelsQuery } from '../channels/channelQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
@@ -109,11 +108,9 @@ export const ChannelsSetupStep = () => {
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const catalogs = useQuery(catalogsQuery(workspace));
-  const trees = useQuery(categoryTreesQuery(workspace));
   const [dialog, setDialog] = useState<{ channel: Channel | null } | null>(null);
-  const error = channels.error ?? locales.error ?? catalogs.error ?? trees.error;
-  const ready =
-    locales.data !== undefined && catalogs.data !== undefined && trees.data !== undefined;
+  const error = channels.error ?? locales.error ?? catalogs.error;
+  const ready = locales.data !== undefined && catalogs.data !== undefined;
   return (
     <div className={styles.stepContent}>
       <p>{t('channels.aChannelIsAPlace')}</p>
@@ -143,7 +140,6 @@ export const ChannelsSetupStep = () => {
           channel={dialog.channel}
           locales={locales.data}
           catalogs={catalogs.data}
-          trees={trees.data}
           onClose={() => setDialog(null)}
         />
       )}

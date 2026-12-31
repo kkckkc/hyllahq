@@ -449,3 +449,8 @@
   font-size: var(--font-size-hint);
   color: var(--color-foreground-muted);
 }
+
+.detailLink {
+  color: inherit;
+  text-underline-offset: 0.1875rem;
+}

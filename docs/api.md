@@ -482,7 +482,7 @@ A delivery target follows either live data or releases. `follows` is set when th
 (the default) or `"releases"`, and cannot be changed afterwards. Create a target for releases with
 `follows: "releases"`, in any format but `gdsn_xml`; a release cannot be sent to one that follows live data, and that one cannot be rolled back.
 Targets from before this choice can have `follows: null` when it is not known which they are for. They get both, so
-a live delivery can replace a release and invalidate the baseline, until `follows` is set once with an update.
+a delivery of live data can replace a release and invalidate the baseline, until `follows` is set once with an update.
 `GET /workspaces/{workspace}/undecided-deliveries` lists them.
 
 Post a selection to `/workspaces/{workspace}/releases/{id}/rollback/preview`. Omitted product and target IDs select

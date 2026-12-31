@@ -1,5 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
-import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import type { DeliveryRunDb, DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { queueDelistRun, startDelivery } from '../deliveries/deliveryJob';
 import { takesLiveData } from '../deliveries/deliveryFollows';
 import { liveScheduleName } from '../liveDeliveries/liveDeliverySchedule';
@@ -10,10 +10,13 @@ import {
   saveRelease
 } from '../releases/releaseStore';
 
-/** Whether what held the run back still asks for it: its live delivery may be paused or changed. */
-const stillWanted = async (db: DatabaseAdapter, targetId: string, liveRunId: string | null) => {
-  // Someone asked for it by hand
-  if (liveRunId === null) return true;
+/** Whether what asked for the run still does: the schedule of the target may be paused or gone. */
+const stillWanted = async (
+  db: DatabaseAdapter,
+  targetId: string,
+  { trigger_kind }: Pick<DeliveryRunDb, 'trigger_kind'>
+) => {
+  if (trigger_kind !== 'schedule') return true;
   const live = await db.liveDeliveries.getDeliveryOfTarget(targetId);
   const schedule = live && (await db.jobs.getScheduleByName(liveScheduleName(live.id)));
   return schedule?.enabled === true;
@@ -28,7 +31,7 @@ const heldTargets = async (db: DatabaseAdapter, workspace: string, channel: stri
   for (const target of await db.deliveries.listTargets(workspace, channel)) {
     const run = runs.get(target.id);
     if (run === undefined || !target.enabled || !takesLiveData(target)) continue;
-    if (await stillWanted(db, target.id, run.live_run_id)) held.push(target);
+    if (await stillWanted(db, target.id, run)) held.push(target);
   }
   return held;
 };

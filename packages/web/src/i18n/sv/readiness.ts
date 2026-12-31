@@ -27,6 +27,9 @@ export const readiness: Translation<typeof en.readiness> = {
   leadBlocked:
     'Åtgärda de blockerande problemen så skickas posten med nästa leverans. Varje problem länkar till var det åtgärdas.',
   leadReady: 'Posten skickas till {{channel}} med nästa leverans.',
+  targetsLeaveOut: 'Skickas inte till de här målen',
+  targetUnmatched: 'Produkten matchar inte målets kriterier.',
+  targetUnknown: 'Målets kriterier går inte att använda just nu, så inget nytt skickas dit.',
   leadNotIncluded: 'Posten finns inte i katalogen för {{channel}}, så den skickas inte dit.',
   leadOutsideConditions:
     'Posten uppfyller inte villkoren för {{channel}}, så kanalen skickar den inte.',
@@ -36,7 +39,9 @@ export const readiness: Translation<typeof en.readiness> = {
   passed_one: '{{count, num}} annan kontroll går igenom',
   passed_other: '{{count, num}} andra kontroller går igenom',
   required: '{{attribute}} saknas',
-  requiredDetail: 'Kanalen kräver det.',
+  requiredDetail: 'Det krävs.',
+  requiredByType: 'Krävs för {{channel}} av {{type}}',
+  requiredByFamily: 'Krävs för {{channel}} av familjen {{family}}',
   fallback: '{{attribute}} saknas på {{locale}}',
   fallbackDetail: 'Kanalen får värdet för {{locale}} i stället.',
   invalid: '{{attribute}} bryter mot en regel',

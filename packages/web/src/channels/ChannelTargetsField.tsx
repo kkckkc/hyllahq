@@ -1,15 +1,13 @@
-import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
-import type { LivePreview } from '@hyllahq/api-types/liveDeliveriesContract';
+import type { DeliveryTarget, LivePreview } from '@hyllahq/api-types/deliveriesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { useId } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
-import styles from '../liveDeliveries/LiveDeliveries.module.css';
-import type { useChannelTargets } from '../liveDeliveries/liveDeliveryQueries';
+import styles from '../targets/Targets.module.css';
+import type { useChannelTargets } from '../targets/targetQueries';
 import { deliveryReason } from './deliveryRunText';
 
 const matchText = ({ matched, problem }: LivePreview) =>
-  problem === null ? t('liveDeliveries.matches', { count: matched ?? 0 }) : deliveryReason(problem);
+  problem === null ? t('targets.matchCount', { count: matched ?? 0 }) : deliveryReason(problem);
 
 /** Delivery targets to choose from, under the channel each belongs to. */
 export const ChannelTargetsField = ({
@@ -18,7 +16,6 @@ export const ChannelTargetsField = ({
   previews,
   problemOf,
   noteOf,
-  missing,
   onChange
 }: {
   available: ReturnType<typeof useChannelTargets>;
@@ -29,18 +26,15 @@ export const ChannelTargetsField = ({
   problemOf: (target: DeliveryTarget) => string | null;
   /** What else to know about a target */
   noteOf: (target: DeliveryTarget) => string | null;
-  /** Whether saving was tried without a target */
-  missing: boolean;
   onChange: (targets: string[]) => void;
 }) => {
-  const describedBy = useId();
   const channels = available.channels.filter(({ targets }) => targets.length > 0);
   return (
-    <fieldset className={styles.group} aria-describedby={`${describedBy}-error`}>
+    <fieldset className={styles.group}>
       <legend>{t('channels.publicationTargets')}</legend>
       {available.error && <p role="alert">{errorMessage(available.error)}</p>}
       {available.loaded && channels.length === 0 && (
-        <p className={styles.muted}>{t('liveDeliveries.noTargets')}</p>
+        <p className={styles.muted}>{t('targets.noTargets')}</p>
       )}
       {channels.map(({ channel, targets }) => (
         <fieldset key={channel.code} className={styles.channel}>
@@ -79,9 +73,6 @@ export const ChannelTargetsField = ({
           })}
         </fieldset>
       ))}
-      <div id={`${describedBy}-error`} role="alert" className={styles.error}>
-        {missing && selected.length === 0 && t('liveDeliveries.targetMissing')}
-      </div>
     </fieldset>
   );
 };

@@ -468,7 +468,7 @@ only a view saved before that rule may still hold one, and watching it reads eve
 
 Everything that selects records does so with a record filter: `match` (`all` or `any`) and
 `conditions` (`api-types/src/recordFilter.ts`; the [API](api.md#record-filters) has the format). Saved views,
-smart categories, catalogs, releases, live deliveries and workspace publications store it as JSON.
+smart categories, catalogs, releases, delivery targets and workspace publications store it as JSON.
 
 - **One engine.** `searchFilterOf` looks up what a filter refers to, and the entities repository compiles
   each condition by itself and joins them. Record type, level, ids and what the user may read stay
@@ -828,32 +828,31 @@ reason `processing`.
 
 ## Deliveries and releases (#701)
 
-Products reach a channel in two ways: **live deliveries** keep a target up to date, and **releases** send a
+Products reach a channel in two ways: a target is **kept up to date** with live data, or **releases** send it a
 frozen, approved set at a chosen time.
 
 | Concept                | Answers                                                         | Belongs to  | State |
 | ---------------------- | --------------------------------------------------------------- | ----------- | ----- |
-| Delivery target        | Where products are sent, in which language and format           | One channel | Built |
+| Delivery target        | Where products are sent, in which language and format, and when | One channel | Built |
 | Channel release        | What was frozen for one channel and language                    | A release   | Built |
 | Delivery run           | One sending to one target, and how it went                      | One target  | Built |
 | Price and stock update | The latest price and stock between other deliveries             | One target  | Built |
-| Live delivery          | Which products are kept up to date, how often, on which targets | Workspace   | Built |
 | Release                | Which products go out as one frozen set, when, to which targets | Workspace   | Built |
 
 - **A target follows one of them** (#694). `delivery_target.follows` is `live` or `releases`, and is fixed when
-  the target is made: otherwise the next live delivery would overwrite what was released. A channel can have
+  the target is made: otherwise the next delivery of live data would overwrite what was released. A channel can have
   targets of both kinds.
 - **Undecided targets.** `follows` is null for a target from before this rule that has had both, or neither. It
   gets both until an administrator chooses, once. The choice sends nothing and is in the audit log.
-- **A live delivery** (#695) is a `live_delivery` with its targets, of any channel, in `live_delivery_target`. A target
-  belongs to at most one, and has to follow live data. One without a live delivery is only delivered to by hand.
-- **Its criteria only narrow** what the channel of each target publishes, also when the target is delivered to by
-  hand. Completeness and readiness are those of each target's own channel and locale.
-- **Each run** is a `live_delivery_run` that starts one `delivery_run` per target, so a target that fails does not
-  stop the others. A target that already holds the same is skipped: `delivery_run.content_hash` is compared, and what
-  `channel_listing` says it holds.
+- **How a target is kept up to date** (#695) is a `live_delivery` of its own, tied to it by `live_delivery_target`, with a
+  schedule named `live-delivery:<id>`. The API has it as `live` of the target. A target without one is only delivered to
+  by hand. It used to be able to have several targets: migration 147 gave each of them one of its own.
+- **Its criteria only narrow** what the channel publishes, also when the target is delivered to by hand. Completeness
+  and readiness are those of the channel in the locale of the target.
+- **Each run** is a `live_delivery_run` that starts one `delivery_run`. A target that already holds the same is skipped:
+  `delivery_run.content_hash` is compared, and what `channel_listing` says it holds.
 - **What no longer matches** is marked `unmatched` in `channel_listing`, and taken off as archived records are, unless
-  the live delivery leaves it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
+  the target is set to leave it there (`when_unmatched`). When nothing at all matches, the target is left as it is.
 - **Only live data** goes to GDSN, where publishing is an exchange of messages.
 - **Amazon and Merchant Center** (#699) are sent the rows of a release one by one. For an Amazon target the frozen
   variants also hold their root (`parent`), which is listed too. What the receivers refuse is in the
@@ -867,6 +866,9 @@ frozen, approved set at a chosen time.
   It has one `channel_release` per channel and locale of its targets, with the plan, the frozen export and the
   outcome for that place. Releases from before this have the same id as their one
   channel release, and snapshots have one channel release too.
+- **What a channel does not offer is no blocker.** The issues `outside_catalog` and `outside_conditions` are of the kind
+  `outside`, and `publication.counts` tells how many products are left after each step: selected, in the assortment,
+  excluded, blocked and sendable.
 - **One job moves all its channel releases together**, in one transaction. They are read in one snapshot of the
   database, so what they froze is of the same moment. The state of the release follows from theirs.
 - **Changes are to the whole release**, guarded by its revision. The paths under a channel can only change a release
@@ -890,7 +892,7 @@ frozen, approved set at a chosen time.
   snapshot and sign-off are dropped, and it is captured again when confirmed.
 - **A paused channel** (#692) has `channel.paused_at` and `paused_by`. Whatever starts a delivery locks the channel row
   before the target and reads it, and pausing and resuming write it, so nothing slips through between them.
-- **What a pause holds back is not replayed.** A live delivery leaves a `delivery_run` with the reason `paused`; on
+- **What a pause holds back is not replayed.** A scheduled delivery leaves a `delivery_run` with the reason `paused`; on
   resume, a target whose latest full run is one gets a single delivery of the data as it is then. Archived records stay
   pending in `channel_listing`, and the baseline of price and stock updates does not move. The targets of a release stay
   `pending`, and the release has no `due` while it only waits for paused channels; resuming makes it due again.

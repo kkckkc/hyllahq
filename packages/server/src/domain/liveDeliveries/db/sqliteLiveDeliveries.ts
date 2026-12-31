@@ -22,17 +22,6 @@ export class SqliteLiveDeliveriesDatabase
   extends SqliteDatabaseBase
   implements LiveDeliveriesDatabase
 {
-  async listDeliveries(workspaceId: string, channelCode?: string) {
-    const reaching = `AND id IN (SELECT m.live_delivery_id FROM live_delivery_target m
-      JOIN delivery_target t ON t.id = m.target_id WHERE t.channel_code = ?)`;
-    return this.all(
-      `SELECT * FROM live_delivery WHERE workspace_id = ?
-         ${channelCode === undefined ? '' : reaching} ORDER BY name, id`,
-      channelCode === undefined ? [workspaceId] : [workspaceId, channelCode],
-      mapDelivery
-    );
-  }
-
   async getDelivery(id: string) {
     return this.get('SELECT * FROM live_delivery WHERE id = ?', [id], mapDelivery);
   }
@@ -51,7 +40,7 @@ export class SqliteLiveDeliveriesDatabase
     );
   }
 
-  async createDelivery(delivery: LiveDeliveryDb) {
+  async createDelivery(delivery: LiveDeliveryDb, targetId: string) {
     this.run(
       `INSERT INTO live_delivery (id, workspace_id, name, selection, when_unmatched, run_unchanged,
          owner_id, pause_reason, created_at, updated_at)
@@ -69,6 +58,10 @@ export class SqliteLiveDeliveriesDatabase
         delivery.updated_at.toISOString()
       ]
     );
+    this.run('INSERT INTO live_delivery_target (target_id, live_delivery_id) VALUES (?, ?)', [
+      targetId,
+      delivery.id
+    ]);
   }
 
   async updateDelivery(delivery: LiveDeliveryDb) {
@@ -92,23 +85,13 @@ export class SqliteLiveDeliveriesDatabase
     this.run('DELETE FROM live_delivery WHERE id = ?', [id]);
   }
 
-  async listTargets(id: string) {
-    return this.all(
+  async getTarget(id: string) {
+    return this.get(
       `SELECT t.* FROM delivery_target t JOIN live_delivery_target m ON m.target_id = t.id
-       WHERE m.live_delivery_id = ? ORDER BY t.channel_code, t.name, t.id`,
+       WHERE m.live_delivery_id = ?`,
       [id],
       mapTarget
     );
-  }
-
-  async setTargets(id: string, targetIds: readonly string[]) {
-    this.run('DELETE FROM live_delivery_target WHERE live_delivery_id = ?', [id]);
-    for (const targetId of targetIds) {
-      this.run('INSERT INTO live_delivery_target (target_id, live_delivery_id) VALUES (?, ?)', [
-        targetId,
-        id
-      ]);
-    }
   }
 
   async createRun(run: LiveRunDb) {
@@ -164,20 +147,6 @@ export class SqliteLiveDeliveriesDatabase
       [run.live_delivery_id, run.id, run.created_at.toISOString()],
       mapLiveRun
     );
-  }
-
-  async listRuns(id: string, limit: number, offset: number) {
-    const items = this.all(
-      `SELECT * FROM live_delivery_run WHERE live_delivery_id = ?
-       ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      [id, limit, offset],
-      mapLiveRun
-    );
-    const count = this.get<{ total: number }>(
-      'SELECT COUNT(*) AS total FROM live_delivery_run WHERE live_delivery_id = ?',
-      [id]
-    );
-    return { items, total: count?.total ?? 0 };
   }
 
   async targetRuns(runIds: readonly string[]) {

@@ -24,6 +24,9 @@ export const readiness = {
   leadBlocked:
     'Fix the blocking issues and the record goes out with the next delivery. Each issue links to where it is fixed.',
   leadReady: 'This record goes out to {{channel}} with the next delivery.',
+  targetsLeaveOut: 'Not sent to these targets',
+  targetUnmatched: 'The product does not match the criteria of the target.',
+  targetUnknown: 'The criteria of the target cannot be used now, so nothing new is sent to it.',
   leadNotIncluded:
     'The record is not in the catalog of {{channel}}, so the channel is not sent it.',
   leadOutsideConditions:
@@ -34,7 +37,9 @@ export const readiness = {
   passed_one: '{{count, num}} other check passes',
   passed_other: '{{count, num}} other checks pass',
   required: '{{attribute}} is missing',
-  requiredDetail: 'The channel requires it.',
+  requiredDetail: 'It is required.',
+  requiredByType: 'Required for {{channel}} by {{type}}',
+  requiredByFamily: 'Required for {{channel}} by the family {{family}}',
   fallback: '{{attribute}} is missing in {{locale}}',
   fallbackDetail: 'The channel is sent the value of {{locale}} instead.',
   invalid: '{{attribute}} breaks a rule',

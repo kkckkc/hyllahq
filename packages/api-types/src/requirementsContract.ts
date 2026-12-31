@@ -8,6 +8,15 @@ export const requirementSchema = z.object({
   attribute_id: z.string()
 });
 
+export const channelRequirementSchema = z.object({
+  attribute_id: z.string(),
+  entity_type_id: z.string(),
+  family_id: z
+    .string()
+    .nullable()
+    .describe('The family that requires it; null when the entity type does, for all its families')
+});
+
 const strictnessSchema = z.object({
   min_count: z
     .number()
@@ -60,6 +69,16 @@ const workspaceParam = z.object({ workspace: z.string() });
 /** Anyone signed in can read; changes require an administrator. */
 export const requirementsContract = {
   requirements: {
+    listForChannel: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/requirements',
+        description:
+          'The attributes the channel requires, with the entity type or family where each is set'
+      })
+      .input(workspaceParam.extend({ channel: z.string() }))
+      .output(z.array(channelRequirementSchema)),
     listForEntityType: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({
@@ -160,6 +179,7 @@ export const requirementsContract = {
   }
 };
 
+export type ChannelRequirement = z.infer<typeof channelRequirementSchema>;
 export type Requirement = z.infer<typeof requirementSchema>;
 export type AssetRequirement = z.infer<typeof assetRequirementSchema>;
 export type AssetRequirementStrictness = z.infer<typeof strictnessSchema>;

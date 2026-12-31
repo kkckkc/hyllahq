@@ -263,7 +263,7 @@ describe('channel conditions', () => {
 
     const evaluator = createReadinessEvaluator({ db, pollIntervalMs: 10 });
     while ((await evaluator.tick()) > 0);
-    const forecast = await json<{ issues: unknown[] }>(
+    const forecast = await json(
       call('POST', `${ws}/releases/preview/blockers`, {
         selection: { entity_type_id: type, ids: [kept, dropped] },
         targets: [target.id]
@@ -274,7 +274,13 @@ describe('channel conditions', () => {
       entity_id: dropped,
       reason: { kind: 'outside_conditions' }
     };
-    expect(forecast.issues).toMatchObject([issue]);
+    // Which is how the channel is meant to work, so nothing is held back
+    expect(forecast).toMatchObject({
+      products: 1,
+      blocked: 0,
+      issues: [],
+      places: [{ outside: 1, blocked: 0 }]
+    });
     const { issues, products } = await buildPublication(
       db,
       {

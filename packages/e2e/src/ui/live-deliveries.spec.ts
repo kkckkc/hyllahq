@@ -6,8 +6,9 @@ import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliver
 import { createLiveDeliveryJob } from '../../../server/src/domain/liveDeliveries/liveDeliveryJob';
 import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
+import { chooseForTarget, editTarget, openTargets } from '../support/targets';
 
-/** The page of a live delivery looks for news every five seconds. */
+/** The page of a target looks for news every five seconds. */
 const SLOW = { timeout: 20_000 };
 const base = '/api/workspaces/default';
 
@@ -17,7 +18,7 @@ const runJobs = async () => {
     db,
     definitions: [createLiveDeliveryJob(db), createDeliveryJob(db, loadServerConfig(e2eEnv))],
     id: 'live-e2e',
-    name: 'Live delivery test worker',
+    name: 'Target test worker',
     maxConcurrency: 1,
     pollIntervalMs: 5,
     leaseDurationMs: 60_000,
@@ -40,85 +41,149 @@ const post = async (page: Page, path: string, data: unknown) => {
   return (await response.json()) as { id: string };
 };
 
-test('keeps targets of two channels up to date', async ({ page }) => {
+test('keeps a target up to date with what matches, and copies it for another language', async ({
+  page
+}) => {
   const stamp = Date.now();
   const outlet = `outlet_${stamp}`;
-  const name = `Outerwear to feeds ${stamp}`;
-  await post(page, '/channels', { code: outlet, label: `Outlet ${stamp}`, locale_codes: ['en'] });
-  const file = { method: 'file', locale: 'en', follows: 'live' };
-  await post(page, '/channels/web/deliveries', {
-    ...file,
-    name: `Strict ${stamp}`,
-    validation_rules: [{ field: 'missing_target_title', required: true }]
-  });
-  await post(page, `/channels/${outlet}/deliveries`, { ...file, name: `Feed ${stamp}` });
-  await post(page, `/channels/${outlet}/deliveries`, {
-    ...file,
-    name: `Shop ${stamp}`,
-    follows: 'releases'
-  });
+  const label = `Outlet ${stamp}`;
+  const name = `Feed ${stamp}`;
+  await page.goto('/');
+  await post(page, '/channels', { code: outlet, label, locale_codes: ['en', 'sv-SE'] });
 
-  await page.goto('/default/live-deliveries');
-  await page.getByRole('button', { name: 'New live delivery' }).click();
-  const editor = page.getByRole('dialog', { name: 'New live delivery' });
-  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
-  await editor.getByRole('button', { name: 'Create' }).click();
-  await expect(editor.getByText('Choose at least one target.')).toBeVisible();
-
-  const strict = editor.getByRole('checkbox', { name: new RegExp(`^Strict ${stamp}`) });
-  await strict.check();
-  await editor.getByRole('checkbox', { name: new RegExp(`^Feed ${stamp}`) }).check();
-  await expect(
-    editor.getByRole('checkbox', { name: new RegExp(`^Shop ${stamp}.*follows releases`) })
-  ).toBeDisabled();
-  await editor.getByRole('radio', { name: /^Matching products/ }).check();
-  await editor.getByRole('combobox', { name: 'Entity type' }).click();
-  await page.getByRole('option', { name: 'Product', exact: true }).click();
-  const text = await addCondition(editor, 'Contains text (at least 3 characters)');
-  await text.getByRole('textbox').fill('Backpack');
-  await expect(editor.getByText('1 product matches', { exact: true })).toHaveCount(2);
-  await editor.getByRole('combobox', { name: 'How often' }).click();
+  await openTargets(page, outlet);
+  await expect(page.getByText('No delivery targets yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Add target' }).click();
+  const form = page.getByRole('form', { name: 'New delivery target' });
+  const next = form.getByRole('button', { name: 'Continue' });
+  // A step is not left before it is complete
+  await next.click();
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  await next.click();
+  await expect(form.getByRole('heading', { name: 'Updates' })).toBeFocused();
+  await next.click();
+  await expect(form.getByRole('heading', { name: 'Updates' })).toBeVisible();
+  await form.getByRole('radio', { name: /^Automatically/ }).check();
+  await form.getByRole('combobox', { name: 'How often' }).click();
   await page.getByRole('option', { name: 'At an interval' }).click();
-  await editor.getByRole('button', { name: 'Create' }).click();
+  await form.getByRole('radio', { name: /^Matching products/ }).check();
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  const text = await addCondition(form, 'Contains text (at least 3 characters)');
+  await expect(next).toBeDisabled();
+  await text.getByRole('textbox').fill('Backpack');
+  const count = /^1 of the \d+ products of the channel match$/;
+  await expect(form.getByText(count)).toBeVisible();
+  await next.click();
+  await expect(form.getByText('Every hour', { exact: true })).toBeVisible();
+  await expect(form.getByText(/matching “Backpack”/)).toBeVisible();
+  // What was entered is still there on the way back
+  await form.getByRole('button', { name: 'Back' }).click();
+  await expect(text.getByRole('textbox')).toHaveValue('Backpack');
+  await next.click();
+  await form.getByRole('button', { name: 'Create target' }).click();
 
-  await expect(page.getByRole('heading', { name })).toBeVisible();
-  await expect(page.getByText(/Every hour · Next run: /)).toBeVisible();
-  await expect(page.getByText(/matching “Backpack”/)).toBeVisible();
-  await expect(page.getByText('It has not run yet.')).toBeVisible();
-  await page.getByRole('button', { name: 'Run now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const header = page.getByRole('main').locator('header');
+  await expect(header).toContainText(/Every hour · .*Next run: .* · Never delivered/);
+  await page.getByRole('button', { name: 'Deliver now' }).click();
+  const history = page.getByRole('region', { name: 'History' });
+  const sent = history.getByRole('row').filter({ hasText: 'Succeeded' });
   await expect
     .poll(async () => {
       await runJobs();
-      return page.getByText(/· Sent to some targets/).count();
+      return sent.count();
     }, SLOW)
     .toBe(1);
-  await expect(page.getByRole('row').filter({ hasText: `Feed ${stamp}` })).toContainText(
-    'Succeeded'
+  await expect(sent.getByRole('button', { name: 'Download' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(header).toContainText('Paused');
+  // Saving something else does not start it
+  await editTarget(page, 'Updates', dialog =>
+    dialog.getByRole('radio', { name: /^Leave them/ }).check()
   );
-  const failed = page.getByRole('row').filter({ hasText: `Strict ${stamp}` });
-  await expect(failed).toContainText('No records passed delivery validation');
-  await failed.getByRole('button', { name: /Rejected records \([1-9]/ }).click();
-  await expect(page.getByRole('heading', { name: 'Rejection report' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(header).toContainText('Paused');
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(header).toContainText('Next run: ');
 
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(page.getByText('Every hour · Paused')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const edited = page.getByRole('dialog', { name: `Edit ${name}` });
-  await expect(
-    edited.getByRole('checkbox', { name: new RegExp(`^Strict ${stamp}`) })
-  ).toBeChecked();
-  await edited.getByRole('checkbox', { name: new RegExp(`^Strict ${stamp}`) }).uncheck();
-  await edited.getByRole('radio', { name: /^Leave them/ }).check();
-  await edited.getByRole('button', { name: 'Save' }).click();
-  await expect(edited).toBeHidden();
-  await expect(page.getByText(/^Left on the targets/)).toBeVisible();
+  await chooseForTarget(page, name, /^Copy/);
+  const copy = page.getByRole('form', { name: `Copy of ${name}` });
+  await expect(copy.getByRole('combobox', { name: 'Language' })).not.toContainText('English');
+  await copy.getByRole('textbox', { name: 'Name', exact: true }).fill(`${name} copy`);
+  await copy.getByRole('button', { name: 'Continue' }).click();
+  await expect(copy.getByRole('radio', { name: /^Automatically/ })).toBeChecked();
+  await expect(copy.getByRole('radio', { name: /^Leave them/ })).toBeChecked();
+  await copy.getByRole('button', { name: 'Continue' }).click();
+  await copy.getByRole('button', { name: 'Create target' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `${name} copy` })).toBeVisible();
 
-  await page.goto(`/default/channels/${outlet}`);
-  const section = page.getByRole('region', { name: 'Live deliveries' });
-  await section.getByRole('link', { name }).click();
-  await page.getByRole('button', { name: 'Delete' }).click();
+  // Both are in the overview of all channels
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Data in & out' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Deliveries' })
+    .click();
+  await expect(page).toHaveURL(/\/default\/deliveries$/);
+  await expect(page.getByRole('row').filter({ hasText: label })).toHaveCount(2);
+
+  // A product that does not match is told so
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  const links = page.getByRole('main').getByRole('table').getByRole('link');
+  await links.filter({ hasNotText: 'Backpack' }).first().click();
+  await page.getByRole('link', { name: /^Readiness/ }).click();
+  await page.getByRole('button', { name: new RegExp(label) }).click();
+  const leftOut = page.getByRole('region', { name: 'Not sent to these targets' });
+  await expect(leftOut.getByRole('link')).toHaveCount(2);
+  await leftOut.getByRole('link', { name, exact: true }).click();
+
+  // Kept up to date no more
+  await editTarget(page, 'Updates', dialog =>
+    dialog.getByRole('radio', { name: /^By hand/ }).check()
+  );
+  await expect(header).toContainText('By hand');
+  await chooseForTarget(page, name, /^Delete/);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page).toHaveURL(/\/default\/live-deliveries$/);
-  await expect(page.getByRole('link', { name })).toHaveCount(0);
+  await expect(page).toHaveURL(/\?tab=targets$/);
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+
+  // The same can be done from the list
+  const row = page
+    .getByRole('region', { name: 'Delivery targets' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name: `${name} copy`, exact: true }) });
+  const act = async (action: string) => {
+    await row.getByRole('button', { name: `More for ${name} copy` }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${action}`) }).click();
+  };
+  await act('Pause');
+  await expect(row).toContainText('Paused');
+  await act('Resume');
+  await expect(row).not.toContainText('Paused');
+  await act('Deliver now');
+  await expect(row).toContainText('Queued');
+  await row.getByRole('button', { name: `More for ${name} copy` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Deliver now' })).toBeDisabled();
+  await expect(page.getByRole('menuitem', { name: 'Deliver release' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return row.textContent();
+    }, SLOW)
+    .toContain('Succeeded');
+  await act('Copy');
+  await expect(page.getByRole('form', { name: `Copy of ${name} copy` })).toBeVisible();
+  await page.goBack();
+  await act('Delete');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(row).toHaveCount(0);
+  await expect(await page.request.delete(`${base}/channels/${outlet}`)).toBeOK();
 });

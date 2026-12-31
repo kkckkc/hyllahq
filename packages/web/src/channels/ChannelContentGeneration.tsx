@@ -4,7 +4,7 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { t } from '../i18n/i18n';
-import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 
 export const emptyContentGeneration: ContentGeneration = {
   tone: '',
@@ -49,12 +49,17 @@ export const ChannelContentGeneration = ({
           <FieldsetLegend>{t(`ai.contentKind.${kind}`)}</FieldsetLegend>
           <Field>
             <FieldLabel>{t('ai.contentAttribute')}</FieldLabel>
-            <select
-              className={styles.select}
-              aria-label={t('ai.contentAttribute')}
+            <ChoiceSelect
+              label={t('ai.contentAttribute')}
               value={target?.attribute ?? ''}
-              onChange={event => {
-                const attribute = event.target.value;
+              items={[
+                { value: '', label: t('common.none') },
+                ...(target && !choices.some(attribute => attribute.code === target.attribute)
+                  ? [{ value: target.attribute, label: target.attribute }]
+                  : []),
+                ...choices.map(({ code, label }) => ({ value: code, label: `${label} (${code})` }))
+              ]}
+              onChange={attribute => {
                 if (kind === 'bullets') {
                   onChange({
                     ...value,
@@ -77,17 +82,7 @@ export const ChannelContentGeneration = ({
                   });
                 }
               }}
-            >
-              <option value="">{t('common.none')}</option>
-              {target && !choices.some(attribute => attribute.code === target.attribute) && (
-                <option value={target.attribute}>{target.attribute}</option>
-              )}
-              {choices.map(attribute => (
-                <option key={attribute.id} value={attribute.code}>
-                  {attribute.label} ({attribute.code})
-                </option>
-              ))}
-            </select>
+            />
           </Field>
           {target && (
             <Field>

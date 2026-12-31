@@ -8,7 +8,7 @@ import {
   amazonSettingsSchema
 } from './amazon';
 import { columnSourceSchema } from './deliveryColumns';
-import { recurringRecurrenceSchema } from './recurringContract';
+import { liveSelectionSchema, liveSettingsSchema, liveStateSchema } from './liveDelivery';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
 import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMerchant';
 
@@ -119,10 +119,10 @@ export type DeliveryRunStatus = z.infer<typeof deliveryRunStatusSchema>;
 export const DELIVERY_TRIGGERS = ['manual', 'schedule'] as const;
 export const deliveryTriggerSchema = z.enum(DELIVERY_TRIGGERS);
 
-/** Why a run of a live delivery sent a target nothing. */
+/** Why a scheduled run sent a target nothing. */
 export const DELIVERY_SKIP_REASONS = ['no_matches', 'unchanged', 'in_progress', 'paused'] as const;
 export type DeliverySkipReason = (typeof DELIVERY_SKIP_REASONS)[number];
-/** Why the criteria of a live delivery could not be used for a target. */
+/** Why the criteria of a target could not be used. */
 export const DELIVERY_CRITERIA_REASONS = [
   'view_unavailable',
   'broken_criteria',
@@ -277,7 +277,7 @@ export const deliveryRunSchema = z.object({
     .describe('The caller may download the file: they can see all the data it holds'),
   reason: deliveryReasonSchema
     .nullable()
-    .describe('Why it was skipped, or why the criteria of its live delivery could not be used'),
+    .describe('Why it was skipped, or why its criteria could not be used'),
   error: z.string().nullable(),
   created_at: z.string(),
   started_at: z.string().nullable(),
@@ -299,6 +299,17 @@ export const channelWaitingSchema = z.object({
   removals: z.number().int().describe('Records to take off, counted for each target')
 });
 export type ChannelWaiting = z.infer<typeof channelWaitingSchema>;
+
+const criteriaMatchSchema = z.object({
+  matched: z.number().int().nullable().describe('Products of the channel that match now'),
+  problem: z
+    .enum(DELIVERY_CRITERIA_REASONS)
+    .nullable()
+    .describe('Why the criteria cannot be used for the target')
+});
+
+export const livePreviewSchema = criteriaMatchSchema.extend({ target_id: z.string() });
+export type LivePreview = z.infer<typeof livePreviewSchema>;
 
 const rollbackSetupSchema = z.enum(['off', 'track', 'empty']);
 export type RollbackSetup = z.infer<typeof rollbackSetupSchema>;
@@ -335,17 +346,11 @@ export const deliveryTargetSchema = z.object({
     .describe(
       'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned'
     ),
-  enabled: z.boolean().describe('A disabled target is left out of its live delivery'),
-  live_delivery: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      recurrence: recurringRecurrenceSchema,
-      paused: z.boolean()
-    })
+  enabled: z.boolean().describe('A disabled target is paused: it is not sent anything by itself'),
+  live: liveStateSchema
     .nullable()
     .describe(
-      'The live delivery that keeps it up to date, whose criteria hold for every delivery of live data to it; null when it is only delivered by hand'
+      'How it is kept up to date by itself, whose criteria hold for every delivery of live data to it; null when it is only delivered to by hand, or with releases'
     ),
   owner: z.string().describe('The user whose access a delivery uses: who saved the target last'),
   last_run: deliveryRunSchema
@@ -359,7 +364,7 @@ export type DeliveryTarget = z.infer<typeof deliveryTargetSchema>;
 
 /** Refused instead of ignored, so that nobody believes that a schedule was saved. */
 const noRecurrence = z
-  .null({ error: 'A target has no schedule of its own; add it to a live delivery' })
+  .null({ error: 'The schedule of a target is in live' })
   .optional()
   .meta({ deprecated: true });
 
@@ -372,7 +377,7 @@ const secret = z.string().min(1).max(20_000);
 
 /**
  * Delivery targets send what a channel exports to a file, a URL, an S3 bucket or an SFTP server, on
- * demand or by a live delivery. A delivery holds what the user who saved the target could see.
+ * demand or on a schedule. A delivery holds what the user who saved the target could see.
  */
 export const deliveriesContract = {
   deliveries: {
@@ -427,6 +432,12 @@ export const deliveriesContract = {
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
+          live: liveSettingsSchema
+            .nullable()
+            .default(null)
+            .describe(
+              'Keeps a target that follows live data up to date by itself. Its criteria are searched as the caller, who has to be a person with workspace-wide record access'
+            ),
           recurrence: noRecurrence
         })
       )
@@ -467,7 +478,18 @@ export const deliveriesContract = {
             .describe('Replaces the fast path. Send null to turn it off'),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
-          enabled: z.boolean().optional(),
+          enabled: z
+            .boolean()
+            .optional()
+            .describe(
+              'False pauses the target and its schedule, and true resumes both. When the schedule was paused as its owner lost access, the caller becomes its owner'
+            ),
+          live: liveSettingsSchema
+            .nullable()
+            .optional()
+            .describe(
+              'Replaces how it is kept up to date by itself, for later runs. Send null to deliver to it by hand only; it keeps what it holds'
+            ),
           recurrence: noRecurrence
         })
       )
@@ -486,10 +508,24 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
         description:
-          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of its live delivery hold here too. Returns the run, which is followed with runs.list'
+          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Returns the run, which is followed with runs.list'
       })
       .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),
+    preview: oc
+      .meta(access({ capability: 'schema.edit', session: true }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/preview',
+        description:
+          'How many products of the channel the criteria match now, for a target of the locale. Saves nothing.'
+      })
+      .input(channelParams.extend({ locale: locale.default(''), selection: liveSelectionSchema }))
+      .output(
+        criteriaMatchSchema.extend({
+          total: z.number().int().describe('Products of the entity type that the channel publishes')
+        })
+      ),
     deliver: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

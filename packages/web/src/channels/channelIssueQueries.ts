@@ -13,6 +13,10 @@ export type ChannelIssuesSearch = {
   /** The kind of issue */
   issue?: ChannelIssuesFilter['code'];
   locale?: string | undefined;
+  /** The attribute the issues are about, by its id */
+  attribute?: string | undefined;
+  /** One line for each record; left out, one for each issue */
+  view?: 'records' | undefined;
   /** From 1, which is left out */
   page?: number | undefined;
   /** The export job shown */
@@ -29,11 +33,14 @@ export const channelIssuesSearch = (search: Record<string, unknown>): ChannelIss
     return typeof value === 'string' && value !== '' ? value : undefined;
   };
   const locale = text('locale');
+  const attribute = text('attribute');
   const run = text('export');
   return {
     ...(severity && { severity }),
     ...(issue && { issue }),
     ...(locale && { locale }),
+    ...(attribute && { attribute }),
+    ...(search['view'] === 'records' && { view: 'records' as const }),
     ...(Number.isInteger(page) && page > 1 && { page }),
     ...(run && { export: run })
   };
@@ -43,11 +50,13 @@ export const channelIssuesSearch = (search: Record<string, unknown>): ChannelIss
 export const issuesFilter = ({
   severity,
   issue,
-  locale
+  locale,
+  attribute
 }: ChannelIssuesSearch): ChannelIssuesFilter => ({
   ...(severity && { severity }),
   ...(issue && { code: issue }),
-  ...(locale && { locale })
+  ...(locale && { locale }),
+  ...(attribute && { attribute_id: attribute })
 });
 
 const PENDING_POLL_MS = 10_000;
@@ -66,6 +75,22 @@ export const channelIssuesQuery = (
     // Fixed elsewhere, such as on the record a link here leads to
     staleTime: 0,
     refetchInterval: query => ((query.state.data?.pending ?? 0) > 0 ? PENDING_POLL_MS : false)
+  });
+};
+
+/** The same issues, one for all the records that have it. */
+export const channelIssueGroupsQuery = (
+  workspace: string,
+  channel: string,
+  search: ChannelIssuesSearch
+) => {
+  const filter = issuesFilter(search);
+  const offset = ((search.page ?? 1) - 1) * PAGE;
+  return queryOptions({
+    queryKey: ['channelIssues', workspace, channel, 'groups', filter, offset],
+    queryFn: () => api.channelIssues.groups({ workspace, channel, ...filter, limit: PAGE, offset }),
+    placeholderData: keepPreviousData,
+    staleTime: 0
   });
 };
 

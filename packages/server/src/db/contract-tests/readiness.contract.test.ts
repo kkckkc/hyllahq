@@ -209,6 +209,51 @@ for (const { driver, create, skip } of databases) {
         expect(await codes({ locale: 'sv' })).toEqual(['category', 'alt_text']);
       });
 
+      it('groups what products have in the same way, with the most records first', async () => {
+        const rejected = (reason: string, entity: string) =>
+          issue(entity, { code: 'rejected', attribute_id: null, message: reason });
+        await store(
+          root,
+          issue(root, { attribute_id: 'b' }),
+          issue(root),
+          issue(variant),
+          issue(root, { severity: 'warning', code: 'invalid', message: 'Too long' }),
+          rejected('Bad GTIN', root)
+        );
+        await store(other, issue(other), rejected('No image', other));
+        const groups = async (more: Record<string, unknown> = {}) =>
+          (
+            await db.readiness.listIssueGroups('default', {
+              channel: 'web',
+              limit: 50,
+              offset: 0,
+              ...more
+            })
+          ).map(({ issue: { code, attribute_id, message }, records, total }) => [
+            code,
+            attribute_id ?? message,
+            records,
+            total
+          ]);
+        const all = await groups();
+        expect(all[0]).toEqual(['required', 'a', 3, 5]);
+        expect(all.slice(1, 4).toSorted()).toEqual([
+          ['rejected', 'Bad GTIN', 1, 5],
+          ['rejected', 'No image', 1, 5],
+          ['required', 'b', 1, 5]
+        ]);
+        expect(all[4]).toEqual(['invalid', 'a', 1, 5]);
+        expect(await groups({ attribute_id: 'a' })).toEqual([
+          ['required', 'a', 3, 2],
+          ['invalid', 'a', 1, 2]
+        ]);
+        expect(await groups({ limit: 1, offset: 1, code: 'required' })).toEqual([
+          ['required', 'b', 1, 2]
+        ]);
+        expect(await groups({ reach: [{ attributes: ['b'] }] })).toHaveLength(3);
+        expect((await list({ attribute_id: 'b' })).map(row => row.attribute_id)).toEqual(['b']);
+      });
+
       it('goes through every record once, whatever the size of the page', async () => {
         await store(root, issue(root), issue(variant), issue(root, { attribute_id: 'b' }));
         await store(other, issue(other));

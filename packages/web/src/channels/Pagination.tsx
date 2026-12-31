@@ -6,20 +6,23 @@ export const PAGE = 25;
 export const Pagination = ({
   offset,
   total,
+  size = PAGE,
   onChange
 }: {
   offset: number;
   total: number;
+  /** How many are shown at a time */
+  size?: number;
   onChange: (offset: number) => void;
 }) => (
   <div>
     {offset > 0 && (
-      <Button variant="ghost" onClick={() => onChange(Math.max(0, offset - PAGE))}>
+      <Button variant="ghost" onClick={() => onChange(Math.max(0, offset - size))}>
         {t('channels.publicationPreviousPage')}
       </Button>
     )}
-    {offset + PAGE < total && (
-      <Button variant="ghost" onClick={() => onChange(offset + PAGE)}>
+    {offset + size < total && (
+      <Button variant="ghost" onClick={() => onChange(offset + size)}>
         {t('channels.publicationNextPage')}
       </Button>
     )}

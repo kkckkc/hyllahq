@@ -9,47 +9,61 @@ import {
 } from '@hyllahq/components/AlertDialog';
 import { Button } from '@hyllahq/components/Button';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger
+} from '@hyllahq/components/Menu';
+import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
-import { catalogsQuery } from '../catalogs/catalogQueries';
-import { categoryTreesQuery } from '../categories/categoryQueries';
+import { catalogSizesQuery, catalogsQuery } from '../catalogs/catalogQueries';
 import { validShare } from '../home/homeFormat';
 import { homeChannelsQuery } from '../home/homeQueries';
 import { format, t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
 import { api } from '../lib/apiClient';
-import { localesQuery } from '../locales/localeQueries';
-import { ChannelLiveDeliveries } from '../liveDeliveries/ChannelLiveDeliveries';
+import { rememberSearch } from '../lib/lastSearch';
 import { ChannelReleases } from '../releases/ChannelReleases';
 import { useRefreshReleases } from '../releases/releaseQueries';
+import { MenuText } from '../lib/MenuText';
+import { Pill } from '../lib/Pill';
 import { PageHeader } from '../routes/PageHeader';
+import { ChannelTargets } from '../targets/ChannelTargets';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { ChannelAssetsDialog } from './ChannelAssetsDialog';
-import { ChannelProblems, NarrowedTo } from './ChannelConditions';
-import { ChannelDialog } from './ChannelDialog';
+import { ChannelBreadcrumb } from './ChannelBreadcrumb';
+import { ChannelProblems } from './ChannelConditions';
+import { ChannelContent } from './ChannelContent';
 import { ChannelIssues } from './ChannelIssues';
-import type { ChannelIssuesSearch } from './channelIssueQueries';
+import { ChannelNameDialog } from './ChannelNameDialog';
+import {
+  channelPageKey,
+  type ChannelPageSearch,
+  CHANNEL_TABS,
+  type ChannelTab
+} from './channelPageSearch';
 import styles from './ChannelOverview.module.css';
-import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
-import { describeTiming } from './channelOverview';
 import { channelsQuery } from './channelQueries';
-import { followsLabel } from './deliveryFollows';
-import { deliveryStatus } from './deliveryRunText';
-import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
+import { deliveriesQuery } from './deliveryQueries';
 import { ChannelPauseNote } from './ChannelPauseNote';
 import { ChannelRuns } from './ChannelRuns';
-import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
-import { PassportDialog } from './PassportDialog';
+import { ChannelSetupSteps } from './ChannelSetupSteps';
+import { useChannelWatch } from './channelWatch';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 
-type DialogName = 'edit' | 'deliveries' | 'assets' | 'passport' | 'alerts' | 'pause' | 'delete';
+type DialogName = 'name' | 'alerts' | 'delete';
 
-const SOURCE_LABELS = {
-  catalog: () => t('channels.fromCatalog'),
-  channel: () => t('channels.ofChannel')
+const TAB_LABELS: Record<ChannelTab, () => string> = {
+  overview: () => t('channels.tabOverview'),
+  products: () => t('channels.tabProducts'),
+  targets: () => t('channels.publicationTargets')
 };
 
 /** One channel: how it is doing, what it publishes, where it is sent, and its settings. */
@@ -59,8 +73,8 @@ export const ChannelPage = ({
   onSearchChange
 }: {
   code: string;
-  search: ChannelIssuesSearch;
-  onSearchChange: (search: ChannelIssuesSearch) => void;
+  search: ChannelPageSearch;
+  onSearchChange: (search: ChannelPageSearch) => void;
 }) => {
   const channels = useQuery(channelsQuery(useWorkspaceId()));
   const channel = channels.data?.find(candidate => candidate.code === code);
@@ -83,8 +97,8 @@ const ChannelDetail = ({
   onSearchChange
 }: {
   channel: Channel;
-  search: ChannelIssuesSearch;
-  onSearchChange: (search: ChannelIssuesSearch) => void;
+  search: ChannelPageSearch;
+  onSearchChange: (search: ChannelPageSearch) => void;
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -92,36 +106,37 @@ const ChannelDetail = ({
   const canView = useCanSomewhere('data.view');
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
+  const watch = useChannelWatch(workspace, channel.code, canReadReleases);
+  // For the breadcrumb of the pages under the channel. An export that was shown is not taken up again
+  const kept = JSON.stringify({ ...search, export: undefined });
+  useEffect(
+    () => rememberSearch(channelPageKey(workspace, channel.code), JSON.parse(kept)),
+    [workspace, channel.code, kept]
+  );
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const close = () => setDialog(null);
 
-  const locales = useQuery(localesQuery(workspace));
-  const catalogs = useQuery(catalogsQuery(workspace));
-  const trees = useQuery(categoryTreesQuery(workspace));
   const health = useQuery({ ...homeChannelsQuery(workspace), enabled: canView });
   const targets = useQuery({ ...deliveriesQuery(workspace, channel.code), enabled: canView });
   const row = health.data?.find(candidate => candidate.channel === channel.code);
   const share = row && validShare(row);
-  const localeList = locales.data ?? [];
-  const nameIn = (list: readonly { code: string; label: string }[] | undefined, code: string) =>
-    list?.find(candidate => candidate.code === code)?.label ?? code;
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const sizes = useQuery({ ...catalogSizesQuery(workspace), enabled: canView });
+  const { catalog_code: catalogCode } = channel;
   const catalogName =
-    channel.catalog_code === null
+    catalogCode === null
       ? t('catalog.globalCatalog')
-      : nameIn(catalogs.data, channel.catalog_code);
-  const catalogLink =
-    channel.catalog_code === null ? (
-      catalogName
-    ) : (
-      <Link
-        to="/$workspace/channels/catalogs/$catalog"
-        params={{ workspace, catalog: channel.catalog_code }}
-        className={styles.link}
-      >
-        {catalogName}
-      </Link>
-    );
-  const mapped = channel.attribute_mappings.length + channel.templates.length;
+      : (catalogs.data?.find(one => one.code === catalogCode)?.label ?? catalogCode);
+  const inCatalog =
+    catalogCode === null
+      ? sizes.data?.records
+      : sizes.data?.catalogs.find(size => size.catalog === catalogCode)?.records;
+  const scopeText = [
+    ...(inCatalog === undefined
+      ? []
+      : [t('channels.ofRecordsIn', { count: inCatalog, catalog: catalogName })]),
+    ...(channel.criteria === null ? [] : [t('channels.narrowedShort')])
+  ].join(' · ');
 
   const remove = useMutation({
     mutationFn: () => api.channels.delete({ workspace, channel: channel.code }),
@@ -131,11 +146,9 @@ const ChannelDetail = ({
     }
   });
   const refreshReleases = useRefreshReleases();
-  const { deliverAll } = useDeliveryMutations(workspace, channel.code);
-  const switchPause = useMutation({
-    mutationFn: (command: 'pause' | 'resume') =>
-      api.channels[command]({ workspace, channel: channel.code }),
-    onMutate: () => deliverAll.reset(),
+  // Pausing is left to the API, but whoever finds a paused channel here has to get it going again
+  const resume = useMutation({
+    mutationFn: () => api.channels.resume({ workspace, channel: channel.code }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['channels'] }),
@@ -143,277 +156,200 @@ const ChannelDetail = ({
         refreshReleases()
       ])
   });
-  const failure =
-    switchPause.error ??
-    deliverAll.error ??
-    locales.error ??
-    catalogs.error ??
-    trees.error ??
-    health.error ??
-    targets.error ??
-    remove.error;
+  const failure = resume.error ?? watch.error ?? health.error ?? targets.error ?? remove.error;
 
-  const action = (name: DialogName, label: string) => (
-    <Button variant="outline" tone="neutral" onClick={() => setDialog(name)}>
-      {label}
-    </Button>
-  );
+  const tab = search.tab ?? 'overview';
+  // What is asked of the report is kept while another tab is shown
+  const showTab = (next: ChannelTab) => {
+    const { tab: _, ...rest } = search;
+    onSearchChange(next === 'overview' ? rest : { ...rest, tab: next });
+  };
 
   return (
     <div className={styles.page}>
+      <ChannelBreadcrumb channel={channel} />
       <PageHeader
-        eyebrow={
-          <nav aria-label={t('catalog.breadcrumb')} className={styles.breadcrumb}>
-            <Link to="/$workspace/channels" params={{ workspace }}>
-              {t('common.catalogsChannels')}
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span>{catalogLink}</span>
-          </nav>
-        }
+        eyebrow={t('common.channel')}
         title={channel.label}
         subtitle={<code>{channel.code}</code>}
       >
-        {canEdit && (
-          <Button
-            variant="ghost"
-            tone="danger"
-            onClick={() => {
-              remove.reset();
-              setDialog('delete');
-            }}
-          >
-            {t('common.delete')}
-          </Button>
+        {watch.watching && <Pill tone="info">{t('channels.watching')}</Pill>}
+        {(canEdit || watch.watching !== undefined) && (
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  tone="neutral"
+                  aria-label={t('channels.moreActions', { channel: channel.label })}
+                />
+              }
+            >
+              <MoreIcon />
+            </MenuTrigger>
+            <MenuContent align="end">
+              {watch.watching !== undefined && (
+                <MenuCheckboxItem
+                  checked={watch.watching}
+                  disabled={watch.change.isPending}
+                  onCheckedChange={watching => watch.change.mutate(watching)}
+                >
+                  <MenuText text={t('channels.watch')} hint={t('channels.watchHint')} />
+                </MenuCheckboxItem>
+              )}
+              {canEdit && (
+                <>
+                  <MenuItem onClick={() => setDialog('name')}>{t('channels.rename')}</MenuItem>
+                  <MenuItem onClick={() => setDialog('alerts')}>
+                    <MenuText text={t('channels.alerts')} hint={t('channels.alertsHint')} />
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    tone="danger"
+                    icon={<TrashIcon />}
+                    onClick={() => {
+                      remove.reset();
+                      setDialog('delete');
+                    }}
+                  >
+                    {t('channels.deleteChannel')}
+                  </MenuItem>
+                </>
+              )}
+            </MenuContent>
+          </Menu>
         )}
-        {canEdit && action('alerts', t('signals.alertsAction'))}
-        {canEdit && action('passport', t('channels.passport'))}
-        {canEdit && action('assets', t('common.assets'))}
-        {canView && action('deliveries', t('channels.deliveries'))}
-        {canEdit && (
-          <Button
-            variant="outline"
-            tone="neutral"
-            disabled={switchPause.isPending}
-            onClick={() => (channel.paused ? switchPause.mutate('resume') : setDialog('pause'))}
-          >
-            {channel.paused ? t('channels.resume') : t('channels.pause')}
-          </Button>
-        )}
-        {canEdit && (
-          <Button
-            variant="outline"
-            tone="neutral"
-            disabled={
-              channel.paused !== null ||
-              deliverAll.isPending ||
-              !targets.data?.some(target => target.enabled)
-            }
-            onClick={() => deliverAll.mutate()}
-          >
-            {t('channels.deliverNow')}
-          </Button>
-        )}
-        {canEdit && <Button onClick={() => setDialog('edit')}>{t('common.edit')}</Button>}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      <ChannelPauseNote channel={channel}>
-        {deliverAll.data && (
-          <>
-            <p className={styles.note}>
-              {t('channels.deliverStarted', { count: deliverAll.data.started.length })}
-            </p>
-            {deliverAll.data.left_out.length > 0 && (
-              <p className={styles.note}>
-                {t('channels.deliverLeftOut', {
-                  targets: deliverAll.data.left_out
-                    .map(({ target, reason }) => `${target} (${t(`channels.leftOut_${reason}`)})`)
-                    .join(', ')
-                })}
-              </p>
-            )}
-          </>
-        )}
-      </ChannelPauseNote>
+      <ChannelPauseNote
+        channel={channel}
+        resuming={resume.isPending}
+        onResume={canEdit ? () => resume.mutate() : undefined}
+      />
       <ChannelProblems channel={channel} />
-      {row && (
-        <dl className={styles.tiles}>
-          <div className={styles.tile}>
-            <dt>{t('channels.inScope')}</dt>
-            <dd>{format().number(row.records)}</dd>
-            <dd>{t('channels.inScopeHint')}</dd>
-          </div>
-          <div className={styles.tile}>
-            <dt>{t('channels.valid')}</dt>
-            <dd>{share === null ? '—' : `${share}%`}</dd>
-            <dd>{t('channels.validHint', { count: row.valid })}</dd>
-          </div>
-          <div className={styles.tile}>
-            <dt>{t('channels.rejected')}</dt>
-            <dd>
-              {row.rejected === 0 ? (
-                format().number(0)
-              ) : (
-                <Link
-                  to="/$workspace/channels/$channel"
-                  params={{ workspace, channel: channel.code }}
-                  search={{ issue: 'rejected' }}
-                  hash="channel-issues"
-                  aria-label={t('channels.rejectedOpen', { count: row.rejected })}
-                  className={styles.countLink}
-                >
-                  {format().number(row.rejected)}
-                </Link>
+      <Tabs
+        value={tab}
+        onValueChange={value => showTab(CHANNEL_TABS.find(one => one === value) ?? 'overview')}
+      >
+        <TabsList aria-label={channel.label} activateOnFocus={false}>
+          {CHANNEL_TABS.filter(one => one !== 'targets' || canView).map(one => (
+            <Tab key={one} value={one}>
+              {TAB_LABELS[one]()}
+              {one === 'targets' && targets.data && (
+                <span className={styles.tabCount}>{format().number(targets.data.length)}</span>
               )}
-            </dd>
-            <dd>{t('channels.rejectedHint')}</dd>
-          </div>
-          <div className={styles.tile}>
-            <dt>{t('channels.lastDelivery')}</dt>
-            <dd>
-              {row.last_delivery === null
-                ? '—'
-                : row.last_delivery.status === 'failed'
-                  ? t('channels.deliveryFailed')
-                  : ago(row.last_delivery.finished_at)}
-            </dd>
-            <dd>
-              {row.last_delivery === null
-                ? t('channels.neverDelivered')
-                : row.last_delivery.status === 'failed'
-                  ? `${row.last_delivery.target} · ${ago(row.last_delivery.finished_at)}`
-                  : row.last_delivery.target}
-            </dd>
-          </div>
-        </dl>
-      )}
-      <div className={styles.columns}>
-        {canView && (
-          <ChannelIssues
+            </Tab>
+          ))}
+        </TabsList>
+        <TabsPanel value="overview" className={styles.tab}>
+          {canEdit && targets.data?.length === 0 && (
+            <ChannelSetupSteps
+              channel={channel}
+              records={row?.records}
+              onFields={() => showTab('products')}
+            />
+          )}
+          {row && (
+            <dl className={styles.tiles}>
+              <div className={styles.tile}>
+                <dt>{t('channels.inScope')}</dt>
+                <dd>{format().number(row.records)}</dd>
+                <dd>{scopeText}</dd>
+              </div>
+              <div className={styles.tile}>
+                <dt>{t('channels.valid')}</dt>
+                <dd>{share === null ? '—' : format().number(row.valid)}</dd>
+                <dd>
+                  {share === null
+                    ? t('channels.validNothing')
+                    : t('channels.validShare', { share: `${share}%` })}
+                </dd>
+              </div>
+              <div className={styles.tile}>
+                <dt>{t('channels.rejected')}</dt>
+                <dd data-attention={row.rejected > 0 || undefined}>
+                  {row.rejected === 0 ? (
+                    format().number(0)
+                  ) : (
+                    <Link
+                      to="/$workspace/channels/$channel"
+                      params={{ workspace, channel: channel.code }}
+                      search={{ issue: 'rejected', view: 'records' }}
+                      hash="channel-issues"
+                      aria-label={t('channels.rejectedOpen', { count: row.rejected })}
+                      className={styles.countLink}
+                    >
+                      {format().number(row.rejected)}
+                    </Link>
+                  )}
+                </dd>
+                <dd>{t('channels.rejectedHint')}</dd>
+              </div>
+              <div className={styles.tile}>
+                <dt>{t('channels.lastDelivery')}</dt>
+                <dd data-attention={row.last_delivery?.status === 'failed' || undefined}>
+                  {row.last_delivery === null ? (
+                    '—'
+                  ) : (
+                    <Link
+                      to="/$workspace/channels/$channel"
+                      params={{ workspace, channel: channel.code }}
+                      search={{ ...search, tab: 'targets' }}
+                      className={styles.countLink}
+                    >
+                      {row.last_delivery.status === 'failed'
+                        ? t('channels.deliveryFailed')
+                        : ago(row.last_delivery.finished_at)}
+                    </Link>
+                  )}
+                </dd>
+                <dd>
+                  {row.last_delivery === null
+                    ? t('channels.neverDelivered')
+                    : row.last_delivery.status === 'failed'
+                      ? `${row.last_delivery.target} · ${ago(row.last_delivery.finished_at)}`
+                      : row.last_delivery.target}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {canView && (
+            <ChannelIssues
+              channel={channel}
+              search={search}
+              onSearchChange={next =>
+                onSearchChange(search.tab ? { ...next, tab: search.tab } : next)
+              }
+              onChannelSetup={() => showTab('products')}
+            />
+          )}
+        </TabsPanel>
+        <TabsPanel value="products" className={styles.tab}>
+          <ChannelContent
             channel={channel}
-            search={search}
-            onSearchChange={onSearchChange}
-            onChannelSetup={() => setDialog('edit')}
+            records={row?.records}
+            inCatalog={inCatalog}
+            targets={targets.data}
           />
-        )}
-        {targets.data && (
-          <section aria-labelledby="channel-targets" className={styles.panel} data-wide="true">
-            <h2 id="channel-targets">{t('channels.publicationTargets')}</h2>
-            {targets.data.length === 0 ? (
-              <p className={styles.note}>{t('channels.noDeliveryTargets')}</p>
-            ) : (
-              <ul className={styles.targets}>
-                {targets.data.map(target => (
-                  <li key={target.id}>
-                    <span>{target.name}</span>
-                    <span>
-                      {followsLabel(target.follows)}
-                      {target.follows === null && ` · ${t('channels.followsNeedsChoice')}`}
-                    </span>
-                    <span>
-                      {target.enabled ? describeTiming(target) : t('channels.deliveryDisabled')}
-                    </span>
-                    <span>
-                      {target.last_run === null
-                        ? t('channels.neverDelivered')
-                        : [
-                            deliveryStatus(target.last_run),
-                            ...(target.last_run.finished_at === null
-                              ? []
-                              : [ago(target.last_run.finished_at)])
-                          ].join(' · ')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+        </TabsPanel>
+        <TabsPanel value="targets" className={styles.tab}>
+          <div className={styles.pairs}>
+            {canView && <ChannelRuns channel={channel.code} />}
+            {canReadReleases && (
+              <ChannelReleases channel={channel.code} targets={targets.data ?? []} />
             )}
-          </section>
-        )}
-        {canView && <ChannelRuns channel={channel.code} />}
-        {canEdit && canReadReleases && <ChannelLiveDeliveries channel={channel.code} />}
-        {canReadReleases && <ChannelReleases channel={channel.code} />}
-        <section aria-labelledby="channel-scope" className={styles.panel}>
-          <h2 id="channel-scope">{t('channels.scope')}</h2>
-          <dl className={styles.facts}>
-            <dt>{t('common.catalog')}</dt>
-            <dd>
-              {catalogLink}
-              {channel.criteria && (
-                <div className={styles.note}>
-                  <NarrowedTo channel={channel} />
-                </div>
-              )}
-            </dd>
-            <dt>{t('common.languages')}</dt>
-            <dd>
-              {channel.locale_codes.length === 0
-                ? t('common.none')
-                : channel.locale_codes.map(locale => nameIn(localeList, locale)).join(', ')}
-              {channel.catalog_code !== null && (
-                <div className={styles.note}>{SOURCE_LABELS[channel.locales_from]()}</div>
-              )}
-            </dd>
-            <dt>{t('channels.currencies')}</dt>
-            <dd>
-              {channel.currency_codes.length === 0
-                ? t('channels.any')
-                : channel.currency_codes.join(', ')}
-              {channel.catalog_code !== null && (
-                <div className={styles.note}>{SOURCE_LABELS[channel.currencies_from]()}</div>
-              )}
-            </dd>
-            <dt>{t('common.categoryTrees')}</dt>
-            <dd>
-              {channel.category_trees.length === 0
-                ? t('common.none')
-                : channel.category_trees
-                    .map(
-                      link =>
-                        `${nameIn(trees.data, link.tree_code)} (${TREE_ROLE_LABELS[link.role]})`
-                    )
-                    .join(', ')}
-            </dd>
-            <dt>{t('channels.mappedFields')}</dt>
-            <dd>{mapped === 0 ? t('common.none') : format().number(mapped)}</dd>
-            <dt>{t('channels.publishes')}</dt>
-            <dd>{describeLevel(channel.syndication_level)}</dd>
-          </dl>
-        </section>
-      </div>
-      {dialog === 'edit' && locales.data && catalogs.data && trees.data && (
-        <ChannelDialog
-          channel={channel}
-          locales={locales.data}
-          catalogs={catalogs.data}
-          trees={trees.data}
-          onClose={close}
-        />
-      )}
-      {dialog === 'assets' && <ChannelAssetsDialog channel={channel} onClose={close} />}
-      {dialog === 'passport' && <PassportDialog channel={channel} onClose={close} />}
+          </div>
+          {targets.data && <ChannelTargets channel={channel} targets={targets.data} />}
+        </TabsPanel>
+      </Tabs>
+      {dialog === 'name' && <ChannelNameDialog channel={channel} onClose={close} />}
       {dialog === 'alerts' && <SignalAlertsDialog channel={channel} onClose={close} />}
-      {dialog === 'deliveries' && <DeliveryTargetsPanel channel={channel} onClose={close} />}
-      <AlertDialog open={dialog === 'pause'} onOpenChange={open => !open && close()}>
-        <AlertDialogContent>
-          <AlertDialogTitle>
-            {t('channels.pauseTitle', { channel: channel.label })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>{t('channels.pauseText')}</AlertDialogDescription>
-          <AlertDialogActions>
-            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
-            <AlertDialogClose
-              render={<DialogConfirm />}
-              onClick={() => switchPause.mutate('pause')}
-            >
-              {t('channels.pause')}
-            </AlertDialogClose>
-          </AlertDialogActions>
-        </AlertDialogContent>
-      </AlertDialog>
       <AlertDialog open={dialog === 'delete'} onOpenChange={open => !open && close()}>
         <AlertDialogContent>
           <AlertDialogTitle>{t('common.delete2', { deleting: channel.label })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('channels.aChannelThatARequirement')}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t('channels.deleteText', { count: targets.data?.length ?? 0 })}
+          </AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose
