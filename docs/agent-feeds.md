@@ -37,8 +37,8 @@ Prices are written as `79.99 USD`, `preorder` as `pre_order`, and a measurement 
 `length`, `width` or `height` as the number with its unit in `item_weight_unit` or
 `dimensions_unit`. `target_countries` can be written as `US,CA`.
 
-`seller_name`, `target_countries` and `store_country` are required and are seldom attributes. Give
-them as fixed texts in the layout, which then lists every field to send:
+`seller_name`, `target_countries` and `store_country` are required and are seldom attributes. The
+page of the target lists them as missing until they have a source. Give them as fixed texts in the layout:
 
 | Column             | Source                  |
 | ------------------ | ----------------------- |
@@ -52,7 +52,8 @@ them as fixed texts in the layout, which then lists every field to send:
 | `target_countries` | text, `US`              |
 | `store_country`    | text, `US`              |
 
-Ids, variant fields, images and the category are still filled in with a layout.
+Ids, variant fields, images and the category are still filled in with a layout. Through the API, a field is only
+sent when the layout lists it.
 
 ### What is held back
 

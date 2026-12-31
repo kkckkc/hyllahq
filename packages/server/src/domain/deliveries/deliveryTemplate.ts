@@ -47,8 +47,15 @@ export const columnValue = (source: Source, row: Row, form: LinkForm): unknown =
       return row.category?.path.join(' > ');
     case 'text':
       return source.value;
+    case 'automatic':
+      // Goes by the name of its column, which `sourceOfColumn` looks at
+      return undefined;
   }
 };
+
+/** Where a column takes its values from, once one that nobody chose a source for goes by its name. */
+export const sourceOfColumn = ({ name, source }: DeliveryTemplateColumn): Source =>
+  source.type === 'automatic' ? { type: 'field', field: name } : source;
 
 const setPath = (object: Record<string, unknown>, path: readonly string[], value: unknown) => {
   const [head, ...rest] = path as [string, ...string[]];
@@ -72,8 +79,9 @@ export const applyTemplate = (
   form: LinkForm = format === 'csv' ? 'csv' : 'json'
 ): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
-  for (const { name, source } of columns) {
-    const value = columnValue(source, row, form);
+  for (const column of columns) {
+    const { name } = column;
+    const value = columnValue(sourceOfColumn(column), row, form);
     if (value === undefined) continue;
     setPath(result, format === 'json' ? name.split('.') : [name], value);
   }

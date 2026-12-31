@@ -68,8 +68,25 @@ are counted as `max_length` of an attribute counts them, and `bytes` as UTF-8.
 
 A delivery target can have an `output_template`, a list of columns for a CSV or JSON file without a
 dedicated connector. Each has a `name` and a `source`: a `field` of the shaped export, `entity_id`,
-`level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
+`level`, `category_id`, `category_path` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
+
+### Formats with attribute names of their own
+
+Google Shopping, Google Merchant Center, OpenAI, BMEcat and GDSN targets only send attributes that the format
+knows. Without an `output_template`, those are the fields of the channel with the same names. The page of the target
+always shows a table of the attributes that the format requires, those that only some products need, with when they
+do, and those that HyllaHQ fills in, such as the id and the main image. The others are added and removed. It tells
+how many required attributes have no source, as does the last step of making a target.
+
+In a template of these formats, a `source` can be `automatic`: the field of the channel with the name of the column, or
+else what HyllaHQ fills in. Saving the table stores it for each attribute shown that nobody chose a source for, so that
+such an attribute is sent once a field of the channel gets its name. Other fields that get a name of the format are
+only suggested once a layout is saved. When the field that an `automatic` column takes gets another name, the column
+follows it. JSON and CSV targets refuse `automatic`.
+
+What each format requires is listed in `packages/api-types/src/formatAttributes.ts`, which the UI and the checks at
+delivery share.
 
 A delivery target follows either live data or releases (`follows`), so that a scheduled delivery never
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it

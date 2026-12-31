@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { useState } from 'react';
 import { channelAssetsQuery } from '../assets/channelAssetQueries';
@@ -10,8 +11,9 @@ import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ColumnActions } from './ColumnActions';
 import { ColumnsTable } from './ColumnsTable';
-import { columnNamesOf } from './deliveryLabels';
+import { MissingAttributes } from './MissingAttributes';
 import styles from './Targets.module.css';
+import { useFormatLayout } from './useFormatLayout';
 import type { TargetDraft } from './useTargetDraft';
 
 /** What a delivery looks like, and what is sent between deliveries. */
@@ -27,6 +29,10 @@ export const FileFields = ({
   // The columns that were chosen, so that a look at the other layout does not lose them
   const [kept, setKept] = useState(columns);
   const workspace = useWorkspaceId();
+  const isSet = hasSetAttributes(format);
+  const layout = useFormatLayout(draft, fields);
+  // The attributes of a format with names of its own are shown whether they were chosen or not
+  const rows = isSet ? (layout?.rows ?? null) : columns;
   // Only files hold more of a link than its id
   const isFile = format === 'json' || format === 'csv';
   const sendsAssets =
@@ -52,40 +58,40 @@ export const FileFields = ({
         <div className={overview.blockHead}>
           <h2 id="target-file">{t('channels.deliveryLayout')}</h2>
           <div className={styles.columnHead}>
-            <SegmentedControl
-              label={t('channels.deliveryLayout')}
-              options={[
-                { value: 'automatic', label: t('targets.layoutAutomatic') },
-                { value: 'manual', label: t('targets.layoutManual') }
-              ]}
-              value={columns === null ? 'automatic' : 'manual'}
-              onValueChange={layout => {
-                if (layout === 'manual') {
-                  setColumns(columns ?? kept ?? [columnRow({ name: 'id', type: 'entity_id' })]);
-                } else if (columns !== null) {
-                  setKept(columns);
-                  setColumns(null);
-                }
-              }}
-            />
-            {columns !== null && (
-              <ColumnActions
-                rows={columns}
-                fields={fields}
-                names={columnNamesOf(format)}
-                onChange={setColumns}
+            {!isSet && (
+              <SegmentedControl
+                label={t('channels.deliveryLayout')}
+                options={[
+                  { value: 'automatic', label: t('targets.layoutAutomatic') },
+                  { value: 'manual', label: t('targets.layoutManual') }
+                ]}
+                value={columns === null ? 'automatic' : 'manual'}
+                onValueChange={layout => {
+                  if (layout === 'manual') {
+                    setColumns(columns ?? kept ?? [columnRow({ name: 'id', type: 'entity_id' })]);
+                  } else if (columns !== null) {
+                    setKept(columns);
+                    setColumns(null);
+                  }
+                }}
               />
+            )}
+            {rows !== null && (
+              <ColumnActions rows={rows} fields={fields} format={format} onChange={setColumns} />
             )}
           </div>
         </div>
       )}
-      {hasLayout && columns === null && <p className={styles.muted}>{t('targets.wholeExport')}</p>}
-      {hasLayout && columns !== null && (
+      {layout !== null && <MissingAttributes layout={layout} channel={channel} />}
+      {hasLayout && !isSet && columns === null && (
+        <p className={styles.muted}>{t('targets.wholeExport')}</p>
+      )}
+      {hasLayout && rows !== null && (
         <ColumnsTable
-          rows={columns}
+          rows={rows}
           rules={rules}
           fields={fields}
-          names={columnNamesOf(format)}
+          layout={layout}
           onChange={setColumns}
         />
       )}

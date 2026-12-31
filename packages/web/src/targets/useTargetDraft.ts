@@ -26,6 +26,7 @@ import { merchantDraftOf, merchantSettingsOf } from '../channels/merchantDraft';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { configOf } from './deliveryLabels';
+import { rowsForFormat } from './formatLayout';
 import { useUpdatesDraft } from './useUpdatesDraft';
 
 /** The languages a copy is most likely for: those of the channel its original does not have. */
@@ -114,6 +115,7 @@ export const useTargetDraft = ({
 
   const save = useMutation({
     mutationFn: (part: TargetPart | 'new') => {
+      const sent = rowsForFormat(columns, format);
       const follows: DeliveryFollows | null =
         updates.mode === null ? null : updates.mode === 'releases' ? 'releases' : 'live';
       const live = updates.liveOf(target);
@@ -125,11 +127,9 @@ export const useTargetDraft = ({
       const file = {
         validation_rules: validationRulesOf(rules),
         output_template:
-          columns === null || isAmazon
+          sent === null || isAmazon
             ? null
-            : templateOf(
-                format === 'json' || format === 'csv' ? columns : withoutLinkParts(columns)
-              ),
+            : templateOf(format === 'json' || format === 'csv' ? sent : withoutLinkParts(sent)),
         fast_path: canFastPath ? fastPath : null
       };
       // Tracking is turned off when a target becomes one that has no such choice

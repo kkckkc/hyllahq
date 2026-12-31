@@ -105,6 +105,17 @@ describe('planTarget', () => {
     ]);
   });
 
+  it('takes a field that gets the name of a column without a source for a change', () => {
+    const at = target({
+      format: 'google_xml',
+      output_template: [{ name: 'title', source: { type: 'automatic' } }],
+      renamed_fields: { name: 'title' }
+    });
+    const state = held(at, row('a', { name: 'Chair' }));
+    const plan = planTarget(at, state, [row('a', { title: 'Chair' })], rootOf, changes);
+    expect(plan.changes).toMatchObject([{ kind: 'changed' }]);
+  });
+
   it('tells of a record that is only sent in another form', () => {
     const state = held(target(), row('a', { name: 'Chair' }));
     const at = target({

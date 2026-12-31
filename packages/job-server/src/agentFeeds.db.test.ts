@@ -216,4 +216,102 @@ describe('OpenAI product feed', () => {
     const lines = (await rewritten.text()).trimEnd().split('\n');
     expect(lines.map(line => (JSON.parse(line) as { item_id: string }).item_id)).toEqual([red.id]);
   });
+
+  it('takes a required field by its name once the channel has one, and no other', async () => {
+    await post(`${base}/channels`, { code: 'web', label: 'Web', locale_codes: [] });
+    const group = await post<{ id: string }>(`${base}/attribute-groups`, {
+      code: 'basic',
+      label: 'Basic'
+    });
+    const type = await post<{ id: string }>(`${base}/entity-types`, {
+      code: 'product',
+      label: 'Product',
+      base_group_ids: [group.id]
+    });
+    const attributes = await Promise.all(
+      ['name', 'colour'].map(code =>
+        post<{ id: string }>(`${base}/attributes`, {
+          code,
+          label: code,
+          type: 'text',
+          config: {},
+          group_ids: [group.id]
+        })
+      )
+    );
+    const [name, colour] = attributes.map(({ id }) => id);
+    const chair = await post<{ id: string }>(`${base}/entities`, {
+      entity_type_id: type.id,
+      status: 'active'
+    });
+    for (const [id, value] of [
+      [name, 'Chair'],
+      [colour, 'Red']
+    ]) {
+      await json(call('PUT', `${base}/entities/${chair.id}/values/${id}/*/*/*`, { value }));
+    }
+
+    const texts = {
+      description: 'A chair',
+      url: 'https://shop.example/chair',
+      brand: 'Acme',
+      seller_name: 'Acme Store',
+      image_url: 'https://shop.example/chair.jpg',
+      availability: 'in_stock',
+      price: '12.00 USD',
+      target_countries: 'US',
+      store_country: 'US'
+    };
+    const automatic = (column: string) => ({ name: column, source: { type: 'automatic' } });
+    const target = {
+      name: 'ChatGPT',
+      method: 'file',
+      locale: '',
+      output_template: [
+        automatic('item_id'),
+        automatic('title'),
+        ...Object.entries(texts).map(([column, value]) => ({
+          name: column,
+          source: { type: 'text', value }
+        }))
+      ]
+    };
+    // Only a format with names of its own knows what to send for them
+    for (const format of ['json', 'csv']) {
+      expect((await call('POST', `${channel}/deliveries`, { ...target, format })).status).toBe(400);
+    }
+    const { id, output_template } = await post<DeliveryTarget>(`${channel}/deliveries`, {
+      ...target,
+      format: 'openai_jsonl'
+    });
+    expect(output_template).toEqual(target.output_template);
+
+    const deliver = async () => {
+      await post(`${channel}/deliveries/${id}/run`, {});
+      await runJobs();
+      const [run] = await json<DeliveryRun[]>(call('GET', `${channel}/deliveries/${id}/runs`));
+      return run!;
+    };
+    expect(await deliver()).toMatchObject({ rejected_records: 1 });
+
+    await json(
+      call('PATCH', channel, {
+        attribute_mappings: [
+          { attribute_id: name, target_field: 'title' },
+          { attribute_id: colour, target_field: 'color' }
+        ]
+      })
+    );
+    const run = await deliver();
+    expect(run).toMatchObject({ status: 'succeeded', rejected_records: 0 });
+    const file = await call('GET', `${channel}/deliveries/${id}/runs/${run.id}/file`);
+    const item = JSON.parse(await file.text()) as Record<string, unknown>;
+    expect(item).toMatchObject({
+      item_id: chair.id,
+      title: 'Chair',
+      ...texts,
+      target_countries: ['US']
+    });
+    expect(item).not.toHaveProperty('color');
+  });
 });

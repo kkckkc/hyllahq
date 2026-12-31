@@ -34,5 +34,10 @@ export const fileColumnSourceSchema = z.discriminatedUnion('type', [
         'For JSON and CSV: the only part to send of a link to a record (`id`, `name` or `identifier`) or an asset (`id` or `url`). Leave it out for the whole link'
       )
   }),
-  ...otherSources
+  ...otherSources,
+  z
+    .object({ type: z.literal('automatic') })
+    .describe(
+      'For formats with attribute names of their own: the field of the channel with the name of the column, or else what is filled in for the attribute, if anything'
+    )
 ]);

@@ -3,6 +3,7 @@ import type {
   DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
 import { BMECAT_FEED_ATTRIBUTES, ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
+import { requiredNames, sometimesRequired } from '@hyllahq/api-types/formatAttributes';
 import { uneceOfMeasurement } from '@hyllahq/api-types/etimUnits';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { escapeXml } from './googleFeed';
@@ -36,13 +37,7 @@ export type BmecatArticle = {
 };
 
 const MAX_LENGTHS: Record<string, number> = { supplier_aid: 32, description_short: 80 };
-const REQUIRED = [
-  'supplier_aid',
-  'description_short',
-  'order_unit',
-  'price_amount',
-  'price_currency'
-];
+const REQUIRED = requiredNames('bmecat_xml');
 const ETIM_CLASS = /^EC\d{6}$/;
 
 /** ISO 639-2 codes, which BMEcat names the language of a catalog by. */
@@ -158,8 +153,11 @@ const problemsOf = (article: BmecatArticle) => {
   if (!isEmpty(currency) && !/^[A-Z]{3}$/.test(String(currency))) {
     reject('price_currency', { code: 'format' });
   }
-  if (article.features.size > 0 && article.etimClass === null) {
-    reject('etim_class', { code: 'required' });
+  if (article.features.size > 0) {
+    for (const { name } of sometimesRequired('bmecat_xml')) {
+      const value = name === 'etim_class' ? article.etimClass : fields[name];
+      if (isEmpty(value)) reject(name, { code: 'required' });
+    }
   }
   return problems;
 };

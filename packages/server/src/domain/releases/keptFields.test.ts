@@ -43,4 +43,7 @@ it('finds the fields a layout fills them from', () => {
       { name: 'availability', source: { type: 'text', value: 'in_stock' } }
     ])
   ).toEqual(['campaign', 'list_price']);
+  expect(fieldsOf('google_xml', [{ name: 'price', source: { type: 'automatic' } }])).toEqual([
+    'price'
+  ]);
 });

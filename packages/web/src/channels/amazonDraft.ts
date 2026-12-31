@@ -53,7 +53,10 @@ export const amazonSettingsOf = (draft: AmazonDraft): AmazonSettings => ({
       .map(node => node.trim())
       .filter(node => node !== ''),
     variation_theme: entry.variationTheme || null,
-    columns: templateOf(entry.columns).map(({ name, source }) => ({ attribute: name, source }))
+    columns: templateOf(entry.columns).flatMap(({ name, source }) =>
+      // Not offered for Amazon, which has no fields by its names
+      source.type === 'automatic' ? [] : [{ attribute: name, source }]
+    )
   }))
 });
 

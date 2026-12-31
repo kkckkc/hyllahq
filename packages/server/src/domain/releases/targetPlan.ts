@@ -52,8 +52,12 @@ export const receivedRow = (
   target: Pick<DeliveryTargetDb, 'format' | 'output_template' | 'fast_path' | 'renamed_fields'>,
   stored: ExportedEntity
 ) => {
-  // Without a layout the names are part of what it receives, so another name is a change
-  const row = target.output_template === null ? stored : inCurrentNames(target)(stored);
+  // Without a layout the names are part of what it receives, so another name is a change. A column
+  // that goes by its name can get a field by it too
+  const byName =
+    target.output_template === null ||
+    target.output_template.some(({ source }) => source.type === 'automatic');
+  const row = byName ? stored : inCurrentNames(target)(stored);
   const fast = new Set(target.fast_path?.fields);
   const values = Object.fromEntries(
     Object.entries(row.values).filter(([field]) => !fast.has(field))

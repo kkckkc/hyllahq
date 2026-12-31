@@ -1479,7 +1479,8 @@
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
       downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target is made in steps
-      (destination, updates, review) that show which columns the file starts with, or as a copy of another for a new
+      (destination, updates, review) that show which columns the file starts with and which required attributes have no
+      source, or as a copy of another for a new
       language, without its credentials. Its page shows its destination and how it is updated, each edited on its own,
       its file and rules, and its history with status, record count, errors, rejected records and files, which can be
       limited to failed deliveries. It is updated automatically (see `hh.integration.live-deliveries`), by hand with
@@ -1535,6 +1536,14 @@
       has not named under their code. Columns are dragged or moved
       with buttons, show the rule their values are checked for, and are suggested from the fields of the channel that
       the format knows and the file lacks. A column of a link can hold only its name, identifier, URL or id. A column whose field the channel no longer has is marked, and can be removed.
+
+    - @id:hh.integration.required-attributes
+      The file layout of Google Shopping, Google Merchant Center, OpenAI, BMEcat and GDSN targets always shows the
+      attributes that the format requires, where each gets its value from, and how many have none, before anything is
+      delivered. Fields of the channel with a name that the format knows are chosen from the start. What HyllaHQ
+      fills in by itself, such as the record id, main image, variant group and category, is shown as the source.
+      Attributes that only some products need say when they are required. A required attribute without a chosen source
+      takes a field that gets its name in the channel later; other such fields are suggested.
 
     - @id:hh.integration.delivery-links
       Links to records and images can be used by the receiver of a JSON or CSV file, and in the channel export, without

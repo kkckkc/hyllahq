@@ -2,6 +2,7 @@ import type {
   DeliveryRejection,
   DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
+import { requiredNames, sometimesRequired } from '@hyllahq/api-types/formatAttributes';
 import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { applyTemplate } from './deliveryTemplate';
@@ -11,7 +12,7 @@ import { absoluteImages, amountText, isEmpty, isObject, isWebAddress, PRICE } fr
 export type FeedItem = Record<string, unknown>;
 
 const MAX_ADDITIONAL_IMAGES = 10;
-const REQUIRED = ['id', 'title', 'description', 'link', 'image_link', 'availability', 'price'];
+const REQUIRED = requiredNames('google_xml');
 /** The attributes that take one value only. */
 const SINGLE = [...REQUIRED, 'item_group_id', 'condition', 'availability_date', 'sale_price'];
 const MAX_LENGTHS: Record<string, number> = {
@@ -190,11 +191,10 @@ const problemsOf = (item: FeedItem, images: readonly string[]) => {
   for (const field of REQUIRED) {
     if (isEmpty(item[field])) reject(field, { code: 'required' });
   }
-  if (
-    ['preorder', 'backorder'].includes(item['availability'] as string) &&
-    isEmpty(item['availability_date'])
-  ) {
-    reject('availability_date', { code: 'required' });
+  if (['preorder', 'backorder'].includes(item['availability'] as string)) {
+    for (const { name } of sometimesRequired('google_xml')) {
+      if (isEmpty(item[name])) reject(name, { code: 'required' });
+    }
   }
   for (const field of SINGLE) {
     const value = item[field];

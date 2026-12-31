@@ -57,11 +57,16 @@ export const withRenamedFields = (
   return {
     ...target,
     output_template:
-      output_template?.map(column =>
-        column.source.type === 'field'
-          ? { ...column, source: { ...column.source, field: named(column.source.field) } }
-          : column
-      ) ?? null,
+      output_template?.map(column => {
+        const { name, source } = column;
+        if (source.type === 'field') {
+          return { ...column, source: { ...source, field: named(source.field) } };
+        }
+        // It went by its name, under which the field is no longer found
+        return source.type === 'automatic' && renames.has(name) && !current.has(name)
+          ? { ...column, source: { type: 'field' as const, field: named(name) } }
+          : column;
+      }) ?? null,
     validation_rules: byField(
       target.validation_rules.map(rule => ({ ...rule, field: named(rule.field) }))
     ),

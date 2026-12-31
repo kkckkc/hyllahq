@@ -1,5 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import {
   Table,
   TableBody,
@@ -102,7 +103,9 @@ export const TargetsTable = ({
             {!withChannel && (
               <TableCell align="end">
                 {target.output_template === null
-                  ? t('common.all')
+                  ? hasSetAttributes(target.format)
+                    ? t('targets.layoutAutomatic')
+                    : t('common.all')
                   : format().number(target.output_template.length)}
               </TableCell>
             )}
