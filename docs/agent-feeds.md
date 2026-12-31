@@ -87,7 +87,7 @@ OpenAI's pages do not state these. Confirm them when onboarding:
 
 ## Google Universal Commerce Protocol
 
-These attributes are added to the [Google Shopping feed](../README.md#google-shopping-feed). Give
+These attributes are added to the [Google Shopping feed](channels.md#google-shopping-feed). Give
 them by these names, or as dotted names in a layout.
 
 | Attribute                                                                  | How to give it                                                                                |
@@ -111,7 +111,7 @@ pages writes `consumer_notice_type` and `consumer_notice_message`; check which y
 
 A delivery target with the method and format Google Merchant API puts the products of a channel in a
 Merchant Center account, in place of a file. It takes the layout and the checks of the
-[Google Shopping feed](../README.md#google-shopping-feed), so the values are named as Google names
+[Google Shopping feed](channels.md#google-shopping-feed), so the values are named as Google names
 them.
 
 To set one up:

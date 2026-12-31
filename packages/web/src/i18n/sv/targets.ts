@@ -127,7 +127,8 @@ export const targets: Translation<typeof en.targets> = {
     'För {{channel}}. Vart kanalen levereras, och när. Inloggningsuppgifter visas aldrig igen.',
   channelFields: 'Kanalens fält',
   otherValues: 'Andra värden',
-  wholeExport: 'Alla kanalens fält skickas, med sina namn där.',
+  wholeExport:
+    'Alla kanalens fält skickas, med sina namn där. Attribut utan namn skickas med sin kod.',
   suggested: 'Föreslagna kolumner ({{count, num}})',
   suggestedNone: 'Alla föreslagna kolumner finns i filen.',
   order: 'Ordning',

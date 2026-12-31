@@ -186,7 +186,7 @@ export const exportedEntitySchema = z.object({
   values: z
     .record(z.string(), z.unknown())
     .describe(
-      'Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields'
+      'Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`'
     ),
   category: z
     .object({
@@ -380,7 +380,7 @@ export const channelsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',
         description:
-          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one'
+          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, or by its code when it has none, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
       .output(z.array(exportedEntitySchema)),

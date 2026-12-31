@@ -66,7 +66,7 @@ const runJobs = async (passes = 14) => {
     http: async ({ config: { url = '' }, file }) => {
       if (refusing.has(url)) throw new DeliveryError('Refused', true);
       const rows = JSON.parse(file.bytes.toString()) as { values: Record<string, string> }[];
-      const titles = rows.map(row => row.values[title]!).sort();
+      const titles = rows.map(row => row.values['title']!).sort();
       received.set(url, [...(received.get(url) ?? []), titles]);
     }
   });

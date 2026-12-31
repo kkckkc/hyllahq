@@ -318,7 +318,7 @@ type Operation = {
 /** What the latest rollback file told a target to do, by title. */
 const undone = (name: string) =>
   (JSON.parse(latest(name)!) as { operations: Operation[] }).operations
-    .map(({ operation, values }) => [operation, values?.[title] ?? null])
+    .map(({ operation, values }) => [operation, values?.['title'] ?? null])
     .sort((one, other) => String(one).localeCompare(String(other)));
 
 /** The titles and prices in the latest feed. */
@@ -594,7 +594,7 @@ it('leaves price and stock as they are by the time it is sent', async () => {
   await update(web, a, stock, '2');
   await runJobs();
   expect(JSON.parse(latest('web')!)).toMatchObject({
-    operations: [{ operation: 'restore', values: { [title]: 'Chair', [stock]: '2' } }]
+    operations: [{ operation: 'restore', values: { title: 'Chair', stock: '2' } }]
   });
   expect((await rowOf(web, a))!.row.values).toEqual({ [title]: 'Chair', [stock]: '2' });
 });

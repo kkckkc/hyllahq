@@ -375,7 +375,10 @@ describe('readiness API', () => {
     const exported = (await (
       await call('GET', `${base}/channels/web/export?locale=en`)
     ).json()) as { entity_id: string; values: unknown }[];
-    expect(exported.find(entry => entry.entity_id === size)?.values).toEqual(values);
+    expect(exported.find(entry => entry.entity_id === size)?.values).toEqual({
+      name: 'Chair',
+      sku: 'S-1'
+    });
 
     // The model itself is not sent at the variant level
     expect(

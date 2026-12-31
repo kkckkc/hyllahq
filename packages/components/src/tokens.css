@@ -36,7 +36,7 @@
     --corner-shape: round;
     --font-sans: sans-serif;
     --font-weight: 400;
-    /* Text roles; the README says which to use. --font-size itself is for body text */
+    /* Text roles are documented in docs/development.md. --font-size itself is for body text. */
     --font-size: 0.75rem;
     --font-size-title: 1.25rem;
     --font-size-heading: 0.875rem;

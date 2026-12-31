@@ -74369,7 +74369,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, or by its code when it has none, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel with conditions leaves out the products that do not meet them, and one that requires a category leaves out the records without one\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -74424,7 +74424,7 @@
                           "type": "string"
                         },
                         "additionalProperties": {},
-                        "description": "Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields"
+                        "description": "Values shaped for the channel by the channel field name, or by attribute code when unmapped, and the templated fields. A dot in a code becomes `_`, and a code that is already the name of something else gets a number, such as `color_2`"
                       },
                       "category": {
                         "type": "object",
@@ -141954,7 +141954,7 @@
     "/workspaces/{workspace}/entities/{id}/readiness/preview": {
       "get": {
         "operationId": "readiness.preview",
-        "description": "What the channel is sent of one record at its syndication level, as the channel export holds it. The variant is the record or one in its tree at that level\n\nAccess: `data.view` in the workspace.",
+        "description": "What the channel is sent of one record at its syndication level, as the channel export holds it, but with attributes that the channel has not named by their id. The variant is the record or one in its tree at that level\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

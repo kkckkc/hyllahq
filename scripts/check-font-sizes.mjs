@@ -29,6 +29,8 @@ const problemOf = ({ property, value }, _rule, file) => {
 const problems = findProblems(problemOf);
 
 if (problems.length > 0) {
-  console.error(`Font sizes outside the scale (see README.md):\n${problems.join('\n')}`);
+  console.error(
+    `Font sizes outside the scale (see docs/development.md#ui-components):\n${problems.join('\n')}`
+  );
   process.exit(1);
 }

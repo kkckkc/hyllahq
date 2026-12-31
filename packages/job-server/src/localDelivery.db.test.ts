@@ -220,11 +220,17 @@ it('writes a full delivery to a folder of its own, or to a subfolder', async () 
   const names = await readdir(join(folder, own(target)));
   expect(names).toEqual([expect.stringMatching(/^web-\d{4}-\d\d-\d\d-\d{6}\.json$/)]);
   expect(run.written_path!.endsWith(join(own(target), names[0]!))).toBe(true);
-  expect(JSON.parse(await written(target))).toHaveLength(3);
+  const rows = JSON.parse(await written(target)) as { entity_id: string; values: object }[];
+  expect(rows).toHaveLength(3);
+  expect(Object.keys(rows.find(row => row.entity_id === lamp)!.values).sort()).toEqual([
+    'name',
+    'stock'
+  ]);
 
   const csv = await newTarget({ name: 'Csv', format: 'csv', config: { path: 'shop/files' } });
   await deliver(csv);
   expect(await readdir(join(folder, 'shop/files'))).toEqual([expect.stringMatching(/\.csv$/)]);
+  expect(await written(csv)).toContain('entity_id,level,colour,name,stock');
 });
 
 it('writes price and stock updates, and removals', async () => {
@@ -238,7 +244,7 @@ it('writes price and stock updates, and removals', async () => {
   expect(updated).toMatchObject({ fast_path: true, status: 'succeeded' });
   expect(updated.written_path).toContain(`update-v1-${updated.id}.json`);
   expect(JSON.parse(await written(target))).toMatchObject({
-    operations: [{ operation: 'update', entity_id: lamp, values: { [stock]: 6 } }]
+    operations: [{ operation: 'update', entity_id: lamp, values: { stock: 6 } }]
   });
 
   await json(

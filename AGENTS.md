@@ -1,8 +1,7 @@
 # HyllaHQ
 
-PIM system. pnpm workspace: `packages/api-types`, `packages/server`, `packages/components`,
-`packages/web`.
-See `README.md` for commands and architecture. Use `pnpm` for everything.
+PIM system in a pnpm workspace. See the [development guide](docs/development.md) for packages and
+commands. Use `pnpm` for everything.
 
 ## Scope
 
@@ -35,8 +34,8 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
   implementations under `server/src/domain/<area>/db/`, covered by the contract tests (`pnpm test:db-contract`; PostgreSQL runs in CI, see "CI-only checks")
 - Configuration is read from the environment only in `server/src/config.ts`
 - Text that users read is translated: `t()` and `format()` from `web/src/i18n/i18n.ts` in the UI (never at module
-  load), the catalogs in `server/src/i18n` for emails and notifications; see the README section "Interface
-  languages"
+  load), the catalogs in `server/src/i18n` for emails and notifications; see
+  [Interface languages](docs/development.md#interface-languages)
 
 ## Before committing
 
@@ -50,8 +49,8 @@ Keep local runs lean. CI runs the PostgreSQL tests (`pnpm test:db-contract`, `pn
 (`pnpm test:e2e:ui`); run only the specs that cover what you changed.
 
 **Do not test with PostgreSQL locally**, not even for new or changed PostgreSQL queries or migrations;
-CI covers it. The one exception is debugging a failure CI reported; see the README section
-"PostgreSQL tests".
+CI covers it. The one exception is debugging a failure CI reported; see
+[PostgreSQL tests](docs/development.md#postgresql-tests).
 
 ## Git
 

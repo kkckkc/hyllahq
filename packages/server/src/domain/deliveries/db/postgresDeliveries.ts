@@ -251,6 +251,12 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     `.catch(normalizePostgresError);
   }
 
+  async deleteBaseline(targetId: string) {
+    await this.sql`DELETE FROM delivery_baseline WHERE target_id = ${targetId}`.catch(
+      normalizePostgresError
+    );
+  }
+
   async getHolding(targetId: string) {
     const [row] = await this.sql<TargetHoldingDb[]>`
       SELECT * FROM target_holding WHERE target_id = ${targetId}

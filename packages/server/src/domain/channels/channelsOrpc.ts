@@ -33,6 +33,7 @@ import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
 import { channelTrees } from '../categories/taxonomy/exportTaxonomy';
+import { loadFieldNames, withSentNames } from './fieldNames';
 import { exportChannel } from './channelExport';
 import { resumeChannel } from './channelPause';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
@@ -570,7 +571,10 @@ const router = base.router({
         locale,
         context.event.context.access!
       );
-      return exported.filter(entity => !entity.missing_category && !entity.failed_checks);
+      return withSentNames(
+        exported.filter(entity => !entity.missing_category && !entity.failed_checks),
+        await loadFieldNames(context.db, channel)
+      );
     }),
 
     structuredData: channels.structuredData.handler(async ({ input, context }) => {

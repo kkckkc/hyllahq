@@ -34,7 +34,7 @@ encrypted with AES-256-GCM. Changing `AI_ENCRYPTION_KEY` makes stored keys unrea
 to be entered again.
 
 For development, `pnpm bootstrap` can store these settings in the demo workspace from the `DEMO_AI_*`
-values of `packages/server/.env.bootstrap` (see the [README](../README.md#getting-started)).
+values of `packages/server/.env.bootstrap` (see [Bootstrap and demo data](development.md#bootstrap-and-demo-data)).
 
 The `openai` provider uses the Chat Completions API, which most compatible servers implement. To use
 a model on your own network, such as Ollama, set its base URL and allow private networks.

@@ -1,3 +1,4 @@
+import { attributeFieldName } from '@hyllahq/api-types/attributeFieldName';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
@@ -67,8 +68,7 @@ export const exportFieldsOf = (channel: Channel, attributes: Attribute[]): Expor
         {
           key,
           label: target === undefined ? attribute.label : `${attribute.label} (${target})`,
-          // Dots nest in JSON, so the one in a plugin's attribute code is replaced
-          name: target ?? attribute.code.replaceAll('.', '_'),
+          name: target ?? attributeFieldName(attribute.code),
           origin:
             target === undefined
               ? { type: 'attribute' as const, attribute: attribute.label }

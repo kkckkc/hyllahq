@@ -26,6 +26,13 @@ export const layoutOf = (target: DeliveryTargetDb) =>
     ...(target.merchant == null ? [] : [target.merchant])
   ]);
 
+/** Whether a target gets files that hold all the channel has, under the names it has there. */
+export const isAutomaticFile = ({
+  format,
+  output_template
+}: Pick<DeliveryTargetDb, 'format' | 'output_template'>) =>
+  (format === 'json' || format === 'csv') && output_template === null;
+
 /** Only the rules about what is sent; the others were for the full delivery to check. */
 export const fastPathRules = (
   rules: readonly DeliveryValidationRule[],

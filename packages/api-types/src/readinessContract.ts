@@ -278,7 +278,7 @@ export const readinessContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/readiness/preview',
         description:
-          'What the channel is sent of one record at its syndication level, as the channel export holds it. The variant is the record or one in its tree at that level'
+          'What the channel is sent of one record at its syndication level, as the channel export holds it, but with attributes that the channel has not named by their id. The variant is the record or one in its tree at that level'
       })
       .input(
         entityParams.extend({
