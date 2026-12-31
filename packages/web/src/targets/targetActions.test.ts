@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { targetDeliveries } from './targetActions';
 
-const target = { follows: 'live', format: 'json', last_run: null } as const;
+const target = {
+  follows: 'live',
+  format: 'json',
+  last_run: null,
+  missing_sources: [] as string[],
+  enabled: true,
+  live: null
+} as const;
 const open = { paused: null };
 
 describe('targetDeliveries', () => {
@@ -19,6 +26,24 @@ describe('targetDeliveries', () => {
     const paused = { paused: { at: new Date().toISOString(), by: null } };
     const { live, release } = targetDeliveries(paused, target);
     expect([live.ready, release.ready]).toEqual([false, false]);
+  });
+
+  it('holds live data, and resuming what sends it, until every required attribute has a source', () => {
+    const lacking = { ...target, missing_sources: ['price'] };
+    const { live, release, toggle } = targetDeliveries(open, { ...lacking, follows: null });
+    expect([live.available, live.ready, release.ready, toggle.ready]).toEqual([
+      true,
+      false,
+      true,
+      true
+    ]);
+    const canToggle = (changes: object) =>
+      targetDeliveries(open, { ...lacking, ...changes }).toggle.ready;
+    // Pausing is always possible, as is resuming one that is delivered to by hand
+    expect(canToggle({ live: { paused: false } })).toBe(true);
+    expect(canToggle({ enabled: false })).toBe(true);
+    expect(canToggle({ live: { paused: true } })).toBe(false);
+    expect(canToggle({ enabled: false, live: { paused: true }, missing_sources: [] })).toBe(true);
   });
 
   it('waits for the delivery that is underway', () => {

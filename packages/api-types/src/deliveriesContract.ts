@@ -146,7 +146,8 @@ export const DELIVERY_CRITERIA_REASONS = [
 ] as const;
 export const deliveryReasonSchema = z.enum([
   ...DELIVERY_SKIP_REASONS,
-  ...DELIVERY_CRITERIA_REASONS
+  ...DELIVERY_CRITERIA_REASONS,
+  'missing_sources'
 ]);
 export type DeliveryReason = z.infer<typeof deliveryReasonSchema>;
 
@@ -317,7 +318,9 @@ export const deliveryRunSchema = z.object({
     ),
   reason: deliveryReasonSchema
     .nullable()
-    .describe('Why it was skipped, or why its criteria could not be used'),
+    .describe(
+      'Why it was skipped, or why its criteria could not be used. missing_sources: attributes that the format requires have no source, which the error names'
+    ),
   error: z.string().nullable(),
   created_at: z.string(),
   started_at: z.string().nullable(),
@@ -330,7 +333,12 @@ export const channelRunSchema = deliveryRunSchema.extend({
 });
 export type ChannelRun = z.infer<typeof channelRunSchema>;
 
-export const leftOutReasonSchema = z.enum(['disabled', 'follows_releases', 'in_progress']);
+export const leftOutReasonSchema = z.enum([
+  'disabled',
+  'follows_releases',
+  'in_progress',
+  'missing_sources'
+]);
 export type LeftOutReason = z.infer<typeof leftOutReasonSchema>;
 
 export const channelWaitingSchema = z.object({
@@ -376,6 +384,11 @@ export const deliveryTargetSchema = z.object({
     .nullable()
     .describe(
       'The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names'
+    ),
+  missing_sources: z
+    .array(z.string())
+    .describe(
+      'The attributes that the format requires of every product and that nothing is sent for. Until there are none, the target is sent no live data and its automatic updates cannot be turned on'
     ),
   gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
   amazon: amazonSettingsSchema.nullable().describe('The settings of an amazon_listings target'),
@@ -462,7 +475,7 @@ export const deliveriesContract = {
         path: '/workspaces/{workspace}/channels/{channel}/deliveries',
         successStatus: 201,
         description:
-          'The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks'
+          'The local method is refused unless the installation offers it. The credentials of every method but file and local need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks. Automatic updates are refused, with the names in missing_sources of the error, while attributes that the format requires have no source'
       })
       .input(
         channelParams.extend({
@@ -507,7 +520,7 @@ export const deliveriesContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}',
         description:
-          'Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target'
+          'Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target. Turning automatic updates on, or resuming them, is refused as in create; updates that are on already stay on'
       })
       .input(
         targetParams.extend({
@@ -572,7 +585,7 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
         description:
-          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Returns the run, which is followed with runs.list'
+          'Queues a live delivery, unless the target follows releases, or sends a ready release of the target’s channel and locale, unless it follows live data. The criteria of the target hold here too. Refused while attributes that the format requires have no source, with their names in missing_sources of the error. Returns the run, which is followed with runs.list'
       })
       .input(
         targetParams.extend({
@@ -606,7 +619,7 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliver',
         description:
-          'Queues a delivery to every enabled target of the channel that takes live data. Refused while the channel is paused'
+          'Queues a delivery to every enabled target of the channel that takes live data. Targets that lack a source for an attribute their format requires are left out. Refused while the channel is paused'
       })
       .input(channelParams)
       .output(

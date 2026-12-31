@@ -56,7 +56,9 @@ export const FileFields = ({
     >
       {hasLayout && (
         <div className={overview.blockHead}>
-          <h2 id="target-file">{t('channels.deliveryLayout')}</h2>
+          <h2 id="target-file" tabIndex={-1}>
+            {t('channels.deliveryLayout')}
+          </h2>
           <div className={styles.columnHead}>
             {!isSet && (
               <SegmentedControl

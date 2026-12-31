@@ -38,7 +38,7 @@ import { Pill } from '../lib/Pill';
 import { MoveButtons, MoveStatus } from '../lib/MoveButtons';
 import { useRowMoves } from '../lib/useRowMoves';
 import { automaticText, optionsText, whenText } from './attributeText';
-import { fixedAttribute, groupOf, type Layout, missingAttributes, sourceOf } from './formatLayout';
+import { fixedAttribute, groupOf, type Layout, missingIn, sourceOf } from './formatLayout';
 import { ruleWords } from './ruleText';
 import styles from './Targets.module.css';
 
@@ -272,7 +272,7 @@ export const ColumnsTable = ({
     (attributeNamesOf(layout.format) ?? []).filter(
       name => fixedAttribute(layout.format, name) === null
     );
-  const missing = (layout && missingAttributes(layout)) ?? [];
+  const missing = (layout && missingIn(layout)) ?? [];
   /** Rows are only moved among those of the same kind */
   const isBeside = (row: ColumnRow, other: ColumnRow | undefined) =>
     other !== undefined &&

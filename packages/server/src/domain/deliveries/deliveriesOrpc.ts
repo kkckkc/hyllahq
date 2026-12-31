@@ -47,6 +47,9 @@ import {
   normalizeConfig
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
+import { inCurrentNames } from './fieldRenames';
+import { missingInRows, missingSourcesOf, missingSourcesRefusal } from './missingSources';
+import type { ExportedEntity } from '../variants/flattenExport';
 import { layoutOf } from './fastPathPlan';
 import { plannedRelease, releaseProblem, takesLiveData } from './deliveryFollows';
 import {
@@ -164,6 +167,12 @@ const toApiTargets = async (
     const user = await context.db.auth.getUser(id);
     owners.set(id, user?.display_name ?? user?.username ?? id);
   }
+  const missingIn = new Map<string, ReturnType<typeof missingSourcesOf>>();
+  for (const { workspace_id, channel_code } of targets) {
+    if (missingIn.has(channel_code)) continue;
+    const channel = await context.db.locales.getChannel(workspace_id, channel_code);
+    if (channel !== null) missingIn.set(channel_code, missingSourcesOf(context.db, channel));
+  }
   return Promise.all(
     targets.map(async target => {
       const [lastRun, lastFastRun] = await Promise.all([
@@ -183,6 +192,7 @@ const toApiTargets = async (
         config: target.config,
         validation_rules: target.validation_rules,
         output_template: target.output_template,
+        missing_sources: (await missingIn.get(target.channel_code)?.(target)) ?? [],
         gdsn: target.gdsn,
         amazon: target.amazon,
         merchant: target.merchant,
@@ -777,6 +787,11 @@ const router = base.router({
         if (release_id === undefined && !takesLiveData(target)) {
           throw badRequest(`${target.name} follows releases and cannot be sent live data`);
         }
+        const place = found(await tx.locales.getChannel(workspace, channel), 'Channel not found');
+        const missing = await missingSourcesOf(tx, place)(target);
+        if (release_id === undefined && missing.length > 0) {
+          throw missingSourcesRefusal(target, missing);
+        }
         if (everything) {
           if (release_id !== undefined || target.send !== 'changes') {
             throw badRequest(
@@ -818,6 +833,19 @@ const router = base.router({
             throw error;
           });
           requireReleaseAccess(owner.access);
+          if (missing.length > 0) {
+            const snapshot = await tx.releases.readSnapshot(
+              workspace,
+              channel,
+              release.locale,
+              release_id
+            );
+            const rows = (JSON.parse(snapshot ?? '[]') as ExportedEntity[]).map(
+              inCurrentNames(target)
+            );
+            const lacking = missingInRows(target, rows, missing);
+            if (lacking.length > 0) throw missingSourcesRefusal(target, lacking);
+          }
         }
         const created = await startDelivery(tx, target, context.event.context.user.id, release_id);
         return toApiRun(context.event.context.access!, target, created);
@@ -838,10 +866,11 @@ const router = base.router({
     deliver: base.deliveries.deliver.handler(async ({ input, context }) => {
       const { workspace, channel } = input;
       const { access, user } = context.event.context;
-      await requireChannel(context, workspace, channel);
+      const place = await requireChannel(context, workspace, channel);
       return context.db.core.transaction(async tx => {
         await refusePaused(tx, workspace, channel);
         const started: ChannelRun[] = [];
+        const missingFor = missingSourcesOf(tx, place);
         const left_out: { target_id: string; target: string; reason: LeftOutReason }[] = [];
         for (const { id, name } of await tx.deliveries.listTargets(workspace, channel)) {
           const target = await tx.deliveries.getTarget(workspace, channel, id, true);
@@ -852,7 +881,9 @@ const router = base.router({
               ? 'follows_releases'
               : (await tx.deliveries.hasActiveRun(id))
                 ? 'in_progress'
-                : null;
+                : (await missingFor(target)).length > 0
+                  ? 'missing_sources'
+                  : null;
           if (reason !== null) {
             left_out.push({ target_id: id, target: name, reason });
             continue;

@@ -7,6 +7,7 @@ import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
 import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { loadCompletenessContext } from '../completeness/completenessService';
+import { MissingSourcesError } from '../deliveries/missingSources';
 import { PermanentJobError } from '../jobs/jobRetry';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readinessOf } from '../readiness/readinessService';
@@ -28,9 +29,10 @@ class LiveOwnerError extends PermanentJobError {
   }
 }
 
-/** Why the criteria could not be used, when that is what went wrong. */
+/** Why nothing could be sent, when the criteria or the sources of the target are what is wrong. */
 export const reasonOf = (error: unknown): DeliveryReason | null => {
   if (error instanceof LiveOwnerError) return 'owner_access';
+  if (error instanceof MissingSourcesError) return 'missing_sources';
   if (!(error instanceof ReleaseCriteriaError)) return null;
   return DELIVERY_CRITERIA_REASONS.find(reason => reason === error.code) ?? null;
 };

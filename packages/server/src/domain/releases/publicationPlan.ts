@@ -13,6 +13,7 @@ import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
+import { missingSourcesOf } from '../deliveries/missingSources';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { readinessOf } from '../readiness/readinessService';
@@ -86,7 +87,8 @@ const planDefaults = {
   unchanged: null,
   removed: null,
   held_after: null,
-  problem: null
+  problem: null,
+  missing_sources: []
 };
 
 /** The plan of a release, with the defaults of what older plans do not hold. */
@@ -102,12 +104,19 @@ export const publicationOf = (row: { publication: string | null }): PublicationD
 
 /**
  * Of a plan, apart from how many records a target ends up with, which archiving one changes too. A
- * target with a problem already differs by its status and version.
+ * target with a problem already differs by its status and version, and what it lacks is told by neither
+ * older plans nor the products.
  */
 const planFingerprint = (targets: readonly PlannedTarget[], ...content: unknown[]) =>
   fingerprint([
     targets.map(
-      ({ held_after: _after, removed: _removed, problem: _problem, ...target }) => target
+      ({
+        held_after: _after,
+        removed: _removed,
+        problem: _problem,
+        missing_sources: _missing,
+        ...target
+      }) => target
     ),
     ...content
   ]);
@@ -167,6 +176,7 @@ export const buildPublication = async (
       format: known?.format ?? ('json' as const),
       run_id: null,
       problem: null,
+      missing_sources: [],
       version: target === undefined ? null : targetVersion(target)
     };
   };
@@ -393,6 +403,7 @@ export const buildPublication = async (
   const selectedRows = frozen.filter(row => selected.has(rootOf(row.entity_id)));
   const targets: PlannedTarget[] = [];
   const sent = new Set<string>();
+  const missingFor = missingSourcesOf(db, channel);
   for (const id of targetIds) {
     const found = available.get(id);
     const described = await describe(id, found?.target);
@@ -401,6 +412,13 @@ export const buildPublication = async (
       continue;
     }
     const { target, state } = found;
+    // Told once, and not for each product
+    const missing_sources = await missingFor(target);
+    if (missing_sources.length > 0) {
+      const problem = 'missing_sources' as const;
+      targets.push({ ...described, ...unavailable, version: null, problem, missing_sources });
+      continue;
+    }
     const candidates =
       plan.options.first_release === 'everything' && state.held.length === 0
         ? frozen

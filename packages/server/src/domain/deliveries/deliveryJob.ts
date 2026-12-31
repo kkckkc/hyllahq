@@ -73,6 +73,7 @@ import {
 } from './merchant/merchantDelivery';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { DeliveryError } from './deliveryErrors';
+import { MissingSourcesError, missingSourcesOf } from './missingSources';
 import { storeDeliveryFile } from './senders/fileSender';
 import {
   defaultSenders,
@@ -853,6 +854,10 @@ export const createDeliveryJob = (
           file = await delistFile(pending, target.format === 'csv' ? 'csv' : 'json');
         }
         return await send([file]);
+      }
+      if (releaseId === null) {
+        const missing = await missingSourcesOf(db, channel)(target);
+        if (missing.length > 0) throw new MissingSourcesError(target, missing);
       }
       if (live !== null && live.selection !== null) {
         matched = await liveMatches(db, live, channel, target.locale, context.signal);

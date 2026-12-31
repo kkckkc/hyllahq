@@ -33,7 +33,9 @@ export const useSaveChannelAssets = (workspace: string, channel: string) => {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['channelAssets', workspace] }),
         queryClient.invalidateQueries({ queryKey: ['assetPreview', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['completeness'] })
+        queryClient.invalidateQueries({ queryKey: ['completeness'] }),
+        // Public images can be the source of an attribute that a target requires
+        queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] })
       ])
   });
 };

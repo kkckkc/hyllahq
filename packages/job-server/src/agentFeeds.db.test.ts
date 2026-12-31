@@ -292,7 +292,9 @@ describe('OpenAI product feed', () => {
       const [run] = await json<DeliveryRun[]>(call('GET', `${channel}/deliveries/${id}/runs`));
       return run!;
     };
-    expect(await deliver()).toMatchObject({ rejected_records: 1 });
+    const refused = await call('POST', `${channel}/deliveries/${id}/run`, {});
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ data: { missing_sources: ['title'] } });
 
     await json(
       call('PATCH', channel, {

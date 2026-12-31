@@ -1,12 +1,13 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryFormat } from '@hyllahq/api-types/deliveriesContract';
 import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
+import { fillsOf } from '@hyllahq/api-types/formatSources';
 import { useQuery } from '@tanstack/react-query';
 import { channelAssetsQuery } from '../assets/channelAssetQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import type { ColumnRow, ExportField } from '../channels/deliveryTemplateDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { fillsOf, type Layout, layoutRows } from './formatLayout';
+import { type Layout, layoutRows } from './formatLayout';
 
 /**
  * The attributes of a target whose format has names of its own, with what they are filled from.

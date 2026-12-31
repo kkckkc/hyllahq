@@ -506,6 +506,7 @@ export const channels = {
   deliveryReason_not_scored: 'The channel is not scored in the language of the target',
   deliveryReason_not_ready: 'The criteria ask for products that are not ready',
   deliveryReason_owner_access: 'The owner may no longer publish',
+  deliveryReason_missing_sources: 'Attributes that the format requires have no source',
   moreTargets_one: '{{count, num}} more',
   moreTargets_other: '{{count, num}} more',
   issues: 'Validation report',

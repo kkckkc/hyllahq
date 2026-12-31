@@ -15,6 +15,7 @@ import { useCan } from '../auth/workspaceAccess';
 import overview from '../channels/ChannelOverview.module.css';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { format, t } from '../i18n/i18n';
+import { Pill } from '../lib/Pill';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { FORMAT_NAMES, METHOD_LABELS } from './deliveryLabels';
@@ -72,6 +73,11 @@ export const TargetsTable = ({
               <div className={styles.muted}>
                 {METHOD_LABELS[target.method]()} · {FORMAT_NAMES[target.format]()}
               </div>
+              {target.missing_sources.length > 0 && (
+                <Pill tone="warn">
+                  {t('targets.requiredMissing', { count: target.missing_sources.length })}
+                </Pill>
+              )}
             </TableCell>
             {withChannel && (
               <TableCell>

@@ -97,6 +97,8 @@ export const sv: Translation<typeof en> = {
     liveReason_not_ready: 'Kriterierna frågar efter poster som inte är redo.',
     liveReason_owner_access:
       'Ägaren får inte längre publicera. Någon som får det kan återuppta den och blir då dess ägare.',
+    liveReason_missing_sources:
+      'Attribut som målets format kräver saknar källa. Målets sida visar vilka.',
     liveReason_no_targets: 'Den har inga mål kvar. Välj vart den ska leverera och återuppta den.',
     liveReason_disabled: 'Målet är pausat.',
     liveReason_error: 'Den avbröts av ett fel.',

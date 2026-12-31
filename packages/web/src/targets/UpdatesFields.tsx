@@ -13,7 +13,7 @@ import channelStyles from '../channels/ChannelsPage.module.css';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { deliveryReason } from '../channels/deliveryRunText';
 import { CriteriaField } from '../criteria/CriteriaField';
-import { t } from '../i18n/i18n';
+import { format as formatting, t } from '../i18n/i18n';
 import { Note } from '../lib/Note';
 import { RecurrenceFields } from '../recurring/RecurrenceFields';
 import { Modes } from './Modes';
@@ -140,6 +140,7 @@ export const UpdatesFields = ({
   draft,
   offersChanges,
   dropsFastPath,
+  missing,
   rollback,
   onRollbackChange
 }: {
@@ -151,6 +152,8 @@ export const UpdatesFields = ({
   offersChanges: boolean;
   /** Whether its price and stock updates go with what is chosen */
   dropsFastPath: boolean;
+  /** The attributes its format requires that have no source, without which nothing is delivered */
+  missing: readonly string[];
   /** Null when there is nothing to choose for the format, or for the user */
   rollback: RollbackSetup | null;
   onRollbackChange: (rollback: RollbackSetup) => void;
@@ -186,10 +189,17 @@ export const UpdatesFields = ({
             value,
             label: MODES[value].label(),
             text: MODES[value].text(),
-            disabled: value === 'automatic' && !canPublish
+            disabled: value === 'automatic' && (!canPublish || draft.holdsAutomatic)
           }))}
           onChange={draft.setMode}
-        />
+        >
+          {draft.holdsAutomatic && (
+            <Note tone="warn">
+              {t(target === null ? 'targets.automaticHeldNew' : 'targets.automaticHeld')}{' '}
+              {t('targets.requiredNames', { attributes: formatting().list([...missing]) })}
+            </Note>
+          )}
+        </Modes>
       )}
       <div className={styles.group} aria-live="polite">
         {!supportsReleases(format) ? (

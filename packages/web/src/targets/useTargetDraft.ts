@@ -10,8 +10,9 @@ import {
   supportsFastPath,
   supportsReleases
 } from '@hyllahq/api-types/deliveriesContract';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { attributesQuery } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import {
   amazonDraftOf,
@@ -20,13 +21,19 @@ import {
   offerFieldsOf
 } from '../channels/amazonDraft';
 import { type DeliveryRuleRow, validationRulesOf } from '../channels/deliveryRules';
-import { columnRowsOf, templateOf, withoutLinkParts } from '../channels/deliveryTemplateDraft';
+import {
+  columnRowsOf,
+  exportFieldsOf,
+  templateOf,
+  withoutLinkParts
+} from '../channels/deliveryTemplateDraft';
 import { gdsnDraftOf, gdsnSettingsOf } from '../channels/gdsnDraft';
 import { merchantDraftOf, merchantSettingsOf } from '../channels/merchantDraft';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { configOf } from './deliveryLabels';
-import { rowsForFormat } from './formatLayout';
+import { missingIn, rowsForFormat } from './formatLayout';
+import { useFormatLayout } from './useFormatLayout';
 import { useUpdatesDraft } from './useUpdatesDraft';
 
 /** The languages a copy is most likely for: those of the channel its original does not have. */
@@ -70,12 +77,23 @@ export const useTargetDraft = ({
   const [gdsn, setGdsn] = useState(() => gdsnDraftOf(source?.gdsn ?? null));
   const [amazon, setAmazon] = useState(() => amazonDraftOf(source?.amazon ?? null));
   const [merchant, setMerchant] = useState(() => merchantDraftOf(source?.merchant ?? null));
+  const [columns, setColumns] = useState(() =>
+    source?.output_template ? columnRowsOf(source.output_template) : null
+  );
+  const attributes = useQuery(attributesQuery(workspace));
+  const formatLayout = useFormatLayout(
+    { channel, format, columns },
+    attributes.data && exportFieldsOf(channel, attributes.data)
+  );
+  const missing = (formatLayout && missingIn(formatLayout)) ?? [];
   const updates = useUpdatesDraft({
+    target,
     source,
     channel: channel.code,
     locale,
     onlyLive: !supportsReleases(format),
-    canSendChanges: supportsChanges(method, format)
+    canSendChanges: supportsChanges(method, format),
+    lacksSources: missing.length > 0
   });
   const isAmazon = format === 'amazon_listings';
   const isMerchant = format === 'google_merchant';
@@ -98,9 +116,6 @@ export const useTargetDraft = ({
       maximum: max_length === undefined ? '' : String(max_length),
       values: (allowed_values ?? []).map(value => ({ id: crypto.randomUUID(), value }))
     }))
-  );
-  const [columns, setColumns] = useState(() =>
-    source?.output_template ? columnRowsOf(source.output_template) : null
   );
 
   // As this form has it, which can differ in form from what the server sent
@@ -248,6 +263,8 @@ export const useTargetDraft = ({
     setRules,
     columns,
     setColumns,
+    /** The attributes the format requires that have no source, once that is known */
+    missing,
     fileChanged,
     save
   };

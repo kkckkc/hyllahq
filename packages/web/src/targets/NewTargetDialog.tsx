@@ -329,6 +329,7 @@ const NewTarget = ({
               draft={updates}
               offersChanges={draft.offersChanges}
               dropsFastPath={draft.dropsFastPath}
+              missing={draft.missing}
               rollback={draft.rollback}
               onRollbackChange={draft.setRollback}
             />

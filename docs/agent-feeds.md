@@ -38,7 +38,7 @@ Prices are written as `79.99 USD`, `preorder` as `pre_order`, and a measurement 
 `dimensions_unit`. `target_countries` can be written as `US,CA`.
 
 `seller_name`, `target_countries` and `store_country` are required and are seldom attributes. The
-page of the target lists them as missing until they have a source. Give them as fixed texts in the layout:
+page of the target lists them as missing, and nothing is delivered, until they have a source. Give them as fixed texts in the layout:
 
 | Column             | Source                  |
 | ------------------ | ----------------------- |

@@ -85,8 +85,21 @@ such an attribute is sent once a field of the channel gets its name. Other field
 only suggested once a layout is saved. When the field that an `automatic` column takes gets another name, the column
 follows it. JSON and CSV targets refuse `automatic`.
 
-What each format requires is listed in `packages/api-types/src/formatAttributes.ts`, which the UI and the checks at
-delivery share.
+What each format requires is listed in `packages/api-types/src/formatAttributes.ts`, and where its attributes get their
+values from is told by `formatSources.ts` beside it. The UI and the checks at delivery share both.
+
+`missing_sources` of a target names the attributes that every product needs and that nothing is sent for. The target can
+be saved with them, but until there are none:
+
+- It is sent no live data: `run` answers 400 with the names in `data.missing_sources`, and `deliver` leaves it out with
+  the reason `missing_sources`.
+- Automatic updates cannot be turned on or resumed, with the same error.
+- The pre-check of a release tells it once for the target (`problem`), which is not sent the release. The other targets
+  are. A release that is ready already is sent, as long as its frozen products have the values.
+
+A target that is automatic already stays so when it loses a source, by a change to the channel or to its own layout. Its
+scheduled deliveries then fail with the reason `missing_sources`. A product whose value is empty is held back on its own,
+as are those that lack what only some products need. Rollbacks and removals are always sent.
 
 A delivery target follows either live data or releases (`follows`), so that a scheduled delivery never
 replaces what a release sent. It is chosen when the target is made and cannot be changed; through the API it

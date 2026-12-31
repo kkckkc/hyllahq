@@ -174,6 +174,7 @@ export const buildRollback = async (
       removed: null,
       held_after: null,
       problem: null,
+      missing_sources: [],
       version: target === null ? null : targetVersion(target),
       entity_ids: [],
       rejections: []

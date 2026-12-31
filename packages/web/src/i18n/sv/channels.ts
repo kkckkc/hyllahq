@@ -510,6 +510,7 @@ export const channels: Translation<typeof en.channels> = {
   deliveryReason_not_scored: 'Kanalen poängsätts inte på målets språk',
   deliveryReason_not_ready: 'Kriterierna frågar efter produkter som inte är redo',
   deliveryReason_owner_access: 'Ägaren får inte längre publicera',
+  deliveryReason_missing_sources: 'Attribut som formatet kräver saknar källa',
   moreTargets_one: '{{count, num}} till',
   moreTargets_other: '{{count, num}} till',
   issues: 'Valideringsrapport',

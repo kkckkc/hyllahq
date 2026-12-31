@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { pickOption } from './dropdown';
 
 export const openTargets = async (page: Page, channel = 'web') => {
   await page.goto(`/default/channels/${channel}`);
@@ -53,6 +54,20 @@ const saving = (page: Page) =>
 
 /** The form with what the file of a target holds, on its page. */
 export const fileForm = (page: Page) => page.getByRole('form', { name: 'File and rules' });
+
+/** Has attributes of the file layout take their values from fields of the channel. */
+export const pickSources = async (page: Page, sources: Record<string, string>) => {
+  for (const [name, field] of Object.entries(sources)) {
+    const source = fileForm(page).getByRole('combobox', {
+      name: `Channel field for ${name}`,
+      exact: true
+    });
+    await pickOption(source, field);
+    await expect(source).toContainText(field);
+    // The list of one fades out, and would be taken for that of the next
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  }
+};
 
 /** Saves what the file of a target holds, and waits until it is. */
 export const saveFile = async (page: Page) => {

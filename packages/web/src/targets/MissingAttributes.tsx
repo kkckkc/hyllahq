@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { t } from '../i18n/i18n';
 import { Note } from '../lib/Note';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { type Layout, missingAttributes } from './formatLayout';
+import { type Layout, missingIn } from './formatLayout';
 import styles from './Targets.module.css';
 
 /** How many attributes a format requires that nothing is sent for, once that is known. */
@@ -19,7 +19,7 @@ export const MissingAttributes = ({
   listed?: boolean;
 }) => {
   const workspace = useWorkspaceId();
-  const missing = missingAttributes(layout);
+  const missing = missingIn(layout);
   const lacksImage = missing?.some(name => FILLED[layout.format][name] === 'main_image');
   return (
     <div role="status">

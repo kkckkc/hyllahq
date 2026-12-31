@@ -152,7 +152,14 @@ export const targets: Translation<typeof en.targets> = {
   required: 'Obligatoriskt',
   requiredMissing_one: '{{count, num}} obligatoriskt attribut saknar källa.',
   requiredMissing_other: '{{count, num}} obligatoriska attribut saknar källa.',
-  requiredMissingText: 'Produkter utan dem hålls tillbaka.',
+  requiredMissingText: 'Inget kan levereras förrän alla har en.',
+  scheduledFails: 'Schemalagda leveranser misslyckas tills alla har en.',
+  requiredNames: 'Saknas: {{attributes}}.',
+  showLayout: 'Gå till filens upplägg',
+  automaticHeld:
+    'Automatiska uppdateringar kan slås på när alla attribut som formatet kräver har en källa i filens upplägg.',
+  automaticHeldNew:
+    'Automatiska uppdateringar kan slås på när alla attribut som formatet kräver har en källa. Skapa målet först och välj källorna i filens upplägg.',
   requiredComplete: 'Alla obligatoriska attribut har en källa.',
   either: '{{first}}, eller {{second}}',
   eitherRequired: 'Det räcker med ett av: {{options}}',
