@@ -999,6 +999,12 @@
       asset that other records use too, they are told on how many records it is used and choose to replace it everywhere or
       only on this record, which then gets the file as a new asset with the same role, channels and alt text.
 
+    - @id:hh.assets.reference-fields
+      A field of the type asset reference shows the asset it points at by thumbnail (or kind icon) and name. Users can
+      search the asset library to pick an asset, replace it and clear the field, when creating or editing a record and
+      wherever else a value is entered, such as in bulk edits and rules. A field that is read-only shows only the asset. An asset
+      that no longer exists or cannot be loaded is reported, and the stored value is kept until the user changes it.
+
     - @id:hh.assets.inheritance
       A record inherits the assets linked on the levels above it. A lower level can hide an inherited asset and show it
       again. A level has at most one main image, and a level without its own uses the nearest ancestor's. The tab

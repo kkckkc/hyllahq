@@ -1,6 +1,8 @@
 export const assets = {
   notATypeAssetsCan: 'Not a type assets can have',
   library: 'Library',
+  chooseAsset: 'Choose asset',
+  firstShown: 'Showing the first {{shown, num}} of {{total, num}}. Search to find others.',
   searchByFileName: 'Search by file name',
   noAssetsMatch: 'No assets match.',
   noRoleTakesThisKind: 'No role takes this kind of asset',

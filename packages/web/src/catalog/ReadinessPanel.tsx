@@ -16,7 +16,7 @@ import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { localesQuery } from '../locales/localeQueries';
 import { errorMessage } from '../attributes/attributeQueries';
-import { Preview } from '../assets/AssetLibraryPage';
+import { Preview } from '../assets/AssetPreview';
 import { assetPreviewQuery } from '../assets/channelAssetQueries';
 import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries';
 import { useRequirementOwners } from '../entities/channelRequirements';
