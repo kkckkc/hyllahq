@@ -13,6 +13,10 @@ const SEPARATOR = ' | ';
 
 const escaped = (text: string) => text.replace(/[\\|]/g, '\\$&');
 
+/** Several texts in one cell; one that is missing is empty. */
+export const joinLinks = (texts: readonly (string | undefined)[]) =>
+  texts.map(text => escaped(text ?? '')).join(SEPARATOR);
+
 const isShown = (link: SentLink) => link.hidden === undefined;
 
 /** The one text of a link that says most. */
@@ -41,9 +45,7 @@ export const linkValue = (
   if (form === 'json' && part === undefined) return shown;
   const texts = shown.map(link => (part === undefined ? cellOf(link) : partOf(link, part)));
   if (texts.every(text => text === undefined)) return undefined;
-  return form === 'json'
-    ? texts.map(text => text ?? null)
-    : texts.map(text => escaped(text ?? '')).join(SEPARATOR);
+  return form === 'json' ? texts.map(text => text ?? null) : joinLinks(texts);
 };
 
 type LinkedRow = { values: Record<string, unknown>; links?: SentLinks | undefined };

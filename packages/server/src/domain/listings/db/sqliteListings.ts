@@ -5,6 +5,7 @@ import {
   type ArchiveDb,
   type ArchiveDetails,
   DEFAULT_DELETE_AFTER_MONTHS,
+  type ListedAssets,
   type ListedLinks,
   type ListingDb,
   type ListingsDatabase,
@@ -87,6 +88,22 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
         entity_id: row['entity_id'] as string,
         root_id: row['root_id'] as string,
         links: JSON.parse(row['links'] as string) as ListedLinks['links']
+      })
+    );
+  }
+
+  async listedAssets(targetId: string) {
+    return this.all(
+      `SELECT entity_id, root_id, json_extract(sent_row, '$.assets') AS assets FROM channel_listing
+       WHERE target_id = ? AND delisted_at IS NULL ORDER BY entity_id`,
+      [targetId],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        root_id: row['root_id'] as string,
+        assets:
+          row['assets'] === null
+            ? null
+            : (JSON.parse(row['assets'] as string) as ListedAssets['assets'])
       })
     );
   }

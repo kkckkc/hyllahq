@@ -105,6 +105,28 @@ for (const { driver, create, skip } of databases) {
       expect(await db.listings.listedLinks(target)).toEqual([]);
     });
 
+    it('lists the assets of everything a target holds', async () => {
+      const target = randomUUID();
+      const assets = [
+        { id: 'photo', kind: 'image' as const, role: 'main', order: 1, name: 'Photo', alt: 'Chair' }
+      ];
+      const { row, ...variant } = sent('variant', 'root');
+      const { row: bare, ...without } = sent('without');
+      const rows = [
+        { ...variant, row: { ...row, assets } },
+        { ...without, row: { ...bare, assets: [] } },
+        sent('other')
+      ];
+      await db.listings.record('default', target, rows, 'run', null, now);
+      expect(await db.listings.listedAssets(target)).toEqual([
+        { entity_id: 'other', root_id: 'other', assets: null },
+        { entity_id: 'variant', root_id: 'root', assets },
+        { entity_id: 'without', root_id: 'without', assets: [] }
+      ]);
+      await db.listings.delist(target, ['other', 'variant', 'without'], later);
+      expect(await db.listings.listedAssets(target)).toEqual([]);
+    });
+
     it('keeps the history position of what was sent last', async () => {
       const target = randomUUID();
       const record = (position: number | null) =>

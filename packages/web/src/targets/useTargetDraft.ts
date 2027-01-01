@@ -1,11 +1,13 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
+  type DeliveryAssets,
   type DeliveryFollows,
   type DeliveryFormat,
   type DeliveryMethod,
   type DeliveryTarget,
   isFeedFormat,
   type RollbackSetup,
+  supportsAssets,
   supportsChanges,
   supportsFastPath,
   supportsReleases
@@ -80,6 +82,7 @@ export const useTargetDraft = ({
   const [columns, setColumns] = useState(() =>
     source?.output_template ? columnRowsOf(source.output_template) : null
   );
+  const [assets, setAssets] = useState<DeliveryAssets>(source?.assets ?? 'none');
   const attributes = useQuery(attributesQuery(workspace));
   const formatLayout = useFormatLayout(
     { channel, format, columns },
@@ -119,13 +122,17 @@ export const useTargetDraft = ({
   );
 
   // As this form has it, which can differ in form from what the server sent
-  const [initialFile] = useState(() =>
-    JSON.stringify([columns && templateOf(columns), validationRulesOf(rules), chosenFastPath])
-  );
+  const file = JSON.stringify([
+    columns && templateOf(columns),
+    assets,
+    validationRulesOf(rules),
+    chosenFastPath
+  ]);
+  const [initialFile] = useState(file);
 
   const place = JSON.stringify([method, format, locale, configOf(method, config)]);
   const [initialPlace] = useState(place);
-  const layout = JSON.stringify(columns && templateOf(columns));
+  const layout = JSON.stringify(columns === null ? { assets } : templateOf(columns));
   const [initialLayout] = useState(layout);
 
   const save = useMutation({
@@ -145,6 +152,7 @@ export const useTargetDraft = ({
           sent === null || isAmazon
             ? null
             : templateOf(format === 'json' || format === 'csv' ? sent : withoutLinkParts(sent)),
+        assets: supportsAssets(format) ? assets : ('none' as const),
         fast_path: canFastPath ? fastPath : null
       };
       // Tracking is turned off when a target becomes one that has no such choice
@@ -202,10 +210,7 @@ export const useTargetDraft = ({
   });
 
   /** Whether what the file holds differs from what is saved */
-  const fileChanged =
-    target !== null &&
-    JSON.stringify([columns && templateOf(columns), validationRulesOf(rules), chosenFastPath]) !==
-      initialFile;
+  const fileChanged = target !== null && file !== initialFile;
 
   return {
     channel,
@@ -263,6 +268,9 @@ export const useTargetDraft = ({
     setRules,
     columns,
     setColumns,
+    /** What a file without columns of its own has of the assets of records */
+    assets,
+    setAssets,
     /** The attributes the format requires that have no source, once that is known */
     missing,
     fileChanged,

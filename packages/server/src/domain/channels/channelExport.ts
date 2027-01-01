@@ -17,8 +17,8 @@ export const exportChannel = async (
   locale: string,
   access: Access,
   rootIds?: readonly string[],
-  /** Whether to tell what the links in the values are to */
-  options: { links?: boolean } = {}
+  /** Whether to tell what the links in the values are to, and which assets each record has */
+  options: { links?: boolean; assets?: boolean } = {}
 ) => {
   if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
     throw new ORPCError('FORBIDDEN', {

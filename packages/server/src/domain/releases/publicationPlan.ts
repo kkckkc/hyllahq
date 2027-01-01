@@ -1,5 +1,6 @@
 import { withLinkValues } from '../deliveries/linkValues';
 import { channelScope, type LeftOutBy, outsideKind } from '../channels/channelScope';
+import { sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { fingerprint, stableJson } from './fingerprint';
 import { setImmediate } from 'node:timers/promises';
@@ -54,7 +55,8 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     // Left out when there is none, so that plans made before templates existed stay valid
     ...(target.output_template === null ? [] : [target.output_template]),
     ...(target.amazon === null ? [] : [target.amazon]),
-    ...(target.merchant === null ? [] : [target.merchant])
+    ...(target.merchant === null ? [] : [target.merchant]),
+    ...(target.output_template === null && sendsAssets(target) ? [{ assets: target.assets }] : [])
   ]);
 
 export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTargetDb) => {
@@ -502,6 +504,17 @@ export const buildPublication = async (
 const shownValues = (row: ExportedEntity | undefined) =>
   row === undefined ? null : withLinkValues(row, 'json', '').values;
 
+/** The assets of a row besides its values, when they are not those of the other one. */
+const shownAssets = (row: ExportedEntity | undefined, other: ExportedEntity | undefined) =>
+  row?.assets === undefined || stableJson(row.assets) === stableJson(other?.assets)
+    ? {}
+    : { assets: row.assets };
+
+const shownRow = (row: ExportedEntity | undefined, other: ExportedEntity | undefined) => {
+  const values = shownValues(row);
+  return values && { ...shownAssets(row, other), ...values };
+};
+
 export const comparePublication = (current: ExportedEntity[], previous: ExportedEntity[]) => {
   const before = new Map(previous.map(row => [row.entity_id, row]));
   const after = new Map(current.map(row => [row.entity_id, row]));
@@ -518,8 +531,8 @@ export const comparePublication = (current: ExportedEntity[], previous: Exported
             : next === undefined
               ? ('removed' as const)
               : ('changed' as const),
-        before: shownValues(old),
-        after: shownValues(next)
+        before: shownRow(old, next),
+        after: shownRow(next, old)
       }
     ];
   });

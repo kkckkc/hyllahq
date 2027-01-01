@@ -1,4 +1,4 @@
-import type { DeliveryFormat } from '@hyllahq/api-types/deliveriesContract';
+import { type DeliveryFormat, supportsAssets } from '@hyllahq/api-types/deliveriesContract';
 import {
   attributeNamesOf,
   type Fill,
@@ -171,7 +171,10 @@ export const rowsForFormat = (rows: readonly ColumnRow[] | null, format: Deliver
   const names = attributeNamesOf(format);
   const kept =
     rows?.filter(
-      ({ name, type }) => type !== 'none' && (type !== 'automatic' || names?.includes(name))
+      ({ name, type }) =>
+        type !== 'none' &&
+        (type !== 'automatic' || names?.includes(name)) &&
+        (type !== 'assets' || supportsAssets(format))
     ) ?? [];
   return kept.length === 0 ? null : kept;
 };

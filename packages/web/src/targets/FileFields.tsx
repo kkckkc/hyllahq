@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { useState } from 'react';
 import { channelAssetsQuery } from '../assets/channelAssetQueries';
 import overview from '../channels/ChannelOverview.module.css';
-import { columnRow, type ExportField } from '../channels/deliveryTemplateDraft';
+import { columnRow, type ExportField, templateOf } from '../channels/deliveryTemplateDraft';
 import { FastPathFields } from '../channels/FastPathFields';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -35,14 +36,19 @@ export const FileFields = ({
   const rows = isSet ? (layout?.rows ?? null) : columns;
   // Only files hold more of a link than its id
   const isFile = format === 'json' || format === 'csv';
-  const sendsAssets =
+  const listsAssets = sendsAssets({
+    format,
+    assets: draft.assets,
+    output_template: columns && templateOf(columns)
+  });
+  const refersToAssets =
     isFile &&
     (fields ?? []).some(
       ({ key, linksTo }) =>
         linksTo === 'asset' &&
         (columns === null || columns.some(({ type, field }) => type === 'field' && field === key))
     );
-  const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: sendsAssets });
+  const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: isFile });
   const linksNothing =
     assets.data && (!assets.data.public_images || assets.data.renditions.length === 0);
   const hasLayout = format !== 'amazon_listings';
@@ -88,18 +94,40 @@ export const FileFields = ({
       {hasLayout && !isSet && columns === null && (
         <p className={styles.muted}>{t('targets.wholeExport')}</p>
       )}
+      {isFile && columns === null && (
+        <div className={styles.group}>
+          <div className={styles.assetsChoice}>
+            <span>{t('targets.assets')}</span>
+            <SegmentedControl
+              label={t('targets.assets')}
+              options={[
+                { value: 'none', label: t('targets.assetsNone') },
+                { value: 'links', label: t('targets.assetsLinks') }
+              ]}
+              value={draft.assets}
+              onValueChange={draft.setAssets}
+            />
+          </div>
+          {draft.assets === 'links' && (
+            <span className={styles.muted}>
+              {t(format === 'csv' ? 'targets.assetsInCsv' : 'targets.assetsInJson')}
+            </span>
+          )}
+        </div>
+      )}
       {hasLayout && rows !== null && (
         <ColumnsTable
           rows={rows}
           rules={rules}
           fields={fields}
           layout={layout}
+          renditions={(isFile && assets.data?.renditions) || []}
           onChange={setColumns}
         />
       )}
-      {sendsAssets && linksNothing && (
+      {(refersToAssets || listsAssets) && linksNothing && (
         <p className={styles.muted}>
-          {t('targets.assetsWithoutUrl')}{' '}
+          {t(listsAssets ? 'targets.listedWithoutUrl' : 'targets.assetsWithoutUrl')}{' '}
           <Link
             to="/$workspace/channels/$channel"
             params={{ workspace, channel: channel.code }}

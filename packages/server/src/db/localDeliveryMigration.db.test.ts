@@ -73,8 +73,8 @@ it('keeps targets as they are, with their runs', () => {
   runSqliteMigrations(db);
 
   expect(db.prepare('SELECT * FROM delivery_target').all()).toEqual([
-    // Added by a later migration
-    { ...target, send: 'everything' }
+    // Added by later migrations
+    { ...target, send: 'everything', assets: 'none' }
   ]);
   expect(db.prepare('SELECT id, target_id, written_path FROM delivery_run').all()).toEqual([
     { id: 'r1', target_id: 't1', written_path: null }

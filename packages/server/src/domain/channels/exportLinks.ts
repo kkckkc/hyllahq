@@ -1,6 +1,7 @@
 import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { batchesOf } from '../../utils/batches';
 import { publicImagePath } from '../assets/publicImages';
 import { reachedSearch } from '../entities/searchReach';
 import { nameRecords } from '../readiness/channelIssues';
@@ -25,9 +26,6 @@ export type SentLinks = Record<string, SentLink | SentLink[]>;
 
 type LinkKind = 'record' | 'asset';
 
-/** How many records or assets are asked for at a time. */
-const BATCH = 1000;
-
 const KINDS: Record<string, LinkKind> = { entity_reference: 'record', asset_reference: 'asset' };
 
 /** The fields of the channel that hold links. */
@@ -46,13 +44,6 @@ export const linkFieldsOf = ({
       const field = mapped.get(id) ?? id;
       return kind === undefined || templated.has(field) ? [] : [[field, kind] as const];
     })
-  );
-};
-
-const batchesOf = (ids: Iterable<string>) => {
-  const all = [...ids];
-  return Array.from({ length: Math.ceil(all.length / BATCH) }, (_, index) =>
-    all.slice(index * BATCH, (index + 1) * BATCH)
   );
 };
 

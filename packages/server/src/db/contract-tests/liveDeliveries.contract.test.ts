@@ -31,6 +31,7 @@ for (const { driver, create, skip } of databases) {
         config: {},
         validation_rules: [],
         output_template: null,
+        assets: 'none',
         gdsn: null,
         amazon: null,
         merchant: null,

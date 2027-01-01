@@ -5,6 +5,7 @@ import {
   type ArchiveDb,
   type ArchiveDetails,
   DEFAULT_DELETE_AFTER_MONTHS,
+  type ListedAssets,
   type ListedLinks,
   type ListingDb,
   type ListingsDatabase,
@@ -83,6 +84,14 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
       SELECT entity_id, root_id, sent_row::jsonb -> 'links' AS links FROM channel_listing
       WHERE target_id = ${targetId} AND delisted_at IS NULL
         AND jsonb_typeof(sent_row::jsonb -> 'links') = 'object'
+      ORDER BY entity_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listedAssets(targetId: string) {
+    return await this.sql<ListedAssets[]>`
+      SELECT entity_id, root_id, sent_row::jsonb -> 'assets' AS assets FROM channel_listing
+      WHERE target_id = ${targetId} AND delisted_at IS NULL
       ORDER BY entity_id
     `.catch(normalizePostgresError);
   }

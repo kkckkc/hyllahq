@@ -1,6 +1,7 @@
 import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { AssetRule, RuleResult } from '@hyllahq/api-types/assetDeliveryContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { readBatches } from '../../utils/batches';
 import { fallbackChain } from '../locales/db/localesDatabase';
 import { isViewable } from '../workspace/recordAccess';
 import { type CountedAsset, evaluateRules } from './channelAssetRules';
@@ -29,15 +30,32 @@ export const toRule = (rule: ChannelAssetRuleDb): AssetRule => ({
   count: rule.count
 });
 
-/** The record followed by its ancestors. */
-const chainOf = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
-  const chain = [entityId];
-  let parent = (await db.entities.getEntity(workspaceId, entityId))?.parent_id ?? null;
-  while (parent !== null && !chain.includes(parent)) {
-    chain.push(parent);
-    parent = (await db.entities.getEntity(workspaceId, parent))?.parent_id ?? null;
+/** Each record followed by its ancestors. */
+const chainsOf = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityIds: readonly string[]
+): Promise<Map<string, string[]>> => {
+  const parents = new Map<string, string | null>();
+  let level = [...new Set(entityIds)];
+  while (level.length > 0) {
+    const found = await readBatches(level, ids => db.entities.getEntities(workspaceId, ids));
+    for (const { id, parent_id } of found) parents.set(id, parent_id);
+    level = [...new Set(found.flatMap(({ parent_id }) => parent_id ?? []))].filter(
+      id => !parents.has(id)
+    );
   }
-  return chain;
+  return new Map(
+    entityIds.map(id => {
+      const chain = [id];
+      let parent = parents.get(id) ?? null;
+      while (parent !== null && !chain.includes(parent)) {
+        chain.push(parent);
+        parent = parents.get(parent) ?? null;
+      }
+      return [id, chain];
+    })
+  );
 };
 
 /** The assets a record counts as delivered to a channel: held back only for want of a rendition. */
@@ -50,10 +68,118 @@ export const countedAssets = (entries: ChannelDelivery['entries']): CountedAsset
       role: entry.link.role_code
     }));
 
+const textsBy = <T extends { locale: string; text: string }>(
+  rows: readonly T[],
+  keyOf: (row: T) => string
+) => {
+  const texts = new Map<string, Record<string, string>>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const known = texts.get(key) ?? {};
+    known[row.locale] = row.text;
+    texts.set(key, known);
+  }
+  return texts;
+};
+
+const within = (reach: 'all' | string[], texts: Record<string, string> | undefined) =>
+  reach === 'all' || texts === undefined
+    ? texts
+    : Object.fromEntries(Object.entries(texts).filter(([locale]) => isViewable(reach, locale)));
+
 /**
- * What a channel receives of a record's assets in a locale, and how its rules fare. The record's
- * assets are those of `resolveAssets`; this adds the channel's say on top, as `resolveChannelAssets`
- * and `evaluateRules` decide it.
+ * What a channel receives of the assets of each record in a locale. Everything is asked for at once,
+ * however many records there are. A record's assets are those of `resolveAssets`; this adds the
+ * channel's say on top, as `resolveChannelAssets` decides it.
+ */
+export const loadChannelEntries = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityIds: readonly string[],
+  channel: string,
+  locale: string,
+  /** The locales alt text may be taken from, for a record */
+  altLocalesOf: (entityId: string) => 'all' | string[] = () => 'all',
+  today = dateOf(new Date())
+) => {
+  const chains = await chainsOf(db, workspaceId, entityIds);
+  const inChains = new Set([...chains.values()].flat());
+  const [links, hidden, roles, config, locales] = await Promise.all([
+    readBatches(inChains, ids => db.assetLinks.listLinks(workspaceId, ids)),
+    readBatches(inChains, ids => db.assetLinks.listHidden(workspaceId, ids)),
+    db.assetLinks.listRoles(workspaceId),
+    db.assetDelivery.getChannelConfig(workspaceId, channel),
+    db.locales.listLocales(workspaceId)
+  ]);
+  const linkIds = links.map(link => link.id);
+  const assetIds = new Set(links.map(link => link.asset_id));
+  const [assetRows, channels, altRows, defaultAltRows, renditionRows, localeFiles] =
+    await Promise.all([
+      readBatches(assetIds, ids => db.assets.getAssets(workspaceId, ids)),
+      readBatches(linkIds, ids => db.assetDelivery.listLinkChannels(workspaceId, ids)),
+      readBatches(linkIds, ids => db.assetLinks.listAlt(workspaceId, ids)),
+      readBatches(assetIds, ids => db.assets.listDefaultAlt(workspaceId, ids)),
+      readBatches(assetIds, ids =>
+        db.assetDelivery.listRenditions(workspaceId, { assetIds: ids, channel })
+      ),
+      readBatches(assetIds, ids => db.assets.listLocaleFiles(workspaceId, ids))
+    ]);
+
+  const roleOrder = new Map(roles.map((role, index) => [role.code, index]));
+  const singleRoles = new Set(roles.filter(role => role.single).map(role => role.code));
+  const fallbacks = fallbackChain(locales, locale);
+  const assets = new Map(assetRows.map(asset => [asset.id, asset]));
+  const linksOn = Map.groupBy(links, link => link.entity_id);
+  const hiddenOn = Map.groupBy(hidden, row => row.entity_id);
+  const renditions = Map.groupBy(renditionRows, row => row.asset_id);
+  const files = Map.groupBy(localeFiles, file => file.asset_id);
+  const alt = textsBy(altRows, row => row.link_id);
+  const defaultAlt = textsBy(defaultAltRows, row => row.asset_id);
+  const linkChannels = new Map(
+    [...Map.groupBy(channels, row => row.link_id)].map(([id, rows]) => [
+      id,
+      new Set(rows.map(row => row.channel_code))
+    ])
+  );
+
+  const entries = new Map<string, ChannelDelivery['entries']>();
+  for (const [entityId, chain] of chains) {
+    const resolved: ResolvedLink<DeliveredLink>[] = resolveAssets({
+      chain,
+      links: chain.flatMap(id => linksOn.get(id) ?? []),
+      hidden: chain.flatMap(id => hiddenOn.get(id) ?? []),
+      singleRoles
+    }).toSorted(
+      (a, b) =>
+        a.depth - b.depth ||
+        (roleOrder.get(a.link.role_code) ?? 0) - (roleOrder.get(b.link.role_code) ?? 0)
+    );
+    const own = [...new Set(resolved.map(entry => entry.link.asset_id))];
+    const reach = altLocalesOf(entityId);
+    entries.set(
+      entityId,
+      resolveChannelAssets({
+        channel,
+        locale,
+        today,
+        fallbacks,
+        resolved,
+        assets,
+        linkChannels,
+        config,
+        renditions: own.flatMap(id => renditions.get(id) ?? []),
+        alt: new Map(resolved.map(({ link }) => [link.id, within(reach, alt.get(link.id)) ?? {}])),
+        defaultAlt: new Map(own.map(id => [id, within(reach, defaultAlt.get(id)) ?? {}])),
+        localeFiles: own.flatMap(id => files.get(id) ?? [])
+      })
+    );
+  }
+  return { config, roleOrder, renditions, entries };
+};
+
+/**
+ * What a channel receives of a record's assets in a locale, as `loadChannelEntries` tells, and how
+ * its rules fare, as `evaluateRules` decides it.
  */
 export const loadChannelDelivery = async (
   db: DatabaseAdapter,
@@ -64,71 +190,17 @@ export const loadChannelDelivery = async (
   altLocales: 'all' | string[] = 'all',
   today = dateOf(new Date())
 ): Promise<ChannelDelivery> => {
-  const chain = await chainOf(db, workspaceId, entityId);
-  const [links, hidden, roles, config, locales] = await Promise.all([
-    db.assetLinks.listLinks(workspaceId, chain),
-    db.assetLinks.listHidden(workspaceId, chain),
-    db.assetLinks.listRoles(workspaceId),
-    db.assetDelivery.getChannelConfig(workspaceId, channel),
-    db.locales.listLocales(workspaceId)
-  ]);
-  const roleOrder = new Map(roles.map((role, index) => [role.code, index]));
-  const resolved: ResolvedLink<DeliveredLink>[] = resolveAssets({
-    chain,
-    links,
-    hidden,
-    singleRoles: new Set(roles.filter(role => role.single).map(role => role.code))
-  }).toSorted(
-    (a, b) =>
-      a.depth - b.depth ||
-      (roleOrder.get(a.link.role_code) ?? 0) - (roleOrder.get(b.link.role_code) ?? 0)
-  );
-
-  const assets = new Map<string, AssetRowDb>();
-  for (const assetId of new Set(resolved.map(entry => entry.link.asset_id))) {
-    const asset = await db.assets.getAsset(workspaceId, assetId);
-    if (asset !== null) assets.set(assetId, asset);
-  }
-  const linkIds = resolved.map(entry => entry.link.id);
-  const [channels, altRows, defaultAltRows, renditions, localeFiles] = await Promise.all([
-    db.assetDelivery.listLinkChannels(workspaceId, linkIds),
-    db.assetLinks.listAlt(workspaceId, linkIds),
-    db.assets.listDefaultAlt(workspaceId, [...assets.keys()]),
-    db.assetDelivery.listRenditions(workspaceId, { assetIds: [...assets.keys()], channel }),
-    db.assets.listLocaleFiles(workspaceId, [...assets.keys()])
-  ]);
-  const linkChannels = new Map<string, Set<string>>();
-  for (const row of channels) {
-    linkChannels.set(
-      row.link_id,
-      (linkChannels.get(row.link_id) ?? new Set()).add(row.channel_code)
-    );
-  }
-  const alt = new Map<string, Record<string, string>>();
-  for (const row of altRows) {
-    if (!isViewable(altLocales, row.locale)) continue;
-    alt.set(row.link_id, { ...alt.get(row.link_id), [row.locale]: row.text });
-  }
-  const defaultAlt = new Map<string, Record<string, string>>();
-  for (const row of defaultAltRows) {
-    if (!isViewable(altLocales, row.locale)) continue;
-    defaultAlt.set(row.asset_id, { ...defaultAlt.get(row.asset_id), [row.locale]: row.text });
-  }
-
-  const entries = resolveChannelAssets({
+  const loaded = await loadChannelEntries(
+    db,
+    workspaceId,
+    [entityId],
     channel,
     locale,
-    today,
-    fallbacks: fallbackChain(locales, locale),
-    resolved,
-    assets,
-    linkChannels,
-    config,
-    renditions,
-    alt,
-    defaultAlt,
-    localeFiles
-  });
+    () => altLocales,
+    today
+  );
+  const { config } = loaded;
+  const entries = loaded.entries.get(entityId)!;
   const delivered = countedAssets(entries);
   const white = await db.assetDelivery.listWhiteBackground(
     workspaceId,

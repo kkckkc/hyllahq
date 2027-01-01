@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
+import type { Rendition } from '@hyllahq/api-types/assetDeliveryContract';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import { attributeNamesOf } from '@hyllahq/api-types/formatAttributes';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ import { format, t } from '../i18n/i18n';
 import { Pill } from '../lib/Pill';
 import { MoveButtons, MoveStatus } from '../lib/MoveButtons';
 import { useRowMoves } from '../lib/useRowMoves';
+import { AssetSourceFields } from './AssetSourceFields';
 import { automaticText, optionsText, whenText } from './attributeText';
 import { fixedAttribute, groupOf, type Layout, missingIn, sourceOf } from './formatLayout';
 import { ruleWords } from './ruleText';
@@ -50,7 +52,8 @@ const OTHER_SOURCES: Record<OtherType, () => string> = {
   level: () => t('channels.deliverySourceLevel'),
   category_id: () => t('channels.deliverySourceCategoryId'),
   category_path: () => t('channels.deliverySourceCategoryPath'),
-  text: () => t('channels.deliverySourceText')
+  text: () => t('channels.deliverySourceText'),
+  assets: () => t('targets.assetsOfRecord')
 };
 const OTHERS = Object.keys(OTHER_SOURCES) as OtherType[];
 
@@ -84,6 +87,7 @@ const SourceField = ({
   layout,
   required,
   linkParts,
+  renditions,
   onChange
 }: {
   row: ColumnRow;
@@ -91,6 +95,8 @@ const SourceField = ({
   partLabel: string;
   /** Whether the file can hold a part of a link */
   linkParts: boolean;
+  /** Those of the channel */
+  renditions: readonly Pick<Rendition, 'code'>[];
   fields: ExportField[] | undefined;
   broken: boolean;
   /** The attributes of a format with names of its own */
@@ -139,7 +145,11 @@ const SourceField = ({
                 : t('targets.automaticFrom', { source: automatic })
           }
         ]),
-    ...OTHERS.map(type => ({ value: type as string, label: OTHER_SOURCES[type]() }))
+    // Formats with names of their own have no lists of assets
+    ...OTHERS.filter(type => layout === null || type !== 'assets').map(type => ({
+      value: type as string,
+      label: OTHER_SOURCES[type]()
+    }))
   ];
   const origin = field ?? (now?.type === 'field' ? now.field : undefined);
   return (
@@ -232,6 +242,15 @@ const SourceField = ({
           </SelectContent>
         </Select>
       )}
+      {row.type === 'assets' && (
+        <AssetSourceFields
+          id={row.id}
+          column={row.name}
+          choice={row.assets}
+          renditions={renditions}
+          onChange={assets => onChange({ assets })}
+        />
+      )}
       {row.type === 'text' && (
         <Input
           aria-label={t('channels.deliverySourceText')}
@@ -251,6 +270,7 @@ export const ColumnsTable = ({
   rules,
   fields,
   layout,
+  renditions,
   onChange
 }: {
   rows: readonly ColumnRow[];
@@ -260,6 +280,8 @@ export const ColumnsTable = ({
   fields: ExportField[] | undefined;
   /** The attributes of a format with names of its own; null for one that takes any */
   layout: Layout | null;
+  /** Those the channel has of its images, in order */
+  renditions: readonly Pick<Rendition, 'code'>[];
   onChange: (rows: ColumnRow[]) => void;
 }) => {
   const { container, status, moved } = useRowMoves(rows.map(({ id }) => id));
@@ -400,6 +422,7 @@ export const ColumnsTable = ({
                       // Formats with names of their own take links as ids
                       linkParts={layout === null}
                       layout={layout}
+                      renditions={renditions}
                       required={missing.includes(row.name)}
                       fields={fields}
                       broken={isBroken}
