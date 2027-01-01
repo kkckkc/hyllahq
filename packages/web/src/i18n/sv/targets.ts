@@ -225,6 +225,15 @@ export const targets: Translation<typeof en.targets> = {
   assetRenditionOf: 'Bildformat för {{column}}',
   assetFirstRendition: 'Första bildformatet',
   showImageSettings: 'Kanalens bilder och filer',
+  templateOf: 'Mall för {{column}}',
+  editTemplateOf: 'Redigera mallen för {{column}}',
+  templateText:
+    'En text av flera av kanalens fält, bara för detta mål. Det som fler än ett mål behöver skapas hellre en gång, som ett fält i kanalen.',
+  templateHint:
+    '{{example}} sätter ihop fält så som kanalen skickar dem. Ett namn som inte är ett enkelt ord sätts inom citattecken: {{quoted}}. Text inom [ ] utelämnas när ett värde i den saknas.',
+  templateFieldGone:
+    'Kanalen har inte längre {{fields}}, som mallen läser. Redigera mallen eller välj en annan källa.',
+  templatedColumns: 'Kolumner med mall',
   moveColumnUp: 'Flytta upp {{column}}',
   moveColumnDown: 'Flytta ner {{column}}',
   columnMoved: '{{column}} är nu nummer {{position}} av {{total}}',

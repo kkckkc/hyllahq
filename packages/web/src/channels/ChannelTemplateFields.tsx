@@ -2,27 +2,35 @@ import type { Locale } from '@hyllahq/api-types/localesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useRef } from 'react';
 import { t } from '../i18n/i18n';
-import { listsHint } from '../lib/templateProblem';
-import { DEFAULT, type TemplateDraft } from './channelDraft';
+import { DEFAULT } from './channelDraft';
+import { ChoiceSelect } from './ChoiceSelect';
 import styles from './ChannelsPage.module.css';
 
-/** The template of a field that is composed from attribute values, such as a title. */
+/** As many as can be looked over at a glance; the others are in a list. */
+const MOST_BUTTONS = 8;
+
+const codeOf = (placeholder: string) => placeholder.slice(1, -1);
+
+/** The template of a field or a column that is composed from other values, such as a title. */
 export const ChannelTemplateFields = ({
-  draft,
+  texts,
   locales,
-  codes,
+  placeholders,
+  hint,
   onChange
 }: {
-  draft: TemplateDraft;
+  /** The template of each locale, the default under `''` */
+  texts: Record<string, string>;
   /** The locales the template can be overridden in */
   locales: Locale[];
-  /** The attributes that are offered to be put in the template */
-  codes: readonly string[];
-  onChange: (draft: TemplateDraft) => void;
+  /** What is offered to be put in the template, such as `{brand}` */
+  placeholders: readonly string[];
+  /** How a template is written */
+  hint: string;
+  onChange: (texts: Record<string, string>) => void;
 }) => {
   const main = useRef<HTMLTextAreaElement>(null);
-  const setText = (locale: string, text: string) =>
-    onChange({ ...draft, texts: { ...draft.texts, [locale]: text } });
+  const setText = (locale: string, text: string) => onChange({ ...texts, [locale]: text });
   /** Puts it where the text cursor was, and leaves the cursor after it. */
   const insert = (text: string) => {
     const field = main.current!;
@@ -34,7 +42,8 @@ export const ChannelTemplateFields = ({
       field.setSelectionRange(cursor, cursor);
     });
   };
-  const [first, second, third] = codes.map(code => `{${code}}`);
+  const [first, second, third] = placeholders;
+  const others = placeholders.slice(MOST_BUTTONS);
   const examples =
     first === undefined || second === undefined
       ? []
@@ -52,7 +61,7 @@ export const ChannelTemplateFields = ({
       aria-label={label}
       className={styles.template}
       rows={2}
-      value={draft.texts[locale] ?? ''}
+      value={texts[locale] ?? ''}
       onChange={event => setText(locale, event.target.value)}
     />
   );
@@ -60,24 +69,33 @@ export const ChannelTemplateFields = ({
     <div className={styles.links}>
       <span>{t('channels.template')}</span>
       {textFor(DEFAULT, t('channels.template'))}
-      <span className={styles.code}>
-        {t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })} {listsHint()}
-      </span>
-      {codes.length > 0 && (
+      <span className={styles.code}>{hint}</span>
+      {placeholders.length > 0 && (
         <div className={styles.tokens}>
           <span className={styles.muted}>{t('channels.templateInsert')}</span>
-          {codes.map(code => (
+          {placeholders.slice(0, MOST_BUTTONS).map(placeholder => (
             <Button
-              key={code}
+              key={placeholder}
               variant="outline"
               tone="neutral"
               size="sm"
-              aria-label={t('channels.templateInsertOne', { code })}
-              onClick={() => insert(`{${code}}`)}
+              aria-label={t('channels.templateInsertOne', { code: codeOf(placeholder) })}
+              onClick={() => insert(placeholder)}
             >
-              <code>{`{${code}}`}</code>
+              <code>{placeholder}</code>
             </Button>
           ))}
+          {others.length > 0 && (
+            <ChoiceSelect
+              label={t('channels.templateInsertOther')}
+              value=""
+              items={[
+                { value: '', label: t('channels.templateInsertOther') },
+                ...others.map(placeholder => ({ value: placeholder, label: codeOf(placeholder) }))
+              ]}
+              onChange={placeholder => placeholder !== '' && insert(placeholder)}
+            />
+          )}
         </div>
       )}
       {examples.length > 0 && (

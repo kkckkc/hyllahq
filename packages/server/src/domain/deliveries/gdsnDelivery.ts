@@ -10,6 +10,7 @@ import { PermanentJobError } from '../jobs/jobRetry';
 import type { ExportedEntity } from '../variants/flattenExport';
 import type { DeliveryTargetDb, GdsnItemDb } from './db/deliveriesDatabase';
 import type { DeliveryFile } from './deliveryOutput';
+import { exportOptionsOf, withLinkUrls } from './linkValues';
 import { validateDelivery } from './deliveryValidation';
 import { buildGdsnItems, type PackageLink } from './gdsnItem';
 import { hashOfItem, planGdsnDiscontinue, planGdsnSend, type GdsnTransaction } from './gdsnPlan';
@@ -129,7 +130,8 @@ export const prepareGdsnSend = async (
   target: DeliveryTargetDb,
   channel: ChannelDb,
   access: Access,
-  rootIds?: readonly string[]
+  rootIds?: readonly string[],
+  publicAppUrl?: string
 ) => {
   const settings = settingsOf(target);
   const locales = [
@@ -140,11 +142,17 @@ export const prepareGdsnSend = async (
   ];
   const exports: { locale: string; entities: ExportedEntity[] }[] = [];
   for (const locale of locales) {
-    exports.push({ locale, entities: await exportChannel(db, channel, locale, access, rootIds) });
+    exports.push({
+      locale,
+      entities: await exportChannel(db, channel, locale, access, rootIds, exportOptionsOf(target))
+    });
   }
   const entities = exports[0]!.entities;
   const items = buildGdsnItems(
-    exports,
+    exports.map(({ locale, entities }) => ({
+      locale,
+      entities: entities.map(entity => withLinkUrls(entity, publicAppUrl))
+    })),
     target.output_template,
     await linksOf(db, target.workspace_id, settings)
   );
@@ -160,7 +168,8 @@ export const prepareGdsnSend = async (
         ? entity
         : { ...entity, failed_checks: [...new Map(checks.map(one => [one.name, one])).values()] };
     }),
-    target.validation_rules
+    target.validation_rules,
+    target.output_template
   );
   const checked = validateGdsnItems(
     items,

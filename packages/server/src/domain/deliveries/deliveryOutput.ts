@@ -10,7 +10,8 @@ import {
 import { type FieldNames, NO_FIELD_NAMES, sentNames, withSentNames } from '../channels/fieldNames';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
-import { type LinkForm, withLinkValues } from './linkValues';
+import { fastTemplates } from './fastPathPlan';
+import { type LinkForm, withLinkUrls, withLinkValues } from './linkValues';
 import { assetColumnsOf, withAssetUrls } from './assetValues';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
@@ -87,6 +88,7 @@ const plain = (entities: readonly ExportedEntity[]) =>
       options: _options,
       images: _images,
       links: _links,
+      texts: _texts,
       parent: _parent,
       ...entity
     }) => entity
@@ -164,12 +166,13 @@ const buildFeedFile = (
     );
   }
   const { extension, contentType, write } = FEEDS[format];
+  const urls = entities.map(entity => withLinkUrls(entity, publicAppUrl));
   const name = [channelCode, locale].filter(Boolean).map(safeName).join('-');
   return {
     name: `${name}.${extension}`,
     contentType,
     bytes: Buffer.from(
-      write(entities, template, { title, publicAppUrl: publicAppUrl ?? '', locale, etim }),
+      write(urls, template, { title, publicAppUrl: publicAppUrl ?? '', locale, etim }),
       'utf8'
     ),
     records: entities.length
@@ -243,7 +246,8 @@ export const buildDelistFile = (
 
 /**
  * The changed values of records a target already holds. Every field of the fast path is there, and
- * null or empty when it has no value, so a receiver can apply a file again.
+ * null or empty when it has no value, so a receiver can apply a file again. Columns with a template
+ * that reads one of the fields are there too, filled from the record as `wholeOf` tells it.
  */
 export const buildUpdateFile = (
   entities: readonly ExportedEntity[],
@@ -252,21 +256,41 @@ export const buildUpdateFile = (
   { fields, key_fields }: FastPath,
   template: readonly DeliveryTemplateColumn[] | null = null,
   names: FieldNames = NO_FIELD_NAMES,
-  publicAppUrl?: string
+  publicAppUrl?: string,
+  /** All that the receiver has of the record once it has the update */
+  wholeOf: (entity: ExportedEntity) => ExportedEntity = entity => entity
 ): DeliveryFile => {
   const sent = [...key_fields, ...fields];
+  const fast = fastTemplates(template, { fields });
+  const filled = (template ?? []).filter(({ name }) => fast.has(name));
   const named = sentNames(names, sent);
   const linked = entities.map(entity => withLinkValues(entity, format, publicAppUrl));
-  const rows = linked.map(({ entity_id, values, links }) => ({
+  // Names of fields are trimmed, so none is called this
+  const keyOf = (column: string) => ` ${column}`;
+  const filledIn = (entity: ExportedEntity) => {
+    if (filled.length === 0) return [];
+    const whole = withLinkValues(wholeOf(entity), format, publicAppUrl);
+    return filled.map(({ name, source }) => [
+      keyOf(name),
+      columnValue(source, whole, format) ?? null
+    ]);
+  };
+  const rows = linked.map(({ entity_id, values, links }, index) => ({
     entity_id,
     links,
-    values: Object.fromEntries(
-      sent.map(field => [field, Object.hasOwn(values, field) ? (values[field] ?? null) : null])
-    )
+    values: Object.fromEntries([
+      ...sent.map(field => [field, Object.hasOwn(values, field) ? (values[field] ?? null) : null]),
+      ...filledIn(entities[index]!)
+    ]) as Record<string, unknown>
   }));
   const columns: readonly DeliveryTemplateColumn[] =
-    template?.filter(({ source }) => source.type === 'field' && sent.includes(source.field)) ??
-    sent.map(field => ({ name: named.get(field)!, source: { type: 'field', field } }));
+    template?.flatMap((column): DeliveryTemplateColumn[] => {
+      const { name, source } = column;
+      if (filled.includes(column)) {
+        return [{ name, source: { type: 'field', field: keyOf(name) } }];
+      }
+      return source.type === 'field' && sent.includes(source.field) ? [column] : [];
+    }) ?? sent.map(field => ({ name: named.get(field)!, source: { type: 'field', field } }));
   const csv = format === 'csv';
   const content = csv
     ? UTF8_BOM +
@@ -418,7 +442,7 @@ export const buildChangesFile = (
 
 export const buildRollbackFile = (
   operations: readonly (RollbackOperation & {
-    extras?: Pick<ExportedEntity, 'links' | 'assets'>;
+    extras?: Pick<ExportedEntity, 'links' | 'texts' | 'assets'>;
   })[],
   format: DeliveryFormat,
   deliveryId: string,
@@ -439,27 +463,37 @@ export const buildRollbackFile = (
     throw new DeliveryError('An Amazon delivery cannot be rolled back', true);
   }
   const csv = format === 'csv';
-  // The operation names the record, so a template shapes only the values: fields, assets and texts
-  const columns = template?.filter(
-    ({ source }) => source.type === 'field' || source.type === 'assets' || source.type === 'text'
+  // The operation names the record, so a layout shapes only the values: fields, assets, texts and
+  // templates
+  const columns = template?.filter(({ source }) =>
+    ['field', 'assets', 'text', 'template'].includes(source.type)
   );
   const rows = operations.map(({ values, extras, ...operation }) => ({
     ...operation,
     // JSON in CSV files too
     ...(values === null
-      ? { values, links: undefined, assets: undefined }
-      : asSent({ values, links: extras?.links, assets: extras?.assets }, 'json', publicAppUrl))
+      ? { values, links: undefined, texts: undefined, assets: undefined }
+      : asSent(
+          { values, links: extras?.links, texts: extras?.texts, assets: extras?.assets },
+          'json',
+          publicAppUrl
+        ))
   }));
   const shaped =
     columns === undefined
       ? withSentNames(rows, names)
-      : rows.map(({ links, assets, ...operation }) => ({
+      : rows.map(({ links, texts, assets, ...operation }) => ({
           ...operation,
           assets: undefined,
           values:
             operation.values === null
               ? null
-              : applyTemplate(columns, { values: operation.values, links, assets }, format, 'json')
+              : applyTemplate(
+                  columns,
+                  { values: operation.values, links, texts, assets },
+                  format,
+                  'json'
+                )
         }));
   const beside = listsAssets && columns === undefined;
   const content = csv

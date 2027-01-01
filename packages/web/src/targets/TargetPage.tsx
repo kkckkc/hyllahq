@@ -28,7 +28,7 @@ import {
   useDeliveryMutations
 } from '../channels/deliveryQueries';
 import { deliveryProblem, deliveryStatus } from '../channels/deliveryRunText';
-import { brokenColumns, exportFieldsOf } from '../channels/deliveryTemplateDraft';
+import { brokenColumns, exportFieldsOf, goneFields } from '../channels/deliveryTemplateDraft';
 import { DeliverReleaseDialog } from '../channels/ReleaseDialogs';
 import { format, t } from '../i18n/i18n';
 import { MenuText } from '../lib/MenuText';
@@ -102,13 +102,20 @@ const FileForm = ({
           <p>
             <strong>{t('targets.broken', { count: broken.length })}</strong>{' '}
             {t('targets.brokenText', {
-              fields: format().list([...new Set(broken.map(({ field }) => field))])
+              fields: format().list([
+                ...new Set(broken.flatMap(row => goneFields(row, fields ?? [])))
+              ])
             })}
           </p>
         </Note>
       )}
       <FileFields draft={draft} fields={fields} />
-      <RulesPanel rows={draft.rules} fields={fields} onChange={draft.setRules} />
+      <RulesPanel
+        rows={draft.rules}
+        fields={fields}
+        columns={columns ?? []}
+        onChange={draft.setRules}
+      />
       {save.error && (
         <Note tone="bad" role="alert">
           {errorMessage(save.error)}

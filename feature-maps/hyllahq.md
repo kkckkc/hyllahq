@@ -1481,7 +1481,8 @@
       This applies to all that the channel sends; each delivery target chooses which fields to send and names its own
       columns. Its page tells what each column is made from, and marks one of which the field is gone. When a field
       gets another name, or an attribute is mapped or no longer mapped, the columns, rules and price and stock updates
-      of the targets follow, also for products sent before. Removing a templated field tells which targets use it.
+      of the targets follow, also for products sent before. Removing a field tells which targets use it, also in a
+      template of a column.
 
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
@@ -1545,6 +1546,16 @@
       the format knows and the file lacks. A column of a link can hold only its name, identifier, URL or id, and a column can hold the assets
       of a record. A column whose field the channel no longer has is marked, and can be removed.
 
+    - @id:hh.integration.delivery-templates.column-templates
+      A column of any delivery target with a file layout can be a text of several channel fields, such as a shopping
+      title, without adding a field to the channel. It has the syntax of channel templates, with optional parts, list
+      items, table cells, joins and a maximum length, and uses the values as the channel sends them, with labels of
+      options, names of linked records and URLs of images. The editor offers the fields, shows what is sent for a few
+      records, and says where a template cannot be read. The text can have a validation rule of its own, and counts as
+      a source for a required attribute. It follows renamed fields, and a column that reads a removed one is marked.
+      Records are sent again when the text changes, price and stock updates include it, releases and rollbacks use
+      the values as captured, and a copied target keeps it.
+
     - @id:hh.integration.required-attributes
       The file layout of Google Shopping, Google Merchant Center, OpenAI, BMEcat and GDSN targets always shows the
       attributes that the format requires, where each gets its value from, and how many have none, before anything is
@@ -1563,7 +1574,7 @@
       URL is in the cell, and several links are in one cell in order. Records that the owner of the target cannot see are
       left out. When a linked record gets another name, or an image another URL, the records that link to it are sent
       again. Releases and rollbacks send links as they were captured. Formats with set names, such as Google Shopping,
-      are sent ids.
+      are sent ids, except in the template of a column.
 
     - @id:hh.integration.delivery-assets
       A JSON or CSV delivery target can send the assets of each record, its own and inherited, as the channel delivers
@@ -1582,7 +1593,7 @@
     - @id:hh.integration.price-stock-updates
       Administrators can choose fields of a JSON or CSV delivery target, such as price and stock, whose changes are
       sent every 5 minutes between full deliveries over HTTP, S3 or SFTP. An update holds only the changed records the
-      target already has, with their chosen fields and the fields that identify them. An Amazon target can have its
+      target already has, with their chosen fields, the columns whose template reads those, and the fields that identify them. An Amazon target can have its
       price, stock or both patched on the listings in the same way. Updates start after a full
       delivery, follow the target's rules for those fields, and show in its delivery history. A rollback leaves the
       price and stock as they are. A target that is sent only changes has no need of them (see

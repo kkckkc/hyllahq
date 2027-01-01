@@ -1,11 +1,24 @@
 import { VALUE_MAPPED_TYPES } from '@hyllahq/api-types/channelMappings';
-import { parseTemplate, referencesOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
+import {
+  parseFieldTemplate,
+  parseTemplate,
+  referencesOf,
+  TemplateError
+} from '@hyllahq/api-types/channelTemplate';
 import { isUnitInFamily, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
-import { referenceMessage, referenceProblem } from '@hyllahq/api-types/templateInputs';
+import {
+  fieldProblem,
+  referenceMessage,
+  referenceProblem
+} from '@hyllahq/api-types/templateInputs';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import type { ChannelAttributeMapping, ChannelTemplate } from '../locales/db/localesDatabase';
+import type {
+  ChannelAttributeMapping,
+  ChannelDb,
+  ChannelTemplate
+} from '../locales/db/localesDatabase';
 
 const invalid = (message: string): never => {
   throw new ORPCError('BAD_REQUEST', { message });
@@ -65,9 +78,9 @@ export const requireMappings = async (
   }
 };
 
-const referencesIn = (field: string, template: string) => {
+const referencesIn = (field: string, template: string, parse = parseTemplate) => {
   try {
-    return referencesOf(parseTemplate(template));
+    return referencesOf(parse(template));
   } catch (error) {
     if (error instanceof TemplateError) {
       return invalid(`The template of ${field} is not valid: ${error.message}`);
@@ -96,6 +109,39 @@ export const requireTemplates = async (
       }
     }
     await requireLocales(db, workspace, Object.keys(locale_templates));
+  }
+};
+
+type ChannelField = { type: string; config?: unknown };
+
+/** The fields that the export of a channel can hold, with the type of the value in each. */
+export const channelFieldsOf = async (
+  db: DatabaseAdapter,
+  { workspace_id, attribute_mappings, templates }: ChannelDb
+): Promise<ReadonlyMap<string, ChannelField>> => {
+  const names = new Map(
+    attribute_mappings.map(({ attribute_id, target_field }) => [attribute_id, target_field])
+  );
+  const attributes = await db.attributes.listAttributes(workspace_id, true);
+  return new Map<string, ChannelField>([
+    ...attributes.map(attribute => [names.get(attribute.id) ?? attribute.id, attribute] as const),
+    // A template owns its field
+    ...templates.map(({ target_field }) => [target_field, { type: 'text' }] as const)
+  ]);
+};
+
+/** Refuses a template for a delivery target that cannot be read, or not from these fields. */
+export const checkFieldTemplate = (
+  column: string,
+  template: string,
+  fields: ReadonlyMap<string, ChannelField>
+) => {
+  for (const { ref, joined } of referencesIn(column, template, parseFieldTemplate)) {
+    const field = fields.get(ref.code);
+    const problem = field === undefined ? null : fieldProblem(ref, field, joined);
+    if (problem !== null) {
+      invalid(`The template of ${column} is not valid: ${referenceMessage(problem, ref, 'Field')}`);
+    }
   }
 };
 

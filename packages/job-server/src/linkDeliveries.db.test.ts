@@ -29,6 +29,7 @@ const config = loadServerConfig({
   PUBLIC_APP_URL: 'https://pim.example'
 });
 const base = '/workspaces/default';
+const colors = (label: string) => ({ options: [{ code: 'dark_red', label }] });
 let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 let cookie: string;
@@ -41,6 +42,8 @@ let received: Map<string, string[]>;
 let sku: string;
 let parts: string;
 let image: string;
+let color: string;
+let stock: string;
 
 const call = (method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -217,6 +220,8 @@ beforeEach(async () => {
     multiple: true
   });
   image = await newAttribute('image', 'asset_reference');
+  color = await newAttribute('color', 'select', colors('Dark red'));
+  stock = await newAttribute('stock', 'number');
   a = await newProduct('Chair');
   b = await newProduct('Table');
 });
@@ -333,6 +338,9 @@ const changed = async (target: DeliveryTarget) => {
 };
 
 const live = { follows: 'live' };
+
+const relabel = (label: string) =>
+  json(call('PATCH', `${base}/attributes/${color}`, { config: colors(label) }));
 
 beforeEach(async () => {
   await linkToImages(true);
@@ -494,6 +502,7 @@ it('releases and rolls back links as they were captured, with URLs that keep wor
 
 it('keeps what a waiting release froze', async () => {
   const target = await newTarget('web', 'waiting');
+  await setValue(a, color, 'dark_red');
   const planned = await plan([target], [a], {
     timing: { mode: 'scheduled', at: new Date(Date.now() + 3_600_000).toISOString() } as never
   });
@@ -502,9 +511,13 @@ it('keeps what a waiting release froze', async () => {
   await runJobs(3);
   await setTitle(b, 'Desk');
   await render('front', 'bb');
+  await relabel('Wine');
   const snapshot = JSON.parse((await db.releases.readSnapshot('default', 'web', '', id))!) as {
     links: unknown;
+    texts: unknown;
   }[];
+  // For a layout that is given a template before it is sent
+  expect(snapshot[0]!.texts).toEqual({ [color]: 'Dark red' });
   expect(snapshot[0]!.links).toMatchObject({
     [parts]: [{ id: b, name: 'Table', identifier: 'T1' }],
     photo: { id: 'front', url: '/api/public/images/default/aa.jpg' }
@@ -559,4 +572,151 @@ it('looks up links together, however many records have them', async () => {
   expect(rows).toHaveLength(12);
   expect(rows[0]!.links![parts]).toHaveLength(11);
   expect(reads).toBe(1);
+});
+
+const templated = (template: string, name = 'text') => ({
+  name,
+  source: { type: 'template', template }
+});
+const edit = (target: DeliveryTarget, change: Record<string, unknown>) =>
+  call('PATCH', `${base}/channels/web/deliveries/${target.id}`, change);
+
+it('sends records again when something that a template inserts changes', async () => {
+  await setValue(a, color, 'dark_red');
+  const target = await newTarget('web', 'texts', {
+    ...live,
+    send: 'changes',
+    // No record has the other value of the optional part, which is no reason to miss the link
+    output_template: [templated(`{"${title}"} {"${color}"}[ {"${stock}"} {photo}][ {"${parts}"}]`)]
+  });
+  await deliver(target);
+  const texts = async () =>
+    (await changed(target)).map(({ entity_id, record }) => [
+      entity_id,
+      (record as unknown as { text: string }).text
+    ]);
+  expect(await texts()).toEqual([]);
+
+  await relabel('Wine');
+  expect(await texts()).toEqual([[a, 'Chair Wine Table']]);
+  await setTitle(b, 'Desk');
+  expect((await texts()).toSorted()).toEqual(
+    [
+      [a, 'Chair Wine Desk'],
+      [b, 'Desk']
+    ].toSorted()
+  );
+  await setValue(a, sku, 'C1');
+  expect(await texts()).toEqual([]);
+
+  // The same field by another name is no change
+  await json(
+    call('PATCH', `${base}/channels/web`, {
+      attribute_mappings: [
+        { attribute_id: image, target_field: 'photo' },
+        { attribute_id: color, target_field: 'Main color' }
+      ]
+    })
+  );
+  const [saved] = await json<DeliveryTarget[]>(call('GET', `${base}/channels/web/deliveries`));
+  expect(saved!.output_template![0]!.source).toMatchObject({
+    template: expect.stringContaining('{"Main color"}')
+  });
+  expect(await texts()).toEqual([]);
+});
+
+it('fills the templates of a feed, with the name and URL of links', async () => {
+  const text = (name: string, value: string) => ({ name, source: { type: 'text', value } });
+  const target = await newTarget('web', 'feed', {
+    ...live,
+    format: 'google_xml',
+    output_template: [
+      templated(`{"${title}"}[ with {"${parts}"}]`, 'title'),
+      templated('{photo}', 'image_link'),
+      text('description', 'x'),
+      text('link', 'https://shop.example/x'),
+      text('availability', 'in_stock'),
+      text('price', '1.00 USD')
+    ]
+  });
+  const feed = await deliver(target);
+  expect(feed).toContain('Chair with Table');
+  expect(feed).toContain(imageUrl('aa'));
+  // It has no image, so it is held back
+  expect(feed).not.toContain(b);
+});
+
+it('updates a template that reads the stock, as the next full delivery would', async () => {
+  await setValue(a, stock, 1);
+  const target = await newTarget('web', 'quick', {
+    ...live,
+    output_template: [templated(`{"${title}"}: {"${stock}"}`)],
+    fast_path: { fields: [stock], key_fields: [] }
+  });
+  await deliver(target);
+  await setTitle(a, 'Stool');
+  await setValue(a, stock, 2);
+  received.delete(urlOf('quick'));
+  const schedule = await db.jobs.getScheduleByName(`delivery-fast:${target.id}`);
+  await triggerSchedule(db, schedule!.id);
+  await runJobs(3);
+  // The title goes with a full delivery, as what the target holds of it is known by that
+  expect(JSON.parse(latest('quick')!)).toMatchObject({
+    operations: [{ entity_id: a, values: { text: 'Chair: 2' } }]
+  });
+  expect(JSON.parse((await deliver(target))!)).toContainEqual({ text: 'Stool: 2' });
+  expect(await deliver(target)).toContain('Stool: 2');
+});
+
+it('releases and rolls back templates with the texts as they were captured', async () => {
+  await setValue(a, color, 'dark_red');
+  const target = await newTarget('web', 'frozen', {
+    rollback: 'empty',
+    output_template: [templated(`{"${title}"} {"${color}"}`)]
+  });
+  await publish([target], [a]);
+  expect(JSON.parse(latest('frozen')!)).toEqual([{ text: 'Chair Dark red' }]);
+
+  await relabel('Wine');
+  const second = await publish([target], [a], { send: 'changes' });
+  expect(JSON.parse(latest('frozen')!)).toEqual([{ text: 'Chair Wine' }]);
+  await rollBack(second);
+  expect(JSON.parse(latest('frozen')!)).toMatchObject({
+    operations: [{ operation: 'restore', values: { text: 'Chair Dark red' } }]
+  });
+});
+
+it('previews templates, and refuses those that cannot be read', async () => {
+  await setValue(a, color, 'dark_red');
+  const preview = (template: string, more = {}) =>
+    call('POST', `${base}/channels/web/column-preview`, { template, ...more });
+  const samples = await json<{ entity_id: string; value: unknown; size: number }[]>(
+    preview(`{"${color}"}[ {photo}]`, { limit: { max: 4, unit: 'characters' } })
+  );
+  expect(samples).toMatchObject([
+    { entity_id: a, value: 'Dark', size: `Dark red ${imageUrl('aa')}`.length },
+    { entity_id: b, value: null }
+  ]);
+
+  const target = await newTarget('web', 'refusing', live);
+  const refusal = async (change: Record<string, unknown>) => {
+    const response = await edit(target, change);
+    return [response.status, ((await response.json()) as { message?: string }).message];
+  };
+  expect((await preview('{a')).status).toBe(400);
+  expect(await refusal({ output_template: [templated('Hi {photo')] })).toEqual([
+    400,
+    'The template of text is not valid: A { is not closed (at character 4)'
+  ]);
+  expect(await refusal({ output_template: [templated(`{"${title}"[0]}`)] })).toEqual([
+    400,
+    expect.stringContaining('does not hold several values')
+  ]);
+  const rule = { field: 'text', of: 'column', required: true };
+  expect((await refusal({ validation_rules: [rule] }))[0]).toBe(400);
+  const fine = { output_template: [templated('{gone}')], validation_rules: [rule] };
+  expect((await refusal(fine))[0]).toBe(200);
+  expect((await refusal({ fast_path: { fields: ['gone'], key_fields: ['photo'] } }))[1]).toContain(
+    'photo is in the fast path but not in the layout'
+  );
 });

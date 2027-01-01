@@ -1,5 +1,7 @@
 import { attributeFieldName } from '@hyllahq/api-types/attributeFieldName';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { fieldsOfTemplate, renameFields } from '@hyllahq/api-types/channelTemplate';
+import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
 import type { AssetsSource, LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
@@ -21,6 +23,10 @@ export type ColumnRow = {
   value: string;
   /** The only part to send of a link; null for all of it */
   part: LinkPart | null;
+  /** A text of several fields, which it reads by their keys */
+  template: string;
+  /** The most the text of the template can hold; null for any length */
+  limit: TemplateLimit | null;
   /** For a column of assets */
   assets: AssetChoice;
 };
@@ -32,6 +38,8 @@ export const columnRow = (values: Partial<ColumnRow> = {}): ColumnRow => ({
   field: '',
   value: '',
   part: null,
+  template: '',
+  limit: null,
   assets: {},
   ...values
 });
@@ -51,7 +59,8 @@ export const hasParts = (rows: readonly ColumnRow[], name: string) =>
   rows.some(row => row.type !== 'none' && row.name.startsWith(`${name}.`));
 
 export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[] =>
-  rows.flatMap(({ name, type, field, value, part, assets }): DeliveryTemplateColumn[] => {
+  rows.flatMap((row): DeliveryTemplateColumn[] => {
+    const { name, type, field, value, part, template, limit, assets } = row;
     switch (type) {
       case 'none':
         return [];
@@ -59,6 +68,8 @@ export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[]
         return [{ name, source: { type, field, ...(part === null ? {} : { part }) } }];
       case 'text':
         return [{ name, source: { type, value } }];
+      case 'template':
+        return [{ name, source: { type, template, ...(limit === null ? {} : { limit }) } }];
       case 'assets':
         return [{ name, source: { type, ...assets } }];
       case 'automatic':
@@ -69,9 +80,12 @@ export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[]
     }
   });
 
-/** The field of the channel that a column takes its values from, if any. */
-export const fieldOfColumn = ({ name, source }: DeliveryTemplateColumn) =>
-  source.type === 'field' ? source.field : source.type === 'automatic' ? name : null;
+/** The fields of the channel that a column takes its values from. */
+export const fieldsOfColumn = ({ name, source }: DeliveryTemplateColumn): string[] => {
+  if (source.type === 'field') return [source.field];
+  if (source.type === 'template') return fieldsOfTemplate(source.template);
+  return source.type === 'automatic' ? [name] : [];
+};
 
 /** Where the channel takes the value of a field from. */
 export type FieldOrigin =
@@ -99,6 +113,9 @@ export type ExportField = {
   label: string;
   name: string;
   origin: FieldOrigin;
+  /** The type of its value, which for a templated field is a text */
+  type: string;
+  config?: unknown;
   linksTo?: LinkTarget;
 };
 
@@ -116,7 +133,8 @@ export const exportFieldsOf = (channel: Channel, attributes: Attribute[]): Expor
       key: field,
       label: field,
       name: field,
-      origin: { type: 'template' as const, template }
+      origin: { type: 'template' as const, template },
+      type: 'text'
     })),
     ...attributes.flatMap(attribute => {
       const target = mapped.get(attribute.id);
@@ -133,6 +151,8 @@ export const exportFieldsOf = (channel: Channel, attributes: Attribute[]): Expor
             target === undefined
               ? { type: 'attribute' as const, attribute: attribute.label }
               : { type: 'mapping' as const, attribute: attribute.label, field: target },
+          type: attribute.type,
+          config: attribute.config,
           ...(linksTo && { linksTo })
         }
       ];
@@ -151,8 +171,8 @@ export const usesField = (
   field: string
 ) =>
   [
-    ...(output_template ?? []).map(fieldOfColumn),
-    ...validation_rules.map(rule => rule.field),
+    ...(output_template ?? []).flatMap(fieldsOfColumn),
+    ...validation_rules.flatMap(rule => (rule.of === 'column' ? [] : [rule.field])),
     amazon?.sku_field,
     amazon?.price_field,
     amazon?.stock_field,
@@ -174,11 +194,46 @@ export const withAllFields = (rows: readonly ColumnRow[], fields: ExportField[])
   return [...rows, ...added].slice(0, MAX_DELIVERY_COLUMNS);
 };
 
-/** The columns whose field the channel no longer has, so that they get no values. */
+/** The fields that a column reads and that the channel no longer has. */
+export const goneFields = (row: ColumnRow, fields: readonly ExportField[]) => {
+  const read =
+    row.type === 'field' && row.field !== ''
+      ? [row.field]
+      : row.type === 'template'
+        ? fieldsOfTemplate(row.template)
+        : [];
+  return read.filter(field => !fields.some(({ key }) => key === field));
+};
+
+/** The columns that lack a field which the channel no longer has. */
 export const brokenColumns = (rows: readonly ColumnRow[], fields: readonly ExportField[]) =>
-  rows.filter(
-    row => row.type === 'field' && row.field !== '' && !fields.some(({ key }) => key === row.field)
+  rows.filter(row => goneFields(row, fields).length > 0);
+
+/**
+ * What a template calls each field, by its key. An attribute without a name in the channel has an
+ * id for its key, and goes by the name of its column unless another field has that name too.
+ */
+export const fieldNames = (fields: readonly ExportField[]): ReadonlyMap<string, string> =>
+  new Map(
+    fields.map(({ key, name }) => {
+      const isTaken = fields.some(
+        other => other.key !== key && (other.key === name || other.name === name)
+      );
+      return [key, isTaken ? key : name];
+    })
   );
+
+/** A template as it is shown, with names instead of ids. */
+export const shownTemplate = (template: string, fields: readonly ExportField[]) => {
+  const names = fieldNames(fields);
+  return renameFields(template, key => names.get(key) ?? key);
+};
+
+/** A template that was typed as it is saved, by the keys of its fields. */
+export const storedTemplate = (text: string, fields: readonly ExportField[]) => {
+  const keys = new Map([...fieldNames(fields)].map(([key, name]) => [name, key]));
+  return renameFields(text, name => keys.get(name) ?? name);
+};
 
 /**
  * The fields that a file could have a column for but has not: those with a name that its format

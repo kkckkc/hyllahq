@@ -3,10 +3,12 @@ import {
   FIELD_PREVIEW_RECORDS
 } from '@hyllahq/api-types/channelsContract';
 import { type Access, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
-import { limitText, sizeOf } from '@hyllahq/api-types/templateLimit';
+import { limitText, sizeOf, type TemplateLimit } from '@hyllahq/api-types/templateLimit';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import { withLinkValues } from '../deliveries/linkValues';
+import { columnValue } from '../deliveries/deliveryTemplate';
+import { templateFields } from '../deliveries/columnTemplate';
+import { withLinkUrls, withLinkValues } from '../deliveries/linkValues';
 import { reachedSearch } from '../entities/searchReach';
 import type {
   ChannelAttributeMapping,
@@ -17,11 +19,17 @@ import { nameRecords } from '../readiness/channelIssues';
 import {
   channelEntities,
   entitiesAtLevel,
-  exportEntityValues,
+  type ExportedEntity,
+  exportEntityContent,
   loadExportShaping
 } from '../variants/flattenExport';
 import { isViewable, rootOf, valueReachOf, viewableLocales } from '../workspace/recordAccess';
-import { requireMappings, requireTemplates } from './channelFieldRules';
+import {
+  channelFieldsOf,
+  checkFieldTemplate,
+  requireMappings,
+  requireTemplates
+} from './channelFieldRules';
 import { withLinks } from './exportLinks';
 
 /** How many records are looked through for some that have a value. */
@@ -51,27 +59,29 @@ const withDraft = (channel: ChannelDb, { replaces, mapping, template }: FieldDra
   templates: template ? [{ ...template, target_field: FIELD, limit: undefined }] : []
 });
 
-/** What a field that is not saved yet would hold, for a few records that the channel sends. */
-export const previewChannelField = async (
-  db: DatabaseAdapter,
-  saved: ChannelDb,
-  draft: FieldDraft,
-  access: Access,
-  publicAppUrl: string | undefined
-): Promise<ChannelFieldSample[]> => {
-  const workspace = saved.workspace_id;
-  const { locale, template } = draft;
-  if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
-  }
-  const channel = withDraft(saved, draft);
-  await requireMappings(
-    db,
-    workspace,
-    channel.attribute_mappings.filter(one => one.target_field === FIELD)
-  );
-  await requireTemplates(db, workspace, channel.templates);
+type Limited = { limit?: TemplateLimit | undefined };
 
+/** A few records that the channel sends, with what `sampleOf` makes of them. Those with a value first. */
+const sampleRecords = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  {
+    locale,
+    template,
+    options,
+    sampleOf
+  }: {
+    /** `''` for none */
+    locale: string;
+    /** The template that the values are made by, whose limit they are not cut to yet */
+    template?: Limited | undefined;
+    /** The fields to tell the links and the texts of */
+    options: { links: ReadonlySet<string>; texts: ReadonlySet<string> };
+    sampleOf: (row: ExportedEntity) => unknown;
+  },
+  access: Access
+): Promise<ChannelFieldSample[]> => {
+  const workspace = channel.workspace_id;
   const reach = scopeOf(access, 'data.view');
   const ids = await db.entities.listEntityIdsAfter(
     workspace,
@@ -100,20 +110,15 @@ export const previewChannelField = async (
     if (first === undefined) continue;
     const { id } = first.entity;
     if (!isViewable(await viewableLocales(db, access, workspace, id), locale)) continue;
-    const values = await exportEntityValues(db, shaping, id, await readable(id));
+    const content = await exportEntityContent(db, shaping, id, options.texts, await readable(id));
     const [row] = await withLinks(
       db,
       shaping,
-      [
-        {
-          entity_id: id,
-          level: first.depth,
-          values: Object.hasOwn(values, FIELD) ? { [FIELD]: values[FIELD] } : {}
-        }
-      ],
-      access
+      [{ entity_id: id, level: first.depth, ...content }],
+      access,
+      options.links
     );
-    const value = withLinkValues(row!, 'csv', publicAppUrl).values[FIELD] ?? null;
+    const value = sampleOf(row!) ?? null;
     (value === null ? empty : filled).push({ id, value });
   }
 
@@ -135,4 +140,65 @@ export const previewChannelField = async (
       size: text === null ? null : sizeOf(text, template?.limit?.unit ?? 'characters')
     };
   });
+};
+
+const requireLocale = (access: Access, locale: string) => {
+  if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+  }
+};
+
+/** What a field that is not saved yet would hold, for a few records that the channel sends. */
+export const previewChannelField = async (
+  db: DatabaseAdapter,
+  saved: ChannelDb,
+  draft: FieldDraft,
+  access: Access,
+  publicAppUrl: string | undefined
+): Promise<ChannelFieldSample[]> => {
+  const { locale, template } = draft;
+  requireLocale(access, locale);
+  const channel = withDraft(saved, draft);
+  await requireMappings(
+    db,
+    saved.workspace_id,
+    channel.attribute_mappings.filter(one => one.target_field === FIELD)
+  );
+  await requireTemplates(db, saved.workspace_id, channel.templates);
+  return sampleRecords(
+    db,
+    channel,
+    {
+      locale,
+      template,
+      options: { links: new Set([FIELD]), texts: new Set() },
+      sampleOf: row => withLinkValues(row, 'csv', publicAppUrl).values[FIELD]
+    },
+    access
+  );
+};
+
+/** What a column of a delivery target with the template would hold, for a few records. */
+export const previewColumn = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  { locale, template, limit }: { locale: string; template: string } & Limited,
+  access: Access,
+  publicAppUrl: string | undefined
+): Promise<ChannelFieldSample[]> => {
+  requireLocale(access, locale);
+  checkFieldTemplate('the column', template, await channelFieldsOf(db, channel));
+  const source = { type: 'template' as const, template };
+  const fields = templateFields([{ name: 'preview', source }]);
+  return sampleRecords(
+    db,
+    channel,
+    {
+      locale,
+      template: { limit },
+      options: { links: fields, texts: fields },
+      sampleOf: row => columnValue(source, withLinkUrls(row, publicAppUrl), 'json')
+    },
+    access
+  );
 };

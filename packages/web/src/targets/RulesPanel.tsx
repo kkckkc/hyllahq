@@ -3,7 +3,14 @@ import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectTrigger
+} from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -21,40 +28,62 @@ import {
   deliveryRuleRow,
   deliveryTypeLabel
 } from '../channels/deliveryRules';
-import type { ExportField } from '../channels/deliveryTemplateDraft';
+import type { ColumnRow, ExportField } from '../channels/deliveryTemplateDraft';
 import { format, t } from '../i18n/i18n';
 import { AllowedValuesDialog } from './AllowedValuesDialog';
 import styles from './Targets.module.css';
 
 const MAX_RULES = 100;
 
-/** The field of the channel that a rule is about. */
+/** Sets a column apart from a field of the channel, among the choices of one list. */
+const COLUMN = 'column:';
+const FIELD = 'field:';
+
+/** The field of the channel, or the column with a template, that a rule is about. */
 const RuleField = ({
-  row: { id, field },
+  row: { id, field, column },
   label,
   fields,
+  columns,
   onChange
 }: {
   row: DeliveryRuleRow;
   label: string;
   fields: ExportField[] | undefined;
-  onChange: (field: string) => void;
+  columns: readonly ColumnRow[];
+  onChange: (about: Pick<DeliveryRuleRow, 'field' | 'column'>) => void;
 }) => {
-  const items = (fields ?? []).map(({ key, label: name }) => ({ value: key, label: name }));
+  const ofChannel = (fields ?? []).map(({ key, label: name }) => ({
+    value: `${FIELD}${key}`,
+    label: name
+  }));
+  const ofFile = columns.map(({ id: key, name }) => ({ value: `${COLUMN}${key}`, label: name }));
   // A field saved earlier that the channel no longer offers
-  const isGone = field !== '' && !items.some(({ value }) => value === field);
-  if (isGone) items.push({ value: field, label: field });
+  const isGone =
+    column === null && field !== '' && !ofChannel.some(({ value }) => value === `${FIELD}${field}`);
+  if (isGone) ofChannel.push({ value: `${FIELD}${field}`, label: field });
   const isBroken = isGone && fields !== undefined;
   const describedBy = `${id}-gone`;
+  const groups = [
+    { label: t('targets.channelFields'), items: ofChannel },
+    { label: t('targets.templatedColumns'), items: ofFile }
+  ].filter(({ items }) => items.length > 0);
   return (
     <div className={styles.sourceCell}>
       <Select
         // Named, as the browser leaves out what has no name when it checks the form
         name={`${id}-field`}
         required
-        items={items}
-        value={field === '' ? null : field}
-        onValueChange={value => value !== null && onChange(value)}
+        items={[...ofChannel, ...ofFile]}
+        value={column === null ? (field === '' ? null : `${FIELD}${field}`) : `${COLUMN}${column}`}
+        onValueChange={value => {
+          if (value === null) return;
+          onChange(
+            value.startsWith(COLUMN)
+              ? { field: '', column: value.slice(COLUMN.length) }
+              : { field: value.slice(FIELD.length), column: null }
+          );
+        }}
       >
         <SelectTrigger
           aria-label={label}
@@ -64,10 +93,15 @@ const RuleField = ({
           placeholder={t('channels.deliveryChooseField')}
         />
         <SelectContent>
-          {items.map(({ value, label: name }) => (
-            <SelectItem key={value} value={value}>
-              {name}
-            </SelectItem>
+          {groups.map(({ label: group, items }) => (
+            <SelectGroup key={group}>
+              <SelectGroupLabel>{group}</SelectGroupLabel>
+              {items.map(({ value, label: name }) => (
+                <SelectItem key={value} value={value}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           ))}
         </SelectContent>
       </Select>
@@ -84,20 +118,27 @@ const RuleField = ({
 export const RulesPanel = ({
   rows,
   fields,
+  columns,
   onChange
 }: {
   rows: DeliveryRuleRow[];
   /** What the channel has to send; undefined until that is known */
   fields: ExportField[] | undefined;
+  /** The columns of the file, of which those with a template can have a rule of their own */
+  columns: readonly ColumnRow[];
   onChange: (rows: DeliveryRuleRow[]) => void;
 }) => {
   const [open, setOpen] = useState<string | null>(null);
   const change = (id: string, patch: Partial<DeliveryRuleRow>) =>
     onChange(rows.map(row => (row.id === id ? { ...row, ...patch } : row)));
-  const nameOf = (row: DeliveryRuleRow) =>
-    row.field === ''
-      ? format().number(rows.indexOf(row) + 1)
-      : (fields?.find(({ key }) => key === row.field)?.label ?? row.field);
+  const templated = columns.filter(({ type, name }) => type === 'template' && name !== '');
+  const nameOf = (row: DeliveryRuleRow) => {
+    const name =
+      row.column === null
+        ? (fields?.find(({ key }) => key === row.field)?.label ?? row.field)
+        : (columns.find(({ id }) => id === row.column)?.name ?? '');
+    return name === '' ? format().number(rows.indexOf(row) + 1) : name;
+  };
   const opened = rows.find(({ id }) => id === open);
   return (
     <ChannelBlock
@@ -157,7 +198,8 @@ export const RulesPanel = ({
                         row={row}
                         label={t('targets.fieldOfRule', { number: index + 1 })}
                         fields={fields}
-                        onChange={field => change(row.id, { field })}
+                        columns={templated}
+                        onChange={about => change(row.id, about)}
                       />
                     </TableCell>
                     <TableCell>

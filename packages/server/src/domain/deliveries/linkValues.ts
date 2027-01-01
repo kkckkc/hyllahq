@@ -1,10 +1,32 @@
-import type { DeliveryFormat } from '@hyllahq/api-types/deliveriesContract';
+import {
+  type DeliveryFormat,
+  type DeliveryTarget,
+  type DeliveryTemplateColumn,
+  sendsAssets
+} from '@hyllahq/api-types/deliveriesContract';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
+import { templateFields } from './columnTemplate';
+import type { ExportOptions } from '../variants/flattenExport';
+import type { ExportedEntity } from '../variants/flattenExport';
 import type { SentLink, SentLinks } from '../channels/exportLinks';
 
 /** Whether the files of a format hold more of a link than its id; the others have set names. */
 export const sendsLinks = (format: DeliveryFormat): format is 'json' | 'csv' =>
   format === 'json' || format === 'csv';
+
+/** What a target has to be told of the exported values: of links and assets, and for its templates. */
+export const exportOptionsOf = (target: {
+  format: DeliveryFormat;
+  output_template: readonly DeliveryTemplateColumn[] | null;
+  assets: DeliveryTarget['assets'];
+}): ExportOptions => {
+  const fields = templateFields(target.output_template);
+  return {
+    links: sendsLinks(target.format) || (fields.size > 0 && fields),
+    texts: fields,
+    assets: sendsAssets(target)
+  };
+};
 
 /** Whether links are written for a program or, in a cell of a CSV file, to be read. */
 export type LinkForm = 'json' | 'csv';
@@ -50,6 +72,27 @@ export const linkValue = (
 
 type LinkedRow = { values: Record<string, unknown>; links?: SentLinks | undefined };
 
+/** The row with URLs that can be fetched for its links. Without the URL of the app there are none. */
+export const withLinkUrls = <T extends { links?: SentLinks | undefined }>(
+  row: T,
+  publicAppUrl: string | undefined
+): T => {
+  if (row.links === undefined) return row;
+  const absolute = ({ url, ...link }: SentLink): SentLink =>
+    url === undefined || publicAppUrl === undefined
+      ? link
+      : { ...link, url: `${publicAppUrl}${url}` };
+  return {
+    ...row,
+    links: Object.fromEntries(
+      Object.entries(row.links).map(([field, linked]) => [
+        field,
+        Array.isArray(linked) ? linked.map(absolute) : absolute(linked)
+      ])
+    )
+  };
+};
+
 /**
  * The row with its links in place of their ids, as a JSON or CSV file holds them. Without the URL of
  * the app nothing can be fetched, so there are no URLs.
@@ -59,17 +102,11 @@ export const withLinkValues = <T extends LinkedRow>(
   form: LinkForm,
   publicAppUrl: string | undefined
 ): T => {
-  if (row.links === undefined) return row;
-  const absolute = ({ url, ...link }: SentLink): SentLink =>
-    url === undefined || publicAppUrl === undefined
-      ? link
-      : { ...link, url: `${publicAppUrl}${url}` };
-  const links: SentLinks = {};
+  const { links } = withLinkUrls(row, publicAppUrl);
+  if (links === undefined) return row;
   const values = { ...row.values };
-  for (const [field, linked] of Object.entries(row.links)) {
-    const sent = Array.isArray(linked) ? linked.map(absolute) : absolute(linked);
-    links[field] = sent;
-    const value = linkValue(sent, form);
+  for (const [field, linked] of Object.entries(links)) {
+    const value = linkValue(linked, form);
     if (value === undefined) delete values[field];
     else values[field] = value;
   }
@@ -81,3 +118,20 @@ export const withoutLinks = <T extends { links?: SentLinks | undefined }>({
   links: _links,
   ...row
 }: T) => row as Omit<T, 'links'>;
+
+/** The row with only those links and texts that something a target is sent is made of. */
+export const onlySent = (target: {
+  format: DeliveryFormat;
+  output_template: readonly DeliveryTemplateColumn[] | null;
+}) => {
+  const fields = templateFields(target.output_template);
+  const read = <T>(items: Record<string, T> | undefined) => {
+    const kept = Object.entries(items ?? {}).filter(([field]) => fields.has(field));
+    return kept.length === 0 ? undefined : Object.fromEntries(kept);
+  };
+  return ({ links: linked, texts: all, ...row }: ExportedEntity): ExportedEntity => {
+    const links = sendsLinks(target.format) ? linked : read(linked);
+    const texts = read(all);
+    return { ...row, ...(links && { links }), ...(texts && { texts }) };
+  };
+};

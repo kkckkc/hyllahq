@@ -6,7 +6,12 @@ import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { useState } from 'react';
 import { channelAssetsQuery } from '../assets/channelAssetQueries';
 import overview from '../channels/ChannelOverview.module.css';
-import { columnRow, type ExportField, templateOf } from '../channels/deliveryTemplateDraft';
+import {
+  columnRow,
+  type ExportField,
+  fieldsOfColumn,
+  templateOf
+} from '../channels/deliveryTemplateDraft';
 import { FastPathFields } from '../channels/FastPathFields';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -35,6 +40,7 @@ export const FileFields = ({
   // The attributes of a format with names of its own are shown whether they were chosen or not
   const rows = isSet ? (layout?.rows ?? null) : columns;
   // Only files hold more of a link than its id
+  const read = columns && new Set(templateOf(columns).flatMap(fieldsOfColumn));
   const isFile = format === 'json' || format === 'csv';
   const listsAssets = sendsAssets({
     format,
@@ -44,9 +50,7 @@ export const FileFields = ({
   const refersToAssets =
     isFile &&
     (fields ?? []).some(
-      ({ key, linksTo }) =>
-        linksTo === 'asset' &&
-        (columns === null || columns.some(({ type, field }) => type === 'field' && field === key))
+      ({ key, linksTo }) => linksTo === 'asset' && (read === null || read.has(key))
     );
   const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: isFile });
   const linksNothing =
@@ -121,6 +125,8 @@ export const FileFields = ({
           rules={rules}
           fields={fields}
           layout={layout}
+          channel={channel}
+          locale={draft.locale}
           renditions={(isFile && assets.data?.renditions) || []}
           onChange={setColumns}
         />

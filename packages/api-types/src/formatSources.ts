@@ -1,4 +1,5 @@
 import type { ChannelAssetConfig } from './assetDeliveryContract';
+import { fieldsOfTemplate } from './channelTemplate';
 import type { Channel } from './channelsContract';
 import type { DeliveryTemplateColumn } from './deliveriesContract';
 import { type Fill, FILLED, REQUIREMENTS, type SetFormat } from './formatAttributes';
@@ -48,7 +49,7 @@ export type SourceContext = {
 export type AttributeSource =
   | { type: 'field'; field: string }
   | { type: 'fill'; fill: Fill }
-  /** Something else that was chosen, such as a fixed text */
+  /** Something else that was chosen, such as a fixed text or a template */
   | { type: 'other' }
   /** Attributes nested in it have columns of their own */
   | { type: 'parts' }
@@ -69,6 +70,10 @@ export const attributeSource = (
   if (fill !== undefined && FIRST.includes(fill.fill)) return fill;
   const nothing = fill ?? { type: 'missing' as const };
   if (source?.type === 'text' && source.value.trim() === '') return nothing;
+  if (source?.type === 'template') {
+    const read = fieldsOfTemplate(source.template);
+    return read.length > 0 && !read.some(field => fields.has(field)) ? nothing : { type: 'other' };
+  }
   if (source !== null && source.type !== 'field' && source.type !== 'automatic') {
     return { type: 'other' };
   }

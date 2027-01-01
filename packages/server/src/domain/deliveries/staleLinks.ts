@@ -6,6 +6,7 @@ import { fingerprint } from '../releases/fingerprint';
 import { receivedRow } from '../releases/targetPlan';
 import { loadExportShaping } from '../variants/flattenExport';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
+import { linkTexts, templateFields } from './columnTemplate';
 import { inCurrentNames } from './fieldRenames';
 
 /**
@@ -52,8 +53,15 @@ export const staleLinkRoots = async (
   );
   // The names of the fields are the current ones already
   const settings = { ...target, fast_path: null, renamed_fields: null };
+  const inTemplates = templateFields(target.output_template);
   const received = (links: SentLinks) =>
-    fingerprint(receivedRow(settings, { entity_id: '', level: 0, values: idsOf(links), links }));
+    fingerprint([
+      receivedRow(settings, { entity_id: '', level: 0, values: idsOf(links), links }),
+      // A part of a template can be left out here for a value other than a link
+      Object.entries(links).flatMap(([field, link]) =>
+        inTemplates.has(field) ? [[field, linkTexts(link)]] : []
+      )
+    ]);
   const stale = held.filter(({ links }, index) => received(links) !== received(now[index]!));
   return [...new Set(stale.map(({ root_id }) => root_id))];
 };

@@ -2,7 +2,7 @@ import { type Access, localesAnywhere } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
-import { flattenToLevel } from '../variants/flattenExport';
+import { type ExportOptions, flattenToLevel } from '../variants/flattenExport';
 import { orVariantError } from '../variants/variantTree';
 import { isViewable } from '../workspace/recordAccess';
 
@@ -17,8 +17,7 @@ export const exportChannel = async (
   locale: string,
   access: Access,
   rootIds?: readonly string[],
-  /** Whether to tell what the links in the values are to, and which assets each record has */
-  options: { links?: boolean; assets?: boolean } = {}
+  options: ExportOptions = {}
 ) => {
   if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
     throw new ORPCError('FORBIDDEN', {

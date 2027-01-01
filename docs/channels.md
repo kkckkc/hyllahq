@@ -46,7 +46,7 @@ and in every JSON and CSV file:
 - A release sends links as they were when it was captured. The URLs keep working until the channel turns public links
   off or the rights end.
 
-Formats with set names, such as Google Shopping, are sent ids.
+Formats with set names, such as Google Shopping, are sent ids, except in a [template](#templates-in-a-layout).
 
 ## Assets in files
 
@@ -114,8 +114,46 @@ are counted as `max_length` of an attribute counts them, and `bytes` as UTF-8.
 
 A delivery target can have an `output_template`, a list of columns for a CSV or JSON file without a
 dedicated connector. Each has a `name` and a `source`: a `field` of the shaped export, `entity_id`,
-`level`, `category_id`, `category_path` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
-own envelope, and only the fields and texts shape their `values`.
+`level`, `category_id`, `category_path`, a fixed `text` or a [`template`](#templates-in-a-layout). In JSON, `price.current` makes a nested object. Rollback files keep their
+own envelope, and only the fields, templates and texts shape their `values`.
+
+### Templates in a layout
+
+A column of any format with a layout can be a text of several fields:
+
+```json
+{
+  "name": "title",
+  "source": {
+    "type": "template",
+    "template": "{brand} {\"Item name\"}[ - {color}]",
+    "limit": { "max": 150, "unit": "characters" }
+  }
+}
+```
+
+The syntax is that of the templates of a channel, with lists, tables, joins and `limit`. What differs is that it reads the
+**fields of the channel**, after the channel has converted, mapped and composed them, and not the attributes:
+
+- A field goes by its name in the channel. One that is not a plain word is quoted, with `\` before a `"` or `\` in it:
+  `{"Item name"}`, `{"size[eu]"[0].width}`, `{join("Item name", color, ", ")}`. An attribute that the channel has not named
+  is read by its id, which the page of the target shows as its name.
+- A select or multi-select that the channel does not map inserts the labels of its options.
+- A link inserts the name of the record, or else its identifier, or the URL of the image, also in formats that are sent
+  ids otherwise. One with neither counts as missing; an id is never inserted.
+- A column whose text is empty is left out, or empty in CSV. A rule can be about the text of the column, by its name and
+  `"of": "column"`: `{ "field": "title", "of": "column", "required": true }`.
+- The column counts as a source for an attribute that the format requires, unless the channel has none of the fields that
+  it reads.
+- A template follows a field that gets another name. When a field is gone it counts as missing, and the column is marked.
+- A record is sent again when the text of the column changes, also by the label of an option or the name of a linked
+  record. Releases and rollbacks use the labels and links as they were captured.
+
+`POST /workspaces/{workspace}/channels/{channel}/column-preview` shows what a template makes of a few records.
+
+Use a templated field of the **channel** for a text that more than one target or the channel export needs, or that differs
+by language. Use a template on the **target** for what only that receiver wants, such as the title of a shopping feed:
+it adds no field to the export and to the targets without a layout.
 
 ### Formats with attribute names of their own
 
@@ -176,7 +214,7 @@ values reach the channel without a full export:
 
 `fields` and `key_fields` are fields of the shaped export, by the id of an attribute that the channel has not named.
 The file has the same names as a full delivery. With an `output_template`, they must be in
-it. Every 5 minutes the job server compares `fields` with what the target was last sent, and sends the
+it; for `fields`, a template that reads them is enough. Every 5 minutes the job server compares `fields` with what the target was last sent, and sends the
 records that differ as `update-v1-<delivery id>.json`:
 
 ```json
@@ -196,6 +234,8 @@ records that differ as `update-v1-<delivery id>.json`:
 In CSV the columns are `operation`, `entity_id` and the fields. A changed record always carries all of
 the fields, `null` or empty when it has no value, so the same update can be applied twice.
 
+- A column with a template that reads one of `fields` is sent along, under its own name. Its text has the new values of
+  `fields`, and the other values as the target was last sent them.
 - Updates start after the first full delivery or release to the target, and again after its
   destination, locale, format or layout changes.
 - Only records the target holds are updated. New records come with the next full delivery, and archived
