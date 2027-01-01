@@ -33,7 +33,7 @@ export const TargetMenu = ({
   const canReadReleases = useCan('data.view');
   const [open, setOpen] = useState<'delete' | 'release' | null>(null);
   const { run, toggle } = useDeliveryMutations(workspace, channel.code);
-  const { live, release, toggle: toggling } = targetDeliveries(channel, target);
+  const { live, files, release, toggle: toggling } = targetDeliveries(channel, target);
   const paused = isPaused(target);
   const { id, missing_sources } = target;
   const isLacking = missing_sources.length > 0;
@@ -86,6 +86,14 @@ export const TargetMenu = ({
               onClick={act(() => run.mutate({ id, everything: true }))}
             >
               <MenuText text={t('targets.sendAll')} hint={t('targets.sendAllHint')} />
+            </MenuItem>
+          )}
+          {files.available && (
+            <MenuItem
+              disabled={!files.ready || run.isPending}
+              onClick={act(() => run.mutate({ id, uploadAssets: true }))}
+            >
+              <MenuText text={t('targets.uploadAll')} hint={t('targets.uploadAllHint')} />
             </MenuItem>
           )}
           {canReadReleases && release.available && (

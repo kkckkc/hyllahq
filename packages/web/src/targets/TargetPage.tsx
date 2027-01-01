@@ -433,6 +433,14 @@ const TargetDetail = ({ channel, target }: { channel: Channel; target: DeliveryT
                     <MenuText text={t('targets.sendAll')} hint={t('targets.sendAllHint')} />
                   </MenuItem>
                 )}
+                {deliveries.files.available && (
+                  <MenuItem
+                    disabled={run.isPending || !deliveries.files.ready}
+                    onClick={() => run.mutate({ id, uploadAssets: true })}
+                  >
+                    <MenuText text={t('targets.uploadAll')} hint={t('targets.uploadAllHint')} />
+                  </MenuItem>
+                )}
                 <MenuItem onClick={copy}>
                   <MenuText text={t('common.copy')} hint={t('targets.copyHint')} />
                 </MenuItem>

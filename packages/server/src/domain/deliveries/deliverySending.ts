@@ -10,18 +10,28 @@ import { DeliveryError, scrubMessage } from './deliveryErrors';
 import { startDueFull } from '../liveDeliveries/dueFull';
 import { settleLiveRun } from '../liveDeliveries/liveRun';
 import type { DeliveryFile } from './deliveryOutput';
-import { needsSecret } from './deliveryConfig';
+import { needsSecret, NO_LOCAL_FOLDER_MESSAGE } from './deliveryConfig';
 import type { DeliverySender } from './senders/deliverySender';
 import { sendHttp } from './senders/httpSender';
 import { writeLocalFiles } from './senders/localSender';
 import { sendS3 } from './senders/s3Sender';
 import { sendSftp } from './senders/sftpSender';
+import type { AssetUploaders } from './senders/assetUploader';
+import { uploadToFolder } from './senders/localUploader';
+import { uploadToS3 } from './senders/s3Uploader';
+import { uploadOverSftp } from './senders/sftpUploader';
 
 const logger = createLogger('deliveries');
 
 export type DeliverySenders = Record<'http' | 's3' | 'sftp', DeliverySender>;
 
 export const defaultSenders: DeliverySenders = { http: sendHttp, s3: sendS3, sftp: sendSftp };
+
+export const defaultUploaders: AssetUploaders = {
+  s3: uploadToS3,
+  sftp: uploadOverSftp,
+  local: uploadToFolder
+};
 
 export type DeliveryEnvironment = {
   ai: Pick<AiConfig, 'encryption'>;
@@ -48,9 +58,6 @@ export const isPermanent = (error: unknown) =>
   error instanceof PermanentJobError ||
   error instanceof ORPCError ||
   (error instanceof DeliveryError && error.permanent);
-
-export const NO_LOCAL_FOLDER_MESSAGE =
-  'The installation has no folder for local deliveries: DEV_DELIVERY_DIR is not set';
 
 const localFolderOf = (env: Pick<DeliveryEnvironment, 'devDeliveryDir'>) => {
   if (env.devDeliveryDir === undefined) throw new DeliveryError(NO_LOCAL_FOLDER_MESSAGE, true);

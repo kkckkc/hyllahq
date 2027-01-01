@@ -8,6 +8,14 @@ export class PermanentJobError extends Error {
   }
 }
 
+/** Thrown by a handler that got somewhere and has more to do than one attempt has time for. */
+export class ContinueJobError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContinueJobError';
+  }
+}
+
 /** Thrown when a handler observes a cancellation before committing its work. */
 export class CancelledJobError extends Error {
   constructor() {

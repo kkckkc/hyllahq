@@ -1,4 +1,4 @@
-import { isFeedFormat, sendsAssets } from '@hyllahq/api-types/deliveriesContract';
+import { isFeedFormat, sendsAssetFiles, sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { publishedLabeller } from '../locales/modelLabels';
@@ -106,6 +106,7 @@ export const loadExportShaping = async (
       templateFields(target.output_template).size > 0
   );
   const listsAssets = targets.some(sendsAssets);
+  const uploadsAssets = targets.some(sendsAssetFiles);
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
@@ -123,6 +124,7 @@ export const loadExportShaping = async (
     freezesParents,
     hasFiles,
     listsAssets,
+    uploadsAssets,
     taxonomy,
     checks
   };
@@ -318,7 +320,9 @@ export const withFrozen = async (
   rows: readonly ExportedEntity[]
 ) => {
   const linked = shaping.hasFiles ? await withLinks(db, shaping, rows) : rows;
-  const listed = shaping.listsAssets ? await withAssets(db, shaping, linked) : linked;
+  const listed = shaping.listsAssets
+    ? await withAssets(db, shaping, linked, undefined, shaping.uploadsAssets)
+    : linked;
   return withParents(db, shaping, listed);
 };
 
@@ -405,8 +409,9 @@ export type ExportOptions = {
   links?: boolean | ReadonlySet<string>;
   /** The fields to tell the texts of */
   texts?: ReadonlySet<string>;
-  /** Whether to tell which assets each record has */
+  /** Whether to tell which assets each record has, and with `files` what there is to upload of them */
   assets?: boolean;
+  files?: boolean;
 };
 
 /**
@@ -420,7 +425,7 @@ export const flattenToLevel = async (
   locale: string,
   access?: Access,
   rootIds?: readonly string[],
-  { links = false, texts, assets = false }: ExportOptions = {}
+  { links = false, texts, assets = false, files = false }: ExportOptions = {}
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const entities = await channelEntities(db, channel, access, rootIds);
@@ -450,5 +455,5 @@ export const flattenToLevel = async (
     links === false
       ? exported
       : await withLinks(db, shaping, exported, access, links === true ? undefined : links);
-  return assets ? withAssets(db, shaping, linked, access) : linked;
+  return assets ? withAssets(db, shaping, linked, access, files) : linked;
 };

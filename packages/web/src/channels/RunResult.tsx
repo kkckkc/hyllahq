@@ -3,7 +3,7 @@ import { Button } from '@hyllahq/components/Button';
 import { t } from '../i18n/i18n';
 import { StatusDot } from '../lib/StatusDot';
 import styles from './ChannelOverview.module.css';
-import { deliveryProblem, deliveryStatus, deliveryTone } from './deliveryRunText';
+import { deliveryFiles, deliveryProblem, deliveryStatus, deliveryTone } from './deliveryRunText';
 
 /** How a delivery went, what was wrong with it, and a way to what was rejected. */
 export const RunResult = ({
@@ -14,11 +14,13 @@ export const RunResult = ({
   onRejections: () => void;
 }) => {
   const problem = deliveryProblem(run);
+  const files = deliveryFiles(run);
   return (
     <>
       <StatusDot tone={deliveryTone(run)} />
       {deliveryStatus(run)}
       {problem !== null && <div className={styles.note}>{problem}</div>}
+      {files !== null && <div className={styles.note}>{files}</div>}
       {run.written_path !== null && (
         <div className={styles.note}>
           <code>{run.written_path}</code>

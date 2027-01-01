@@ -9,7 +9,8 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { templatedColumns } from '../deliveries/columnTemplate';
 import { applyTemplate, columnValue } from '../deliveries/deliveryTemplate';
-import { assetColumnsOf, withAssetUrls } from '../deliveries/assetValues';
+import { assetsFolderOf } from '../deliveries/assetPaths';
+import { assetColumnsOf, withAssetRefs } from '../deliveries/assetValues';
 import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { layoutOf } from '../deliveries/fastPathPlan';
@@ -57,7 +58,13 @@ const listsRecords = (format: DeliveryTargetDb['format']) =>
 export const receivedRow = (
   target: Pick<
     DeliveryTargetDb,
-    'format' | 'output_template' | 'assets' | 'fast_path' | 'renamed_fields'
+    | 'format'
+    | 'method'
+    | 'output_template'
+    | 'assets'
+    | 'assets_folder'
+    | 'fast_path'
+    | 'renamed_fields'
   >,
   stored: ExportedEntity
 ) => {
@@ -97,7 +104,9 @@ export const receivedRow = (
     target.format === 'csv' ? 'csv' : 'json',
     ''
   );
-  const listed = sendsAssets(target) ? withAssetUrls({ assets }, '').assets : undefined;
+  const listed = sendsAssets(target)
+    ? withAssetRefs({ assets }, '', assetsFolderOf(target)).assets
+    : undefined;
   if (target.output_template !== null) {
     return applyTemplate(
       target.output_template,

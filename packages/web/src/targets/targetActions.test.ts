@@ -4,6 +4,9 @@ import { targetDeliveries } from './targetActions';
 const target = {
   follows: 'live',
   format: 'json',
+  method: 'sftp',
+  assets: 'none',
+  output_template: null,
   last_run: null,
   missing_sources: [] as string[],
   enabled: true,
@@ -20,6 +23,16 @@ describe('targetDeliveries', () => {
     expect(available('live')).toEqual({ live: true, release: false });
     expect(available('releases')).toEqual({ live: false, release: true });
     expect(available(null)).toEqual({ live: true, release: true });
+  });
+
+  it('uploads files again only where they are uploaded, once something was sent', () => {
+    const files = (changes: object) => targetDeliveries(open, { ...target, ...changes }).files;
+    expect(files({}).available).toBe(false);
+    expect(files({ assets: 'files', method: 'http' }).available).toBe(false);
+    expect(files({ assets: 'files' })).toEqual({ available: true, ready: false });
+    const last_run = { status: 'succeeded' };
+    expect(files({ assets: 'files', last_run }).ready).toBe(true);
+    expect(files({ assets: 'files', last_run: { status: 'running' } }).ready).toBe(false);
   });
 
   it('delivers nothing while the channel is paused', () => {

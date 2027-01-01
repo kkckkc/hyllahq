@@ -2,11 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { LOCALE_FILE_KINDS, type LocaleFile } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
-import { createLogger } from '../../utils/logger';
 import { AssetUploadError, createIngest, tooLarge } from './assetIngest';
+import { deleteStoredFiles, letGoOfFiles } from './retiredFiles';
 import type { AssetLocaleFileDb, LocaleFilePurpose } from './db/assetsDatabase';
-
-const logger = createLogger('assets');
 
 /** Where the captions and language versions of assets are kept, by their file key. */
 export const LOCALE_FILE_SCOPE = 'asset-locale-files';
@@ -40,14 +38,26 @@ export const removeLocaleFiles = async (
   workspaceId: string,
   files: readonly Pick<AssetLocaleFileDb, 'file_key'>[]
 ) => {
-  for (const file of files) {
-    try {
-      await storage.delete(workspaceId, LOCALE_FILE_SCOPE, file.file_key);
-    } catch (error) {
-      logger.error(`Could not remove locale file ${file.file_key}`, error);
-    }
-  }
+  await deleteStoredFiles(
+    storage,
+    workspaceId,
+    files.map(({ file_key }) => ({ scope: LOCALE_FILE_SCOPE, file_key }))
+  );
 };
+
+/** As `removeLocaleFiles`, for an asset that stays, whose files a release may still send. */
+export const removeReplacedLocaleFiles = (
+  db: DatabaseAdapter,
+  storage: FileStorage,
+  workspaceId: string,
+  files: readonly Pick<AssetLocaleFileDb, 'asset_id' | 'file_key'>[]
+) =>
+  letGoOfFiles(
+    db,
+    storage,
+    workspaceId,
+    files.map(({ asset_id, file_key }) => ({ asset_id, scope: LOCALE_FILE_SCOPE, file_key }))
+  );
 
 /** Reads a body of at most `maxBytes`, failing as soon as it is larger. */
 const readLimited = async (body: ReadableStream<Uint8Array>, maxBytes: number) => {
@@ -175,6 +185,8 @@ export const setLocaleFile = async (request: SetLocaleFileRequest): Promise<Loca
     await removeLocaleFiles(storage, workspaceId, [file]);
     throw error;
   }
-  if (replaced !== null) await removeLocaleFiles(storage, workspaceId, [replaced]);
+  if (replaced !== null) {
+    await removeReplacedLocaleFiles(db, storage, workspaceId, [replaced]);
+  }
   return toLocaleFile(file);
 };

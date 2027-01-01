@@ -1,4 +1,5 @@
-import { renditionsWithFiles } from './retiredRenditions';
+import { deleteStoredFiles } from './retiredFiles';
+import { channelsThatKeep, renditionsWithFiles } from './retiredRenditions';
 import type { AssetRenditionDb } from './db/assetDeliveryDatabase';
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
@@ -17,11 +18,12 @@ import { openChangeSet } from '../history/historyService';
 import { isViewable, requireRecordRight } from '../workspace/recordAccess';
 import { recordLinkChange } from './assetLinkHistory';
 import { cleanFileName } from './assetFileNames';
-import { removeLocaleFiles } from './assetLocaleFiles';
+import { removeLocaleFiles, removeReplacedLocaleFiles } from './assetLocaleFiles';
 import { removeRenditionFiles } from './assetRenditionStore';
 import {
   LinkedAssetConflict,
   removeFiles,
+  removeReplacedFile,
   setDefaultAlt,
   toAssets,
   writeDefaultAlt
@@ -179,6 +181,9 @@ export const createAssetsRouter = (storage: FileStorage) =>
         const renditions = await renditionsWithFiles(context.db, input.workspace, {
           assetIds: [input.id]
         });
+        const retired = await context.db.assetDelivery.listRetiredFiles(input.workspace, [
+          input.id
+        ]);
         const deleted = found(
           await context.db.core
             .transaction(tx => tx.assets.deleteAsset(input.workspace, input.id))
@@ -196,6 +201,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
         await removeFiles(storage, input.workspace, deleted);
         await removeLocaleFiles(storage, input.workspace, localeFiles);
         await removeRenditionFiles(storage, input.workspace, renditions);
+        await deleteStoredFiles(storage, input.workspace, retired);
         return { deleted: true as const };
       }),
 
@@ -284,14 +290,10 @@ export const createAssetsRouter = (storage: FileStorage) =>
             await tx.assets.putLocaleFile({ ...file, asset_id: into });
           }
           // Links to the images of the duplicate in what was sent go on working
-          const linkable = new Set(
-            (await tx.assetDelivery.listChannelConfigs(workspace))
-              .filter(config => config.public_images)
-              .map(config => config.channel_code)
-          );
+          const keeping = await channelsThatKeep(tx, workspace);
           const renditions: AssetRenditionDb[] = [];
           for (const rendition of await renditionsWithFiles(tx, workspace, { assetIds: [id] })) {
-            if (!linkable.has(rendition.channel_code)) {
+            if (!keeping.has(rendition.channel_code)) {
               renditions.push(rendition);
               continue;
             }
@@ -307,11 +309,23 @@ export const createAssetsRouter = (storage: FileStorage) =>
           // Values read from the duplicate are now from the original
           await tx.ai.moveProposalSources(workspace, id, into);
           await tx.workspacePublications.moveReceivedAsset(workspace, id, into);
+          const retired = await tx.assetDelivery.listRetiredFiles(workspace, [id]);
+          for (const file of retired)
+            await tx.assetDelivery.retireFile({ ...file, asset_id: into });
           await tx.assets.deleteAsset(workspace, id);
           return { deleted, localeFiles, renditions };
         });
-        await removeFiles(storage, workspace, merged.deleted);
-        await removeLocaleFiles(storage, workspace, merged.localeFiles);
+        // What was sent of the duplicate may be sent again, so its files are kept for the original
+        await removeReplacedFile(context.db, storage, workspace, {
+          asset_id: into,
+          file_key: merged.deleted.file_key
+        });
+        await removeReplacedLocaleFiles(
+          context.db,
+          storage,
+          workspace,
+          merged.localeFiles.map(({ file_key }) => ({ asset_id: into, file_key }))
+        );
         await removeRenditionFiles(storage, workspace, merged.renditions);
         const row = found(await context.db.assets.getAsset(workspace, into), NOT_FOUND);
         return (await toAssets(context.db, workspace, [row], readableAlt(context)))[0]!;
@@ -334,6 +348,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
         const renditions = await renditionsWithFiles(context.db, workspace, {
           assetIds: ids
         });
+        const retired = await context.db.assetDelivery.listRetiredFiles(workspace, ids);
         const deleted = await context.db.core.transaction(tx =>
           tx.assets.deleteUnusedAssets(workspace, ids)
         );
@@ -343,6 +358,11 @@ export const createAssetsRouter = (storage: FileStorage) =>
           storage,
           workspace,
           localeFiles.filter(file => gone.has(file.asset_id))
+        );
+        await deleteStoredFiles(
+          storage,
+          workspace,
+          retired.filter(file => gone.has(file.asset_id))
         );
         await removeRenditionFiles(
           storage,

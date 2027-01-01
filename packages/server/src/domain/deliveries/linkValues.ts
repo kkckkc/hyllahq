@@ -1,10 +1,11 @@
 import {
   type DeliveryFormat,
-  type DeliveryTarget,
   type DeliveryTemplateColumn,
   sendsAssets
 } from '@hyllahq/api-types/deliveriesContract';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
+import { assetsFolderOf } from './assetPaths';
+import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 import { templateFields } from './columnTemplate';
 import type { ExportOptions } from '../variants/flattenExport';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -15,16 +16,18 @@ export const sendsLinks = (format: DeliveryFormat): format is 'json' | 'csv' =>
   format === 'json' || format === 'csv';
 
 /** What a target has to be told of the exported values: of links and assets, and for its templates. */
-export const exportOptionsOf = (target: {
-  format: DeliveryFormat;
-  output_template: readonly DeliveryTemplateColumn[] | null;
-  assets: DeliveryTarget['assets'];
-}): ExportOptions => {
+export const exportOptionsOf = (
+  target: Pick<
+    DeliveryTargetDb,
+    'method' | 'format' | 'output_template' | 'assets' | 'assets_folder'
+  >
+): ExportOptions => {
   const fields = templateFields(target.output_template);
   return {
     links: sendsLinks(target.format) || (fields.size > 0 && fields),
     texts: fields,
-    assets: sendsAssets(target)
+    assets: sendsAssets(target),
+    files: assetsFolderOf(target) !== null
   };
 };
 

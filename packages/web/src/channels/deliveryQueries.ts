@@ -96,13 +96,24 @@ export const useDeliveryMutations = (workspace: string, channel: string) => {
       mutationFn: ({
         id,
         releaseId,
-        everything
+        everything,
+        uploadAssets
       }: {
         id: string;
         releaseId?: string;
         /** Sends a target that gets only changes all of it once more */
         everything?: boolean;
-      }) => api.deliveries.run({ workspace, channel, id, release_id: releaseId, everything }),
+        /** Uploads the files of assets once more, without data */
+        uploadAssets?: boolean;
+      }) =>
+        api.deliveries.run({
+          workspace,
+          channel,
+          id,
+          release_id: releaseId,
+          everything,
+          upload_assets: uploadAssets
+        }),
       onSuccess: refresh
     }),
     remove: useMutation({

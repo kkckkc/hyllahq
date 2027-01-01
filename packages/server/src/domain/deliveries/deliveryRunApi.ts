@@ -38,6 +38,11 @@ export const toApiRun = (
   removed_records: run.removed_records,
   rejected_records: rejectedCount(access, run),
   bytes: run.bytes,
+  assets_only: run.assets_only,
+  assets_uploaded: run.assets_uploaded,
+  assets_skipped: run.assets_skipped,
+  assets_failed: run.assets_failed,
+  assets_bytes: run.assets_bytes,
   file_id: run.file_id,
   written_path: run.written_path,
   // What the file holds is what the owner could see, so a download needs all of that

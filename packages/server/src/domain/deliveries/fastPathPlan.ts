@@ -9,6 +9,7 @@ import type { ListingDb } from '../listings/db/listingsDatabase';
 import { templatedColumns } from './columnTemplate';
 import { fingerprint } from '../releases/fingerprint';
 import type { ExportedEntity } from '../variants/flattenExport';
+import { assetsFolderOf } from './assetPaths';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 
 /** Where a target is sent and in what form; what was sent in another layout is not known there. */
@@ -30,8 +31,13 @@ export const layoutOf = (target: DeliveryTargetDb) =>
           target.amazon.stock_field
         ]),
     ...(target.merchant == null ? [] : [target.merchant]),
-    // Left out when there are none, so that what targets were sent before is still known. Columns tell
-    ...(target.output_template === null && sendsAssets(target) ? [{ assets: target.assets }] : [])
+    // Left out when there are none, so that what targets were sent before is still known. Columns
+    // tell, but not whether they hold links or paths
+    ...(assetsFolderOf(target) !== null
+      ? [{ assets: target.assets, folder: target.assets_folder }]
+      : target.output_template === null && sendsAssets(target)
+        ? [{ assets: target.assets }]
+        : [])
   ]);
 
 /** Whether a target gets files that hold all the channel has, under the names it has there. */

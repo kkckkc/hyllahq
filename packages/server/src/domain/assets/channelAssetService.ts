@@ -174,7 +174,7 @@ export const loadChannelEntries = async (
       })
     );
   }
-  return { config, roleOrder, renditions, entries };
+  return { config, roleOrder, renditions, files, entries };
 };
 
 /**

@@ -201,6 +201,17 @@ export const targets = {
   assets: 'Assets',
   assetsNone: 'Don’t include',
   assetsLinks: 'Links',
+  assetsFiles: 'Upload files',
+  assetsFolder: 'Folder for the files',
+  assetsFolderHint: 'Below the folder of the data file, which refers to the files by path.',
+  assetFilesInJson:
+    'Each record lists the assets the channel delivers, with a path to each rendition of an image. Videos and documents are uploaded when the channel sends them as files. The files are uploaded before the data file.',
+  assetFilesInCsv:
+    'The file has a column for each asset role, with the path of the first rendition of an image or of a file, and one for alt text. The files are uploaded before the data file.',
+  assetPathsInColumns:
+    'The URL of an asset is the path of its file, which is uploaded before the data file.',
+  uploadAll: 'Upload all files again',
+  uploadAllHint: 'For when the receiver has lost files',
   assetsInJson:
     'Each record lists the assets the channel delivers, with role, order, alt text and a URL for each rendition of an image. Videos and documents have a name and no URL.',
   assetsInCsv:

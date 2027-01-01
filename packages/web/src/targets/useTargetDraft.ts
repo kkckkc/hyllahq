@@ -1,5 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
+  DEFAULT_ASSETS_FOLDER,
   type DeliveryAssets,
   type DeliveryFollows,
   type DeliveryFormat,
@@ -7,6 +8,8 @@ import {
   type DeliveryTarget,
   isFeedFormat,
   type RollbackSetup,
+  sendsAssetFiles,
+  supportsAssetFiles,
   supportsAssets,
   supportsChanges,
   supportsFastPath,
@@ -87,7 +90,12 @@ export const useTargetDraft = ({
   const [columns, setColumns] = useState(() =>
     source?.output_template ? columnRowsOf(source.output_template) : null
   );
-  const [assets, setAssets] = useState<DeliveryAssets>(source?.assets ?? 'none');
+  const [chosenAssets, setAssets] = useState<DeliveryAssets>(source?.assets ?? 'none');
+  const canUploadAssets = supportsAssetFiles(method, format);
+  // As the server has it when the method can no longer take files
+  const assets = chosenAssets === 'files' && !canUploadAssets ? 'links' : chosenAssets;
+  const [assetsFolder, setAssetsFolder] = useState(source?.assets_folder ?? DEFAULT_ASSETS_FOLDER);
+  const folder = assetsFolder.trim() === '' ? DEFAULT_ASSETS_FOLDER : assetsFolder;
   const attributes = useQuery(attributesQuery(workspace));
   const formatLayout = useFormatLayout(
     { channel, format, columns },
@@ -129,6 +137,7 @@ export const useTargetDraft = ({
   const file = JSON.stringify([
     columns && templateOf(columns),
     assets,
+    folder,
     validationRulesOf(rules, columns ?? []),
     chosenFastPath
   ]);
@@ -136,7 +145,12 @@ export const useTargetDraft = ({
 
   const place = JSON.stringify([method, format, locale, configOf(method, config)]);
   const [initialPlace] = useState(place);
-  const layout = JSON.stringify(columns === null ? { assets } : templateOf(columns));
+  const layout = JSON.stringify([
+    columns === null ? { assets } : templateOf(columns),
+    sendsAssetFiles({ method, format, assets, output_template: columns && templateOf(columns) })
+      ? folder
+      : null
+  ]);
   const [initialLayout] = useState(layout);
 
   const save = useMutation({
@@ -157,6 +171,7 @@ export const useTargetDraft = ({
             ? null
             : templateOf(format === 'json' || format === 'csv' ? sent : withoutLinkParts(sent)),
         assets: supportsAssets(format) ? assets : ('none' as const),
+        assets_folder: folder,
         fast_path: canFastPath ? fastPath : null
       };
       // Tracking is turned off when a target becomes one that has no such choice
@@ -272,9 +287,12 @@ export const useTargetDraft = ({
     setRules,
     columns,
     setColumns,
-    /** What a file without columns of its own has of the assets of records */
+    /** What a file has of the assets of records; with columns of its own, what their URLs are */
     assets,
     setAssets,
+    canUploadAssets,
+    assetsFolder,
+    setAssetsFolder,
     /** The attributes the format requires that have no source, once that is known */
     missing,
     fileChanged,

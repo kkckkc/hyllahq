@@ -202,6 +202,16 @@ export const targets: Translation<typeof en.targets> = {
   assets: 'Tillgångar',
   assetsNone: 'Ta inte med',
   assetsLinks: 'Länkar',
+  assetsFiles: 'Ladda upp filer',
+  assetsFolder: 'Mapp för filerna',
+  assetsFolderHint: 'Under datafilens mapp. Datafilen hänvisar till filerna med sökväg.',
+  assetFilesInJson:
+    'Varje post listar de tillgångar som kanalen levererar, med sökväg till varje bildformat. Videor och dokument laddas upp när kanalen skickar dem som filer. Filerna laddas upp före datafilen.',
+  assetFilesInCsv:
+    'Filen har en kolumn för varje tillgångsroll, med sökväg till bildens första bildformat eller till en fil, och en för alt-text. Filerna laddas upp före datafilen.',
+  assetPathsInColumns: 'En tillgångs URL är sökvägen till dess fil, som laddas upp före datafilen.',
+  uploadAll: 'Ladda upp alla filer igen',
+  uploadAllHint: 'För när mottagaren har tappat bort filer',
   assetsInJson:
     'Varje post listar de tillgångar som kanalen levererar, med roll, ordning, alt-text och en URL för varje bildformat. Videor och dokument har namn men ingen URL.',
   assetsInCsv:

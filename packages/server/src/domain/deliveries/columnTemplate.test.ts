@@ -217,7 +217,9 @@ describe('what a target receives', () => {
       {
         format,
         output_template: [column(template)],
+        method: 'file' as const,
         assets: 'none',
+        assets_folder: 'assets',
         fast_path: null,
         renamed_fields: null
       },

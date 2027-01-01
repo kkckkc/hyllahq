@@ -905,6 +905,11 @@ frozen, approved set at a chosen time.
   renditions. `delivery_target.assets` says whether a file without a layout of its own has them. Default alt text,
   finished renditions and rights that end are no changes of a record, so the assets of every record that a target holds
   are looked up again before only changes are sent (`deliveries/staleAssets.ts`).
+- **Files of assets** (#740). For a target with `delivery_target.assets` as `files`, each asset of a stored row also has the
+  key of its file in storage and the name it gets at the receiver (`assets/sentFiles.ts`). Neither the key nor its scope is
+  sent. `delivery_asset_file` has what each target was uploaded, by path. `place` is a fingerprint of the server, bucket or
+  folder, so a target that is moved starts over. A `delivery_run` with `assets_only` uploads files without data, and is
+  passed over where the last delivery of data is looked for.
 - **What a release changes on each target** (#697) is in `release_change`: the records that are added, changed or
   removed there, with the fields that differ before and after. It is written at the check and again when the release
   is frozen, as `channel_listing` is overwritten when it is sent.
@@ -917,9 +922,11 @@ frozen, approved set at a chosen time.
   resume, a target whose latest full run is one gets a single delivery of the data as it is then. Archived records stay
   pending in `channel_listing`, and the baseline of price and stock updates does not move. The targets of a release stay
   `pending`, and the release has no `due` while it only waits for paused channels; resuming makes it due again.
-- **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links, so that links
-  that were sent keep working. A daily job deletes the files retired over a week ago that neither a target, what
-  a feed can be rolled back to nor a waiting release links to.
+- **Replaced renditions** move to `asset_rendition_retired` while the channel has public image links or a target that is
+  uploaded files, so that links that were sent keep working and a rollback can upload the files again. Replaced originals
+  and language versions move to `asset_file_retired` while any target of the workspace is uploaded files. A daily job
+  deletes the files retired over a week ago that neither a target, what a target can be rolled back to nor a waiting
+  release needs. Deleting an asset deletes all its files.
 
 ## Catalogs and derived workspaces
 

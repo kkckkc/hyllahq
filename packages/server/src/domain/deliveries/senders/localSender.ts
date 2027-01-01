@@ -20,7 +20,7 @@ const REASONS: Record<string, string> = {
 // These do not change by themselves
 const PERMANENT = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'EEXIST', 'EISDIR']);
 
-const localError = (error: unknown, path: string, signal: AbortSignal) => {
+export const localError = (error: unknown, path: string, signal: AbortSignal) => {
   if (error instanceof DeliveryError) return error;
   if (signal.aborted) return new DeliveryError('The delivery was stopped');
   const code = (error as NodeJS.ErrnoException).code ?? '';
@@ -29,14 +29,8 @@ const localError = (error: unknown, path: string, signal: AbortSignal) => {
 };
 
 /** The folders below the one of the installation that the files of a target go in. */
-const segmentsOf = ({ id, workspace_id, channel_code, config }: LocalTarget) => {
-  const segments = config.path?.split('/') ?? [OWN_FOLDERS, workspace_id, channel_code, id];
-  // Checked when the target was saved; a database can come from elsewhere
-  if (segments.some(name => !isPlainName(name))) {
-    throw new DeliveryError('The folder of the target is not valid', true);
-  }
-  return segments;
-};
+export const segmentsOf = ({ id, workspace_id, channel_code, config }: LocalTarget) =>
+  config.path?.split('/') ?? [OWN_FOLDERS, workspace_id, channel_code, id];
 
 const isPlainName = (name: string) =>
   name !== '' && name !== '.' && name !== '..' && !/[\\\0]/.test(name) && basename(name) === name;
@@ -55,6 +49,29 @@ const enterFolder = async (parent: string, name: string) => {
     throw new DeliveryError(`Cannot write to ${path}: ${REASONS['ENOTDIR']}`, true);
   }
   return path;
+};
+
+/** Makes the folders below the one of the installation, and returns the path of the last. */
+export const enterFolders = async (
+  root: string,
+  segments: readonly string[],
+  signal: AbortSignal
+) => {
+  let path = root;
+  try {
+    if (segments.some(name => !isPlainName(name))) {
+      throw new DeliveryError('The folder of the target is not valid', true);
+    }
+    await mkdir(root, { recursive: true });
+    let folder = await realpath(root);
+    for (const name of segments) {
+      path = join(folder, name);
+      folder = await enterFolder(folder, name);
+    }
+    return folder;
+  } catch (error) {
+    throw localError(error, path, signal);
+  }
 };
 
 /**
@@ -77,13 +94,7 @@ export const writeLocalFiles = async ({
 }): Promise<string> => {
   let path = root;
   try {
-    const segments = segmentsOf(target);
-    await mkdir(root, { recursive: true });
-    let folder = await realpath(root);
-    for (const name of segments) {
-      path = join(folder, name);
-      folder = await enterFolder(folder, name);
-    }
+    const folder = await enterFolders(root, segmentsOf(target), signal);
     for (const file of files) {
       signal.throwIfAborted();
       if (!isPlainName(file.name)) {

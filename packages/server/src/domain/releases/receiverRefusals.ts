@@ -4,8 +4,8 @@ import type { ReleaseSummary } from './db/releasesDatabase';
 import { publicationOf } from './publicationPlan';
 
 /**
- * What the receivers refused of a release when it was sent, or found wrong with it later. A record
- * that something else has been sent for since is reported there, and keeps what was last found here.
+ * What the receivers refused of a release when it was sent or found wrong with it later, and what was
+ * held back as the file of an asset could not be uploaded. A record that something else has been sent for since is reported there, and keeps what was last found here.
  */
 export const receiverRefusals = async (
   db: DatabaseAdapter,
@@ -22,7 +22,7 @@ export const receiverRefusals = async (
       const rejections = await db.deliveries.listRejections(run, Number.MAX_SAFE_INTEGER, 0);
       for (const rejection of rejections) {
         const { code } = rejection.reason;
-        if (code !== 'refused' && code !== 'processing') continue;
+        if (code !== 'refused' && code !== 'processing' && code !== 'asset') continue;
         issues.push({
           product_id: roots[rejection.entity_id] ?? rejection.entity_id,
           entity_id: rejection.entity_id,

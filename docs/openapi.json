@@ -75661,10 +75661,17 @@
                       "assets": {
                         "enum": [
                           "none",
-                          "links"
+                          "links",
+                          "files"
                         ],
                         "type": "string",
-                        "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
+                        "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images or with the paths of files that are uploaded before it. With a template its columns decide whether it has assets, and files has their url hold the path"
+                      },
+                      "assets_folder": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The folder the files of assets are uploaded to, below the one of the data file"
                       },
                       "missing_sources": {
                         "type": "array",
@@ -76480,7 +76487,35 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991,
-                                "description": "The size of what was delivered"
+                                "description": "The size of what was delivered, without the files of assets"
+                              },
+                              "assets_only": {
+                                "type": "boolean",
+                                "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                              },
+                              "assets_uploaded": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that were uploaded"
+                              },
+                              "assets_skipped": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that the target had already"
+                              },
+                              "assets_failed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that could not be uploaded"
+                              },
+                              "assets_bytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The size of the files of assets that were uploaded"
                               },
                               "file_id": {
                                 "anyOf": [
@@ -76578,6 +76613,11 @@
                               "removed_records",
                               "rejected_records",
                               "bytes",
+                              "assets_only",
+                              "assets_uploaded",
+                              "assets_skipped",
+                              "assets_failed",
+                              "assets_bytes",
                               "file_id",
                               "can_download",
                               "written_path",
@@ -76685,7 +76725,35 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991,
-                                "description": "The size of what was delivered"
+                                "description": "The size of what was delivered, without the files of assets"
+                              },
+                              "assets_only": {
+                                "type": "boolean",
+                                "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                              },
+                              "assets_uploaded": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that were uploaded"
+                              },
+                              "assets_skipped": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that the target had already"
+                              },
+                              "assets_failed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Files of assets that could not be uploaded"
+                              },
+                              "assets_bytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The size of the files of assets that were uploaded"
                               },
                               "file_id": {
                                 "anyOf": [
@@ -76783,6 +76851,11 @@
                               "removed_records",
                               "rejected_records",
                               "bytes",
+                              "assets_only",
+                              "assets_uploaded",
+                              "assets_skipped",
+                              "assets_failed",
+                              "assets_bytes",
                               "file_id",
                               "can_download",
                               "written_path",
@@ -76820,6 +76893,7 @@
                       "validation_rules",
                       "output_template",
                       "assets",
+                      "assets_folder",
                       "missing_sources",
                       "gdsn",
                       "amazon",
@@ -77263,11 +77337,18 @@
                   "assets": {
                     "enum": [
                       "none",
-                      "links"
+                      "links",
+                      "files"
                     ],
                     "type": "string",
                     "default": "none",
-                    "description": "links is for JSON and CSV targets only"
+                    "description": "links is for JSON and CSV targets only, and files only when they also use s3, sftp or local"
+                  },
+                  "assets_folder": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "default": "assets"
                   },
                   "gdsn": {
                     "anyOf": [
@@ -78297,10 +78378,17 @@
                     "assets": {
                       "enum": [
                         "none",
-                        "links"
+                        "links",
+                        "files"
                       ],
                       "type": "string",
-                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
+                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images or with the paths of files that are uploaded before it. With a template its columns decide whether it has assets, and files has their url hold the path"
+                    },
+                    "assets_folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "The folder the files of assets are uploaded to, below the one of the data file"
                     },
                     "missing_sources": {
                       "type": "array",
@@ -79116,7 +79204,35 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "The size of what was delivered"
+                              "description": "The size of what was delivered, without the files of assets"
+                            },
+                            "assets_only": {
+                              "type": "boolean",
+                              "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                            },
+                            "assets_uploaded": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that were uploaded"
+                            },
+                            "assets_skipped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that the target had already"
+                            },
+                            "assets_failed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that could not be uploaded"
+                            },
+                            "assets_bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of the files of assets that were uploaded"
                             },
                             "file_id": {
                               "anyOf": [
@@ -79214,6 +79330,11 @@
                             "removed_records",
                             "rejected_records",
                             "bytes",
+                            "assets_only",
+                            "assets_uploaded",
+                            "assets_skipped",
+                            "assets_failed",
+                            "assets_bytes",
                             "file_id",
                             "can_download",
                             "written_path",
@@ -79321,7 +79442,35 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "The size of what was delivered"
+                              "description": "The size of what was delivered, without the files of assets"
+                            },
+                            "assets_only": {
+                              "type": "boolean",
+                              "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                            },
+                            "assets_uploaded": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that were uploaded"
+                            },
+                            "assets_skipped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that the target had already"
+                            },
+                            "assets_failed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that could not be uploaded"
+                            },
+                            "assets_bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of the files of assets that were uploaded"
                             },
                             "file_id": {
                               "anyOf": [
@@ -79419,6 +79568,11 @@
                             "removed_records",
                             "rejected_records",
                             "bytes",
+                            "assets_only",
+                            "assets_uploaded",
+                            "assets_skipped",
+                            "assets_failed",
+                            "assets_bytes",
                             "file_id",
                             "can_download",
                             "written_path",
@@ -79456,6 +79610,7 @@
                     "validation_rules",
                     "output_template",
                     "assets",
+                    "assets_folder",
                     "missing_sources",
                     "gdsn",
                     "amazon",
@@ -80004,10 +80159,16 @@
                   "assets": {
                     "enum": [
                       "none",
-                      "links"
+                      "links",
+                      "files"
                     ],
                     "type": "string",
-                    "description": "links is for JSON and CSV targets only; another format sets it to none"
+                    "description": "links is for JSON and CSV targets only; another format sets it to none. files also needs s3, sftp or local; another method sets it to links"
+                  },
+                  "assets_folder": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "gdsn": {
                     "anyOf": [
@@ -81035,10 +81196,17 @@
                     "assets": {
                       "enum": [
                         "none",
-                        "links"
+                        "links",
+                        "files"
                       ],
                       "type": "string",
-                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
+                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images or with the paths of files that are uploaded before it. With a template its columns decide whether it has assets, and files has their url hold the path"
+                    },
+                    "assets_folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "The folder the files of assets are uploaded to, below the one of the data file"
                     },
                     "missing_sources": {
                       "type": "array",
@@ -81854,7 +82022,35 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "The size of what was delivered"
+                              "description": "The size of what was delivered, without the files of assets"
+                            },
+                            "assets_only": {
+                              "type": "boolean",
+                              "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                            },
+                            "assets_uploaded": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that were uploaded"
+                            },
+                            "assets_skipped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that the target had already"
+                            },
+                            "assets_failed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that could not be uploaded"
+                            },
+                            "assets_bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of the files of assets that were uploaded"
                             },
                             "file_id": {
                               "anyOf": [
@@ -81952,6 +82148,11 @@
                             "removed_records",
                             "rejected_records",
                             "bytes",
+                            "assets_only",
+                            "assets_uploaded",
+                            "assets_skipped",
+                            "assets_failed",
+                            "assets_bytes",
                             "file_id",
                             "can_download",
                             "written_path",
@@ -82059,7 +82260,35 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "The size of what was delivered"
+                              "description": "The size of what was delivered, without the files of assets"
+                            },
+                            "assets_only": {
+                              "type": "boolean",
+                              "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                            },
+                            "assets_uploaded": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that were uploaded"
+                            },
+                            "assets_skipped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that the target had already"
+                            },
+                            "assets_failed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Files of assets that could not be uploaded"
+                            },
+                            "assets_bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of the files of assets that were uploaded"
                             },
                             "file_id": {
                               "anyOf": [
@@ -82157,6 +82386,11 @@
                             "removed_records",
                             "rejected_records",
                             "bytes",
+                            "assets_only",
+                            "assets_uploaded",
+                            "assets_skipped",
+                            "assets_failed",
+                            "assets_bytes",
                             "file_id",
                             "can_download",
                             "written_path",
@@ -82194,6 +82428,7 @@
                     "validation_rules",
                     "output_template",
                     "assets",
+                    "assets_folder",
                     "missing_sources",
                     "gdsn",
                     "amazon",
@@ -82309,6 +82544,10 @@
                   "everything": {
                     "type": "boolean",
                     "description": "Sends a target that gets only changes a full delivery, for when the receiver has lost track"
+                  },
+                  "upload_assets": {
+                    "type": "boolean",
+                    "description": "Uploads the files of the assets of all that the target holds again, and sends no data, for when the receiver has lost files. Also for a target that follows releases"
                   }
                 }
               }
@@ -82409,7 +82648,35 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The size of what was delivered"
+                      "description": "The size of what was delivered, without the files of assets"
+                    },
+                    "assets_only": {
+                      "type": "boolean",
+                      "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                    },
+                    "assets_uploaded": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Files of assets that were uploaded"
+                    },
+                    "assets_skipped": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Files of assets that the target had already"
+                    },
+                    "assets_failed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Files of assets that could not be uploaded"
+                    },
+                    "assets_bytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The size of the files of assets that were uploaded"
                     },
                     "file_id": {
                       "anyOf": [
@@ -82507,6 +82774,11 @@
                     "removed_records",
                     "rejected_records",
                     "bytes",
+                    "assets_only",
+                    "assets_uploaded",
+                    "assets_skipped",
+                    "assets_failed",
+                    "assets_bytes",
                     "file_id",
                     "can_download",
                     "written_path",
@@ -82888,7 +83160,35 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The size of what was delivered"
+                            "description": "The size of what was delivered, without the files of assets"
+                          },
+                          "assets_only": {
+                            "type": "boolean",
+                            "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                          },
+                          "assets_uploaded": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that were uploaded"
+                          },
+                          "assets_skipped": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that the target had already"
+                          },
+                          "assets_failed": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that could not be uploaded"
+                          },
+                          "assets_bytes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The size of the files of assets that were uploaded"
                           },
                           "file_id": {
                             "anyOf": [
@@ -82990,6 +83290,11 @@
                           "removed_records",
                           "rejected_records",
                           "bytes",
+                          "assets_only",
+                          "assets_uploaded",
+                          "assets_skipped",
+                          "assets_failed",
+                          "assets_bytes",
                           "file_id",
                           "can_download",
                           "written_path",
@@ -83192,7 +83497,35 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The size of what was delivered"
+                            "description": "The size of what was delivered, without the files of assets"
+                          },
+                          "assets_only": {
+                            "type": "boolean",
+                            "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                          },
+                          "assets_uploaded": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that were uploaded"
+                          },
+                          "assets_skipped": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that the target had already"
+                          },
+                          "assets_failed": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Files of assets that could not be uploaded"
+                          },
+                          "assets_bytes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The size of the files of assets that were uploaded"
                           },
                           "file_id": {
                             "anyOf": [
@@ -83294,6 +83627,11 @@
                           "removed_records",
                           "rejected_records",
                           "bytes",
+                          "assets_only",
+                          "assets_uploaded",
+                          "assets_skipped",
+                          "assets_failed",
+                          "assets_bytes",
                           "file_id",
                           "can_download",
                           "written_path",
@@ -84217,7 +84555,35 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The size of what was delivered"
+                        "description": "The size of what was delivered, without the files of assets"
+                      },
+                      "assets_only": {
+                        "type": "boolean",
+                        "description": "Only uploads the files of the assets of what the target holds, and sends no data"
+                      },
+                      "assets_uploaded": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Files of assets that were uploaded"
+                      },
+                      "assets_skipped": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Files of assets that the target had already"
+                      },
+                      "assets_failed": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Files of assets that could not be uploaded"
+                      },
+                      "assets_bytes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The size of the files of assets that were uploaded"
                       },
                       "file_id": {
                         "anyOf": [
@@ -84315,6 +84681,11 @@
                       "removed_records",
                       "rejected_records",
                       "bytes",
+                      "assets_only",
+                      "assets_uploaded",
+                      "assets_skipped",
+                      "assets_failed",
+                      "assets_bytes",
                       "file_id",
                       "can_download",
                       "written_path",
@@ -84558,6 +84929,28 @@
                                   "message"
                                 ],
                                 "description": "The record fails a check that blocks; the field is the name of the rule"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "asset"
+                                  },
+                                  "problem": {
+                                    "enum": [
+                                      "missing",
+                                      "changed",
+                                      "unreadable",
+                                      "refused"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "problem"
+                                ],
+                                "description": "The file of an asset of the record could not be uploaded; the field is the name of the asset. missing: it is not in storage or the DAM; changed: the DAM has another file by now; refused: the receiver did not take it"
                               },
                               {
                                 "type": "object",
@@ -90562,6 +90955,28 @@
                                               "message"
                                             ],
                                             "description": "The record fails a check that blocks; the field is the name of the rule"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "asset"
+                                              },
+                                              "problem": {
+                                                "enum": [
+                                                  "missing",
+                                                  "changed",
+                                                  "unreadable",
+                                                  "refused"
+                                                ],
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "problem"
+                                            ],
+                                            "description": "The file of an asset of the record could not be uploaded; the field is the name of the asset. missing: it is not in storage or the DAM; changed: the DAM has another file by now; refused: the receiver did not take it"
                                           },
                                           {
                                             "type": "object",
@@ -98461,6 +98876,28 @@
                                             "type": "object",
                                             "properties": {
                                               "code": {
+                                                "const": "asset"
+                                              },
+                                              "problem": {
+                                                "enum": [
+                                                  "missing",
+                                                  "changed",
+                                                  "unreadable",
+                                                  "refused"
+                                                ],
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "problem"
+                                            ],
+                                            "description": "The file of an asset of the record could not be uploaded; the field is the name of the asset. missing: it is not in storage or the DAM; changed: the DAM has another file by now; refused: the receiver did not take it"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
                                                 "const": "processing"
                                               },
                                               "message": {
@@ -101211,6 +101648,28 @@
                                               "message"
                                             ],
                                             "description": "The record fails a check that blocks; the field is the name of the rule"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "asset"
+                                              },
+                                              "problem": {
+                                                "enum": [
+                                                  "missing",
+                                                  "changed",
+                                                  "unreadable",
+                                                  "refused"
+                                                ],
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "problem"
+                                            ],
+                                            "description": "The file of an asset of the record could not be uploaded; the field is the name of the asset. missing: it is not in storage or the DAM; changed: the DAM has another file by now; refused: the receiver did not take it"
                                           },
                                           {
                                             "type": "object",

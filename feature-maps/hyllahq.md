@@ -1583,6 +1583,15 @@
       column can hold the assets of a role or kind, all or only the first, and only their URL, name, alt text or id.
       A change of the assets sends the record again, and releases and rollbacks send assets as they were captured.
 
+    - @id:hh.integration.delivery-asset-files
+      A JSON or CSV delivery target that uses SFTP, S3 or a local folder can upload the files of the assets to a folder
+      beside the data file, which refers to them by path: the channel's renditions of images, and videos and documents
+      when the channel sends them as files, documents in the language of the target. The files are in place before the
+      data file, and only those the target lacks are uploaded. A file that fails holds back only the records that refer to it,
+      and an interrupted upload goes on where it stopped. Delivery history shows how many files were uploaded, were there
+      already or failed, and their size. Administrators can have all files uploaded again. Files that are no longer used
+      are not deleted at the receiver.
+
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and
       allowed values. Manual and scheduled deliveries and release sends check the shaped export and hold back records

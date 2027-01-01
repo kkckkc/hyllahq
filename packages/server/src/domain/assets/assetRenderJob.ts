@@ -17,14 +17,15 @@ import {
   removeRenditionFile
 } from './assetRenditionStore';
 import { createAssetDamSyncJob } from './damSyncJob';
-import { createRetiredRenditionsJob } from './retiredRenditions';
+import { channelsThatKeep, createRetiredRenditionsJob } from './retiredRenditions';
 import { renditionSpec } from './resolveChannelAssets';
 
 /**
  * Generates the renditions every channel takes of an image, from its current file, stores them
  * and records them, and removes those no channel takes any more. It also checks whether the image
  * has a white background. A rendition is made again when the file it was made from or its settings
- * have changed. The file it had is kept while the channel has public links, as a target may hold one.
+ * have changed. The file it had is kept while the channel has public links or targets that
+ * are uploaded files, as one may hold the link or be sent the file again.
  */
 export const createAssetRenderJob = (
   db: DatabaseAdapter,
@@ -48,9 +49,7 @@ export const createAssetRenderJob = (
     const wanted = configs.flatMap(config =>
       config.renditions.map(rendition => ({ channel: config.channel_code, rendition }))
     );
-    const linkable = new Set(
-      configs.filter(config => config.public_images).map(config => config.channel_code)
-    );
+    const kept = await channelsThatKeep(db, workspaceId);
     const key = (channel: string, code: string) => `${channel}\u0000${code}`;
     const current = new Map(existing.map(row => [key(row.channel_code, row.rendition_code), row]));
     const wantedKeys = new Set(wanted.map(w => key(w.channel, w.rendition.code)));
@@ -109,7 +108,7 @@ export const createAssetRenderJob = (
 
     for (const row of stale) {
       await context.commitChunk(async tx => {
-        if (linkable.has(row.channel_code)) {
+        if (kept.has(row.channel_code)) {
           await tx.assetDelivery.retireRendition(row, new Date());
         }
         await tx.assetDelivery.deleteRendition(
@@ -120,7 +119,7 @@ export const createAssetRenderJob = (
         );
         return { done: 1, changed: 1, checkpoint: null };
       });
-      if (!linkable.has(row.channel_code)) {
+      if (!kept.has(row.channel_code)) {
         await removeRenditionFile(storage, workspaceId, row.file_key);
       }
     }
@@ -142,7 +141,7 @@ export const createAssetRenderJob = (
           // The file may have been replaced since; a rendition of the old one is not kept
           const latest = await tx.assets.getAsset(workspaceId, assetId);
           if (latest?.sha256 !== asset.sha256) return { done: 1, unchanged: 1, checkpoint: null };
-          if (previous !== undefined && linkable.has(channel)) {
+          if (previous !== undefined && kept.has(channel)) {
             await tx.assetDelivery.retireRendition(previous, new Date());
           }
           await tx.assetDelivery.upsertRendition({
@@ -165,7 +164,7 @@ export const createAssetRenderJob = (
         await removeRenditionFile(storage, workspaceId, fileKey);
         throw error;
       }
-      if (previous !== undefined && !linkable.has(channel))
+      if (previous !== undefined && !kept.has(channel))
         await removeRenditionFile(storage, workspaceId, previous.file_key);
       rendered += 1;
     }

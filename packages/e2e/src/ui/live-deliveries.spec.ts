@@ -301,6 +301,40 @@ test('lists the assets of records, in the whole file or in a column', async ({ p
   await expect(await page.request.delete(`${base}/channels/${code}`)).toBeOK();
 });
 
+test('uploads the files of assets to a folder, where the method can', async ({ page }) => {
+  const code = `uploads_${Date.now()}`;
+  await page.goto('/');
+  await post(page, '/channels', { code, label: code, locale_codes: [] });
+  const { id } = await post(page, `/channels/${code}/deliveries`, {
+    name: code,
+    method: 's3',
+    config: { bucket: 'shop', region: 'eu-north-1', access_key_id: 'key' },
+    secret: 'secret'
+  });
+  await page.goto(`/default/channels/${code}/targets/${id}`);
+  const file = fileForm(page);
+  const save = file.getByRole('button', { name: 'Save' });
+  const choice = file.getByRole('tablist', { name: 'Assets' });
+  const folder = file.getByRole('textbox', { name: 'Folder for the files' });
+  await expect(folder).toHaveCount(0);
+  await choice.getByRole('tab', { name: 'Upload files' }).click();
+  // No public links are needed
+  await expect(file).not.toContainText('Images are listed without a URL');
+  await expect(folder).toHaveValue('assets');
+  await folder.fill('images/web');
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
+  await expect(choice.getByRole('tab', { name: 'Upload files' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(folder).toHaveValue('images/web');
+  await page.getByRole('button', { name: /^More for/ }).click();
+  await expect(page.getByRole('menuitem', { name: /Upload all files again/ })).toBeVisible();
+  await expect(await page.request.delete(`${base}/channels/${code}`)).toBeOK();
+});
+
 test('lets a column take one part of a link, and tells when images have no URL', async ({
   page
 }) => {

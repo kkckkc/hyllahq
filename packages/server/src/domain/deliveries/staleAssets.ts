@@ -5,6 +5,7 @@ import { resolveRecordAssets, type SentAsset } from '../channels/exportAssets';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { fingerprint } from '../releases/fingerprint';
 import { receivedRow } from '../releases/targetPlan';
+import { assetsFolderOf } from './assetPaths';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 
 /**
@@ -25,7 +26,8 @@ export const staleAssetRoots = async (
     db,
     { channel, locale: target.locale },
     listed.map(({ entity_id }) => entity_id),
-    access
+    access,
+    assetsFolderOf(target) !== null
   );
   const settings = { ...target, fast_path: null, renamed_fields: null };
   const received = (assets: SentAsset[] | undefined) =>

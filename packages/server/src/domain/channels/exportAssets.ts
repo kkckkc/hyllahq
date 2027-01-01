@@ -1,13 +1,24 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { batchesOf } from '../../utils/batches';
-import { loadChannelEntries } from '../assets/channelAssetService';
+import { type ChannelDelivery, loadChannelEntries } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
+import { originalFile, renditionFile, type SentFile, versionFile } from '../assets/sentFiles';
 import type { ExportedEntity, ExportShaping } from '../variants/flattenExport';
 import { viewableLocalesOf } from '../workspace/recordAccess';
 
-/** A rendition of an image with a public link. `url` is a path below the URL of the app. */
-export type SentRendition = { code: string; url: string; width: number; height: number };
+/** A rendition of an image, with a public link when the channel has them. */
+export type SentRendition = {
+  code: string;
+  /** A path below the URL of the app. */
+  url?: string;
+  /** Where the file is from the data file; only in what is sent. */
+  path?: string;
+  width: number;
+  height: number;
+  /** For targets that are uploaded files; never in what is sent. */
+  file?: SentFile;
+};
 
 /** An asset of a record as it is when a row is made. */
 export type SentAsset = {
@@ -19,26 +30,51 @@ export type SentAsset = {
   name: string;
   /** In the language of the row, or those it falls back to. */
   alt?: string;
-  /** In the order of the channel; left out when nothing can be linked to. */
+  /** In the order of the channel; left out when nothing can be linked to, or uploaded. */
   renditions?: SentRendition[];
+  /** The original or language version the channel sends as a file, as in a rendition. */
+  path?: string;
+  file?: SentFile;
 };
+
+const withRenditions = (renditions: readonly SentRendition[]) =>
+  renditions.length === 0 ? {} : { renditions: [...renditions] };
+
+/** The assets as they are for a target that is uploaded no files: with links only. */
+export const withoutFiles = (assets: readonly SentAsset[]): SentAsset[] =>
+  assets.map(({ file: _file, renditions = [], ...asset }) => ({
+    ...asset,
+    ...withRenditions(
+      renditions.flatMap(({ file: _, ...rendition }) =>
+        rendition.url === undefined ? [] : [rendition]
+      )
+    )
+  }));
 
 /**
  * The assets that the channel delivers of each record, inherited ones included: by role, and then
  * those nearest to the record first. What is held back from the channel is not among them. Alt text
- * is only taken from locales that the access reaches; without one, from all.
+ * is only taken from locales that the access reaches; without one, from all. With `files` they tell
+ * which files there are to upload, also of renditions without a public link.
  */
 export const resolveRecordAssets = async (
   db: DatabaseAdapter,
   { channel, locale }: Pick<ExportShaping, 'channel' | 'locale'>,
   entityIds: readonly string[],
-  access?: Access
+  access?: Access,
+  files = false
 ): Promise<Map<string, SentAsset[]>> => {
   const workspaceId = channel.workspace_id;
   const found = new Map<string, SentAsset[]>();
   for (const ids of batchesOf(new Set(entityIds))) {
     const altLocales = access && (await viewableLocalesOf(db, access, workspaceId, ids));
-    const { config, roleOrder, renditions, entries } = await loadChannelEntries(
+    const {
+      config,
+      roleOrder,
+      renditions,
+      files: localeFiles,
+      entries
+    } = await loadChannelEntries(
       db,
       workspaceId,
       ids,
@@ -47,7 +83,7 @@ export const resolveRecordAssets = async (
       altLocales && (id => altLocales.get(id) ?? [])
     );
     const linksOf = (assetId: string): SentRendition[] => {
-      if (!config.public_images) return [];
+      if (!config.public_images && !files) return [];
       const made = new Map(
         (renditions.get(assetId) ?? []).map(row => [row.rendition_code, row] as const)
       );
@@ -58,12 +94,20 @@ export const resolveRecordAssets = async (
           : [
               {
                 code,
-                url: publicImagePath(workspaceId, row),
+                ...(config.public_images ? { url: publicImagePath(workspaceId, row) } : {}),
                 width: row.width,
-                height: row.height
+                height: row.height,
+                ...(files ? { file: renditionFile(row) } : {})
               }
             ];
       });
+    };
+    const fileOf = ({ asset, as, version_locale }: ChannelDelivery['entries'][number]) => {
+      if (!files || as !== 'file') return {};
+      const version = localeFiles
+        .get(asset.id)
+        ?.find(file => file.purpose === 'version' && file.locale === version_locale);
+      return { file: version === undefined ? originalFile(asset) : versionFile(version) };
     };
     for (const id of ids) {
       const placed = new Map<string, number>();
@@ -74,7 +118,9 @@ export const resolveRecordAssets = async (
         );
       found.set(
         id,
-        delivered.map(({ asset, link: { role_code: role }, alt }) => {
+        delivered.map(entry => {
+          const { asset, alt } = entry;
+          const role = entry.link.role_code;
           const order = (placed.get(role) ?? 0) + 1;
           placed.set(role, order);
           const links = asset.kind === 'image' ? linksOf(asset.id) : [];
@@ -85,7 +131,8 @@ export const resolveRecordAssets = async (
             order,
             name: asset.name,
             ...(alt === null ? {} : { alt }),
-            ...(links.length === 0 ? {} : { renditions: links })
+            ...withRenditions(links),
+            ...fileOf(entry)
           };
         })
       );
@@ -99,13 +146,15 @@ export const withAssets = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   rows: readonly ExportedEntity[],
-  access?: Access
+  access?: Access,
+  files = false
 ): Promise<ExportedEntity[]> => {
   const assets = await resolveRecordAssets(
     db,
     shaping,
     rows.map(row => row.entity_id),
-    access
+    access,
+    files
   );
   return rows.map(row => ({ ...row, assets: assets.get(row.entity_id) ?? [] }));
 };

@@ -3,6 +3,7 @@ import {
   type DeliveryReason,
   type DeliveryRun
 } from '@hyllahq/api-types/deliveriesContract';
+import { formatSize } from '../assets/assetFormat';
 import { format, t } from '../i18n/i18n';
 import type { DotTone } from '../lib/StatusDot';
 
@@ -24,11 +25,13 @@ export const deliveryStatus = ({ status }: Pick<DeliveryRun, 'status'>) => {
 
 /** What a delivery was of. */
 export const deliveryKind = ({
+  assets_only,
   content,
   delist,
   fast_path,
   release_id
-}: Pick<DeliveryRun, 'content' | 'delist' | 'fast_path' | 'release_id'>) => {
+}: Pick<DeliveryRun, 'assets_only' | 'content' | 'delist' | 'fast_path' | 'release_id'>) => {
+  if (assets_only) return t('channels.assetFilesRun');
   if (delist) return t('channels.delistRun');
   if (fast_path) return t('channels.fastPath');
   if (content !== null)
@@ -44,6 +47,23 @@ export const deliveryRecords = ({
   removed_records === 0
     ? format().number(records)
     : t('channels.deliverySentRemoved', { sent: records, removed: removed_records });
+
+/** What became of the files of assets of a delivery; null when it had none. */
+export const deliveryFiles = ({
+  assets_uploaded,
+  assets_bytes,
+  assets_skipped,
+  assets_failed
+}: Pick<DeliveryRun, 'assets_uploaded' | 'assets_bytes' | 'assets_skipped' | 'assets_failed'>) => {
+  const parts = [
+    ...(assets_uploaded > 0
+      ? [t('channels.filesUploaded', { count: assets_uploaded, size: formatSize(assets_bytes) })]
+      : []),
+    ...(assets_skipped > 0 ? [t('channels.filesThere', { count: assets_skipped })] : []),
+    ...(assets_failed > 0 ? [t('channels.filesFailed', { count: assets_failed })] : [])
+  ];
+  return parts.length === 0 ? null : parts.join(', ');
+};
 
 export const deliveryReason = (reason: DeliveryReason) => t(`channels.deliveryReason_${reason}`);
 

@@ -18,6 +18,7 @@ import { planAmazonOffers, sendAmazonOffers } from './amazon/amazonOffers';
 import { createSpApiClient } from './amazon/spApiClient';
 import type { DeliveryBaselineDb, DeliveryRunDb } from './db/deliveriesDatabase';
 import { queueDelistRun } from './deliveryJob';
+import { NO_LOCAL_FOLDER_MESSAGE } from './deliveryConfig';
 import { newDeliveryRun } from './newDeliveryRun';
 import { buildUpdateFile } from './deliveryOutput';
 import {
@@ -27,7 +28,6 @@ import {
   failDeliveryRun,
   isPermanent,
   messageOf,
-  NO_LOCAL_FOLDER_MESSAGE,
   prepareSend,
   secretOf,
   sendFiles

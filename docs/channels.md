@@ -80,7 +80,8 @@ text. A cell has the URL of the first rendition of an image, or else the name of
 [links](#links-in-files) are. When a field has the name of such a column, the column gets a number, such as
 `asset_main_2`.
 
-With an `output_template`, its columns decide and `assets` has no effect. A column can have a `source` of the type
+With an `output_template`, its columns decide which assets there are, and `assets` only whether `url` is a link or the path
+of an [uploaded file](#uploading-the-files-of-assets). A column can have a `source` of the type
 `assets`, in which everything but the type is optional:
 
 | Property       | Takes                                                                                        |
@@ -93,6 +94,49 @@ With an `output_template`, its columns decide and `assets` has no effect. A colu
 A change of the assets, their order, alt text or URLs is a change of the record, for targets that are sent it. Releases
 and rollbacks send assets as they were captured. Price and stock updates and the channel export have none, and formats
 with set names cannot send them.
+
+### Uploading the files of assets
+
+With `assets` as `files`, the files are uploaded before the data file, which refers to them by path. It is for JSON and
+CSV targets that use `s3`, `sftp` or `local`, and needs no public image links. A target that is changed to another method
+gets `links` instead.
+
+The files go to `assets_folder`, which is below the folder of the data file and is `assets` by default. In place of a
+`url`, each rendition has a `path` from the data file, and so does an asset that is sent as a file itself:
+
+```json
+{
+  "id": "…",
+  "kind": "document",
+  "role": "manual",
+  "order": 1,
+  "name": "chair.pdf",
+  "path": "assets/<asset id>-sv-<hash>.pdf"
+}
+```
+
+- Images are sent as the renditions of the channel, or as the original when it has none. Videos and documents are
+  uploaded when the channel sends them as files, and otherwise have only a name. A document goes in its version for the
+  language of the target or those it falls back to, if there is one. Captions are not sent.
+- Only what the data file refers to is uploaded: every rendition in JSON, the first in CSV, and those of its columns with
+  an `output_template`.
+- Names end with a hash, so a replaced image gets another path and its record is sent again. A file the target has
+  already is not uploaded again. It is known for each target what it was uploaded, and where.
+- A file is under its name only once it is complete.
+- Assets whose rights have ended, and images that are not rendered yet, are left out. This is looked at again when a
+  release or rollback is sent, which otherwise uploads the files as they were captured.
+- Nothing is deleted at the receiver. Price and stock updates and removals upload nothing.
+
+When one file cannot be uploaded, the records that refer to it are held back and reported as rejected with the code
+`asset`. The next delivery tries them again. A release does not take them off the target. When the connection fails, or the
+destination takes none of the files, no data file is sent, and the retry uploads only the rest.
+
+A run tells how many files it uploaded (`assets_uploaded`, `assets_bytes`), how many were there already
+(`assets_skipped`) and how many failed (`assets_failed`). `POST …/deliveries/{id}/run` with `upload_assets: true` uploads
+all files of what the target holds again and sends no data. It also works for targets that follow releases.
+
+An upload that takes longer than a job may run [goes on in another attempt](jobs.md). One file has to fit in
+`JOB_SERVER_JOB_TIMEOUT_MS`, so raise that for very large videos or a slow connection.
 
 ## Lists in templates
 

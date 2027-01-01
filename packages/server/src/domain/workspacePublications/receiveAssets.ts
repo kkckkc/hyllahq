@@ -198,8 +198,8 @@ export type AssetResult = {
   /** The staged files that are now in use */
   used: string[];
   /** Files to remove once the transaction commits */
-  replaced: { file_key: string; has_thumbnail: boolean }[];
-  replacedLocaleFiles: { file_key: string }[];
+  replaced: { asset_id: string; file_key: string }[];
+  replacedLocaleFiles: { asset_id: string; file_key: string }[];
 };
 
 /**
@@ -281,7 +281,7 @@ export const receiveAsset = async (
         );
         swapped = true;
         result.used.push(staged.fileKey);
-        result.replaced.push(asset);
+        result.replaced.push({ asset_id: asset.id, file_key: asset.file_key });
       } catch (error) {
         if (!(error instanceof AssetKindConflict)) throw error;
         result.errors.push(errorOf(sourceId, 'kind_conflict', error.message));

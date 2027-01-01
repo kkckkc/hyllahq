@@ -32,6 +32,7 @@ for (const { driver, create, skip } of databases) {
         validation_rules: [],
         output_template: null,
         assets: 'none',
+        assets_folder: 'assets',
         gdsn: null,
         amazon: null,
         merchant: null,

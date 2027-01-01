@@ -1,6 +1,7 @@
 import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  DeliveredAssetFileDb,
   DeliveriesDatabase,
   DeliveryBaselineDb,
   DeliveryRunDb,
@@ -63,6 +64,7 @@ export const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
   validation_reach: parse(row['validation_reach']),
   delist: row['delist'] === 1,
   fast_path: row['fast_path'] === 1,
+  assets_only: row['assets_only'] === 1,
   created_at: new Date(row['created_at'] as string),
   started_at: date(row['started_at']),
   finished_at: date(row['finished_at'])
@@ -103,8 +105,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, owner_user_id, reach,
          created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant,
-         follows, renamed_fields, send, assets)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         follows, renamed_fields, send, assets, assets_folder)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -129,7 +131,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         target.follows,
         json(target.renamed_fields ?? null),
         target.send,
-        target.assets
+        target.assets,
+        target.assets_folder
       ]
     );
   }
@@ -141,7 +144,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
            secret_encrypted = ?, enabled = ?, owner_user_id = ?, reach = ?,
            updated_at = ?, validation_rules = ?, output_template = ?,
            gdsn = ?, amazon = ?, fast_path = ?, merchant = ?, follows = ?,
-           renamed_fields = ?, send = ?, assets = ?
+           renamed_fields = ?, send = ?, assets = ?, assets_folder = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -164,6 +167,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.renamed_fields ?? null),
           target.send,
           target.assets,
+          target.assets_folder,
           target.workspace_id,
           target.channel_code,
           target.id
@@ -186,8 +190,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
          delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path,
-         content, removed_records)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         content, removed_records, assets_only, assets_uploaded, assets_bytes, assets_skipped,
+         assets_failed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -212,7 +217,12 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.content_hash,
         run.written_path,
         run.content,
-        run.removed_records
+        run.removed_records,
+        run.assets_only ? 1 : 0,
+        run.assets_uploaded,
+        run.assets_bytes,
+        run.assets_skipped,
+        run.assets_failed
       ]
     );
   }
@@ -234,7 +244,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
          started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?,
          history_sequence = ?, reason = ?, content_hash = ?, written_path = ?,
-         content = ?, removed_records = ?
+         content = ?, removed_records = ?, assets_uploaded = ?, assets_bytes = ?,
+         assets_skipped = ?, assets_failed = ?
        WHERE id = ?`,
       [
         run.status,
@@ -252,6 +263,10 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.written_path,
         run.content,
         run.removed_records,
+        run.assets_uploaded,
+        run.assets_bytes,
+        run.assets_skipped,
+        run.assets_failed,
         run.id
       ]
     );
@@ -310,7 +325,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
                                         ORDER BY r.created_at DESC, r.rowid DESC) AS position
          FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
          WHERE t.workspace_id = ? AND t.channel_code = ? AND r.release_id IS NULL
-           AND r.fast_path = 0 AND r.delist = 0 AND r.reason IS NOT 'in_progress'
+           AND r.fast_path = 0 AND r.delist = 0 AND r.assets_only = 0
+           AND r.reason IS NOT 'in_progress'
        ) WHERE position = 1 AND reason = 'paused'`,
       [workspaceId, channelCode],
       ({ position: _position, ...run }) => mapRun(run)
@@ -330,6 +346,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async comparableRun(targetId: string, runId: string) {
     return this.get(
       `SELECT * FROM delivery_run WHERE target_id = ? AND id <> ? AND fast_path = 0 AND delist = 0
+         AND assets_only = 0
          AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused', 'no_matches'))
        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       [targetId, runId],
@@ -345,7 +362,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
                                    ORDER BY r.finished_at DESC, r.rowid DESC) AS position
          FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
          WHERE t.workspace_id = ? AND r.finished_at IS NOT NULL AND r.fast_path = 0
-           AND (r.status = 'failed' OR r.reason IS NULL)
+           AND r.assets_only = 0 AND (r.status = 'failed' OR r.reason IS NULL)
        ) WHERE position = 1 ORDER BY channel_code`,
       [workspaceId],
       row => {
@@ -386,6 +403,48 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
 
   async deleteBaseline(targetId: string) {
     this.run('DELETE FROM delivery_baseline WHERE target_id = ?', [targetId]);
+  }
+
+  async listAssetFiles(targetId: string, place: string) {
+    return this.all(
+      'SELECT * FROM delivery_asset_file WHERE target_id = ? AND place = ? ORDER BY path',
+      [targetId, place],
+      row =>
+        ({ ...row, uploaded_at: new Date(row['uploaded_at'] as string) }) as DeliveredAssetFileDb
+    );
+  }
+
+  async saveAssetFiles(files: readonly DeliveredAssetFileDb[]) {
+    for (const file of files) {
+      this.run(
+        `INSERT INTO delivery_asset_file (target_id, path, place, size, run_id, uploaded_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (target_id, path) DO UPDATE SET place = excluded.place,
+           size = excluded.size, run_id = excluded.run_id, uploaded_at = excluded.uploaded_at`,
+        [
+          file.target_id,
+          file.path,
+          file.place,
+          file.size,
+          file.run_id,
+          file.uploaded_at.toISOString()
+        ]
+      );
+    }
+  }
+
+  async deleteAssetFiles(targetId: string) {
+    this.run('DELETE FROM delivery_asset_file WHERE target_id = ?', [targetId]);
+  }
+
+  async uploadsAssets(workspaceId: string, channelCode?: string) {
+    return (
+      this.get(
+        `SELECT 1 AS found FROM delivery_target
+         WHERE workspace_id = ? AND (? IS NULL OR channel_code = ?) AND assets = 'files' LIMIT 1`,
+        [workspaceId, channelCode ?? null, channelCode ?? null]
+      ) !== null
+    );
   }
 
   async getHolding(targetId: string) {

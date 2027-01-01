@@ -87,6 +87,7 @@ import {
 import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
 import { createAuditExportJob } from '@hyllahq/server/domain/audit/auditExportJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
+import { createAssetFileReader } from '@hyllahq/server/domain/assets/assetFileReader';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
 import { createStorage } from '@hyllahq/server/storage/storageFactory';
 import { createLogger } from '@hyllahq/server/utils/logger';
@@ -149,7 +150,15 @@ const main = async () => {
       createTranslationSendJob(db, { config: config.ai, model: askModel }, external),
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),
-      createDeliveryJob(db, config),
+      createDeliveryJob(db, config, undefined, {
+        open: createAssetFileReader(db, storage, {
+          db,
+          external,
+          maxFileBytes: config.assets.maxFileBytes
+        }),
+        // Leaves time to send the data file, and to end what is being uploaded
+        budgetMs: config.jobTimeoutMs * 0.8
+      }),
       createFastPathJob(db, config),
       createGdsnResponseJob(db, config),
       createAmazonStatusJob(db, config),

@@ -80,6 +80,7 @@ for (const { driver, create, skip } of databases) {
       validation_rules: [],
       output_template: null,
       assets: 'none',
+      assets_folder: 'assets',
       gdsn: null,
       amazon: null,
       merchant: null,
@@ -102,6 +103,11 @@ for (const { driver, create, skip } of databases) {
       trigger_kind: 'manual' as const,
       delist: false,
       fast_path: false,
+      assets_only: false,
+      assets_uploaded: 0,
+      assets_bytes: 0,
+      assets_skipped: 0,
+      assets_failed: 0,
       history_sequence: null,
       status: 'queued' as const,
       reason: null,
@@ -144,8 +150,71 @@ for (const { driver, create, skip } of databases) {
       const target = newTarget({ assets: 'links' });
       await db.deliveries.createTarget(target);
       expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ assets: 'links' });
-      await db.deliveries.updateTarget({ ...target, assets: 'none' });
-      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ assets: 'none' });
+      await db.deliveries.updateTarget({ ...target, assets: 'files', assets_folder: 'img/web' });
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({
+        assets: 'files',
+        assets_folder: 'img/web'
+      });
+    });
+
+    it('tells whether targets are uploaded files', async () => {
+      await db.deliveries.createTarget(newTarget({ assets: 'links' }));
+      expect(await db.deliveries.uploadsAssets('default')).toBe(false);
+      await db.deliveries.createTarget(newTarget({ name: 'Files', assets: 'files' }));
+      expect(await db.deliveries.uploadsAssets('default')).toBe(true);
+      expect(await db.deliveries.uploadsAssets('default', 'web')).toBe(true);
+      expect(await db.deliveries.uploadsAssets('default', 'print')).toBe(false);
+      expect(await db.deliveries.uploadsAssets('other')).toBe(false);
+    });
+
+    it('keeps which files of assets a target has, by place', async () => {
+      const target = newTarget({ assets: 'files' });
+      await db.deliveries.createTarget(target);
+      const file = {
+        target_id: target.id,
+        path: 'assets/a.jpg',
+        place: 'here',
+        size: 5_000_000_000,
+        run_id: 'run',
+        uploaded_at: now
+      };
+      const other = { ...file, path: 'assets/b.jpg', place: 'there' };
+      await db.deliveries.saveAssetFiles([file, other]);
+      expect(await db.deliveries.listAssetFiles(target.id, 'here')).toEqual([file]);
+      const moved = { ...other, place: 'here', run_id: 'next', uploaded_at: later };
+      await db.deliveries.saveAssetFiles([moved]);
+      expect(await db.deliveries.listAssetFiles(target.id, 'here')).toEqual([file, moved]);
+      expect(await db.deliveries.listAssetFiles(target.id, 'there')).toEqual([]);
+      await db.deliveries.deleteAssetFiles(target.id);
+      expect(await db.deliveries.listAssetFiles(target.id, 'here')).toEqual([]);
+
+      await db.deliveries.saveAssetFiles([file]);
+      await db.deliveries.deleteTarget(target.workspace_id, target.channel_code, target.id);
+      expect(await db.deliveries.listAssetFiles(target.id, 'here')).toEqual([]);
+    });
+
+    it('counts the files of assets of a run, and leaves one that sends no data out', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const sent = newRun(target, { status: 'succeeded', finished_at: now });
+      await db.deliveries.createRun(sent);
+      const files = newRun(target, { assets_only: true, created_at: later });
+      await db.deliveries.createRun(files);
+      const counted = {
+        ...files,
+        status: 'succeeded' as const,
+        finished_at: later,
+        assets_uploaded: 3,
+        assets_bytes: 5_000_000_000,
+        assets_skipped: 2,
+        assets_failed: 1
+      };
+      await db.deliveries.updateRun(counted);
+      expect(await db.deliveries.getRun(target.id, files.id)).toEqual(counted);
+      expect((await db.deliveries.comparableRun(target.id, 'none'))?.id).toBe(sent.id);
+      expect((await db.deliveries.latestRunByChannel('default'))[0]?.run.id).toBe(sent.id);
+      await db.deliveries.updateRun({ ...counted, reason: 'paused' });
+      expect(await db.deliveries.heldRuns('default', 'web')).toEqual([]);
     });
 
     it('stores target rules and replaces a paginated rejection report', async () => {
