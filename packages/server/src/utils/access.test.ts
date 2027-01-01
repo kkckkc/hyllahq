@@ -81,7 +81,8 @@ describe('access rules on the contract', () => {
       'categories.previewRule',
       'catalogs.previewRule',
       'channels.previewCriteria',
-      'channels.previewField'
+      'channels.previewField',
+      'deliveries.previewColumn'
     ];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');

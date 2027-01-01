@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { templateLimitSchema } from './templateLimit';
 
 const fieldSourceSchema = z.object({
   type: z.literal('field'),
@@ -35,6 +36,15 @@ export const fileColumnSourceSchema = z.discriminatedUnion('type', [
       )
   }),
   ...otherSources,
+  z
+    .object({
+      type: z.literal('template'),
+      template: z.string().trim().min(1).max(5000),
+      limit: templateLimitSchema.optional()
+    })
+    .describe(
+      'A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{"Item name"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image'
+    ),
   z
     .object({ type: z.literal('automatic') })
     .describe(

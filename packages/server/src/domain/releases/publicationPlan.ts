@@ -20,7 +20,7 @@ import { readinessOf } from '../readiness/readinessService';
 import {
   channelEntities,
   type ExportedEntity,
-  exportEntityValues,
+  exportEntityContent,
   exportExtras,
   isExportedAt,
   loadExportShaping,
@@ -377,7 +377,7 @@ export const buildPublication = async (
       shaped.push({
         entity_id: entity.id,
         level: lineageOf(entity, byId).depth,
-        values: await exportEntityValues(db, shaping, entity.id),
+        ...(await exportEntityContent(db, shaping, entity.id, 'all')),
         ...(await exportExtras(db, shaping, entity.id, rootByEntity.get(entity.id)!))
       });
     }

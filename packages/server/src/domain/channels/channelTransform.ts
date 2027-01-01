@@ -8,6 +8,7 @@ import {
 } from '@hyllahq/api-types/channelTemplate';
 import { convertMeasurement, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
 import { limitText } from '@hyllahq/api-types/templateLimit';
+import { type FieldText, type FieldTexts, sentText } from './fieldTexts';
 import type { ChannelAttributeMapping, ChannelDb } from '../locales/db/localesDatabase';
 
 export type ShapedAttribute = { code: string; type: string; config: unknown };
@@ -240,4 +241,60 @@ export const shapeForChannel = (
     else result[target_field] = text;
   }
   return result;
+};
+
+const isSame = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((text, index) => text === b[index]);
+
+/** The text of a value where the value that is sent does not tell it. */
+const ownText = (
+  { value, shaped, attribute, mapping }: TemplateInput,
+  locales: readonly string[]
+): FieldText | undefined => {
+  if (attribute.type === 'table') {
+    const { columns = [] } = (attribute.config ?? {}) as Partial<TableConfig>;
+    const rows = (value as Record<string, unknown>[]).map(row =>
+      Object.fromEntries(
+        columns.flatMap(({ code }) => {
+          const text = cellText(row, code, attribute.config);
+          return text === sentText(row[code]) ? [] : [[code, text]];
+        })
+      )
+    );
+    return rows.some(row => Object.keys(row).length > 0) ? rows : undefined;
+  }
+  if (NON_TEMPLATE_TYPES.includes(attribute.type)) return undefined;
+  if (attribute.type === 'multi_select') {
+    const texts = optionTexts(value, attribute, mapping, locales);
+    return isSame(texts, (shaped as unknown[]).map(sentText)) ? undefined : texts;
+  }
+  const text = textOf(value, shaped, attribute, mapping, locales);
+  return text === sentText(shaped) ? undefined : text;
+};
+
+/**
+ * The texts of the fields that `shapeForChannel` makes of the values, for the templates of delivery
+ * targets. Only those that the sent values do not tell, and with `only` those of these fields.
+ */
+export const textsForChannel = (
+  values: Record<string, unknown>,
+  channel: Shaping,
+  attributes: ReadonlyMap<string, ShapedAttribute>,
+  locales: readonly string[],
+  only?: ReadonlySet<string>
+): FieldTexts => {
+  const mappings = new Map(channel.attribute_mappings.map(m => [m.attribute_id, m]));
+  // A template owns its field
+  const templated = new Set(channel.templates.map(({ target_field }) => target_field));
+  return Object.fromEntries(
+    Object.entries(values).flatMap(([id, value]) => {
+      const attribute = attributes.get(id);
+      const mapping = mappings.get(id);
+      const field = mapping?.target_field ?? id;
+      if (attribute === undefined || templated.has(field) || only?.has(field) === false) return [];
+      const shaped = transformValue(value, channel, attribute, mapping, locales);
+      const text = ownText({ value, shaped, attribute, mapping }, locales);
+      return text === undefined ? [] : [[field, text]];
+    })
+  );
 };

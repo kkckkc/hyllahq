@@ -55,7 +55,7 @@ export const amazonSettingsOf = (draft: AmazonDraft): AmazonSettings => ({
     variation_theme: entry.variationTheme || null,
     columns: templateOf(entry.columns).flatMap(({ name, source }) =>
       // Not offered for Amazon, which has no fields by its names
-      source.type === 'automatic' ? [] : [{ attribute: name, source }]
+      source.type === 'automatic' || source.type === 'template' ? [] : [{ attribute: name, source }]
     )
   }))
 });

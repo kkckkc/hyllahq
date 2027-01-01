@@ -194,9 +194,11 @@ export const withLinks = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   rows: readonly ExportedEntity[],
-  access?: Access
+  access?: Access,
+  /** Only the links in these fields, when given */
+  only?: ReadonlySet<string>
 ): Promise<ExportedEntity[]> => {
-  const fields = [...linkFieldsOf(shaping).keys()];
+  const fields = [...linkFieldsOf(shaping).keys()].filter(field => only?.has(field) ?? true);
   if (fields.length === 0) return [...rows];
   const links = await resolveLinks(
     db,

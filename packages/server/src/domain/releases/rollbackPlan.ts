@@ -9,6 +9,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
 import { checkDelivery } from '../deliveries/deliveryValidation';
+import { onlySent } from '../deliveries/linkValues';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import type { loadLineage } from '../listings/listingService';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -244,11 +245,13 @@ export const buildRollback = async (
         blocked(id, product, 'newer_delivery');
         continue;
       }
+      const shown = onlySent(target);
       const undone = changes
         .map(change => ({ ...change, before: change.before ? asKept(change.before) : null }))
         .filter(
           ({ before, after }) =>
-            fingerprint(before) !== fingerprint(after === null ? null : asKept(after))
+            fingerprint(before && shown(before)) !==
+            fingerprint(after === null ? null : shown(asKept(after)))
         );
       const restores = undone.flatMap(change => (change.before ? [change.before] : []));
       if (restores.some(row => lineage.isArchived(row.entity_id))) {

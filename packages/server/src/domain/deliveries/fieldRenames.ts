@@ -1,3 +1,4 @@
+import { renameFields } from '@hyllahq/api-types/channelTemplate';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ExportedEntity } from '../variants/flattenExport';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -33,8 +34,8 @@ export const renamedFields = (before: Fields, after: Fields): Map<string, string
   return renames;
 };
 
-const byField = <T extends { field: string }>(items: readonly T[]) => [
-  ...new Map(items.map(item => [item.field, item])).values()
+const byField = <T extends { field: string; of?: 'column' | undefined }>(items: readonly T[]) => [
+  ...new Map(items.map(item => [`${item.of ?? 'field'} ${item.field}`, item])).values()
 ];
 
 /** The target with its settings about the renamed fields under their new names. */
@@ -62,13 +63,21 @@ export const withRenamedFields = (
         if (source.type === 'field') {
           return { ...column, source: { ...source, field: named(source.field) } };
         }
+        if (source.type === 'template') {
+          return {
+            ...column,
+            source: { ...source, template: renameFields(source.template, named) }
+          };
+        }
         // It went by its name, under which the field is no longer found
         return source.type === 'automatic' && renames.has(name) && !current.has(name)
           ? { ...column, source: { type: 'field' as const, field: named(name) } }
           : column;
       }) ?? null,
     validation_rules: byField(
-      target.validation_rules.map(rule => ({ ...rule, field: named(rule.field) }))
+      target.validation_rules.map(rule =>
+        rule.of === 'column' ? rule : { ...rule, field: named(rule.field) }
+      )
     ),
     amazon: amazon && {
       ...amazon,
@@ -111,6 +120,7 @@ export const inCurrentNames =
           ...row,
           values: renameIn(row.values, renamed),
           ...(row.links && { links: renameIn(row.links, renamed, row.values) }),
+          ...(row.texts && { texts: renameIn(row.texts, renamed, row.values) }),
           ...(row.parent && {
             parent: { ...row.parent, values: renameIn(row.parent.values, renamed) }
           })

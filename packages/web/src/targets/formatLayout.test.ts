@@ -21,6 +21,7 @@ const field = (key: string, name = key): ExportField => ({
   key,
   name,
   label: name,
+  type: 'text',
   origin: { type: 'mapping', attribute: name, field: key }
 });
 const everything: ReadonlySet<Fill> = new Set<Fill>(['record_id', 'main_image', 'gpc_brick']);

@@ -26,7 +26,7 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { Note } from '../lib/Note';
 import { TemplateLimitFields } from '../lib/TemplateLimitFields';
-import { templateProblem } from '../lib/templateProblem';
+import { listsHint, templateProblem } from '../lib/templateProblem';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
   cleanMappings,
@@ -46,7 +46,7 @@ import { ChannelSettingsDialog } from './ChannelSettingsDialog';
 import styles from './ChannelsPage.module.css';
 import { ChannelTemplateFields } from './ChannelTemplateFields';
 import { deliveriesQuery } from './deliveryQueries';
-import { fieldOfColumn, usesField } from './deliveryTemplateDraft';
+import { fieldsOfColumn, usesField } from './deliveryTemplateDraft';
 import { passportQuery } from './passportQueries';
 import { useSaveChannel } from './useSaveChannel';
 
@@ -234,10 +234,11 @@ export const ChannelFieldDialog = ({
         />
       ) : (
         <ChannelTemplateFields
-          draft={template}
+          texts={template.texts}
           locales={overridable(channel, locales, template.texts)}
-          codes={offered}
-          onChange={setTemplate}
+          placeholders={offered.map(code => `{${code}}`)}
+          hint={`${t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })} ${listsHint()}`}
+          onChange={texts => setTemplate({ ...template, texts })}
         />
       )}
       {attributes.data && (
@@ -273,7 +274,7 @@ export const RemoveFieldDialog = ({
   const using = (targets.data ?? []).filter(target => usesField(target, field));
   const columnsOf = ({ output_template }: DeliveryTarget) =>
     (output_template ?? [])
-      .filter(column => fieldOfColumn(column) === field)
+      .filter(column => fieldsOfColumn(column).includes(field))
       .map(({ name }) => name);
   const others = <T extends { target_field: string }>(fields: readonly T[]) =>
     fields.filter(one => one.target_field !== field);

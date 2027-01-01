@@ -16,8 +16,9 @@ describe('ruleWords', () => {
         ]
       }
     ];
-    expect(ruleWords(rules, 'title')).toBe('Required · Text · at most 150 characters');
-    expect(ruleWords(rules, 'size')).toBe('Text · S, M');
-    expect(ruleWords(rules, 'color')).toBeNull();
+    const of = (field: string) => rules.filter(rule => rule.field === field);
+    expect(ruleWords(of('title'))).toBe('Required · Text · at most 150 characters');
+    expect(ruleWords(of('size'))).toBe('Text · S, M');
+    expect(ruleWords(of('color'))).toBeNull();
   });
 });

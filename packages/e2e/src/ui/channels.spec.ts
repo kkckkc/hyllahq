@@ -692,6 +692,132 @@ test('suggests every attribute of a feed for its columns', async ({ page }) => {
   await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
 });
 
+test('makes a column of a target from several fields of its channel', async ({ page }) => {
+  const code = `templated_${Date.now()}`;
+  const api = '/api/workspaces/default/channels';
+  const template = (target_field: string, text: string) => ({
+    target_field,
+    template: text,
+    locale_templates: {}
+  });
+  await expect(
+    await page.request.post(api, {
+      data: {
+        code,
+        label: code,
+        locale_codes: ['en'],
+        templates: [template('Item name', '{name}'), template('slogan', 'New')]
+      }
+    })
+  ).toBeOK();
+  const added = await page.request.post(`${api}/${code}/deliveries`, {
+    data: { name: 'Shopping', method: 'file', format: 'google_xml', locale: 'en', follows: 'live' }
+  });
+  await expect(added).toBeOK();
+  const { id } = (await added.json()) as { id: string };
+  const target = `/default/channels/${code}/targets/${id}`;
+  await page.goto(target);
+
+  const file = fileForm(page);
+  const title = file.getByRole('combobox', { name: 'Channel field for title' });
+  await expect(file.getByText('6 required attributes have no source.')).toBeVisible();
+  await pickOption(title, 'Template');
+  const dialog = page.getByRole('dialog', { name: 'Template for title' });
+  const text = dialog.getByRole('textbox', { name: 'Template', exact: true });
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await expect(apply).toBeDisabled();
+  await text.fill('{slogan');
+  await expect(dialog.getByRole('alert')).toHaveText('A { is not closed (at character 1)');
+  await text.fill('{nope}');
+  await expect(dialog.getByRole('alert')).toHaveText('The channel has no field nope');
+  await text.fill('{slogan}: ');
+  await pickOption(dialog.getByRole('combobox', { name: 'Other field…' }), 'material');
+  await expect(text).toHaveValue('{slogan}: {material}');
+  await text.fill('{slogan}: ');
+  await dialog.getByRole('button', { name: 'Insert "Item name"' }).click();
+  await expect(text).toHaveValue('{slogan}: {"Item name"}');
+  await expect(dialog.getByRole('table', { name: 'Preview in English' })).toContainText('New: ');
+  await dialog.getByRole('textbox', { name: /^Maximum length/ }).fill('100');
+  await apply.click();
+  await expect(dialog).toBeHidden();
+  await expect(title).toContainText('Template');
+  await expect(file).toContainText('{slogan}: {"Item name"}');
+  await expect(file.getByText('5 required attributes have no source.')).toBeVisible();
+
+  // The text of the column can have a rule of its own
+  await file.getByRole('button', { name: 'Add rule' }).click();
+  await pickOption(file.getByRole('combobox', { name: 'Exported field of rule 1' }), 'title');
+  const row = file
+    .getByRole('row')
+    .filter({ has: page.getByRole('combobox', { name: 'Channel field for title' }) });
+  await expect(row.getByRole('cell').nth(3)).toHaveText('Required');
+  await saveFile(page);
+
+  const saved = async () => {
+    const targets = (await (await page.request.get(`${api}/${code}/deliveries`)).json()) as {
+      id: string;
+      output_template: { name: string; source: unknown }[];
+      validation_rules: unknown[];
+    }[];
+    return targets.find(one => one.id === id)!;
+  };
+  const source = (read: string) => ({
+    type: 'template',
+    template: read,
+    limit: { max: 100, unit: 'characters' }
+  });
+  expect((await saved()).output_template).toContainEqual({
+    name: 'title',
+    source: source('{slogan}: {"Item name"}')
+  });
+  expect((await saved()).validation_rules).toMatchObject([
+    { field: 'title', of: 'column', required: true }
+  ]);
+
+  // A copy has the same template and rule
+  await page.goto(`/default/channels/${code}/targets/new?copy=${id}`);
+  const copy = page.getByRole('dialog').getByRole('form');
+  await copy.getByRole('textbox', { name: 'Name', exact: true }).fill('Another shop');
+  await copy.getByRole('button', { name: 'Continue' }).click();
+  await copy.getByRole('radio', { name: /^By hand/ }).check();
+  await copy.getByRole('button', { name: 'Continue' }).click();
+  await copy.getByRole('button', { name: 'Create target' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Another shop' })).toBeVisible();
+  await expect(file).toContainText('{slogan}: {"Item name"}');
+  await expect(file.getByRole('combobox', { name: 'Exported field of rule 1' })).toContainText(
+    'title'
+  );
+
+  // A renamed field is followed, and a removed one is told about
+  await expect(
+    await page.request.patch(`${api}/${code}`, {
+      data: { templates: [template('Item name', '{name}'), template('tagline', 'New')] }
+    })
+  ).toBeOK();
+  await page.goto(`/default/channels/${code}?tab=products`);
+  const fields = page.getByRole('region', { name: 'Fields and values', exact: true });
+  await fields.getByRole('button', { name: 'Actions for Item name' }).click();
+  await page.getByRole('menuitem', { name: /^Edit/ }).click();
+  const editing = page.getByRole('dialog');
+  await editing.getByRole('textbox', { name: 'Field name in the channel' }).fill('item');
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
+  await fields.getByRole('button', { name: 'Actions for item' }).click();
+  await page.getByRole('menuitem', { name: /^Remove/ }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByRole('row', { name: 'Shopping title' })).toBeVisible();
+  await confirm.getByRole('button', { name: 'Remove' }).click();
+  await expect(confirm).toBeHidden();
+  await page.goto(target);
+  await expect(file).toContainText('{item}');
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await expect(title).toHaveAccessibleDescription(
+    /no longer has .*item.*, which the template reads/
+  );
+
+  await expect(await page.request.delete(`${api}/${code}`)).toBeOK();
+});
+
 test('shows what a feed requires before and after its target is made', async ({ page }) => {
   const code = `required_${Date.now()}`;
   const api = '/api/workspaces/default/channels';

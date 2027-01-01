@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { referenceMessage, referenceProblem } from './templateInputs';
+import { fieldProblem, referenceMessage, referenceProblem } from './templateInputs';
 
 const table = { type: 'table', config: { columns: [{ code: 'name' }] } };
 const problem = (
@@ -33,5 +33,15 @@ describe('referenceProblem', () => {
     expect(referenceMessage('unknown_column', { code: 'a', index: 0, column: 'b' })).toBe(
       "Attribute 'a' has no column 'b'"
     );
+  });
+});
+
+describe('fieldProblem', () => {
+  it('lets links be read, which attributes do not', () => {
+    const link = { type: 'entity_reference' };
+    expect(fieldProblem({ code: 'a' }, link, false)).toBeNull();
+    expect(fieldProblem({ code: 'a', index: 0 }, link, false)).toBeNull();
+    expect(fieldProblem({ code: 'a', index: 0, column: 'id' }, link, false)).toBe('no_columns');
+    expect(fieldProblem({ code: 'a' }, table, false)).toBe('needs_cell');
   });
 });

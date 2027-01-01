@@ -6,7 +6,9 @@ import { loadChannelDelivery } from '../assets/channelAssetService';
 import { type SentLinks, withLinks } from '../channels/exportLinks';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
-import { channelText, shapeForChannel } from '../channels/channelTransform';
+import { channelText, shapeForChannel, textsForChannel } from '../channels/channelTransform';
+import type { FieldTexts } from '../channels/fieldTexts';
+import { templateFields } from '../deliveries/columnTemplate';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { judge, judgedLocales, loadChecks } from '../rules/ruleChecks';
@@ -32,6 +34,8 @@ export type ExportedEntity = ExportedCategories & {
   images?: string[];
   /** What the links in the values are to, for files that send more of them than an id. */
   links?: SentLinks;
+  /** The texts that the values do not tell, for targets that have templates in their layout. */
+  texts?: FieldTexts;
   /** The checks that keep the record from the channel, by the name of the rule. */
   failed_checks?: { name: string; message: string }[];
   /**
@@ -91,8 +95,13 @@ export const loadExportShaping = async (
   const freezesParents = targets.some(
     target => target.format === 'amazon_listings' && target.follows === 'releases'
   );
-  // Their files hold names and URLs for links
-  const hasFiles = targets.some(target => target.format === 'json' || target.format === 'csv');
+  // Their files hold names and URLs for links, and so can templates in the other formats
+  const hasFiles = targets.some(
+    target =>
+      target.format === 'json' ||
+      target.format === 'csv' ||
+      templateFields(target.output_template).size > 0
+  );
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
@@ -226,6 +235,44 @@ export const exportExtras = async (
   };
 };
 
+/** Which texts of values to export besides them: none, all or those of these fields. */
+type WantedTexts = 'none' | 'all' | ReadonlySet<string>;
+
+/**
+ * The values a channel is sent of one entity, and the texts of them that are wanted. See
+ * `exportEntityValues`.
+ */
+export const exportEntityContent = async (
+  db: DatabaseAdapter,
+  shaping: ExportShaping,
+  entityId: string,
+  wanted: WantedTexts,
+  readable?: ValueReach,
+  omitted?: ReadonlySet<string>
+): Promise<Pick<ExportedEntity, 'values' | 'texts'>> => {
+  const { channel, locale, attributes, locales } = shaping;
+  const values = await readValues(
+    db,
+    channel.workspace_id,
+    entityId,
+    { locale, channel: channel.code },
+    readable ? { readable } : {}
+  );
+  const found = Object.fromEntries(
+    values
+      .filter(value => !omitted?.has(value.attribute_id))
+      .map(value => [value.attribute_id, value.value])
+  );
+  const texts =
+    wanted === 'none' || (wanted !== 'all' && wanted.size === 0)
+      ? {}
+      : textsForChannel(found, channel, attributes, locales, wanted === 'all' ? undefined : wanted);
+  return {
+    values: shapeForChannel(found, channel, attributes, locales),
+    ...(Object.keys(texts).length > 0 ? { texts } : {})
+  };
+};
+
 /**
  * The values a channel is sent of one entity, inherited values resolved in. A limited user gets
  * the values within reach, with readable fallbacks for the rest. The values of omitted attributes
@@ -237,26 +284,7 @@ export const exportEntityValues = async (
   entityId: string,
   readable?: ValueReach,
   omitted?: ReadonlySet<string>
-) => {
-  const { channel, locale, attributes, locales } = shaping;
-  const values = await readValues(
-    db,
-    channel.workspace_id,
-    entityId,
-    { locale, channel: channel.code },
-    readable ? { readable } : {}
-  );
-  return shapeForChannel(
-    Object.fromEntries(
-      values
-        .filter(value => !omitted?.has(value.attribute_id))
-        .map(value => [value.attribute_id, value.value])
-    ),
-    channel,
-    attributes,
-    locales
-  );
-};
+) => (await exportEntityContent(db, shaping, entityId, 'none', readable, omitted)).values;
 
 const withParents = async (
   db: DatabaseAdapter,
@@ -362,10 +390,18 @@ export const channelEntities = async (
   return entities.map(entity => ({ ...entity, has_variants: parents.has(entity.id) }));
 };
 
+/** What is told of the exported values besides them. */
+export type ExportOptions = {
+  /** What the links are to: of all fields, or of these */
+  links?: boolean | ReadonlySet<string>;
+  /** The fields to tell the texts of */
+  texts?: ReadonlySet<string>;
+};
+
 /**
  * What the channel exports. A record without the category the channel requires is marked with
  * `missing_category`, and one that fails a check that blocks with `failed_checks`: a delivery
- * reports it as rejected, and other readers leave it out. `links` has it tell what links are to.
+ * reports it as rejected, and other readers leave it out.
  */
 export const flattenToLevel = async (
   db: DatabaseAdapter,
@@ -373,7 +409,7 @@ export const flattenToLevel = async (
   locale: string,
   access?: Access,
   rootIds?: readonly string[],
-  { links = false }: { links?: boolean } = {}
+  { links = false, texts }: ExportOptions = {}
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const entities = await channelEntities(db, channel, access, rootIds);
@@ -395,9 +431,10 @@ export const flattenToLevel = async (
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: await exportEntityValues(db, shaping, entity.id, readable),
+      ...(await exportEntityContent(db, shaping, entity.id, texts ?? 'none', readable)),
       ...(await exportExtras(db, shaping, entity.id, rootId, readable))
     });
   }
-  return links ? withLinks(db, shaping, exported, access) : exported;
+  if (links === false) return exported;
+  return withLinks(db, shaping, exported, access, links === true ? undefined : links);
 };

@@ -3,9 +3,12 @@
  * attribute, `{code[0]}` one item of a list, `{code[0].column}` one cell of a table and
  * `{join(a, b[*].column, " ")}` several values with a separator between them. `[ … ]` is left out
  * when a placeholder inside it has no value, and `\` escapes `{ } [ ] \`.
+ *
+ * The templates of a delivery target read the fields of the channel instead, see
+ * `parseFieldTemplate`. There any name can be read in quotes: `{"Item name"}`.
  */
 
-/** What a placeholder reads: an attribute, or with an `index` (from 0) an item or row of it. */
+/** What a placeholder reads: an attribute or a field of the channel, or with an `index` (from 0) an item or row of it. */
 export type TemplateReference = {
   code: string;
   /** `*` for every row, which only a join can take */
@@ -32,6 +35,7 @@ const PROBLEMS = {
   unclosed_brace: 'A { is not closed',
   stray_brace: 'A } has no {',
   bad_placeholder: 'A placeholder must be an attribute code, such as {brand}',
+  bad_field: 'A placeholder must be a field of the channel, such as {brand} or {"Item name"}',
   bad_index: 'An item is read as {materials[0]}, and a table as {features[0].name}',
   bad_join: 'Values are joined as {join(materials, features[*].name, ", ")}',
   all_outside_join: '[*] can only be used in a join',
@@ -55,27 +59,74 @@ export class TemplateError extends Error {
 
 /** An attribute code, with the plugin's code in front for a plugin's attribute */
 const CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
-const INDEXED = /^([^[\s]+)\s*\[\s*(\*|\d{1,6})\s*\](?:\s*\.\s*([a-z][a-z0-9_]*))?$/;
+/** The name of a field that can be read without quotes; a dot is a part of the name */
+const FIELD = /^[\p{L}_][\p{L}\p{N}_-]*(\.[\p{L}\p{N}_-]+)*$/u;
+const BARE = /^[^[\s]+/;
+const ITEM = /^\s*\[\s*(\*|\d{1,6})\s*\](?:\s*\.\s*([a-z][a-z0-9_]*))?$/;
 const JOIN = /^\s*join\s*\(/;
 const ESCAPABLE = new Set(['{', '}', '[', ']', '\\']);
 
-const parseReference = (text: string, position: number): TemplateReference => {
-  const trimmed = text.trim();
-  if (CODE.test(trimmed)) return { code: trimmed };
-  const [, code, index, column] = INDEXED.exec(trimmed) ?? [];
-  if (code !== undefined && CODE.test(code)) {
-    return {
-      code,
-      index: index === '*' ? '*' : Number(index),
-      ...(column !== undefined && { column })
-    };
+/** Where the name of a field is in a template, with its quotes. */
+type NamePlace = { name: string; start: number; end: number };
+
+/** How a template is read: of fields, any name can be quoted. */
+type Reading = { template: string; fields: boolean; names: NamePlace[] };
+
+/** Reads the text in quotes that opens at `open`; `end` is after the closing one. */
+const readQuoted = (template: string, open: number): { text: string; end: number } => {
+  let index = open + 1;
+  let text = '';
+  while (template[index] !== '"') {
+    if (template[index] === '\\' && ['"', '\\'].includes(template[index + 1] ?? '')) index++;
+    if (index >= template.length) throw new TemplateError('unclosed_quote', open);
+    text += template[index++];
   }
-  const indexed = CODE.test(trimmed.split('[')[0]!.trim());
-  throw new TemplateError(indexed ? 'bad_index' : 'bad_placeholder', position);
+  return { text, end: index + 1 };
+};
+
+/** The first of the characters from `start` on, or the end. Those in the quotes of a name are skipped. */
+const findEnd = ({ template, fields }: Reading, start: number, characters: string) => {
+  let index = start;
+  while (index < template.length && !characters.includes(template[index]!)) {
+    index = fields && template[index] === '"' ? readQuoted(template, index).end : index + 1;
+  }
+  return index;
+};
+
+/** Reads what is referred to between `start` and `end`; a problem is at `position`. */
+const parseReference = (
+  { template, fields, names }: Reading,
+  start: number,
+  end: number,
+  position: number
+): TemplateReference => {
+  const text = template.slice(start, end);
+  const at = start + text.length - text.trimStart().length;
+  const trimmed = text.trim();
+  const quoted = fields && trimmed.startsWith('"');
+  const nameEnd = quoted
+    ? readQuoted(template, at).end
+    : at + (BARE.exec(trimmed)?.[0].length ?? 0);
+  const code = quoted ? readQuoted(template, at).text : template.slice(at, nameEnd);
+  const isName = quoted ? code.trim() !== '' : (fields ? FIELD : CODE).test(code);
+  const rest = trimmed.slice(nameEnd - at);
+  const [, index, column] = ITEM.exec(rest) ?? [];
+  if (!isName || (rest !== '' && !rest.trimStart().startsWith('['))) {
+    throw new TemplateError(fields ? 'bad_field' : 'bad_placeholder', position);
+  }
+  if (rest !== '' && index === undefined) throw new TemplateError('bad_index', position);
+  names.push({ name: code, start: at, end: nameEnd });
+  if (index === undefined) return { code };
+  return {
+    code,
+    index: index === '*' ? '*' : Number(index),
+    ...(column !== undefined && { column })
+  };
 };
 
 /** Reads the `join( … )` of the placeholder that opens at `open`; `end` is where its `}` is. */
-const parseJoin = (template: string, open: number): { part: JoinPart; end: number } => {
+const parseJoin = (reading: Reading, open: number): { part: JoinPart; end: number } => {
+  const { template, fields } = reading;
   let index = open + 1 + JOIN.exec(template.slice(open + 1))![0].length;
   const skipSpace = () => {
     while (/\s/.test(template[index] ?? '')) index++;
@@ -85,45 +136,45 @@ const parseJoin = (template: string, open: number): { part: JoinPart; end: numbe
     if (template[index] !== char) throw new TemplateError('bad_join', index);
     index++;
   };
+  /** Of the texts in quotes, only the separator is followed by the end of the join. */
+  const isSeparator = () =>
+    template[index] === '"' &&
+    (!fields || !/^\s*[,[]/.test(template.slice(readQuoted(template, index).end)));
 
   const refs: TemplateReference[] = [];
   skipSpace();
-  while (template[index] !== '"') {
+  while (!isSeparator()) {
     const start = index;
-    while (index < template.length && !',(){}"'.includes(template[index]!)) index++;
+    index = findEnd(reading, start, fields ? ',(){}' : ',(){}"');
     if (template[index] !== ',' || template.slice(start, index).trim() === '') {
       throw new TemplateError('bad_join', index);
     }
-    refs.push(parseReference(template.slice(start, index), start));
+    refs.push(parseReference(reading, start, index, start));
     index++;
     skipSpace();
   }
   if (refs.length === 0) throw new TemplateError('bad_join', index);
 
-  const quote = index++;
-  let separator = '';
-  while (template[index] !== '"') {
-    if (template[index] === '\\' && ['"', '\\'].includes(template[index + 1] ?? '')) index++;
-    if (index >= template.length) throw new TemplateError('unclosed_quote', quote);
-    separator += template[index++];
-  }
-  index++;
+  const { text: separator, end } = readQuoted(template, index);
+  index = end;
   expect(')');
   expect('}');
   return { part: { kind: 'join', refs, separator }, end: index - 1 };
 };
 
 /** Reads the placeholder that opens at `open`; `end` is where its `}` is. */
-const parsePlaceholder = (template: string, open: number): { part: TemplatePart; end: number } => {
-  if (JOIN.test(template.slice(open + 1))) return parseJoin(template, open);
-  const end = template.indexOf('}', open + 1);
-  if (end === -1) throw new TemplateError('unclosed_brace', open);
-  const ref = parseReference(template.slice(open + 1, end), open);
+const parsePlaceholder = (reading: Reading, open: number): { part: TemplatePart; end: number } => {
+  const { template } = reading;
+  if (JOIN.test(template.slice(open + 1))) return parseJoin(reading, open);
+  const end = findEnd(reading, open + 1, '}');
+  if (end === template.length) throw new TemplateError('unclosed_brace', open);
+  const ref = parseReference(reading, open + 1, end, open);
   if (ref.index === '*') throw new TemplateError('all_outside_join', open);
   return { part: { kind: 'value', ref }, end };
 };
 
-export const parseTemplate = (template: string): TemplateNode[] => {
+const parse = (reading: Reading): TemplateNode[] => {
+  const { template } = reading;
   const nodes: TemplateNode[] = [];
   let optional: TemplatePart[] | null = null;
   let opened = 0;
@@ -141,7 +192,7 @@ export const parseTemplate = (template: string): TemplateNode[] => {
       text += next;
       index++;
     } else if (char === '{') {
-      const { part, end } = parsePlaceholder(template, index);
+      const { part, end } = parsePlaceholder(reading, index);
       flush();
       add(part);
       index = end;
@@ -166,6 +217,43 @@ export const parseTemplate = (template: string): TemplateNode[] => {
   return nodes;
 };
 
+/** Reads a template of attributes. */
+export const parseTemplate = (template: string): TemplateNode[] =>
+  parse({ template, fields: false, names: [] });
+
+/** Reads a template of fields of the channel, whose `code` is the name of a field. */
+export const parseFieldTemplate = (template: string): TemplateNode[] =>
+  parse({ template, fields: true, names: [] });
+
+/** The name of a field as a template reads it, in quotes when it needs them. */
+export const fieldPlaceholder = (name: string) =>
+  FIELD.test(name) ? name : `"${name.replace(/["\\]/g, '\\$&')}"`;
+
+/** The template with other names for fields. One that cannot be read is left as it is. */
+export const renameFields = (template: string, renamed: (name: string) => string): string => {
+  const names: NamePlace[] = [];
+  try {
+    parse({ template, fields: true, names });
+  } catch (error) {
+    if (error instanceof TemplateError) return template;
+    throw error;
+  }
+  return names.reduceRight((text, { name, start, end }) => {
+    const now = renamed(name);
+    return now === name ? text : text.slice(0, start) + fieldPlaceholder(now) + text.slice(end);
+  }, template);
+};
+
+/** The names of the fields a template reads, each once; none for one that cannot be read. */
+export const fieldsOfTemplate = (template: string): string[] => {
+  try {
+    return placeholdersOf(parseFieldTemplate(template));
+  } catch (error) {
+    if (error instanceof TemplateError) return [];
+    throw error;
+  }
+};
+
 /** Everything a template reads, and whether it is read by a join. */
 export const referencesOf = (
   nodes: readonly TemplateNode[]
@@ -176,7 +264,7 @@ export const referencesOf = (
     return node.kind === 'join' ? node.refs.map(ref => ({ ref, joined: true })) : [];
   });
 
-/** The attribute codes a template inserts, each once. */
+/** The attribute codes, or names of fields, a template inserts, each once. */
 export const placeholdersOf = (nodes: readonly TemplateNode[]): string[] => [
   ...new Set(referencesOf(nodes).map(({ ref }) => ref.code))
 ];

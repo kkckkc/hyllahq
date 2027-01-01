@@ -9,6 +9,7 @@ import type { ExportedEntity } from '../../variants/flattenExport';
 import type { DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { replaceItemRejections } from '../itemRejections';
 import { DeliveryError } from '../deliveryErrors';
+import { exportOptionsOf, withLinkUrls } from '../linkValues';
 import { checkDelivery } from '../deliveryValidation';
 import { feedItem } from '../googleFeed';
 import type { MerchantClient, MerchantIssue, MerchantProductInput } from './merchantApiClient';
@@ -91,7 +92,12 @@ export const buildMerchantProducts = (
     products: accepted.map(
       (entity): MerchantListing => ({
         entity,
-        product: merchantProduct(entity, target.output_template, settings, publicAppUrl ?? '')
+        product: merchantProduct(
+          withLinkUrls(entity, publicAppUrl),
+          target.output_template,
+          settings,
+          publicAppUrl ?? ''
+        )
       })
     ),
     rejections,
@@ -121,7 +127,7 @@ export const prepareMerchantProducts = async ({
 }) =>
   buildMerchantProducts(
     target,
-    await exportChannel(db, channel, target.locale, access, rootIds),
+    await exportChannel(db, channel, target.locale, access, rootIds, exportOptionsOf(target)),
     publicAppUrl
   );
 

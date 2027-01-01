@@ -18,19 +18,21 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import { attributeNamesOf } from '@hyllahq/api-types/formatAttributes';
 import { useState } from 'react';
 import overview from '../channels/ChannelOverview.module.css';
-import type { DeliveryRuleRow } from '../channels/deliveryRules';
+import { type DeliveryRuleRow, rulesOfColumn } from '../channels/deliveryRules';
 import {
-  brokenColumns,
   type ColumnRow,
   type ColumnType,
   type ExportField,
   type FieldOrigin,
+  goneFields,
   LINK_TARGET_PARTS,
   moveColumn,
+  shownTemplate,
   templateOf
 } from '../channels/deliveryTemplateDraft';
 import { format, t } from '../i18n/i18n';
@@ -38,6 +40,7 @@ import { Pill } from '../lib/Pill';
 import { MoveButtons, MoveStatus } from '../lib/MoveButtons';
 import { useRowMoves } from '../lib/useRowMoves';
 import { automaticText, optionsText, whenText } from './attributeText';
+import { ColumnTemplateDialog } from './ColumnTemplateDialog';
 import { fixedAttribute, groupOf, type Layout, missingIn, sourceOf } from './formatLayout';
 import { ruleWords } from './ruleText';
 import styles from './Targets.module.css';
@@ -50,7 +53,8 @@ const OTHER_SOURCES: Record<OtherType, () => string> = {
   level: () => t('channels.deliverySourceLevel'),
   category_id: () => t('channels.deliverySourceCategoryId'),
   category_path: () => t('channels.deliverySourceCategoryPath'),
-  text: () => t('channels.deliverySourceText')
+  text: () => t('channels.deliverySourceText'),
+  template: () => t('channels.template')
 };
 const OTHERS = Object.keys(OTHER_SOURCES) as OtherType[];
 
@@ -77,28 +81,31 @@ const WHOLE = 'whole';
 /** What a column takes its values from: a field of the channel, or something else of the record. */
 const SourceField = ({
   row,
-  label,
-  partLabel,
+  column,
   fields,
-  broken,
+  gone,
   layout,
   required,
   linkParts,
-  onChange
+  onChange,
+  onEditTemplate
 }: {
   row: ColumnRow;
-  label: string;
-  partLabel: string;
+  /** What the column is called, or its number */
+  column: string;
   /** Whether the file can hold a part of a link */
   linkParts: boolean;
   fields: ExportField[] | undefined;
-  broken: boolean;
+  /** The fields it reads and that the channel no longer has */
+  gone: readonly string[];
   /** The attributes of a format with names of its own */
   layout: Layout | null;
   /** Whether every product lacks something without it */
   required: boolean;
   onChange: (change: Partial<ColumnRow>) => void;
+  onEditTemplate: () => void;
 }) => {
+  const broken = gone.length > 0;
   const field = fields?.find(({ key }) => key === row.field);
   const parts =
     linkParts && row.type === 'field' && field?.linksTo ? LINK_TARGET_PARTS[field.linksTo] : null;
@@ -159,6 +166,8 @@ const SourceField = ({
         }
         onValueChange={value => {
           if (value === null) return;
+          // It is a template once there is a text
+          if (value === 'template') return onEditTemplate();
           onChange(
             value.startsWith(FIELD)
               ? { type: 'field', field: value.slice(FIELD.length), part: null }
@@ -167,7 +176,7 @@ const SourceField = ({
         }}
       >
         <SelectTrigger
-          aria-label={label}
+          aria-label={t('targets.fieldOfColumn', { column })}
           aria-invalid={broken || undefined}
           aria-describedby={describedBy}
           title={origin && originText(origin.origin)}
@@ -206,7 +215,9 @@ const SourceField = ({
         }
       >
         {broken
-          ? t('channels.columnFieldGone', { field: row.field })
+          ? row.type === 'template'
+            ? t('targets.templateFieldGone', { fields: format().list(gone) })
+            : t('channels.columnFieldGone', { field: row.field })
           : isMissing
             ? t('targets.noSource')
             : isOverruled
@@ -222,7 +233,10 @@ const SourceField = ({
             onChange({ part: value === null || value === WHOLE ? null : (value as LinkPart) })
           }
         >
-          <SelectTrigger aria-label={partLabel} className={styles.source} />
+          <SelectTrigger
+            aria-label={t('targets.linkPartOf', { column })}
+            className={styles.source}
+          />
           <SelectContent>
             {partItems.map(({ value, label: name }) => (
               <SelectItem key={value} value={value}>
@@ -231,6 +245,21 @@ const SourceField = ({
             ))}
           </SelectContent>
         </Select>
+      )}
+      {row.type === 'template' && (
+        <span className={styles.template}>
+          <code>{shownTemplate(row.template, fields ?? [])}</code>
+          <Button
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            aria-label={t('targets.editTemplateOf', { column })}
+            disabled={fields === undefined}
+            onClick={onEditTemplate}
+          >
+            {t('common.edit')}
+          </Button>
+        </span>
       )}
       {row.type === 'text' && (
         <Input
@@ -251,6 +280,8 @@ export const ColumnsTable = ({
   rules,
   fields,
   layout,
+  channel,
+  locale,
   onChange
 }: {
   rows: readonly ColumnRow[];
@@ -260,12 +291,17 @@ export const ColumnsTable = ({
   fields: ExportField[] | undefined;
   /** The attributes of a format with names of its own; null for one that takes any */
   layout: Layout | null;
+  channel: Channel;
+  /** The language the target is sent in */
+  locale: string;
   onChange: (rows: ColumnRow[]) => void;
 }) => {
   const { container, status, moved } = useRowMoves(rows.map(({ id }) => id));
   /** The column whose handle is held, as the text in its fields can be selected otherwise */
   const [held, setHeld] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  /** The column whose template is open */
+  const [edited, setEdited] = useState<string | null>(null);
 
   const names =
     layout &&
@@ -277,12 +313,12 @@ export const ColumnsTable = ({
   const isBeside = (row: ColumnRow, other: ColumnRow | undefined) =>
     other !== undefined &&
     (layout === null || groupOf(layout.format, row.name) === groupOf(layout.format, other.name));
-  const broken = fields ? brokenColumns(rows, fields) : [];
   const indexOf = (id: string) => rows.findIndex(row => row.id === id);
   const change = (id: string, patch: Partial<ColumnRow>) =>
     onChange(rows.map(row => (row.id === id ? { ...row, ...patch } : row)));
   const nameOf = (row: ColumnRow, index: number) =>
     row.name === '' ? format().number(index + 1) : row.name;
+  const editedRow = rows.find(({ id }) => id === edited);
   const endDrag = () => {
     setHeld(null);
     setOver(null);
@@ -291,6 +327,20 @@ export const ColumnsTable = ({
   return (
     <>
       <MoveStatus>{status}</MoveStatus>
+      {editedRow && fields && (
+        <ColumnTemplateDialog
+          column={nameOf(editedRow, rows.indexOf(editedRow))}
+          row={editedRow}
+          channel={channel}
+          locale={locale}
+          fields={fields}
+          onSave={template => {
+            change(editedRow.id, { type: 'template', part: null, ...template });
+            setEdited(null);
+          }}
+          onClose={() => setEdited(null)}
+        />
+      )}
       <div className={overview.flush}>
         <Table className={styles.columnTable}>
           <TableHeader>
@@ -309,7 +359,7 @@ export const ColumnsTable = ({
           <TableBody ref={container}>
             {rows.map((row, index) => {
               const name = nameOf(row, index);
-              const isBroken = broken.includes(row);
+              const gone = fields ? goneFields(row, fields) : [];
               const fixed = layout && fixedAttribute(layout.format, row.name);
               const takes = held !== null && isBeside(row, rows[indexOf(held)]);
               const move = (to: number) => onChange(moveColumn(rows, row.id, to));
@@ -318,7 +368,7 @@ export const ColumnsTable = ({
                   key={row.id}
                   className={styles.column}
                   data-move-id={row.id}
-                  data-broken={isBroken || undefined}
+                  data-broken={gone.length > 0 || undefined}
                   data-missing={missing.includes(row.name) || undefined}
                   data-dragged={held === row.id || undefined}
                   data-drop={
@@ -395,20 +445,20 @@ export const ColumnsTable = ({
                   <TableCell>
                     <SourceField
                       row={row}
-                      label={t('targets.fieldOfColumn', { column: name })}
-                      partLabel={t('targets.linkPartOf', { column: name })}
+                      column={name}
                       // Formats with names of their own take links as ids
                       linkParts={layout === null}
                       layout={layout}
                       required={missing.includes(row.name)}
                       fields={fields}
-                      broken={isBroken}
+                      gone={gone}
                       onChange={patch => change(row.id, patch)}
+                      onEditTemplate={() => setEdited(row.id)}
                     />
                   </TableCell>
                   <TableCell>
                     <span className={styles.muted}>
-                      {(row.type === 'field' && ruleWords(rules, row.field)) || (
+                      {ruleWords(rulesOfColumn(rules, row)) ?? (
                         <span className={styles.asIs}>{t('targets.asIs')}</span>
                       )}
                     </span>

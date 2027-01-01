@@ -33,6 +33,8 @@ import {
   sendFiles
 } from './deliverySending';
 import { linkFieldsOf } from '../channels/exportLinks';
+import { templateFields } from './columnTemplate';
+import { exportOptionsOf } from './linkValues';
 import { staleLinkRoots } from './staleLinks';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { validateDelivery } from './deliveryValidation';
@@ -200,7 +202,7 @@ export const createFastPathJob = (
           ? []
           : (
               await exportChannel(db, channel, target.locale, access, roots, {
-                links: target.amazon === null
+                ...(target.amazon === null ? exportOptionsOf(target) : {})
               })
             ).map(({ failed_checks: _failed, ...entity }): ExportedEntity => entity);
       const offers =
@@ -216,23 +218,49 @@ export const createFastPathJob = (
       const changed =
         target.amazon === null
           ? // Without a layout it is sent the names too, so a value is to be sent under a new one
-            planFastPath(exported, target.output_template === null ? stored : listed, fastPath)
+            planFastPath(
+              exported,
+              target.output_template === null ? stored : listed,
+              fastPath,
+              templateFields(target.output_template)
+            )
           : offers.map(offer => offer.entity);
       const names: FieldNames = isAutomaticFile(target)
         ? await loadFieldNames(db, channel)
         : NO_FIELD_NAMES;
+      const byId = new Map(listed.map(listing => [listing.entity_id, listing]));
+      /** The record as the target holds it once it has the update. */
+      const wholeOf = (entity: ExportedEntity) => {
+        const listing = byId.get(entity.entity_id);
+        return listing === undefined ? entity : withFastValues(listing.row, entity, fastPath);
+      };
       return {
         access,
         names,
-        listed: new Map(listed.map(listing => [listing.entity_id, listing])),
+        wholeOf,
+        listed: byId,
         changed,
         offers,
         // A record the target already holds gets its price and stock, also while it fails a check
-        ...validateDelivery(changed, fastPathRules(target.validation_rules, fastPath))
+        ...validateDelivery(
+          changed,
+          fastPathRules(target.validation_rules, fastPath, target.output_template),
+          target.output_template,
+          wholeOf
+        )
       };
     };
-    const { access, names, listed, changed, offers, accepted, rejections, rejectedRecords } =
-      await compare().catch(error => fail(null, error));
+    const {
+      access,
+      names,
+      wholeOf,
+      listed,
+      changed,
+      offers,
+      accepted,
+      rejections,
+      rejectedRecords
+    } = await compare().catch(error => fail(null, error));
 
     if (changed.length === 0) {
       await db.core.transaction(async tx => {
@@ -286,7 +314,8 @@ export const createFastPathJob = (
       fastPath,
       target.output_template,
       names,
-      env.publicAppUrl
+      env.publicAppUrl,
+      wholeOf
     );
     let writtenPath: string | null;
     try {
@@ -315,8 +344,8 @@ export const createFastPathJob = (
         await tx.deliveries.replaceRejections(run.id, rejections);
         // A record a release put there is still of that release
         const updated = accepted.map(entity => {
-          const { row, ...listing } = listed.get(entity.entity_id)!;
-          return { ...listing, row: withFastValues(row, entity, fastPath) };
+          const listing = listed.get(entity.entity_id)!;
+          return { ...listing, row: wholeOf(entity) };
         });
         const at = new Date();
         for (const [release, rows] of Map.groupBy(updated, listing => listing.release_id)) {

@@ -7,7 +7,10 @@ import {
   columnRowsOf,
   type ExportField,
   exportFieldsOf,
+  goneFields,
   moveColumn,
+  shownTemplate,
+  storedTemplate,
   suggestedColumns,
   templateOf,
   usesField,
@@ -48,7 +51,16 @@ describe('delivery template draft', () => {
       { name: 'a', source: { type: 'field' as const, field: 'title' } },
       { name: 'b', source: { type: 'text' as const, value: 'x' } },
       { name: 'c', source: { type: 'entity_id' as const } },
-      { name: 'd', source: { type: 'level' as const } }
+      { name: 'd', source: { type: 'level' as const } },
+      { name: 'e', source: { type: 'template' as const, template: '{title}' } },
+      {
+        name: 'f',
+        source: {
+          type: 'template' as const,
+          template: '{title}!',
+          limit: { max: 9, unit: 'bytes' as const }
+        }
+      }
     ];
     expect(templateOf(columnRowsOf(template))).toEqual(template);
   });
@@ -94,6 +106,15 @@ describe('delivery template draft', () => {
     const column = { name: 'title', source: { type: 'field' as const, field: 'headline' } };
     expect(usesField({ ...none, output_template: [column] }, 'headline')).toBe(true);
     expect(usesField({ ...none, output_template: [column] }, 'title')).toBe(false);
+    const made = {
+      name: 'title',
+      source: { type: 'template' as const, template: '{brand}[ {"Item name"}]' }
+    };
+    expect(usesField({ ...none, output_template: [made] }, 'Item name')).toBe(true);
+    const rule = { field: 'title', of: 'column' as const, required: true };
+    expect(usesField({ ...none, output_template: [made], validation_rules: [rule] }, 'title')).toBe(
+      false
+    );
     expect(usesField({ ...none, fast_path: { fields: [], key_fields: ['sku'] } }, 'sku')).toBe(
       true
     );
@@ -103,11 +124,34 @@ describe('delivery template draft', () => {
   });
 });
 
+describe('the template of a column', () => {
+  const fields = exportFieldsOf(channel, attributes);
+
+  it('is shown with the names of attributes, and saved with their ids', () => {
+    const stored = '{title}[ - {"2"}]';
+    expect(shownTemplate(stored, fields)).toBe('{title}[ - {shop_color}]');
+    expect(storedTemplate('{title}[ - {shop_color}]', fields)).toBe(stored);
+  });
+
+  it('keeps the id where a name is that of another field', () => {
+    const taken = [...fields, { ...fields[0]!, key: 'shop_color', name: 'shop_color' }];
+    expect(shownTemplate('{"2"} {shop_color}', taken)).toBe('{"2"} {shop_color}');
+    expect(storedTemplate('{"2"} {shop_color}', taken)).toBe('{"2"} {shop_color}');
+  });
+
+  it('is broken when the channel no longer has one of its fields', () => {
+    const row = columnRow({ type: 'template', template: '{title}[ {gone}]' });
+    expect(goneFields(row, fields)).toEqual(['gone']);
+    expect(brokenColumns([row], fields)).toEqual([row]);
+  });
+});
+
 describe('the columns of a file', () => {
   const field = (key: string, type: 'mapping' | 'attribute' = 'mapping'): ExportField => ({
     key,
     label: key,
     name: key,
+    type: 'text',
     origin: type === 'mapping' ? { type, attribute: key, field: key } : { type, attribute: key }
   });
   const rows = [

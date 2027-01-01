@@ -87,7 +87,7 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
-import { sendsLinks, withoutLinks } from './linkValues';
+import { exportOptionsOf, withoutLinks } from './linkValues';
 import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
 
@@ -873,7 +873,7 @@ export const createDeliveryJob = (
           throw new PermanentJobError('A GDSN target sends changes, not releases');
         }
         position = await db.events.headSequence(workspaceId);
-        const gdsn = await prepareGdsnSend(db, target, channel, access, matched);
+        const gdsn = await prepareGdsnSend(db, target, channel, access, matched, env.publicAppUrl);
         rejections = gdsn.rejections;
         rejectedRecords = gdsn.rejectedRecords;
         if (rejectedRecords > 0) {
@@ -890,9 +890,14 @@ export const createDeliveryJob = (
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
         position = await db.events.headSequence(workspaceId);
-        entities = await exportChannel(db, channel, target.locale, access, matched, {
-          links: sendsLinks(target.format)
-        });
+        entities = await exportChannel(
+          db,
+          channel,
+          target.locale,
+          access,
+          matched,
+          exportOptionsOf(target)
+        );
         if (matched !== undefined && entities.length === 0) return await skip('no_matches');
       } else {
         if (!canReadReleases(access)) {
@@ -913,7 +918,8 @@ export const createDeliveryJob = (
             : '[]';
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
         entities = (JSON.parse(snapshot) as ExportedEntity[])
-          .map(row => (sendsLinks(target.format) ? row : withoutLinks(row)))
+          // An Amazon target has no layout, so nothing it is sent is made of its links
+          .map(row => (target.amazon === null ? row : withoutLinks(row)))
           .map(inCurrentNames(target));
         if (publication === null) {
           if (
@@ -993,11 +999,17 @@ export const createDeliveryJob = (
             .map(operation => {
               const row = operationRow(operation);
               if (row === null) return operation;
-              const { values, links } = asHeld(inCurrentNames(target)(row));
+              const { values, links, texts } = asHeld(inCurrentNames(target)(row));
               return {
                 ...operation,
                 values,
-                ...(links && { extras: { ...operation.extras, links } })
+                ...((links ?? texts) && {
+                  extras: {
+                    ...operation.extras,
+                    ...(links && { links }),
+                    ...(texts && { texts })
+                  }
+                })
               };
             });
           rollback = { ...rollback, operations };

@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { channelFieldSampleSchema, FIELD_PREVIEW_RECORDS } from './channelsContract';
 import {
   amazonItemStatusSchema,
   amazonProductTypeSchema,
@@ -10,6 +11,7 @@ import {
 import { fileColumnSourceSchema } from './deliveryColumns';
 import { liveSelectionSchema, liveSettingsSchema, liveStateSchema } from './liveDelivery';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
+import { templateLimitSchema } from './templateLimit';
 import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMerchant';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
@@ -199,7 +201,18 @@ const deliveryValueTypeSchema = z.enum(deliveryValueTypes);
 
 const validationRuleSchema = z
   .object({
-    field: z.string().trim().min(1).max(100).describe('The name in the shaped export values'),
+    field: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('The name in the shaped export values, or with `of` that of a column'),
+    of: z
+      .literal('column')
+      .optional()
+      .describe(
+        'For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel'
+      ),
     required: z.boolean().default(false),
     type: deliveryValueTypeSchema.optional(),
     max_length: z.number().int().positive().optional(),
@@ -225,7 +238,8 @@ const validationRulesSchema = z
   .array(validationRuleSchema)
   .max(100)
   .refine(
-    rules => new Set(rules.map(rule => rule.field)).size === rules.length,
+    rules =>
+      new Set(rules.map(rule => `${rule.of ?? 'field'} ${rule.field}`)).size === rules.length,
     'Use each field only once'
   );
 
@@ -613,6 +627,22 @@ export const deliveriesContract = {
           total: z.number().int().describe('Products of the entity type that the channel publishes')
         })
       ),
+    previewColumn: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/column-preview',
+        description:
+          'What a column with a template would hold, before it is saved, for a few records that the channel sends. Records with a value come first. Only records and values the caller can view are used'
+      })
+      .input(
+        channelParams.extend({
+          locale: locale.default(''),
+          template: z.string().trim().min(1).max(5000),
+          limit: templateLimitSchema.optional()
+        })
+      )
+      .output(z.array(channelFieldSampleSchema).max(FIELD_PREVIEW_RECORDS)),
     deliver: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

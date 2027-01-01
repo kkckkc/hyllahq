@@ -255,6 +255,18 @@
   gap: 0.25rem;
 }
 
+.template {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.template code {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .missing {
   display: flex;
   flex-wrap: wrap;

@@ -199,6 +199,15 @@ export const targets = {
   assetsWithoutUrl:
     'Only the ids of assets are sent, as the channel has no public image links. They need a rendition too.',
   showImageSettings: 'Images and files of the channel',
+  templateOf: 'Template for {{column}}',
+  editTemplateOf: 'Edit the template for {{column}}',
+  templateText:
+    'A text of several channel fields, for this target only. What more than one target needs is better made once, as a field of the channel.',
+  templateHint:
+    '{{example}} puts fields together as the channel sends them. A name that is not one plain word goes in quotes: {{quoted}}. Text in [ ] is left out when a value inside it is missing.',
+  templateFieldGone:
+    'The channel no longer has {{fields}}, which the template reads. Edit the template or choose another source.',
+  templatedColumns: 'Columns with a template',
   moveColumnUp: 'Move {{column}} up',
   moveColumnDown: 'Move {{column}} down',
   columnMoved: '{{column}} is now number {{position}} of {{total}}',

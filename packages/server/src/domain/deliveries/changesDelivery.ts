@@ -10,6 +10,7 @@ import { changedRoots, rootsById } from './changedProducts';
 import { planChanges, productsToCompare } from './changesPlan';
 import type { DeliveryBaselineDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { checkDelivery } from './deliveryValidation';
+import { exportOptionsOf } from './linkValues';
 import { staleLinkRoots } from './staleLinks';
 import { layoutOf } from './fastPathPlan';
 
@@ -44,9 +45,14 @@ export const prepareFull = async (asked: Asked) => {
       ? (await db.listings.listed(target.id)).map(listing => listing.root_id)
       : [];
   const products = matched && [...new Set([...matched, ...kept])];
-  const entities = await exportChannel(db, channel, target.locale, access, products, {
-    links: true
-  });
+  const entities = await exportChannel(
+    db,
+    channel,
+    target.locale,
+    access,
+    products,
+    exportOptionsOf(target)
+  );
   const { accepted, rejections } = checkDelivery(entities, target);
   return {
     upserts: accepted,
@@ -81,9 +87,7 @@ export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaseline
   const exported =
     products?.length === 0
       ? []
-      : await exportChannel(db, channel, target.locale, access, products, {
-          links: true
-        });
+      : await exportChannel(db, channel, target.locale, access, products, exportOptionsOf(target));
   const { accepted, rejections } = checkDelivery(exported, target);
   const held = products?.length === 0 ? [] : await db.listings.listed(target.id, products);
 
