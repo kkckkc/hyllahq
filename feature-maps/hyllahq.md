@@ -1059,7 +1059,7 @@
         settings change, and are kept in file storage.
       - @id:hh.assets.channels.public-links
         Administrators can give the images of a channel public links that open without signing in, such as for a
-        shopping feed or for image attributes in JSON and CSV files. The links are hard to guess, change when an image is rendered again, and stop working when the
+        shopping feed or for images in JSON and CSV files. The links are hard to guess, change when an image is rendered again, and stop working when the
         setting is turned off or the rights to the image end.
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
@@ -1542,7 +1542,8 @@
       make nested objects. Without a layout of its own, a target sends the whole export, with attributes that the channel
       has not named under their code. Columns are dragged or moved
       with buttons, show the rule their values are checked for, and are suggested from the fields of the channel that
-      the format knows and the file lacks. A column of a link can hold only its name, identifier, URL or id. A column whose field the channel no longer has is marked, and can be removed.
+      the format knows and the file lacks. A column of a link can hold only its name, identifier, URL or id, and a column can hold the assets
+      of a record. A column whose field the channel no longer has is marked, and can be removed.
 
     - @id:hh.integration.required-attributes
       The file layout of Google Shopping, Google Merchant Center, OpenAI, BMEcat and GDSN targets always shows the
@@ -1563,6 +1564,13 @@
       left out. When a linked record gets another name, or an image another URL, the records that link to it are sent
       again. Releases and rollbacks send links as they were captured. Formats with set names, such as Google Shopping,
       are sent ids.
+
+    - @id:hh.integration.delivery-assets
+      A JSON or CSV delivery target can send the assets of each record, its own and inherited, as the channel delivers
+      them: with role, order, name, alt text in the language of the target and, when the channel has public image links,
+      a URL for each rendition of an image. CSV files have columns for each asset role. In a file layout of its own, a
+      column can hold the assets of a role or kind, all or only the first, and only their URL, name, alt text or id.
+      A change of the assets sends the record again, and releases and rollbacks send assets as they were captured.
 
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and

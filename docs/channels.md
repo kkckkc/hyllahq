@@ -48,6 +48,52 @@ and in every JSON and CSV file:
 
 Formats with set names, such as Google Shopping, are sent ids.
 
+## Assets in files
+
+A JSON or CSV target can also send the assets on the Assets tab of each record, its own and those it inherits. Set
+`assets` of the target to `links`; the default is `none`. Assets that the preview of the channel holds back are not
+sent: hidden ones, those limited to other channels, those whose rights have ended and images that are not rendered yet.
+An image that is replaced is therefore missing until it has been rendered, and is then sent as a change.
+
+In JSON, each record has a list `assets` beside `values`, which is empty when there are none:
+
+```json
+{
+  "id": "…",
+  "kind": "image",
+  "role": "main",
+  "order": 1,
+  "name": "chair.jpg",
+  "alt": "Oak chair",
+  "renditions": [{ "code": "web", "url": "https://…", "width": 2000, "height": 2000 }]
+}
+```
+
+- They are in the order of the roles, and `order` counts from 1 in each role.
+- `alt` is in the language of the target or those it falls back to, as far as whoever the delivery runs as may read them.
+  It is left out when there is none.
+- `renditions` has what the channel renders of an image. It is left out when the channel has no
+  [public image links](#google-shopping-feed) or `PUBLIC_APP_URL` is not set. Videos and documents have none.
+
+In CSV, each role that some record has assets in gets a column `asset_<role>`, and `asset_<role>_alt` when any has alt
+text. A cell has the URL of the first rendition of an image, or else the name of the asset. Several are joined as
+[links](#links-in-files) are. When a field has the name of such a column, the column gets a number, such as
+`asset_main_2`.
+
+With an `output_template`, its columns decide and `assets` has no effect. A column can have a `source` of the type
+`assets`, in which everything but the type is optional:
+
+| Property       | Takes                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `role`, `kind` | Only assets in this role, or of this kind                                                    |
+| `first`        | `true` for one value, of the first asset, instead of a list                                  |
+| `part`         | `url`, `name`, `alt` or `id`. Without it, the whole asset in JSON and its URL or name in CSV |
+| `rendition`    | With the part `url`, the code of the rendition. The first one without it                     |
+
+A change of the assets, their order, alt text or URLs is a change of the record, for targets that are sent it. Releases
+and rollbacks send assets as they were captured. Price and stock updates and the channel export have none, and formats
+with set names cannot send them.
+
 ## Lists in templates
 
 Templates can also read lists, here and in rules:

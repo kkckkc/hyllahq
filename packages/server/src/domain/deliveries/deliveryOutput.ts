@@ -10,7 +10,8 @@ import {
 import { type FieldNames, NO_FIELD_NAMES, sentNames, withSentNames } from '../channels/fieldNames';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
-import { withLinkValues } from './linkValues';
+import { type LinkForm, withLinkValues } from './linkValues';
+import { assetColumnsOf, withAssetUrls } from './assetValues';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
 import { type EtimAttributes, toBmecatXml } from './bmecatFeed';
@@ -29,14 +30,28 @@ const cell = (value: unknown) => {
   return typeof value === 'string' ? value : JSON.stringify(value);
 };
 
+/** The row with its links and assets as a file holds them. */
+const asSent = <T extends Pick<ExportedEntity, 'values' | 'links' | 'assets'>>(
+  row: T,
+  form: LinkForm,
+  publicAppUrl: string | undefined
+): T => withAssetUrls(withLinkValues(row, form, publicAppUrl), publicAppUrl);
+
 /**
  * The channel export as CSV: one row per record, with its id and level, and a column for each
- * attribute that any record has a value for.
+ * attribute that any record has a value for, and for each role of the assets it has.
  */
 export const toCsv = (entities: readonly ExportedEntity[]) => {
   const keys = [...new Set(entities.flatMap(entity => Object.keys(entity.values)))].sort();
   // Only a channel that classifies by an imported taxonomy has categories
   const categories = entities.some(entity => entity.category !== undefined);
+  const header = [
+    'entity_id',
+    'level',
+    ...(categories ? ['category_id', 'category_path'] : []),
+    ...keys
+  ];
+  const assets = assetColumnsOf(entities, header);
   const rows = entities.map(entity =>
     formatCsvRecord([
       entity.entity_id,
@@ -44,11 +59,11 @@ export const toCsv = (entities: readonly ExportedEntity[]) => {
       ...(categories
         ? [entity.category?.external_id ?? '', entity.category?.path.join(' > ') ?? '']
         : []),
-      ...keys.map(key => cell(entity.values[key]))
+      ...keys.map(key => cell(entity.values[key])),
+      ...assets.map(({ cellFor }) => cell(cellFor(entity)))
     ])
   );
-  const header = ['entity_id', 'level', ...(categories ? ['category_id', 'category_path'] : [])];
-  return UTF8_BOM + formatCsvRecord([...header, ...keys]) + rows.join('');
+  return UTF8_BOM + formatCsvRecord([...header, ...assets.map(({ name }) => name)]) + rows.join('');
 };
 
 /** The CSV of a template: each of its columns, also when no record has a value for it. */
@@ -84,9 +99,7 @@ const contentOf = (
   names: FieldNames,
   publicAppUrl: string | undefined
 ) => {
-  const entities = rows.map(row =>
-    withLinkValues(row, format === 'csv' ? 'csv' : 'json', publicAppUrl)
-  );
+  const entities = rows.map(row => asSent(row, format === 'csv' ? 'csv' : 'json', publicAppUrl));
   if (format === 'csv') {
     return template === null
       ? toCsv(withSentNames(entities, names))
@@ -307,11 +320,14 @@ const changesCsv = (
       while (taken.has(`${key}_${number}`)) number++;
       return `${key}_${number}`;
     };
-    header = [...fixed, ...keys.map(free)];
-    cells = ({ level, category, values }) => [
+    const named = [...fixed, ...keys.map(free)];
+    const assets = assetColumnsOf(rows, [...CHANGES_COLUMNS, ...named]);
+    header = [...named, ...assets.map(({ name }) => name)];
+    cells = ({ level, category, values, assets: listed }) => [
       level,
       ...(categories ? [category?.external_id, category?.path.join(' > ')] : []),
-      ...keys.map(key => values[key])
+      ...keys.map(key => values[key]),
+      ...assets.map(({ cellFor }) => cellFor({ assets: listed }))
     ];
   } else {
     // The id of the record is there already
@@ -361,7 +377,7 @@ export const buildChangesFile = (
     publicAppUrl?: string | undefined;
   }
 ): DeliveryFile => {
-  const entities = upserts.map(entity => withLinkValues(entity, format, publicAppUrl));
+  const entities = upserts.map(entity => asSent(entity, format, publicAppUrl));
   const csv = format === 'csv';
   const records = (): unknown[] =>
     template === null
@@ -401,13 +417,17 @@ export const buildChangesFile = (
 };
 
 export const buildRollbackFile = (
-  operations: readonly (RollbackOperation & { extras?: Pick<ExportedEntity, 'links'> })[],
+  operations: readonly (RollbackOperation & {
+    extras?: Pick<ExportedEntity, 'links' | 'assets'>;
+  })[],
   format: DeliveryFormat,
   deliveryId: string,
   releaseId: string,
   template: readonly DeliveryTemplateColumn[] | null = null,
   names: FieldNames = NO_FIELD_NAMES,
-  publicAppUrl?: string
+  publicAppUrl?: string,
+  /** Whether the target is sent the assets of records besides their values */
+  listsAssets = false
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     throw new DeliveryError('A feed is rolled back with a complete file', true);
@@ -419,37 +439,46 @@ export const buildRollbackFile = (
     throw new DeliveryError('An Amazon delivery cannot be rolled back', true);
   }
   const csv = format === 'csv';
-  // The operation names the record, so a template shapes only the values: fields and fixed texts
+  // The operation names the record, so a template shapes only the values: fields, assets and texts
   const columns = template?.filter(
-    ({ source }) => source.type === 'field' || source.type === 'text'
+    ({ source }) => source.type === 'field' || source.type === 'assets' || source.type === 'text'
   );
   const rows = operations.map(({ values, extras, ...operation }) => ({
     ...operation,
     // JSON in CSV files too
     ...(values === null
-      ? { values, links: undefined }
-      : withLinkValues({ values, links: extras?.links }, 'json', publicAppUrl))
+      ? { values, links: undefined, assets: undefined }
+      : asSent({ values, links: extras?.links, assets: extras?.assets }, 'json', publicAppUrl))
   }));
   const shaped =
     columns === undefined
       ? withSentNames(rows, names)
-      : rows.map(({ links, ...operation }) => ({
+      : rows.map(({ links, assets, ...operation }) => ({
           ...operation,
+          assets: undefined,
           values:
             operation.values === null
               ? null
-              : applyTemplate(columns, { values: operation.values, links }, format, 'json')
+              : applyTemplate(columns, { values: operation.values, links, assets }, format, 'json')
         }));
+  const beside = listsAssets && columns === undefined;
   const content = csv
     ? UTF8_BOM +
-      formatCsvRecord(['operation', 'entity_id', 'level', 'values_json']) +
+      formatCsvRecord([
+        'operation',
+        'entity_id',
+        'level',
+        'values_json',
+        ...(beside ? ['assets_json'] : [])
+      ]) +
       shaped
-        .map(({ operation, entity_id, level, values }) =>
+        .map(({ operation, entity_id, level, values, assets }) =>
           formatCsvRecord([
             operation,
             entity_id,
             level === null ? '' : String(level),
-            values === null ? '' : JSON.stringify(values)
+            values === null ? '' : JSON.stringify(values),
+            ...(beside ? [assets === undefined ? '' : JSON.stringify(assets)] : [])
           ])
         )
         .join('')
@@ -457,11 +486,12 @@ export const buildRollbackFile = (
         version: 1,
         release_id: releaseId,
         delivery_id: deliveryId,
-        operations: shaped.map(({ operation, entity_id, level, values }) => ({
+        operations: shaped.map(({ operation, entity_id, level, values, assets }) => ({
           operation,
           entity_id,
           level,
-          values
+          values,
+          ...(beside && assets !== undefined ? { assets } : {})
         }))
       });
   return {

@@ -12,7 +12,7 @@ export const NO_FIELD_NAMES: FieldNames = new Map();
 const FIXED_COLUMNS = ['operation', 'entity_id', 'level', 'category_id', 'category_path'];
 
 /** The name, with a number when it is taken. */
-const freeName = (name: string, taken: ReadonlySet<string>) => {
+export const freeName = (name: string, taken: ReadonlySet<string>) => {
   let free = name;
   for (let number = 2; taken.has(free); number++) free = `${name}_${number}`;
   return free;

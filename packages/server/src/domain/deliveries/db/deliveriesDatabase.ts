@@ -1,4 +1,5 @@
 import type {
+  DeliveryAssets,
   DeliveryConfig,
   DeliveryFollows,
   DeliveryFormat,
@@ -38,6 +39,8 @@ export type DeliveryTargetDb = {
   validation_rules: DeliveryValidationRule[];
   /** Null sends the whole shaped export. */
   output_template: DeliveryTemplateColumn[] | null;
+  /** What a file without a template holds of the assets of records. */
+  assets: DeliveryAssets;
   /** The settings of a gdsn_xml target. */
   gdsn: GdsnSettings | null;
   /** The settings of an amazon_listings target. */

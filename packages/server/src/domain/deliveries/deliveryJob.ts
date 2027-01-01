@@ -17,6 +17,7 @@ import {
   type DeliveryFormat,
   type DeliverySkipReason,
   isFeedFormat,
+  sendsAssets,
   supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import { z } from 'zod';
@@ -87,6 +88,7 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
+import { withoutAssets } from './assetValues';
 import { sendsLinks, withoutLinks } from './linkValues';
 import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
@@ -891,7 +893,8 @@ export const createDeliveryJob = (
       if (releaseId === null) {
         position = await db.events.headSequence(workspaceId);
         entities = await exportChannel(db, channel, target.locale, access, matched, {
-          links: sendsLinks(target.format)
+          links: sendsLinks(target.format),
+          assets: sendsAssets(target)
         });
         if (matched !== undefined && entities.length === 0) return await skip('no_matches');
       } else {
@@ -914,6 +917,7 @@ export const createDeliveryJob = (
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
         entities = (JSON.parse(snapshot) as ExportedEntity[])
           .map(row => (sendsLinks(target.format) ? row : withoutLinks(row)))
+          .map(row => (sendsAssets(target) ? row : withoutAssets(row)))
           .map(inCurrentNames(target));
         if (publication === null) {
           if (
@@ -1095,7 +1099,8 @@ export const createDeliveryJob = (
               releaseId!,
               target.output_template,
               names,
-              env.publicAppUrl
+              env.publicAppUrl,
+              sendsAssets(target)
             );
 
       return await send([file], rollback?.operations.length);

@@ -37,6 +37,11 @@ export type ListedLinks = Pick<ListingDb, 'entity_id' | 'root_id'> & {
   links: NonNullable<ExportedEntity['links']>;
 };
 
+/** `assets` is null when it is not known which the record was sent with. */
+export type ListedAssets = Pick<ListingDb, 'entity_id' | 'root_id'> & {
+  assets: NonNullable<ExportedEntity['assets']> | null;
+};
+
 export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'history_sequence'> &
   Partial<Pick<ListingDb, 'layout'>>;
 
@@ -56,6 +61,8 @@ export type ListingsDatabase = {
   listed(targetId: string, rootIds?: readonly string[]): Promise<ListingDb[]>;
   /** The links in what the target holds now, of the records that have any. */
   listedLinks(targetId: string): Promise<ListedLinks[]>;
+  /** The assets in what the target holds now, of every record. */
+  listedAssets(targetId: string): Promise<ListedAssets[]>;
   /**
    * Marks what the target holds of other products as no longer matching the criteria of its live
    * delivery, and the rest as matching; null has everything match.
