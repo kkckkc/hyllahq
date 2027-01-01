@@ -255,6 +255,25 @@ export const channelCriteriaPreviewSchema = catalogRulePreviewSchema
   });
 export type ChannelCriteriaPreview = z.infer<typeof channelCriteriaPreviewSchema>;
 
+/** How many records the preview of a field shows. */
+export const FIELD_PREVIEW_RECORDS = 3;
+
+export const channelFieldSampleSchema = z.object({
+  entity_id: z.string(),
+  title: z.string().nullable().describe('The title of the record, or its primary identifier'),
+  value: z
+    .unknown()
+    .describe('What the field holds, with links as in a CSV file; null when it has nothing'),
+  size: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      'For a template: the length of the text before it is cut, in the unit of its limit, or else in characters'
+    )
+});
+export type ChannelFieldSample = z.infer<typeof channelFieldSampleSchema>;
+
 /** Anyone signed in can read; changes require an administrator. */
 export const channelsContract = {
   channels: {
@@ -343,6 +362,33 @@ export const channelsContract = {
         })
       )
       .output(channelCriteriaPreviewSchema),
+    previewField: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/field-preview',
+        description:
+          'What a field of the channel would hold, before it is saved, for a few records that the channel sends. Records with a value come first. Give either a mapping or a template. Only records and values the caller can view are used'
+      })
+      .input(
+        channelParams
+          .extend({
+            locale: z.string().min(1).default('*').describe('`*` for no locale'),
+            replaces: z
+              .string()
+              .nullable()
+              .default(null)
+              .describe('The name of the saved field that is being changed; null for a new one'),
+            mapping: channelAttributeMappingSchema
+              .omit({ target_field: true, passport_access: true })
+              .optional(),
+            template: channelTemplateSchema.omit({ target_field: true }).optional()
+          })
+          .refine(({ mapping, template }) => (mapping === undefined) !== (template === undefined), {
+            message: 'Give either mapping or template'
+          })
+      )
+      .output(z.array(channelFieldSampleSchema).max(FIELD_PREVIEW_RECORDS)),
     problems: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({

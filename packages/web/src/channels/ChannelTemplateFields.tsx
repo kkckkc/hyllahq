@@ -1,15 +1,12 @@
 import type { Locale } from '@hyllahq/api-types/localesContract';
-import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Button } from '@hyllahq/components/Button';
-import { Input } from '@hyllahq/components/Input';
 import { useRef } from 'react';
 import { t } from '../i18n/i18n';
-import { TemplateLimitFields } from '../lib/TemplateLimitFields';
 import { listsHint } from '../lib/templateProblem';
 import { DEFAULT, type TemplateDraft } from './channelDraft';
 import styles from './ChannelsPage.module.css';
 
-/** One field of the channel that is composed from attribute values, such as a title. */
+/** The template of a field that is composed from attribute values, such as a title. */
 export const ChannelTemplateFields = ({
   draft,
   locales,
@@ -60,71 +57,58 @@ export const ChannelTemplateFields = ({
     />
   );
   return (
-    <>
-      <Field>
-        <FieldLabel>{t('channels.fieldNameInTheChannel')}</FieldLabel>
-        <Input
-          // Otherwise the browser suggests what was typed in other forms
-          autoComplete="off"
-          value={draft.target_field}
-          onChange={event => onChange({ ...draft, target_field: event.target.value })}
-        />
-        <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
-      </Field>
-      <div className={styles.links}>
-        <span>{t('channels.template')}</span>
-        {textFor(DEFAULT, t('channels.template'))}
-        <span className={styles.muted}>
-          {t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })} {listsHint()}
-        </span>
-        {codes.length > 0 && (
-          <div className={styles.tokens}>
-            <span className={styles.muted}>{t('channels.templateInsert')}</span>
-            {codes.map(code => (
-              <Button
-                key={code}
-                variant="outline"
-                tone="neutral"
-                size="sm"
-                aria-label={t('channels.templateInsertOne', { code })}
-                onClick={() => insert(`{${code}}`)}
-              >
-                <code>{`{${code}}`}</code>
-              </Button>
+    <div className={styles.links}>
+      <span>{t('channels.template')}</span>
+      {textFor(DEFAULT, t('channels.template'))}
+      <span className={styles.code}>
+        {t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })} {listsHint()}
+      </span>
+      {codes.length > 0 && (
+        <div className={styles.tokens}>
+          <span className={styles.muted}>{t('channels.templateInsert')}</span>
+          {codes.map(code => (
+            <Button
+              key={code}
+              variant="outline"
+              tone="neutral"
+              size="sm"
+              aria-label={t('channels.templateInsertOne', { code })}
+              onClick={() => insert(`{${code}}`)}
+            >
+              <code>{`{${code}}`}</code>
+            </Button>
+          ))}
+        </div>
+      )}
+      {examples.length > 0 && (
+        <details className={styles.settings}>
+          <summary>{t('channels.templateExamples')}</summary>
+          <ul className={styles.examples}>
+            {examples.map(({ text, what }) => (
+              <li key={text}>
+                <span>
+                  <code>{text}</code>
+                  <span className={styles.muted}>{what}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('channels.templateUseOne', { template: text })}
+                  onClick={() => setText(DEFAULT, text)}
+                >
+                  {t('channels.templateUse')}
+                </Button>
+              </li>
             ))}
-          </div>
-        )}
-        {examples.length > 0 && (
-          <details className={styles.settings}>
-            <summary>{t('channels.templateExamples')}</summary>
-            <ul className={styles.examples}>
-              {examples.map(({ text, what }) => (
-                <li key={text}>
-                  <span>
-                    <code>{text}</code>
-                    <span className={styles.muted}>{what}</span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('channels.templateUseOne', { template: text })}
-                    onClick={() => setText(DEFAULT, text)}
-                  >
-                    {t('channels.templateUse')}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {locales.map(locale => (
-          <details key={locale.code} className={styles.settings}>
-            <summary>{t('channels.overrideFor', { locale: locale.label })}</summary>
-            {textFor(locale.code, t('channels.overrideFor', { locale: locale.label }))}
-          </details>
-        ))}
-      </div>
-      <TemplateLimitFields limit={draft.limit} onChange={limit => onChange({ ...draft, limit })} />
-    </>
+          </ul>
+        </details>
+      )}
+      {locales.map(locale => (
+        <details key={locale.code} className={styles.settings}>
+          <summary>{t('channels.overrideFor', { locale: locale.label })}</summary>
+          {textFor(locale.code, t('channels.overrideFor', { locale: locale.label }))}
+        </details>
+      ))}
+    </div>
   );
 };

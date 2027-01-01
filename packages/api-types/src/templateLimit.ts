@@ -18,7 +18,7 @@ const encoder = new TextEncoder();
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Characters are counted as the length of a text attribute is. */
-const sizeOf = (text: string, unit: TemplateLimitUnit) =>
+export const sizeOf = (text: string, unit: TemplateLimitUnit) =>
   unit === 'bytes' ? encoder.encode(text).byteLength : text.length;
 
 /** The text within the limit, cut after a word, or inside one that does not fit on its own. */

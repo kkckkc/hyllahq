@@ -7,12 +7,14 @@ import {
   describeLevel,
   eligibleTrees,
   emptyMapping,
+  emptyTemplate,
   levelChoices,
   type MappingDraft,
   mappingDraft,
   mappingProblem,
   nextTreeLink,
   parseCurrencies,
+  withDraft,
   withField
 } from './channelDraft';
 
@@ -231,5 +233,35 @@ describe('withField', () => {
     expect(withField(fields, null, { target_field: 'size' }).at(-1)).toEqual({
       target_field: 'size'
     });
+  });
+});
+
+describe('withDraft', () => {
+  const mapping = { ...emptyMapping(), attribute_id: 'a', target_field: 'title' };
+  const template = { ...emptyTemplate(), target_field: 'title', texts: { '': '{name}' } };
+  const other = { ...emptyMapping(), attribute_id: 'b', target_field: 'size' };
+
+  it('moves a field that gets its value another way', () => {
+    const original = { kind: 'mapping', field: 'title' } as const;
+    expect(
+      withDraft({ mappings: [mapping, other], templates: [] }, original, {
+        kind: 'template',
+        template
+      })
+    ).toEqual({ mappings: [other], templates: [template] });
+  });
+
+  it('leaves the fields of the other kind alone', () => {
+    const renamed = { ...other, target_field: 'length' };
+    expect(
+      withDraft(
+        { mappings: [other], templates: [template] },
+        { kind: 'mapping', field: 'size' },
+        { kind: 'mapping', mapping: renamed }
+      )
+    ).toEqual({ mappings: [renamed], templates: [template] });
+    expect(
+      withDraft({ mappings: [other], templates: [] }, null, { kind: 'template', template })
+    ).toEqual({ mappings: [other], templates: [template] });
   });
 });

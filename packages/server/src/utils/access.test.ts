@@ -75,12 +75,13 @@ describe('access rules on the contract', () => {
       'audit.exports.create',
       'channelIssues.exports.create'
     ];
-    // Not GET, since up to 500 ids or identifiers, or a set of criteria, do not fit in a URL; they only read
+    // Not GET, since up to 500 ids or identifiers, a set of criteria or a draft of a field do not fit in a URL; they only read
     const readOnlyLookups = [
       'records.lookup',
       'categories.previewRule',
       'catalogs.previewRule',
-      'channels.previewCriteria'
+      'channels.previewCriteria',
+      'channels.previewField'
     ];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');

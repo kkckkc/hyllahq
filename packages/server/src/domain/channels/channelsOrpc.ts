@@ -36,6 +36,7 @@ import { channelTrees } from '../categories/taxonomy/exportTaxonomy';
 import { loadFieldNames, withSentNames } from './fieldNames';
 import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
 import { exportChannel } from './channelExport';
+import { previewChannelField } from './channelFieldPreview';
 import { resumeChannel } from './channelPause';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
 import { exportStructuredData } from './structuredDataExport';
@@ -530,6 +531,21 @@ const router = base.router({
         catalog_code,
         criteria,
         await modelLabeller(db, workspace, context.event)
+      );
+    }),
+
+    previewField: channels.previewField.handler(async ({ input, context }) => {
+      const { workspace, locale, replaces, mapping, template } = input;
+      const channel = found(
+        await context.db.locales.getChannel(workspace, input.channel),
+        'Channel not found'
+      );
+      return previewChannelField(
+        context.db,
+        channel,
+        { locale: locale === '*' ? '' : locale, replaces, mapping, template },
+        context.event.context.access!,
+        context.publicAppUrl
       );
     }),
 

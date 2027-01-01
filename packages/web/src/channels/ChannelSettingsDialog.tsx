@@ -18,6 +18,7 @@ import { t } from '../i18n/i18n';
 export const ChannelSettingsDialog = ({
   title,
   description,
+  size,
   problem = null,
   error,
   disabled,
@@ -28,6 +29,7 @@ export const ChannelSettingsDialog = ({
 }: {
   title: string;
   description: string;
+  size?: 'md' | 'lg';
   /** Why what was entered cannot be saved */
   problem?: string | null;
   /** Why saving failed */
@@ -41,7 +43,7 @@ export const ChannelSettingsDialog = ({
   const message = problem ?? (error ? errorMessage(error) : null);
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent {...(size && { size })}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

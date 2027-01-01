@@ -73321,6 +73321,239 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/field-preview": {
+      "post": {
+        "operationId": "channels.previewField",
+        "description": "What a field of the channel would hold, before it is saved, for a few records that the channel sends. Records with a value come first. Give either a mapping or a template. Only records and values the caller can view are used\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "type": "string",
+                    "minLength": 1,
+                    "default": "*",
+                    "description": "`*` for no locale"
+                  },
+                  "replaces": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "The name of the saved field that is being changed; null for a new one"
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "properties": {
+                      "attribute_id": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                      },
+                      "decimals": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "The decimals a converted measurement is rounded to; needs a unit"
+                      },
+                      "value_map": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "default": {},
+                        "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                      },
+                      "locale_value_maps": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        },
+                        "default": {},
+                        "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                      }
+                    },
+                    "required": [
+                      "attribute_id"
+                    ]
+                  },
+                  "template": {
+                    "type": "object",
+                    "properties": {
+                      "template": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                      },
+                      "locale_templates": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        "default": {},
+                        "description": "Templates for a locale and the locales that fall back to it"
+                      },
+                      "limit": {
+                        "type": "object",
+                        "properties": {
+                          "max": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                          },
+                          "unit": {
+                            "enum": [
+                              "characters",
+                              "bytes"
+                            ],
+                            "type": "string",
+                            "description": "`bytes` counts the text as UTF-8"
+                          }
+                        },
+                        "required": [
+                          "max",
+                          "unit"
+                        ],
+                        "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
+                      }
+                    },
+                    "required": [
+                      "template"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The title of the record, or its primary identifier"
+                      },
+                      "value": {
+                        "description": "What the field holds, with links as in a CSV file; null when it has nothing"
+                      },
+                      "size": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "For a template: the length of the text before it is cut, in the unit of its limit, or else in characters"
+                      }
+                    },
+                    "required": [
+                      "entity_id",
+                      "title",
+                      "size"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/problems": {
       "get": {
         "operationId": "channels.problems",
