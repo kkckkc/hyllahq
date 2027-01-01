@@ -1,4 +1,4 @@
-import { isFeedFormat, sendsAssets } from '@hyllahq/api-types/deliveriesContract';
+import { isFeedFormat, sendsAssetFiles, sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { publishedLabeller } from '../locales/modelLabels';
@@ -97,6 +97,7 @@ export const loadExportShaping = async (
   // Their files hold names and URLs for links
   const hasFiles = targets.some(target => target.format === 'json' || target.format === 'csv');
   const listsAssets = targets.some(sendsAssets);
+  const uploadsAssets = targets.some(sendsAssetFiles);
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
@@ -114,6 +115,7 @@ export const loadExportShaping = async (
     freezesParents,
     hasFiles,
     listsAssets,
+    uploadsAssets,
     taxonomy,
     checks
   };
@@ -290,7 +292,9 @@ export const withFrozen = async (
   rows: readonly ExportedEntity[]
 ) => {
   const linked = shaping.hasFiles ? await withLinks(db, shaping, rows) : rows;
-  const listed = shaping.listsAssets ? await withAssets(db, shaping, linked) : linked;
+  const listed = shaping.listsAssets
+    ? await withAssets(db, shaping, linked, undefined, shaping.uploadsAssets)
+    : linked;
   return withParents(db, shaping, listed);
 };
 
@@ -371,6 +375,14 @@ export const channelEntities = async (
   return entities.map(entity => ({ ...entity, has_variants: parents.has(entity.id) }));
 };
 
+export type ExportOptions = {
+  /** Whether to tell what the links in the values are to. */
+  links?: boolean;
+  /** Whether to tell which assets each record has, and with `files` what there is to upload of them. */
+  assets?: boolean;
+  files?: boolean;
+};
+
 /**
  * What the channel exports. A record without the category the channel requires is marked with
  * `missing_category`, and one that fails a check that blocks with `failed_checks`: a delivery
@@ -383,7 +395,7 @@ export const flattenToLevel = async (
   locale: string,
   access?: Access,
   rootIds?: readonly string[],
-  { links = false, assets = false }: { links?: boolean; assets?: boolean } = {}
+  { links = false, assets = false, files = false }: ExportOptions = {}
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const entities = await channelEntities(db, channel, access, rootIds);
@@ -410,5 +422,5 @@ export const flattenToLevel = async (
     });
   }
   const linked = links ? await withLinks(db, shaping, exported, access) : exported;
-  return assets ? withAssets(db, shaping, linked, access) : linked;
+  return assets ? withAssets(db, shaping, linked, access, files) : linked;
 };

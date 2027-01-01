@@ -7,6 +7,7 @@ import type { LiveDeliveryDb } from '../liveDeliveries/db/liveDeliveriesDatabase
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { fingerprint } from '../releases/fingerprint';
 import { reachAtStart } from '../transfers/runAuthority';
+import { assetsFolderOf } from './assetPaths';
 import { changedRoots, rootsById } from './changedProducts';
 import { planChanges, productsToCompare } from './changesPlan';
 import type { DeliveryBaselineDb, DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -48,7 +49,8 @@ export const prepareFull = async (asked: Asked) => {
   const products = matched && [...new Set([...matched, ...kept])];
   const entities = await exportChannel(db, channel, target.locale, access, products, {
     links: true,
-    assets: sendsAssets(target)
+    assets: sendsAssets(target),
+    files: assetsFolderOf(target) !== null
   });
   const { accepted, rejections } = checkDelivery(entities, target);
   return {
@@ -90,7 +92,8 @@ export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaseline
       ? []
       : await exportChannel(db, channel, target.locale, access, products, {
           links: true,
-          assets: sendsAssets(target)
+          assets: sendsAssets(target),
+          files: assetsFolderOf(target) !== null
         });
   const { accepted, rejections } = checkDelivery(exported, target);
   const held = products?.length === 0 ? [] : await db.listings.listed(target.id, products);

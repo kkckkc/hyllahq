@@ -23,7 +23,7 @@ import {
   CONTENT_TYPES,
   LOCALE_FILE_SCOPE,
   LocaleFileRefused,
-  removeLocaleFiles,
+  removeReplacedLocaleFiles,
   setLocaleFile
 } from './assetLocaleFiles';
 import {
@@ -372,7 +372,7 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       tx.assets.deleteLocaleFile(workspaceId, assetId, purpose, locale)
     );
     if (deleted === null) throw new ORPCError('NOT_FOUND', { message: 'Locale file not found' });
-    await removeLocaleFiles(storage, workspaceId, [deleted]);
+    await removeReplacedLocaleFiles(db, storage, workspaceId, [deleted]);
     return Response.json({ deleted: true });
   };
 

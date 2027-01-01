@@ -52,6 +52,7 @@ it('tells layouts apart by the Amazon settings that offers depend on', () => {
     config: { url: 'https://example.com' },
     output_template: null,
     assets: 'none',
+    assets_folder: 'assets',
     amazon: null
   } as DeliveryTargetDb;
   // What is stored for a target stays valid
@@ -91,6 +92,7 @@ it('tells layouts apart by the assets of an automatic file only', () => {
     format: 'json',
     output_template: null,
     assets: 'none',
+    assets_folder: 'assets',
     amazon: null
   } as DeliveryTargetDb;
   expect(layoutOf({ ...target, assets: 'links' })).not.toBe(layoutOf(target));

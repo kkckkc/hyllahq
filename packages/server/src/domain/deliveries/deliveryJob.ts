@@ -29,7 +29,7 @@ import { loadFieldNames, NO_FIELD_NAMES } from '../channels/fieldNames';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { loadLineage, recordListings } from '../listings/listingService';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
-import { PermanentJobError } from '../jobs/jobRetry';
+import { ContinueJobError, PermanentJobError } from '../jobs/jobRetry';
 import { canReadReleases, captureAccess, mayApproveRelease } from '../releases/releaseAccess';
 import { policyApplies, publicationOf, targetVersion } from '../releases/publicationPlan';
 import type { ExportedEntity } from '../variants/flattenExport';
@@ -78,6 +78,7 @@ import { MissingSourcesError, missingSourcesOf } from './missingSources';
 import { storeDeliveryFile } from './senders/fileSender';
 import {
   defaultSenders,
+  defaultUploaders,
   type DeliveryEnvironment,
   type DeliverySenders,
   failDeliveryRun,
@@ -88,7 +89,11 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
-import { withoutAssets } from './assetValues';
+import { assetsFolderOf } from './assetPaths';
+import { uploadAssetFiles, withoutExpired } from './assetUpload';
+import { forFolder, referredFiles, withoutAssets } from './assetValues';
+import type { AssetFileReader } from '../assets/assetFileReader';
+import type { AssetUploaders } from './senders/assetUploader';
 import { sendsLinks, withoutLinks } from './linkValues';
 import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
@@ -110,7 +115,7 @@ export const startDelivery = async (
   tx: DatabaseAdapter,
   target: DeliveryTargetDb,
   createdBy: string,
-  releaseId?: string
+  { release_id: releaseId, ...given }: { release_id?: string | undefined; assets_only?: true } = {}
 ) => {
   const job = await enqueueJob(
     tx,
@@ -122,7 +127,8 @@ export const startDelivery = async (
     target_id: target.id,
     release_id: releaseId ?? null,
     job_run_id: job.id,
-    trigger_kind: 'manual'
+    trigger_kind: 'manual',
+    ...given
   });
   await tx.deliveries.createRun(run);
   return run;
@@ -178,6 +184,14 @@ const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
     })
   );
 
+/** What uploads the files of assets, for installations and tests. */
+export type AssetFileOptions = {
+  open?: AssetFileReader;
+  uploaders?: AssetUploaders;
+  /** How long one attempt goes on uploading before it leaves the rest to another. */
+  budgetMs?: number;
+};
+
 /**
  * Delivers what a channel exports to the target: keeps it as a file, or sends it to the URL, the
  * bucket, the server or a local folder. It holds what the owner of the target can see within the reach stored with
@@ -187,7 +201,8 @@ const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
 export const createDeliveryJob = (
   db: DatabaseAdapter,
   env: DeliveryEnvironment,
-  senders: DeliverySenders = defaultSenders
+  senders: DeliverySenders = defaultSenders,
+  files: AssetFileOptions = {}
 ): JobDefinition<DeliveryPayload> => ({
   type: DELIVERY_JOB_TYPE,
   payloadSchema: deliveryPayloadSchema,
@@ -209,6 +224,7 @@ export const createDeliveryJob = (
 
     const run = await db.deliveries.getRunByJobRun(context.runId);
     const releaseId = context.payload.release_id ?? null;
+    const uploadUntil = Date.now() + (files.budgetMs ?? Number.POSITIVE_INFINITY);
     if (releaseId !== (run?.release_id ?? null)) {
       throw new PermanentJobError('The delivery no longer has its selected release');
     }
@@ -218,8 +234,12 @@ export const createDeliveryJob = (
     if (await db.deliveries.hasActiveRun(target.id, true)) {
       throw new Error('An update of the fast path is underway');
     }
+    const folder = assetsFolderOf(target);
+    // Goes on counting the files that earlier attempts uploaded
     const started: DeliveryRunDb = {
       ...run,
+      assets_skipped: 0,
+      assets_failed: 0,
       status: 'running',
       error: null,
       reason: null,
@@ -270,7 +290,7 @@ export const createDeliveryJob = (
     let position: number | null = null;
     /** The live delivery the target is in, whose criteria hold for all live data it is sent. */
     const live =
-      releaseId === null && !run.delist
+      releaseId === null && !run.delist && !run.assets_only
         ? await db.liveDeliveries.getDeliveryOfTarget(target.id)
         : null;
     /** The products the criteria match; undefined when there are none, so that all are sent. */
@@ -380,6 +400,7 @@ export const createDeliveryJob = (
           result.status === 'succeeded' &&
           releaseId === null &&
           !started.delist &&
+          !started.assets_only &&
           reason !== 'no_matches'
         ) {
           // Criteria that changed meanwhile are for the next delivery to go by
@@ -487,6 +508,84 @@ export const createDeliveryJob = (
       return { records, bytes };
     };
 
+    /**
+     * Uploads the files that the rows refer to, and reports the records of those that could not be.
+     * Returns these, which are held back: nothing is sent that refers to a file that is not there.
+     */
+    const uploadFiles = async (
+      rows: readonly ExportedEntity[],
+      /** Whether there is something to send without the rows */
+      { orElse = false } = {}
+    ): Promise<ReadonlySet<string>> => {
+      if (folder === null) return new Set();
+      const { method } = target;
+      if (method !== 's3' && method !== 'sftp' && method !== 'local') return new Set();
+      if (files.open === undefined) {
+        throw new DeliveryError('The installation cannot read the files of assets', true);
+      }
+      const referred = rows.map(row => ({
+        entity_id: row.entity_id,
+        files: referredFiles(row, target)
+      }));
+      const problems = await uploadAssetFiles({
+        db,
+        request: {
+          target,
+          secret: prepareSend(target, env),
+          localRoot: env.devDeliveryDir,
+          runId: started.id,
+          network: env.webhooks,
+          signal: context.signal
+        },
+        run: started,
+        folder,
+        files: [
+          ...new Map(referred.flatMap(row => row.files.map(file => [file.name, file]))).values()
+        ],
+        open: files.open,
+        uploader: (files.uploaders ?? defaultUploaders)[method],
+        deadline: uploadUntil,
+        save: store =>
+          context.commitChunk(async tx => {
+            await store(tx);
+            return { checkpoint: context.checkpoint, done: 0 };
+          }),
+        counted: counts => Object.assign(started, counts)
+      });
+      const found = referred.flatMap(({ entity_id, files: needed }) =>
+        needed.flatMap(({ name, asset_name }) => {
+          const problem = problems.get(name);
+          return problem === undefined
+            ? []
+            : [{ entity_id, field: asset_name, reason: { code: 'asset' as const, problem } }];
+        })
+      );
+      if (found.length === 0) return new Set();
+      report([...rejections, ...found]);
+      const held = new Set(found.map(item => item.entity_id));
+      // It may pass, as when the storage is away, so it is tried again
+      if (!orElse && rows.every(row => held.has(row.entity_id))) {
+        throw new DeliveryError(DELIVERY_ALL_REJECTED_MESSAGE);
+      }
+      return held;
+    };
+
+    /** Uploads the files of all that the target holds, and sends no data. */
+    const sendFilesOnly = async () => {
+      // What it was sent stays as it was
+      heldAsIs = true;
+      const pending = new Set(
+        (await db.listings.pending(target.workspace_id, target.id)).map(item => item.entity_id)
+      );
+      const held = (await db.listings.listed(target.id)).filter(
+        listing => !pending.has(listing.entity_id)
+      );
+      const rows = held.map(listing => inCurrentNames(target)(listing.row));
+      await uploadFiles(await withoutExpired(db, target.workspace_id, rows));
+      await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
+      return { assets: started.assets_uploaded };
+    };
+
     /** The records to take off, with where their pages lead to. */
     const delistingsOf = async (listings: readonly Pick<ListingDb, 'entity_id' | 'root_id'>[]) => {
       const archives = await db.listings.getArchives(target.workspace_id, [
@@ -555,6 +654,15 @@ export const createDeliveryJob = (
           if (rejectedRecords > 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
           if (matched !== undefined) return skip('no_matches');
         }
+        const failed = await uploadFiles(rows, { orElse: !full && removals.length > 0 });
+        if (failed.size > 0) {
+          rows = rows.filter(row => !failed.has(row.entity_id));
+          // Nothing else tells the next delivery to look at them again
+          after = {
+            ...plan.next,
+            unconfirmed: [...new Set([...plan.next.unconfirmed, ...failed])]
+          };
+        }
       } else if (known !== null) {
         const gone = new Set(removals);
         after = { ...known, unconfirmed: known.unconfirmed.filter(id => !gone.has(id)) };
@@ -584,7 +692,8 @@ export const createDeliveryJob = (
           at,
           template: target.output_template,
           names: isAutomaticFile(target) ? await loadFieldNames(db, channel) : NO_FIELD_NAMES,
-          publicAppUrl: env.publicAppUrl
+          publicAppUrl: env.publicAppUrl,
+          assetsFolder: folder
         }
       );
       // The answer to it can be lost, so what is in the file is not known until it is confirmed
@@ -820,6 +929,7 @@ export const createDeliveryJob = (
       const { access, workspaceId } = owner;
       const channel = await db.locales.getChannel(target.workspace_id, target.channel_code);
       if (channel === null) throw new PermanentJobError('The channel is gone');
+      if (started.assets_only) return await sendFilesOnly();
       if (started.delist) {
         const pending = await db.listings.pending(workspaceId, target.id);
         delisted = pending.map(listing => listing.entity_id);
@@ -894,7 +1004,8 @@ export const createDeliveryJob = (
         position = await db.events.headSequence(workspaceId);
         entities = await exportChannel(db, channel, target.locale, access, matched, {
           links: sendsLinks(target.format),
-          assets: sendsAssets(target)
+          assets: sendsAssets(target),
+          files: folder !== null
         });
         if (matched !== undefined && entities.length === 0) return await skip('no_matches');
       } else {
@@ -917,7 +1028,7 @@ export const createDeliveryJob = (
         if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
         entities = (JSON.parse(snapshot) as ExportedEntity[])
           .map(row => (sendsLinks(target.format) ? row : withoutLinks(row)))
-          .map(row => (sendsAssets(target) ? row : withoutAssets(row)))
+          .map(row => (sendsAssets(target) ? forFolder(row, folder) : withoutAssets(row)))
           .map(inCurrentNames(target));
         if (publication === null) {
           if (
@@ -1081,6 +1192,43 @@ export const createDeliveryJob = (
         ]);
         if (await isUnchanged()) return await skip('unchanged');
       }
+      if (folder !== null) {
+        if (releaseId !== null) {
+          delivered = await withoutExpired(db, workspaceId, delivered);
+          if (rollback !== undefined) {
+            const restored = await withoutExpired(
+              db,
+              workspaceId,
+              rollback.operations.flatMap(operation => operationRow(operation) ?? [])
+            );
+            const assets = new Map(restored.map(row => [row.entity_id, row.assets]));
+            rollback = {
+              ...rollback,
+              operations: rollback.operations.map(operation => {
+                const left = assets.get(operation.entity_id);
+                return left === undefined
+                  ? operation
+                  : { ...operation, extras: { ...operation.extras, assets: left } };
+              })
+            };
+          }
+        }
+        const taken = rollback?.operations.filter(item => item.operation === 'unpublish') ?? [];
+        const failed = await uploadFiles(
+          rollback?.operations.flatMap(operation => operationRow(operation) ?? []) ?? delivered,
+          { orElse: taken.length > 0 }
+        );
+        if (failed.size > 0) {
+          delivered = delivered.filter(row => !failed.has(row.entity_id));
+          rollback &&= {
+            ...rollback,
+            operations: rollback.operations.filter(({ entity_id }) => !failed.has(entity_id))
+          };
+          // Another delivery is to try them again, also when nothing else has changed
+          contentHash = null;
+        }
+        content = delivered;
+      }
       const file =
         rollback === undefined || isFeedFormat(target.format)
           ? buildDeliveryFile(
@@ -1089,7 +1237,7 @@ export const createDeliveryJob = (
               channel.code,
               releaseId === null ? new Date() : started.created_at,
               target.output_template,
-              feed,
+              { ...feed, assetsFolder: folder },
               names
             )
           : buildRollbackFile(
@@ -1100,12 +1248,17 @@ export const createDeliveryJob = (
               target.output_template,
               names,
               env.publicAppUrl,
-              sendsAssets(target)
+              sendsAssets(target),
+              folder
             );
 
       return await send([file], rollback?.operations.length);
     } catch (error) {
       if (error instanceof LeaseLostError || context.signal.aborted) throw error;
+      if (error instanceof ContinueJobError) {
+        await saveOutcome({ status: 'queued', error: null, records: 0, bytes: 0 });
+        throw error;
+      }
       const message = messageOf(error);
       const permanent = isPermanent(error);
       // A failure that may pass is queued again until the job gives up, which `onFailed` records

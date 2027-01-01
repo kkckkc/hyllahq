@@ -2,7 +2,7 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import { enqueueJob } from '@hyllahq/server/domain/jobs/enqueueJob';
 import type { JobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
-import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
+import { ContinueJobError, PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createJobServer, type JobServerOptions } from './worker';
@@ -71,6 +71,28 @@ describe('job server', () => {
     const result = await run();
     expect(result).toMatchObject({ status: 'queued', error: 'cannot reach [redacted-url]' });
     expect(result.planned_at.getTime()).toBeGreaterThan(Date.now() + 50_000);
+  });
+
+  it('goes on at once with a job that has more to do, without using an attempt', async () => {
+    let parts = 0;
+    const { server, run } = await setup(async () => {
+      if (++parts < 5) throw new ContinueJobError('There is more');
+      return { parts };
+    });
+
+    await server.poll();
+    await server.idle();
+    expect(await run()).toMatchObject({ status: 'queued', attempt_count: 0 });
+    for (let pass = 0; pass < 4; pass++) {
+      await server.poll();
+      await server.idle();
+    }
+
+    expect(await run()).toMatchObject({
+      status: 'succeeded',
+      attempt_count: 1,
+      result: { parts: 5 }
+    });
   });
 
   it('does not retry a permanent error', async () => {

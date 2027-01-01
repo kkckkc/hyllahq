@@ -2,6 +2,7 @@ import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  DeliveredAssetFileDb,
   DeliveriesDatabase,
   DeliveryBaselineDb,
   DeliveryRunDb,
@@ -60,7 +61,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, owner_user_id, reach,
         created_at, updated_at, validation_rules, output_template, gdsn,
-        amazon, fast_path, merchant, follows, renamed_fields, send, assets)
+        amazon, fast_path, merchant, follows, renamed_fields, send, assets, assets_folder)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled},
@@ -69,7 +70,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         ${this.json(target.output_template)}, ${this.json(target.gdsn)},
         ${this.json(target.amazon)}, ${this.json(target.fast_path)},
         ${this.json(target.merchant)}, ${target.follows},
-        ${this.json(target.renamed_fields ?? null)}, ${target.send}, ${target.assets})
+        ${this.json(target.renamed_fields ?? null)}, ${target.send}, ${target.assets}, ${target.assets_folder})
     `.catch(normalizePostgresError);
   }
 
@@ -85,7 +86,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         amazon = ${this.json(target.amazon)}, fast_path = ${this.json(target.fast_path)},
         merchant = ${this.json(target.merchant)}, follows = ${target.follows},
         renamed_fields = ${this.json(target.renamed_fields ?? null)}, send = ${target.send},
-        assets = ${target.assets}
+        assets = ${target.assets}, assets_folder = ${target.assets_folder}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -105,12 +106,14 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
         delist, fast_path, history_sequence, live_run_id, reason, content_hash, written_path,
-        content, removed_records)
+        content, removed_records, assets_only, assets_uploaded, assets_bytes, assets_skipped,
+        assets_failed)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
         ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
         ${run.delist}, ${run.fast_path}, ${run.history_sequence}, ${run.live_run_id}, ${run.reason},
-        ${run.content_hash}, ${run.written_path}, ${run.content}, ${run.removed_records})
+        ${run.content_hash}, ${run.written_path}, ${run.content}, ${run.removed_records}, ${run.assets_only},
+        ${run.assets_uploaded}, ${run.assets_bytes}, ${run.assets_skipped}, ${run.assets_failed})
     `.catch(normalizePostgresError);
   }
 
@@ -136,7 +139,9 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         validation_reach = ${this.json(run.validation_reach)},
         history_sequence = ${run.history_sequence}, reason = ${run.reason},
         content_hash = ${run.content_hash}, written_path = ${run.written_path},
-        content = ${run.content}, removed_records = ${run.removed_records}
+        content = ${run.content}, removed_records = ${run.removed_records},
+        assets_uploaded = ${run.assets_uploaded}, assets_bytes = ${run.assets_bytes},
+        assets_skipped = ${run.assets_skipped}, assets_failed = ${run.assets_failed}
       WHERE id = ${run.id}
     `.catch(normalizePostgresError);
   }
@@ -194,6 +199,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
       WHERE t.workspace_id = ${workspaceId} AND t.channel_code = ${channelCode}
         AND r.release_id IS NULL AND NOT r.fast_path AND NOT r.delist
+        AND NOT r.assets_only
         AND r.reason IS DISTINCT FROM 'in_progress'
       ORDER BY r.target_id, r.created_at DESC, r.id DESC
     `.catch(normalizePostgresError);
@@ -212,7 +218,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
   async comparableRun(targetId: string, runId: string) {
     const rows = await this.sql<DeliveryRunDb[]>`
       SELECT * FROM delivery_run WHERE target_id = ${targetId} AND id <> ${runId}
-        AND NOT fast_path AND NOT delist
+        AND NOT fast_path AND NOT delist AND NOT assets_only
         AND (reason IS NULL OR reason NOT IN ('in_progress', 'paused', 'no_matches'))
       ORDER BY created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
@@ -224,7 +230,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       SELECT DISTINCT ON (t.channel_code) r.*, t.channel_code, t.name AS target_name
       FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
       WHERE t.workspace_id = ${workspaceId} AND r.finished_at IS NOT NULL
-        AND NOT r.fast_path AND (r.status = 'failed' OR r.reason IS NULL)
+        AND NOT r.fast_path AND NOT r.assets_only AND (r.status = 'failed' OR r.reason IS NULL)
       ORDER BY t.channel_code, r.finished_at DESC, r.id DESC
     `.catch(normalizePostgresError);
     return rows.map(({ channel_code, target_name, ...run }) => ({
@@ -261,6 +267,41 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`DELETE FROM delivery_baseline WHERE target_id = ${targetId}`.catch(
       normalizePostgresError
     );
+  }
+
+  async listAssetFiles(targetId: string, place: string) {
+    const rows = await this.sql<DeliveredAssetFileDb[]>`
+      SELECT * FROM delivery_asset_file WHERE target_id = ${targetId} AND place = ${place}
+      ORDER BY path
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({ ...row, size: Number(row.size) }));
+  }
+
+  async saveAssetFiles(files: readonly DeliveredAssetFileDb[]) {
+    for (const file of files) {
+      await this.sql`
+        INSERT INTO delivery_asset_file (target_id, path, place, size, run_id, uploaded_at)
+        VALUES (${file.target_id}, ${file.path}, ${file.place}, ${file.size}, ${file.run_id},
+          ${file.uploaded_at})
+        ON CONFLICT (target_id, path) DO UPDATE SET place = excluded.place,
+          size = excluded.size, run_id = excluded.run_id, uploaded_at = excluded.uploaded_at
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async deleteAssetFiles(targetId: string) {
+    await this.sql`DELETE FROM delivery_asset_file WHERE target_id = ${targetId}`.catch(
+      normalizePostgresError
+    );
+  }
+
+  async uploadsAssets(workspaceId: string, channelCode?: string) {
+    const rows = await this.sql`
+      SELECT 1 FROM delivery_target WHERE workspace_id = ${workspaceId} AND assets = 'files'
+        ${channelCode === undefined ? this.sql`` : this.sql`AND channel_code = ${channelCode}`}
+      LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
   }
 
   async getHolding(targetId: string) {

@@ -51,6 +51,16 @@ export type AssetRenditionDb = {
 /** A rendition that is no longer the one delivered, whose file is kept for links to it. */
 export type RetiredRenditionDb = AssetRenditionDb & { retired_at: Date };
 
+/** The file of an asset, or of a language version of it, that was replaced. */
+export type RetiredFileDb = {
+  workspace_id: string;
+  asset_id: string;
+  /** The scope of the storage it is in. */
+  scope: string;
+  file_key: string;
+  retired_at: Date;
+};
+
 /**
  * Delivery of assets to channels: which channels a link is limited to, what each channel takes, and
  * the renditions made for it. Errors are DatabaseErrors: `foreign` for an unknown link, channel or
@@ -103,6 +113,13 @@ export type AssetDeliveryDatabase = {
   /** Of every workspace. */
   listRetiredBefore(before: Date): Promise<RetiredRenditionDb[]>;
   deleteRetiredRendition(workspaceId: string, fileKey: string): Promise<void>;
+
+  /** Keeps a replaced file for releases that may send it; gives it to the asset when known already. */
+  retireFile(file: RetiredFileDb): Promise<void>;
+  listRetiredFiles(workspaceId: string, assetIds: readonly string[]): Promise<RetiredFileDb[]>;
+  /** Of every workspace, by workspace. */
+  listRetiredFilesBefore(before: Date): Promise<RetiredFileDb[]>;
+  deleteRetiredFile(workspaceId: string, fileKey: string): Promise<void>;
 
   /** The images of the workspace. */
   listImageAssetIds(workspaceId: string): Promise<string[]>;

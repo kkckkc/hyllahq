@@ -7,7 +7,7 @@ import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
 import type { AnyJobDefinition } from '../jobs/jobDefinition';
 import type { SystemSchedule } from '../jobs/scheduling';
-import { removeFiles, swapAssetFile } from './assetService';
+import { removeFiles, removeReplacedFile, swapAssetFile } from './assetService';
 import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { connectedDam, detailsFromDam, fetchDamFile, getDamAsset } from './damService';
 import { type AssetDamLinkDb, assetOf } from './db/assetsDatabase';
@@ -46,7 +46,7 @@ const syncLink = async (
     info.revision === link.revision
       ? null
       : await fetchDamFile(storage, workspaceId, connected, info, maxBytes);
-  let replaced: Parameters<typeof removeFiles>[2] | null = null;
+  let replaced: string | null = null;
   let used = false;
   try {
     return await db.core.transaction(async tx => {
@@ -67,7 +67,7 @@ const syncLink = async (
       );
       if (file !== null) {
         await swapAssetFile(tx, current.updated_by, current, file, changes);
-        replaced = current;
+        replaced = current.file_key;
         used = true;
       } else if (changed) {
         await tx.assets.updateAsset({ ...assetOf(current), ...changes, updated_at: new Date() });
@@ -96,7 +96,12 @@ const syncLink = async (
     throw error;
   } finally {
     if (file !== null && !used) await removeFiles(storage, workspaceId, file);
-    if (replaced !== null) await removeFiles(storage, workspaceId, replaced);
+    if (replaced !== null) {
+      await removeReplacedFile(db, storage, workspaceId, {
+        asset_id: assetId,
+        file_key: replaced
+      });
+    }
   }
 };
 

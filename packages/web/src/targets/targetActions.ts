@@ -1,5 +1,5 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { type DeliveryTarget, sendsAssetFiles } from '@hyllahq/api-types/deliveriesContract';
 import { releaseProblem } from '../channels/deliveryFollows';
 import { isPaused } from './targetText';
 
@@ -12,7 +12,15 @@ export const targetDeliveries = (
   { paused }: Pick<Channel, 'paused'>,
   target: Pick<
     DeliveryTarget,
-    'follows' | 'format' | 'last_run' | 'missing_sources' | 'enabled' | 'live'
+    | 'follows'
+    | 'format'
+    | 'method'
+    | 'assets'
+    | 'output_template'
+    | 'last_run'
+    | 'missing_sources'
+    | 'enabled'
+    | 'live'
   >
 ) => {
   const status = target.last_run?.status;
@@ -22,6 +30,11 @@ export const targetDeliveries = (
     live: {
       available: target.follows !== 'releases',
       ready: paused === null && !isUnderway && isComplete
+    },
+    files: {
+      available: sendsAssetFiles(target),
+      // Something has to have been sent for there to be files of it
+      ready: paused === null && !isUnderway && target.last_run !== null
     },
     release: { available: releaseProblem(target) === null, ready: paused === null },
     toggle: { ready: isComplete || target.live === null || !isPaused(target) }

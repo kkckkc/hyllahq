@@ -1,3 +1,4 @@
+import { newDeliveryRun } from '../deliveries/newDeliveryRun';
 import { randomUUID } from 'node:crypto';
 import type { HomeActivity, HomeAttention, HomeChannel } from '@hyllahq/api-types/homeContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -177,6 +178,7 @@ describe('home channels', () => {
       validation_rules: [],
       output_template: null,
       assets: 'none' as const,
+      assets_folder: 'assets',
       gdsn: null,
       amazon: null,
       merchant: null,
@@ -189,32 +191,19 @@ describe('home channels', () => {
       updated_at: now
     };
     await db.deliveries.createTarget(target);
-    await db.deliveries.createRun({
-      id: randomUUID(),
-      target_id: target.id,
-      release_id: null,
-      job_run_id: null,
-      trigger_kind: 'manual',
-      delist: false,
-      fast_path: false,
-      history_sequence: null,
-      reason: null,
-      live_run_id: null,
-      content_hash: null,
-      status: 'succeeded',
-      content: null,
-      records: 3,
-      removed_records: 0,
-      rejected_records: 0,
-      validation_reach: null,
-      bytes: 10,
-      file_id: null,
-      written_path: null,
-      error: null,
-      created_at: now,
-      started_at: now,
-      finished_at: now
-    });
+    await db.deliveries.createRun(
+      newDeliveryRun({
+        target_id: target.id,
+        job_run_id: null,
+        trigger_kind: 'manual',
+        status: 'succeeded',
+        records: 3,
+        bytes: 10,
+        created_at: now,
+        started_at: now,
+        finished_at: now
+      })
+    );
 
     expect(await get<HomeChannel[]>(`${base}/home/channels`)).toEqual([
       {

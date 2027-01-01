@@ -22,7 +22,7 @@ export const releases = {
   noBlockers: 'Nothing is held back.',
   refusals: 'Refused by the receiver',
   refusalsText:
-    'What Amazon or Google refused when the release was sent, or found wrong with it later. They are asked every 15 minutes.',
+    'What could not be sent as a file of an asset failed, and what Amazon or Google refused when the release was sent, or found wrong with it later. They are asked every 15 minutes.',
   parentRecord: 'Parent product',
   problem_missing_sources:
     'Nothing can be sent to it: its format requires attributes that have no source. Give them one in the file layout of the target, and check the release again. Missing: {{attributes}}',

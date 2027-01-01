@@ -9,8 +9,8 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { FileStorage } from '../../storage/fileStorage';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { removeLocaleFiles } from '../assets/assetLocaleFiles';
-import { removeFiles } from '../assets/assetService';
+import { removeReplacedLocaleFiles } from '../assets/assetLocaleFiles';
+import { removeReplacedFile } from '../assets/assetService';
 import { createRecord } from '../entities/createEntity';
 import { requireFamilyChange, saveEntityUpdate } from '../entities/changeFamily';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -51,7 +51,13 @@ import {
   receivePlacements
 } from './receivePlacements';
 import { receiveRelations } from './receiveRelations';
-import { discardStaged, receiveAsset, stageAsset, type StagedAsset } from './receiveAssets';
+import {
+  type AssetResult,
+  discardStaged,
+  receiveAsset,
+  stageAsset,
+  type StagedAsset
+} from './receiveAssets';
 import { localAsset, receiveLinks } from './receiveLinks';
 import { publicationApplyJobType } from './queueApply';
 import { structureChange } from './recordStructure';
@@ -846,8 +852,8 @@ export const createPublicationApplyJob = (
             : { phase: 'assets', ordinal: last.ordinal };
         const staged: StagedAsset[] = [];
         const used = new Set<string>();
-        const replaced: Parameters<typeof removeFiles>[2][] = [];
-        const replacedLocaleFiles: { file_key: string }[] = [];
+        const replaced: AssetResult['replaced'] = [];
+        const replacedLocaleFiles: AssetResult['replacedLocaleFiles'] = [];
         try {
           for (const item of items) {
             signal.throwIfAborted();
@@ -872,8 +878,8 @@ export const createPublicationApplyJob = (
           throw error;
         }
         await discardStaged(storage, workspaceId, staged, used);
-        for (const file of replaced) await removeFiles(storage, workspaceId, file);
-        await removeLocaleFiles(storage, workspaceId, replacedLocaleFiles);
+        for (const file of replaced) await removeReplacedFile(db, storage, workspaceId, file);
+        await removeReplacedLocaleFiles(db, storage, workspaceId, replacedLocaleFiles);
         advance(next);
       }
 

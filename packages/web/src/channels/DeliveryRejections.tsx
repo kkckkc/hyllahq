@@ -38,6 +38,8 @@ export const reasonLabel = (reason: DeliveryRejection['reason']) => {
       return reason.message;
     case 'refused':
       return t('channels.deliveryRefusedReason', { message: reason.message });
+    case 'asset':
+      return t(`channels.deliveryAsset_${reason.problem}`);
     case 'processing':
       return t('channels.deliveryProcessingReason', { message: reason.message });
   }

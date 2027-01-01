@@ -16,6 +16,9 @@ const HOST_NAME = /^[A-Za-z0-9._:-]+$/;
 
 export const SFTP_DEFAULT_PORT = 22;
 
+export const NO_LOCAL_FOLDER_MESSAGE =
+  'The installation has no folder for local deliveries: DEV_DELIVERY_DIR is not set';
+
 /** Holds the folders of targets that name none, so no other target may be put in it. */
 export const OWN_FOLDERS = 'targets';
 
@@ -38,6 +41,23 @@ const localPathOf = (path: string | undefined) => {
     );
   }
   return segments.length === 0 ? undefined : segments.join('/');
+};
+
+/** The folder for the files of assets, which is below the one of the data file. */
+export const assetsFolderFrom = (folder: string) => {
+  const segments = folder
+    .split('/')
+    .map(segment => segment.trim())
+    .filter(segment => segment !== '' && segment !== '.');
+  if (
+    segments.length === 0 ||
+    segments.includes('..') ||
+    /^(\/|[A-Za-z]:)/.test(folder) ||
+    /[\\\0]/.test(folder)
+  ) {
+    throw new DeliveryConfigError('assets_folder must be a folder below the one of the data file');
+  }
+  return segments.join('/');
 };
 
 const needed = <T>(method: DeliveryMethod, field: string, value: T | undefined): T => {

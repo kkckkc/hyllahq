@@ -9,6 +9,7 @@ import {
 } from '@hyllahq/server/domain/jobs/jobDefinition';
 import {
   CancelledJobError,
+  ContinueJobError,
   PermanentJobError,
   retryDelayMs
 } from '@hyllahq/server/domain/jobs/jobRetry';
@@ -206,6 +207,10 @@ export const createJobServer = (options: JobServerOptions) => {
         logger.info(`Completed ${label}`);
       } else if (shutdown.signal.aborted) {
         await requeue();
+      } else if (outcome.error instanceof ContinueJobError) {
+        // It is not a failure, so it takes none of the attempts
+        await requeue();
+        logger.info(`Will go on with ${label}`);
       } else {
         await fail(outcome.error);
       }

@@ -12,6 +12,8 @@ import {
 import type { DatabaseAdapter } from '../../db/database';
 import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
+import type { SentFile } from '../assets/sentFiles';
+import { assetsFolderOf } from '../deliveries/assetPaths';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { releaseProblem } from '../deliveries/deliveryFollows';
 import { missingSourcesOf } from '../deliveries/missingSources';
@@ -56,7 +58,11 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     ...(target.output_template === null ? [] : [target.output_template]),
     ...(target.amazon === null ? [] : [target.amazon]),
     ...(target.merchant === null ? [] : [target.merchant]),
-    ...(target.output_template === null && sendsAssets(target) ? [{ assets: target.assets }] : [])
+    ...(assetsFolderOf(target) !== null
+      ? [{ assets: target.assets, folder: target.assets_folder }]
+      : target.output_template === null && sendsAssets(target)
+        ? [{ assets: target.assets }]
+        : [])
   ]);
 
 export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTargetDb) => {
@@ -504,11 +510,27 @@ export const buildPublication = async (
 const shownValues = (row: ExportedEntity | undefined) =>
   row === undefined ? null : withLinkValues(row, 'json', '').values;
 
+/** What is shown of a file is its name, which tells it from another; where it is kept is not. */
+const fileName = ({ file, ...rest }: { file?: SentFile }) =>
+  file === undefined ? rest : { ...rest, file: file.name };
+
+const assetsToShow = (row: ExportedEntity | undefined) =>
+  row?.assets?.map(({ renditions, ...asset }) => ({
+    ...fileName(asset),
+    ...(renditions && { renditions: renditions.map(fileName) })
+  }));
+
+/** The row without where its files are kept, which changes when an image is rendered again. */
+const comparable = (row: ExportedEntity | undefined) =>
+  row?.assets === undefined ? row : { ...row, assets: assetsToShow(row) };
+
 /** The assets of a row besides its values, when they are not those of the other one. */
-const shownAssets = (row: ExportedEntity | undefined, other: ExportedEntity | undefined) =>
-  row?.assets === undefined || stableJson(row.assets) === stableJson(other?.assets)
+const shownAssets = (row: ExportedEntity | undefined, other: ExportedEntity | undefined) => {
+  const assets = assetsToShow(row);
+  return assets === undefined || stableJson(assets) === stableJson(assetsToShow(other))
     ? {}
-    : { assets: row.assets };
+    : { assets };
+};
 
 const shownRow = (row: ExportedEntity | undefined, other: ExportedEntity | undefined) => {
   const values = shownValues(row);
@@ -521,7 +543,7 @@ export const comparePublication = (current: ExportedEntity[], previous: Exported
   return [...new Set([...before.keys(), ...after.keys()])].sort().flatMap(entity_id => {
     const old = before.get(entity_id);
     const next = after.get(entity_id);
-    if (stableJson(old) === stableJson(next)) return [];
+    if (stableJson(comparable(old)) === stableJson(comparable(next))) return [];
     return [
       {
         entity_id,

@@ -5,6 +5,7 @@ import type {
   ChannelAssetConfigDb,
   ChannelAssetRuleDb,
   ChannelRenditionDb,
+  RetiredFileDb,
   RetiredRenditionDb
 } from './assetDeliveryDatabase';
 
@@ -17,6 +18,11 @@ const mapRendition = (row: Record<string, unknown>): AssetRenditionDb => ({
 
 const mapRetired = (row: Record<string, unknown>): RetiredRenditionDb => ({
   ...mapRendition(row),
+  retired_at: new Date(row['retired_at'] as string)
+});
+
+const mapRetiredFile = (row: Record<string, unknown>): RetiredFileDb => ({
+  ...(row as RetiredFileDb),
   retired_at: new Date(row['retired_at'] as string)
 });
 
@@ -301,6 +307,39 @@ export class SqliteAssetDeliveryDatabase
 
   async deleteRetiredRendition(workspaceId: string, fileKey: string) {
     this.run('DELETE FROM asset_rendition_retired WHERE workspace_id = ? AND file_key = ?', [
+      workspaceId,
+      fileKey
+    ]);
+  }
+
+  async retireFile({ workspace_id, asset_id, scope, file_key, retired_at }: RetiredFileDb) {
+    this.run(
+      `INSERT INTO asset_file_retired (workspace_id, asset_id, scope, file_key, retired_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (file_key) DO UPDATE SET asset_id = excluded.asset_id`,
+      [workspace_id, asset_id, scope, file_key, retired_at.toISOString()]
+    );
+  }
+
+  async listRetiredFiles(workspaceId: string, assetIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM asset_file_retired WHERE workspace_id = ?
+         AND asset_id IN (SELECT value FROM json_each(?)) ORDER BY retired_at, file_key`,
+      [workspaceId, JSON.stringify(assetIds)],
+      mapRetiredFile
+    );
+  }
+
+  async listRetiredFilesBefore(before: Date) {
+    return this.all(
+      'SELECT * FROM asset_file_retired WHERE retired_at < ? ORDER BY workspace_id, file_key',
+      [before.toISOString()],
+      mapRetiredFile
+    );
+  }
+
+  async deleteRetiredFile(workspaceId: string, fileKey: string) {
+    this.run('DELETE FROM asset_file_retired WHERE workspace_id = ? AND file_key = ?', [
       workspaceId,
       fileKey
     ]);

@@ -5,7 +5,9 @@ import type { AnyJobDefinition } from '../jobs/jobDefinition';
 import type { SystemSchedule } from '../jobs/scheduling';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { removeRenditionFile } from './assetRenditionStore';
+import type { SentRendition } from '../channels/exportAssets';
 import { publicImagePath } from './publicImages';
+import { deleteStoredFiles } from './retiredFiles';
 
 const RETIRED_JOB_TYPE = 'assets.purge-retired-renditions';
 
@@ -28,13 +30,34 @@ export const renditionsWithFiles = async (
   ...(await db.assetDelivery.listRetiredRenditions(workspaceId, filter))
 ];
 
-/** The image links in what the targets of the channel hold or can go back to, and in releases still to be sent. */
-const linkedImages = async (db: DatabaseAdapter, workspaceId: string, channel: string) => {
+/** The channels whose renditions are kept once replaced: a target may hold a link, or be sent the file. */
+export const channelsThatKeep = async (db: DatabaseAdapter, workspaceId: string) => {
+  const keeping = new Set<string>();
+  for (const { channel_code, public_images } of await db.assetDelivery.listChannelConfigs(
+    workspaceId
+  )) {
+    if (public_images || (await db.deliveries.uploadsAssets(workspaceId, channel_code))) {
+      keeping.add(channel_code);
+    }
+  }
+  return keeping;
+};
+
+/**
+ * The image links, and the keys of files, in what the targets of the channel hold or can go back to,
+ * and in releases still to be sent.
+ */
+const sentImages = async (db: DatabaseAdapter, workspaceId: string, channel: string) => {
   const links = new Set<string>();
   const add = (rows: readonly ExportedEntity[]) => {
     for (const { images = [], links: linked = {}, assets = [], parent } of rows) {
       for (const { url } of Object.values(linked).flat()) if (url !== undefined) links.add(url);
-      for (const { renditions = [] } of assets) for (const { url } of renditions) links.add(url);
+      for (const asset of assets) {
+        for (const { url, file } of [asset, ...(asset.renditions ?? [])] as SentRendition[]) {
+          if (url !== undefined) links.add(url);
+          if (file !== undefined) links.add(file.key);
+        }
+      }
       for (const image of [...images, ...(parent?.images ?? [])]) links.add(image);
     }
   };
@@ -55,7 +78,7 @@ const linkedImages = async (db: DatabaseAdapter, workspaceId: string, channel: s
   return links;
 };
 
-/** Removes the files of retired renditions that nothing sent, or waiting to be, links to. */
+/** Removes the files of retired renditions and originals that nothing sent, or waiting to be, needs. */
 export const createRetiredRenditionsJob = (
   db: DatabaseAdapter,
   storage: FileStorage
@@ -63,19 +86,42 @@ export const createRetiredRenditionsJob = (
   type: RETIRED_JOB_TYPE,
   payloadSchema: z.object({}),
   handler: async ({ signal }) => {
-    const retired = await db.assetDelivery.listRetiredBefore(new Date(Date.now() - KEPT_MS));
+    const before = new Date(Date.now() - KEPT_MS);
+    const retired = await db.assetDelivery.listRetiredBefore(before);
     let deleted = 0;
+    const known = new Map<string, Set<string>>();
+    const sentOf = async (workspaceId: string, channel: string) => {
+      const key = JSON.stringify([workspaceId, channel]);
+      const sent = known.get(key) ?? (await sentImages(db, workspaceId, channel));
+      known.set(key, sent);
+      return sent;
+    };
     const channels = Map.groupBy(retired, row =>
       JSON.stringify([row.workspace_id, row.channel_code])
     );
     for (const rows of channels.values()) {
       const { workspace_id, channel_code } = rows[0]!;
-      const linked = await linkedImages(db, workspace_id, channel_code);
+      const linked = await sentOf(workspace_id, channel_code);
       for (const row of rows) {
         signal.throwIfAborted();
-        if (linked.has(publicImagePath(workspace_id, row))) continue;
+        if (linked.has(publicImagePath(workspace_id, row)) || linked.has(row.file_key)) continue;
         await db.assetDelivery.deleteRetiredRendition(workspace_id, row.file_key);
         await removeRenditionFile(storage, workspace_id, row.file_key);
+        deleted += 1;
+      }
+    }
+    const files = await db.assetDelivery.listRetiredFilesBefore(before);
+    for (const [workspaceId, rows] of Map.groupBy(files, row => row.workspace_id)) {
+      const needed = new Set<string>();
+      for (const { code } of await db.locales.listChannels(workspaceId)) {
+        signal.throwIfAborted();
+        for (const key of await sentOf(workspaceId, code)) needed.add(key);
+      }
+      for (const row of rows) {
+        signal.throwIfAborted();
+        if (needed.has(row.file_key)) continue;
+        await db.assetDelivery.deleteRetiredFile(workspaceId, row.file_key);
+        await deleteStoredFiles(storage, workspaceId, [row]);
         deleted += 1;
       }
     }

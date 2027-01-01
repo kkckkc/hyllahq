@@ -10,6 +10,7 @@ import { columnRow, type ExportField, templateOf } from '../channels/deliveryTem
 import { FastPathFields } from '../channels/FastPathFields';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { AssetsChoice } from './AssetsChoice';
 import { ColumnActions } from './ColumnActions';
 import { ColumnsTable } from './ColumnsTable';
 import { MissingAttributes } from './MissingAttributes';
@@ -41,6 +42,8 @@ export const FileFields = ({
     assets: draft.assets,
     output_template: columns && templateOf(columns)
   });
+  // Files are uploaded without the channel having public links
+  const listsLinks = listsAssets && draft.assets !== 'files';
   const refersToAssets =
     isFile &&
     (fields ?? []).some(
@@ -94,26 +97,8 @@ export const FileFields = ({
       {hasLayout && !isSet && columns === null && (
         <p className={styles.muted}>{t('targets.wholeExport')}</p>
       )}
-      {isFile && columns === null && (
-        <div className={styles.group}>
-          <div className={styles.assetsChoice}>
-            <span>{t('targets.assets')}</span>
-            <SegmentedControl
-              label={t('targets.assets')}
-              options={[
-                { value: 'none', label: t('targets.assetsNone') },
-                { value: 'links', label: t('targets.assetsLinks') }
-              ]}
-              value={draft.assets}
-              onValueChange={draft.setAssets}
-            />
-          </div>
-          {draft.assets === 'links' && (
-            <span className={styles.muted}>
-              {t(format === 'csv' ? 'targets.assetsInCsv' : 'targets.assetsInJson')}
-            </span>
-          )}
-        </div>
+      {isFile && (columns === null || (listsAssets && draft.canUploadAssets)) && (
+        <AssetsChoice draft={draft} />
       )}
       {hasLayout && rows !== null && (
         <ColumnsTable
@@ -125,9 +110,9 @@ export const FileFields = ({
           onChange={setColumns}
         />
       )}
-      {(refersToAssets || listsAssets) && linksNothing && (
+      {(refersToAssets || listsLinks) && linksNothing && (
         <p className={styles.muted}>
-          {t(listsAssets ? 'targets.listedWithoutUrl' : 'targets.assetsWithoutUrl')}{' '}
+          {t(listsLinks ? 'targets.listedWithoutUrl' : 'targets.assetsWithoutUrl')}{' '}
           <Link
             to="/$workspace/channels/$channel"
             params={{ workspace, channel: channel.code }}

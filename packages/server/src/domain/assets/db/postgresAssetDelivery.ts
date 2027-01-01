@@ -5,6 +5,7 @@ import type {
   ChannelAssetConfigDb,
   ChannelAssetRuleDb,
   ChannelRenditionDb,
+  RetiredFileDb,
   RetiredRenditionDb
 } from './assetDeliveryDatabase';
 
@@ -240,6 +241,38 @@ export class PostgresAssetDeliveryDatabase
   async deleteRetiredRendition(workspaceId: string, fileKey: string) {
     await this.sql`
       DELETE FROM asset_rendition_retired
+      WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
+    `.catch(normalizePostgresError);
+  }
+
+  async retireFile(file: RetiredFileDb) {
+    await this.sql`
+      INSERT INTO asset_file_retired ${this.sql(file)}
+      ON CONFLICT (file_key) DO UPDATE SET asset_id = EXCLUDED.asset_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listRetiredFiles(workspaceId: string, assetIds: readonly string[]) {
+    return [
+      ...(await this.sql<RetiredFileDb[]>`
+        SELECT * FROM asset_file_retired WHERE workspace_id = ${workspaceId}
+          AND asset_id = ANY (${[...assetIds]}::text[]) ORDER BY retired_at, file_key
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listRetiredFilesBefore(before: Date) {
+    return [
+      ...(await this.sql<RetiredFileDb[]>`
+        SELECT * FROM asset_file_retired WHERE retired_at < ${before}
+        ORDER BY workspace_id, file_key
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async deleteRetiredFile(workspaceId: string, fileKey: string) {
+    await this.sql`
+      DELETE FROM asset_file_retired
       WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
     `.catch(normalizePostgresError);
   }

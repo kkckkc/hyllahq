@@ -39,7 +39,7 @@ const resolveHost = async (host: string, allowPrivateNetworks: boolean) => {
   return first.address;
 };
 
-const remotePathOf = (directory: string | undefined, name: string) =>
+export const remotePathOf = (directory: string | undefined, name: string) =>
   directory === undefined || directory === '' ? name : `${directory.replace(/\/+$/, '')}/${name}`;
 
 /** What a failure of the server means, with the secret taken out of its message. */

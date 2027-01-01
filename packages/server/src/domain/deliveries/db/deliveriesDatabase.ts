@@ -41,6 +41,8 @@ export type DeliveryTargetDb = {
   output_template: DeliveryTemplateColumn[] | null;
   /** What a file without a template holds of the assets of records. */
   assets: DeliveryAssets;
+  /** Where the files of assets are uploaded, below the folder of the data file. */
+  assets_folder: string;
   /** The settings of a gdsn_xml target. */
   gdsn: GdsnSettings | null;
   /** The settings of an amazon_listings target. */
@@ -76,6 +78,14 @@ export type DeliveryRunDb = {
   delist: boolean;
   /** Sends the changed values of the fast path, and nothing else. */
   fast_path: boolean;
+  /** Uploads the files of assets of what the target holds, and sends no data. */
+  assets_only: boolean;
+  /** The files of assets it uploaded in all of its attempts, and their size. */
+  assets_uploaded: number;
+  assets_bytes: number;
+  /** Those the target had already, and those that could not be uploaded. */
+  assets_skipped: number;
+  assets_failed: number;
   /** The version history position it was built from; null when it is not known or of a release. */
   history_sequence: number | null;
   /** One that was skipped has succeeded, with the reason. */
@@ -118,6 +128,18 @@ export type DeliveryBaselineDb = {
   unconfirmed: string[];
   /** A fingerprint of what the owner of the target could see. */
   access: string | null;
+};
+
+/** A file of an asset that a target has, by its path from the data file. */
+export type DeliveredAssetFileDb = {
+  target_id: string;
+  path: string;
+  /** A fingerprint of where it was uploaded; what is somewhere else does not count. */
+  place: string;
+  size: number;
+  /** The run that uploaded it, which may have been purged. */
+  run_id: string;
+  uploaded_at: Date;
 };
 
 /** The last full delivery or release a target was sent, for a release to be planned against. */
@@ -258,7 +280,7 @@ export type DeliveriesDatabase = {
    * as another was underway or the channel was paused.
    */
   latestRun(targetId: string, fastPath: boolean): Promise<DeliveryRunDb | null>;
-  /** The latest full delivery before the run that tells what the target was sent. */
+  /** The latest full delivery other than the run that tells what the target was sent. */
   comparableRun(targetId: string, runId: string): Promise<DeliveryRunDb | null>;
   /** The latest finished run of each channel that sent something, leaving out the fast path. */
   latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]>;
@@ -268,6 +290,14 @@ export type DeliveriesDatabase = {
   saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;
   /** Has the updates of the fast path wait for a full delivery, and makes one of the next changes. */
   deleteBaseline(targetId: string): Promise<void>;
+  /** The files of assets uploaded to the place for the target. */
+  listAssetFiles(targetId: string, place: string): Promise<DeliveredAssetFileDb[]>;
+  /** Replaces what is known of the same paths. */
+  saveAssetFiles(files: readonly DeliveredAssetFileDb[]): Promise<void>;
+  /** Has the files of assets uploaded again. */
+  deleteAssetFiles(targetId: string): Promise<void>;
+  /** Whether a target of the workspace, or of the one channel, is uploaded the files of assets. */
+  uploadsAssets(workspaceId: string, channelCode?: string): Promise<boolean>;
   getHolding(targetId: string): Promise<TargetHoldingDb | null>;
   saveHolding(holding: TargetHoldingDb): Promise<void>;
   listGdsnItems(targetId: string): Promise<GdsnItemDb[]>;

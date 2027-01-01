@@ -347,6 +347,35 @@ for (const { driver, create, skip } of databases) {
       });
     });
 
+    it('keeps replaced files until they are deleted or their asset is', async () => {
+      const document = await asset('document');
+      const other = await asset('document');
+      const file = {
+        workspace_id: 'default',
+        asset_id: document.id,
+        scope: 'assets',
+        file_key: randomUUID(),
+        retired_at: now
+      };
+      await db.assetDelivery.retireFile(file);
+      expect(await db.assetDelivery.listRetiredFiles('default', [document.id])).toEqual([file]);
+      expect(await db.assetDelivery.listRetiredFiles('other', [document.id])).toEqual([]);
+      expect(await db.assetDelivery.listRetiredFilesBefore(now)).toEqual([]);
+      const after = new Date(now.getTime() + 1);
+      expect(await db.assetDelivery.listRetiredFilesBefore(after)).toEqual([file]);
+
+      // As when the asset is merged into the other
+      await db.assetDelivery.retireFile({ ...file, asset_id: other.id });
+      await db.assets.deleteAsset('default', document.id);
+      expect(await db.assetDelivery.listRetiredFiles('default', [other.id])).toHaveLength(1);
+      await db.assetDelivery.deleteRetiredFile('default', file.file_key);
+      expect(await db.assetDelivery.listRetiredFilesBefore(after)).toEqual([]);
+
+      await db.assetDelivery.retireFile({ ...file, asset_id: other.id });
+      await db.assets.deleteAsset('default', other.id);
+      expect(await db.assetDelivery.listRetiredFilesBefore(after)).toEqual([]);
+    });
+
     describe('image state', () => {
       it('lists the images of the workspace', async () => {
         const image = await asset('image');

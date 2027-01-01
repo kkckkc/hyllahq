@@ -17,6 +17,10 @@ Long jobs work in chunks with `ctx.commitChunk`: the chunk's writes, its progres
 and its record errors are saved in one transaction, only while the run still holds its lease. A
 retried or resumed run starts from `ctx.checkpoint`, so no chunk is applied twice.
 
+A handler that has more to do than fits in `JOB_SERVER_JOB_TIMEOUT_MS` can save what it has done and throw a
+`ContinueJobError`. The run is queued again at once, and it does not count as an attempt. Throw it only when something
+was done, or the job never ends.
+
 Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/jobs/runs`, enable
 or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
 runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).

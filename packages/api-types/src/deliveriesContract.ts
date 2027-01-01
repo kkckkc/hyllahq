@@ -80,13 +80,24 @@ export const supportsChanges = (method: DeliveryMethod, format: DeliveryFormat) 
 /** The columns that a CSV file for a target that is sent only changes has before its own. */
 export const CHANGES_COLUMNS = ['delivery', 'operation', 'entity_id', 'redirect_url'] as const;
 
-/** What a JSON or CSV file with an automatic layout has of the assets of each record. */
-export const DELIVERY_ASSETS = ['none', 'links'] as const;
+/**
+ * What a JSON or CSV file has of the assets of each record. With files they are uploaded beside it, and
+ * it refers to them by path. In a file with a layout the columns decide whether there are any.
+ */
+export const DELIVERY_ASSETS = ['none', 'links', 'files'] as const;
 export const deliveryAssetsSchema = z.enum(DELIVERY_ASSETS);
 export type DeliveryAssets = z.infer<typeof deliveryAssetsSchema>;
 
 /** Whether a format can hold the assets of records as a list. */
 export const supportsAssets = (format: DeliveryFormat) => format === 'json' || format === 'csv';
+
+/** Whether the files of assets can be uploaded to where the file of a target goes. */
+export const supportsAssetFiles = (method: DeliveryMethod, format: DeliveryFormat) =>
+  supportsAssets(format) && (method === 's3' || method === 'sftp' || method === 'local');
+
+/** The folder, beside the file of a target, that the files of assets are uploaded to. */
+export const DEFAULT_ASSETS_FOLDER = 'assets';
+const assetsFolderSchema = z.string().trim().min(1).max(200);
 
 /** What decides the content of a target: the data as it is now, or what releases froze. */
 export const deliveryFollowsSchema = z.enum(['live', 'releases']);
@@ -274,6 +285,18 @@ export const sendsAssets = ({
     ? assets !== 'none'
     : output_template.some(({ source }) => source.type === 'assets'));
 
+/** Whether a target is uploaded the files of the assets that its own files refer to. */
+export const sendsAssetFiles = (
+  target: Parameters<typeof sendsAssets>[0] & { method: DeliveryMethod }
+) =>
+  target.assets === 'files' &&
+  supportsAssetFiles(target.method, target.format) &&
+  sendsAssets(target);
+
+/** Why the file of an asset could not be uploaded. */
+export const ASSET_PROBLEMS = ['missing', 'changed', 'unreadable', 'refused'] as const;
+export type AssetProblem = (typeof ASSET_PROBLEMS)[number];
+
 const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('required') }),
   z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
@@ -287,6 +310,11 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z
     .object({ code: z.literal('check'), message: z.string().max(1000) })
     .describe('The record fails a check that blocks; the field is the name of the rule'),
+  z
+    .object({ code: z.literal('asset'), problem: z.enum(ASSET_PROBLEMS) })
+    .describe(
+      'The file of an asset of the record could not be uploaded; the field is the name of the asset. missing: it is not in storage or the DAM; changed: the DAM has another file by now; refused: the receiver did not take it'
+    ),
   z
     .object({ code: z.literal('processing'), message: z.string().max(1000) })
     .describe('Found by the receiver after it took the record')
@@ -328,7 +356,14 @@ export const deliveryRunSchema = z.object({
     .describe(
       'Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report'
     ),
-  bytes: z.number().int().describe('The size of what was delivered'),
+  bytes: z.number().int().describe('The size of what was delivered, without the files of assets'),
+  assets_only: z
+    .boolean()
+    .describe('Only uploads the files of the assets of what the target holds, and sends no data'),
+  assets_uploaded: z.number().int().describe('Files of assets that were uploaded'),
+  assets_skipped: z.number().int().describe('Files of assets that the target had already'),
+  assets_failed: z.number().int().describe('Files of assets that could not be uploaded'),
+  assets_bytes: z.number().int().describe('The size of the files of assets that were uploaded'),
   file_id: z.string().nullable().describe('The file kept for a download, for the file method'),
   can_download: z
     .boolean()
@@ -409,7 +444,10 @@ export const deliveryTargetSchema = z.object({
       'The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names'
     ),
   assets: deliveryAssetsSchema.describe(
-    'Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide'
+    'Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images or with the paths of files that are uploaded before it. With a template its columns decide whether it has assets, and files has their url hold the path'
+  ),
+  assets_folder: assetsFolderSchema.describe(
+    'The folder the files of assets are uploaded to, below the one of the data file'
   ),
   missing_sources: z
     .array(z.string())
@@ -522,7 +560,10 @@ export const deliveriesContract = {
           output_template: outputTemplateSchema.nullable().default(null),
           assets: deliveryAssetsSchema
             .default('none')
-            .describe('links is for JSON and CSV targets only'),
+            .describe(
+              'links is for JSON and CSV targets only, and files only when they also use s3, sftp or local'
+            ),
+          assets_folder: assetsFolderSchema.default(DEFAULT_ASSETS_FOLDER),
           gdsn: gdsnSettingsSchema.nullable().default(null),
           amazon: amazonSettingsSchema.nullable().default(null),
           merchant: merchantSettingsSchema.nullable().default(null),
@@ -577,7 +618,10 @@ export const deliveriesContract = {
             .describe('Replaces the template. Send null to send the whole shaped export again'),
           assets: deliveryAssetsSchema
             .optional()
-            .describe('links is for JSON and CSV targets only; another format sets it to none'),
+            .describe(
+              'links is for JSON and CSV targets only; another format sets it to none. files also needs s3, sftp or local; another method sets it to links'
+            ),
+          assets_folder: assetsFolderSchema.optional(),
           gdsn: gdsnSettingsSchema.nullable().optional(),
           amazon: amazonSettingsSchema.nullable().optional(),
           merchant: merchantSettingsSchema.nullable().optional(),
@@ -627,6 +671,12 @@ export const deliveriesContract = {
             .optional()
             .describe(
               'Sends a target that gets only changes a full delivery, for when the receiver has lost track'
+            ),
+          upload_assets: z
+            .boolean()
+            .optional()
+            .describe(
+              'Uploads the files of the assets of all that the target holds again, and sends no data, for when the receiver has lost files. Also for a target that follows releases'
             )
         })
       )

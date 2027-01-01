@@ -17,7 +17,7 @@ export const createDeliveryS3Client = ({
   config,
   secret,
   network
-}: DeliveryRequest): S3Uploader => {
+}: Pick<DeliveryRequest, 'config' | 'secret' | 'network'>): S3Uploader => {
   const agentOptions = network.allowPrivateNetworks ? {} : { lookup: guardedLookup };
   return new S3Client({
     region: config.region,
@@ -40,17 +40,37 @@ export const createDeliveryS3Client = ({
 
 type S3Error = { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
 
+/** What a failure of the bucket or the connection to it means, without the secret. */
+export const s3Error = (error: unknown, secret: string) => {
+  if (error instanceof DeliveryError) return error;
+  const { name, message, $metadata } = error as S3Error;
+  const status = $metadata?.httpStatusCode;
+  if (status === undefined) {
+    return new DeliveryError(
+      scrubMessage(`The upload failed: ${message ?? name ?? 'unknown error'}`, [secret])
+    );
+  }
+  return new DeliveryError(
+    scrubMessage(`The bucket answered ${status}${name ? ` ${name}` : ''}`, [secret]),
+    status >= 400 && status < 500 && status !== 408 && status !== 429
+  );
+};
+
+/** Throws when the endpoint of the target may not be called. */
+export const checkEndpoint = ({ config, network }: Pick<DeliveryRequest, 'config' | 'network'>) => {
+  if (config.endpoint === undefined) return;
+  const problem = webhookUrlProblem(config.endpoint, network);
+  if (problem !== null) throw new DeliveryError(problem, true);
+};
+
 /** Uploads the file as an object, named by the prefix of the target and the name of the file. */
 export const createS3Sender =
   (
     createClient: (request: DeliveryRequest) => S3Uploader = createDeliveryS3Client
   ): DeliverySender =>
   async request => {
-    const { config, secret, file, network, signal } = request;
-    if (config.endpoint !== undefined) {
-      const problem = webhookUrlProblem(config.endpoint, network);
-      if (problem !== null) throw new DeliveryError(problem, true);
-    }
+    const { config, secret, file, signal } = request;
+    checkEndpoint(request);
     const client = createClient(request);
     try {
       await client.send(
@@ -64,17 +84,7 @@ export const createS3Sender =
         { abortSignal: signal }
       );
     } catch (error) {
-      const { name, message, $metadata } = error as S3Error;
-      const status = $metadata?.httpStatusCode;
-      if (status === undefined) {
-        throw new DeliveryError(
-          scrubMessage(`The upload failed: ${message ?? name ?? 'unknown error'}`, [secret])
-        );
-      }
-      throw new DeliveryError(
-        scrubMessage(`The bucket answered ${status}${name ? ` ${name}` : ''}`, [secret]),
-        status >= 400 && status < 500 && status !== 408 && status !== 429
-      );
+      throw s3Error(error, secret);
     } finally {
       client.destroy();
     }

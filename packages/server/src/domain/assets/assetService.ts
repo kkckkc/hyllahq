@@ -5,7 +5,6 @@ import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContra
 import type { DatabaseAdapter } from '../../db/database';
 import { findDam } from '../../plugins/extensions';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
-import { createLogger } from '../../utils/logger';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
 import { rolesOfEntity } from '../entities/typeAssetRoles';
@@ -14,6 +13,7 @@ import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
 import { enqueueRenditions } from './assetRenditionStore';
+import { deleteStoredFiles, letGoOfFiles } from './retiredFiles';
 import { isViewable } from '../workspace/recordAccess';
 import { enqueueThumbnail } from './assetThumbnailQueue';
 import {
@@ -23,8 +23,6 @@ import {
   assetOf,
   type AssetRowDb
 } from './db/assetsDatabase';
-
-const logger = createLogger('assets');
 
 /** Where the files of assets are kept, by their file key. */
 export const ASSET_SCOPE = 'assets';
@@ -157,15 +155,23 @@ export const removeFiles = async (
   storage: FileStorage,
   workspaceId: string,
   file: Pick<AssetDb, 'file_key'>
-) => {
+) =>
   // A background job may have published a thumbnail since the asset was read for deletion.
-  for (const scope of [ASSET_SCOPE, THUMBNAIL_SCOPE]) {
-    try {
-      await storage.delete(workspaceId, scope, file.file_key);
-    } catch (error) {
-      logger.error(`Could not remove ${scope} of asset file ${file.file_key}`, error);
-    }
-  }
+  deleteStoredFiles(
+    storage,
+    workspaceId,
+    [ASSET_SCOPE, THUMBNAIL_SCOPE].map(scope => ({ scope, file_key: file.file_key }))
+  );
+
+/** As `removeFiles`, for the file of an asset that stays, which a release may still send. */
+export const removeReplacedFile = async (
+  db: DatabaseAdapter,
+  storage: FileStorage,
+  workspaceId: string,
+  { asset_id, file_key }: { asset_id: string; file_key: string }
+) => {
+  await deleteStoredFiles(storage, workspaceId, [{ scope: THUMBNAIL_SCOPE, file_key }]);
+  await letGoOfFiles(db, storage, workspaceId, [{ asset_id, scope: ASSET_SCOPE, file_key }]);
 };
 
 export type StoredFile = Pick<
@@ -462,11 +468,15 @@ export const replaceAssetFile = async (
     await removeFiles(storage, workspaceId, file);
     return null;
   }
-  await removeFiles(storage, workspaceId, previous);
+  await removeReplacedFile(db, storage, workspaceId, {
+    asset_id: id,
+    file_key: previous.file_key
+  });
   return readAsset(request, id);
 };
 
-const EXTENSIONS: Record<string, string> = {
+/** The extension of a file by its type. */
+export const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',

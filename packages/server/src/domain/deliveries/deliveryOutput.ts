@@ -11,7 +11,7 @@ import { type FieldNames, NO_FIELD_NAMES, sentNames, withSentNames } from '../ch
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
 import { type LinkForm, withLinkValues } from './linkValues';
-import { assetColumnsOf, withAssetUrls } from './assetValues';
+import { assetColumnsOf, withAssetRefs } from './assetValues';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
 import { type EtimAttributes, toBmecatXml } from './bmecatFeed';
@@ -34,8 +34,9 @@ const cell = (value: unknown) => {
 const asSent = <T extends Pick<ExportedEntity, 'values' | 'links' | 'assets'>>(
   row: T,
   form: LinkForm,
-  publicAppUrl: string | undefined
-): T => withAssetUrls(withLinkValues(row, form, publicAppUrl), publicAppUrl);
+  publicAppUrl: string | undefined,
+  assetsFolder: string | null
+): T => withAssetRefs(withLinkValues(row, form, publicAppUrl), publicAppUrl, assetsFolder);
 
 /**
  * The channel export as CSV: one row per record, with its id and level, and a column for each
@@ -97,9 +98,11 @@ const contentOf = (
   format: Exclude<DeliveryFormat, FeedFormat | 'gdsn_xml' | 'amazon_listings'>,
   template: readonly DeliveryTemplateColumn[] | null,
   names: FieldNames,
-  publicAppUrl: string | undefined
+  { publicAppUrl, assetsFolder = null }: Pick<FeedContext, 'publicAppUrl' | 'assetsFolder'>
 ) => {
-  const entities = rows.map(row => asSent(row, format === 'csv' ? 'csv' : 'json', publicAppUrl));
+  const entities = rows.map(row =>
+    asSent(row, format === 'csv' ? 'csv' : 'json', publicAppUrl, assetsFolder)
+  );
   if (format === 'csv') {
     return template === null
       ? toCsv(withSentNames(entities, names))
@@ -120,6 +123,8 @@ export type FeedContext = {
   etim?: EtimAttributes;
   /** The URL of the app, which public image links are below. Without it links have no URL. */
   publicAppUrl?: string;
+  /** The folder that the files of assets are uploaded to; without it they are sent as links. */
+  assetsFolder?: string | null;
 };
 
 const safeName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '_');
@@ -202,7 +207,7 @@ export const buildDeliveryFile = (
   return {
     name: `${safeName(channelCode)}-${stamp}.${format}`,
     contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json',
-    bytes: Buffer.from(contentOf(entities, format, template, names, feed.publicAppUrl), 'utf8'),
+    bytes: Buffer.from(contentOf(entities, format, template, names, feed), 'utf8'),
     records: entities.length
   };
 };
@@ -366,7 +371,8 @@ export const buildChangesFile = (
     at,
     template = null,
     names = NO_FIELD_NAMES,
-    publicAppUrl
+    publicAppUrl,
+    assetsFolder = null
   }: {
     type: 'full' | 'changes';
     format: 'json' | 'csv';
@@ -375,9 +381,10 @@ export const buildChangesFile = (
     template?: readonly DeliveryTemplateColumn[] | null;
     names?: FieldNames;
     publicAppUrl?: string | undefined;
+    assetsFolder?: string | null;
   }
 ): DeliveryFile => {
-  const entities = upserts.map(entity => asSent(entity, format, publicAppUrl));
+  const entities = upserts.map(entity => asSent(entity, format, publicAppUrl, assetsFolder));
   const csv = format === 'csv';
   const records = (): unknown[] =>
     template === null
@@ -427,7 +434,8 @@ export const buildRollbackFile = (
   names: FieldNames = NO_FIELD_NAMES,
   publicAppUrl?: string,
   /** Whether the target is sent the assets of records besides their values */
-  listsAssets = false
+  listsAssets = false,
+  assetsFolder: string | null = null
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     throw new DeliveryError('A feed is rolled back with a complete file', true);
@@ -448,7 +456,12 @@ export const buildRollbackFile = (
     // JSON in CSV files too
     ...(values === null
       ? { values, links: undefined, assets: undefined }
-      : asSent({ values, links: extras?.links, assets: extras?.assets }, 'json', publicAppUrl))
+      : asSent(
+          { values, links: extras?.links, assets: extras?.assets },
+          'json',
+          publicAppUrl,
+          assetsFolder
+        ))
   }));
   const shaped =
     columns === undefined

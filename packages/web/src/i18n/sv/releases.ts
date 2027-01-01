@@ -25,7 +25,7 @@ export const releases: Translation<typeof en.releases> = {
   noBlockers: 'Inget hålls tillbaka.',
   refusals: 'Avvisat av mottagaren',
   refusalsText:
-    'Det som Amazon eller Google avvisade när utgåvan skickades, eller hittade fel på senare. De tillfrågas var 15:e minut.',
+    'Det som inte kunde skickas för att en tillgångs fil misslyckades, och det som Amazon eller Google avvisade när utgåvan skickades, eller hittade fel på senare. De tillfrågas var 15:e minut.',
   parentRecord: 'Överordnad produkt',
   problem_missing_sources:
     'Inget kan skickas till målet: dess format kräver attribut som saknar källa. Ge dem en i filens upplägg på målets sida och kontrollera releasen igen. Saknas: {{attributes}}',

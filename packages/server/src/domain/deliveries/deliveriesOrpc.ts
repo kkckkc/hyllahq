@@ -3,6 +3,10 @@ import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
   CHANGES_COLUMNS,
+  DEFAULT_ASSETS_FOLDER,
+  type DeliveryAssets,
+  type DeliveryFormat,
+  type DeliveryMethod,
   type ChannelRun,
   DELIVERY_METHODS,
   type DeliveryTarget,
@@ -10,6 +14,8 @@ import {
   deliveriesContract,
   type FeedFormat,
   isFeedFormat,
+  sendsAssetFiles,
+  supportsAssetFiles,
   supportsAssets,
   supportsChanges,
   supportsFastPath,
@@ -41,10 +47,12 @@ import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import { isGdsnName } from '@hyllahq/api-types/gdsn';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import {
+  assetsFolderFrom,
   DeliveryConfigError,
   destinationOf,
   needsSecret,
   networkProblem,
+  NO_LOCAL_FOLDER_MESSAGE,
   normalizeConfig
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
@@ -78,7 +86,6 @@ import { merchantStatusOf } from './merchant/merchantStatus';
 import { amazonSecretSchema, createSpApiClient, type SpApiClient } from './amazon/spApiClient';
 import { merchantSecretSchema } from '@hyllahq/api-types/googleMerchant';
 import { DeliveryError } from './deliveryErrors';
-import { NO_LOCAL_FOLDER_MESSAGE } from './deliverySending';
 import { applyGdsnResponse, gdsnStatusOf } from './gdsnResponses';
 import { GdsnResponseError, MAX_RESPONSE_BYTES, parseGdsnResponse } from './gdsnResponse';
 
@@ -194,6 +201,7 @@ const toApiTargets = async (
         validation_rules: target.validation_rules,
         output_template: target.output_template,
         assets: target.assets,
+        assets_folder: target.assets_folder,
         missing_sources: (await missingIn.get(target.channel_code)?.(target)) ?? [],
         gdsn: target.gdsn,
         amazon: target.amazon,
@@ -229,6 +237,7 @@ type TargetInput = Partial<
     | 'validation_rules'
     | 'output_template'
     | 'assets'
+    | 'assets_folder'
     | 'gdsn'
     | 'amazon'
     | 'merchant'
@@ -380,9 +389,12 @@ const checkLinkParts = ({ format, output_template }: DeliveryTargetDb) => {
 };
 
 /** Refuses assets in a format that has no list of them, and renditions of what is not a URL. */
-const checkAssets = ({ format, assets, output_template }: DeliveryTargetDb) => {
+const checkAssets = ({ method, format, assets, output_template }: DeliveryTargetDb) => {
   if (!supportsAssets(format) && assets !== 'none') {
     throw badRequest('Only JSON and CSV files can list the assets of records');
+  }
+  if (assets === 'files' && !supportsAssetFiles(method, format)) {
+    throw badRequest('Files of assets can only be uploaded with the s3, sftp and local methods');
   }
   for (const { name, source } of output_template ?? []) {
     if (source.type !== 'assets') continue;
@@ -393,6 +405,12 @@ const checkAssets = ({ format, assets, output_template }: DeliveryTargetDb) => {
       throw badRequest(`${name} names a rendition, which only goes with the URL of an asset`);
     }
   }
+};
+
+/** What a target goes on sending of assets when its method or format can change. */
+const assetsKept = (assets: DeliveryAssets, method: DeliveryMethod, format: DeliveryFormat) => {
+  if (!supportsAssets(format)) return 'none';
+  return assets === 'files' && !supportsAssetFiles(method, format) ? 'links' : assets;
 };
 
 /** Refuses to send only changes to a target that cannot take them. */
@@ -521,7 +539,11 @@ const prepareTarget = async (
   }
 
   let config: DeliveryTargetDb['config'];
+  let assetsFolder: string;
   try {
+    assetsFolder = assetsFolderFrom(
+      input.assets_folder ?? existing?.assets_folder ?? DEFAULT_ASSETS_FOLDER
+    );
     config = normalizeConfig(method, input.config ?? existing?.config ?? {});
   } catch (error) {
     if (error instanceof DeliveryConfigError) throw badRequest(error.message);
@@ -619,7 +641,8 @@ const prepareTarget = async (
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
-    assets: input.assets ?? (supportsAssets(format) ? (existing?.assets ?? 'none') : 'none'),
+    assets: input.assets ?? assetsKept(existing?.assets ?? 'none', method, format),
+    assets_folder: assetsFolder,
     gdsn,
     amazon,
     merchant,
@@ -793,7 +816,7 @@ const router = base.router({
     }),
 
     run: base.deliveries.run.handler(async ({ input, context }) => {
-      const { workspace, channel, id, release_id, everything } = input;
+      const { workspace, channel, id, release_id, everything, upload_assets } = input;
       return context.db.core.transaction(async tx => {
         await refusePaused(tx, workspace, channel);
         const target = found(
@@ -804,6 +827,22 @@ const router = base.router({
           throw new ORPCError('CONFLICT', {
             message: 'A delivery of this target is already underway'
           });
+        }
+        if (upload_assets) {
+          if (release_id !== undefined || everything) {
+            throw badRequest('Files of assets are uploaded again by themselves');
+          }
+          if (!sendsAssetFiles(target)) {
+            throw badRequest(`${target.name} is not uploaded the files of assets`);
+          }
+          if ((await tx.listings.listed(id)).length === 0) {
+            throw badRequest(`${target.name} holds no records`);
+          }
+          await tx.deliveries.deleteAssetFiles(id);
+          const created = await startDelivery(tx, target, context.event.context.user.id, {
+            assets_only: true
+          });
+          return toApiRun(context.event.context.access!, target, created);
         }
         if (release_id === undefined && !takesLiveData(target)) {
           throw badRequest(`${target.name} follows releases and cannot be sent live data`);
@@ -868,7 +907,9 @@ const router = base.router({
             if (lacking.length > 0) throw missingSourcesRefusal(target, lacking);
           }
         }
-        const created = await startDelivery(tx, target, context.event.context.user.id, release_id);
+        const created = await startDelivery(tx, target, context.event.context.user.id, {
+          release_id
+        });
         return toApiRun(context.event.context.access!, target, created);
       });
     }),
