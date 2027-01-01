@@ -13,6 +13,7 @@ import {
   deliveriesContract,
   type FeedFormat,
   isFeedFormat,
+  supportsAssets,
   supportsChanges,
   supportsFastPath,
   supportsReleases
@@ -195,6 +196,7 @@ const toApiTargets = async (
         config: target.config,
         validation_rules: target.validation_rules,
         output_template: target.output_template,
+        assets: target.assets,
         missing_sources: (await missingIn.get(target.channel_code)?.(target)) ?? [],
         gdsn: target.gdsn,
         amazon: target.amazon,
@@ -229,6 +231,7 @@ type TargetInput = Partial<
     | 'enabled'
     | 'validation_rules'
     | 'output_template'
+    | 'assets'
     | 'gdsn'
     | 'amazon'
     | 'merchant'
@@ -401,6 +404,22 @@ const checkLinkParts = ({ format, output_template }: DeliveryTargetDb) => {
     throw badRequest(
       `${column.name} takes a part of a link, which only JSON and CSV files can hold`
     );
+  }
+};
+
+/** Refuses assets in a format that has no list of them, and renditions of what is not a URL. */
+const checkAssets = ({ format, assets, output_template }: DeliveryTargetDb) => {
+  if (!supportsAssets(format) && assets !== 'none') {
+    throw badRequest('Only JSON and CSV files can list the assets of records');
+  }
+  for (const { name, source } of output_template ?? []) {
+    if (source.type !== 'assets') continue;
+    if (!supportsAssets(format)) {
+      throw badRequest(`${name} takes assets, which only JSON and CSV files can hold`);
+    }
+    if (source.rendition !== undefined && source.part !== 'url') {
+      throw badRequest(`${name} names a rendition, which only goes with the URL of an asset`);
+    }
   }
 };
 
@@ -628,6 +647,7 @@ const prepareTarget = async (
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
+    assets: input.assets ?? (supportsAssets(format) ? (existing?.assets ?? 'none') : 'none'),
     gdsn,
     amazon,
     merchant,
@@ -644,6 +664,7 @@ const prepareTarget = async (
   checkAutomaticColumns(prepared);
   checkLinkParts(prepared);
   await checkTemplates(context.db, channel, prepared);
+  checkAssets(prepared);
   checkChanges(prepared);
   return prepared;
 };

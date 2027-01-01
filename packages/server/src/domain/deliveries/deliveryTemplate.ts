@@ -1,5 +1,6 @@
 import type { DeliveryFormat, DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
 import { filledTemplate } from './columnTemplate';
+import { assetsValue } from './assetValues';
 import { type LinkForm, linkValue } from './linkValues';
 import type { ExportedEntity } from '../variants/flattenExport';
 
@@ -20,7 +21,7 @@ export const jsonNameProblem = (columns: readonly DeliveryTemplateColumn[]) => {
 };
 
 type Source = DeliveryTemplateColumn['source'];
-type Row = Pick<ExportedEntity, 'values' | 'category' | 'links' | 'texts'> & {
+type Row = Pick<ExportedEntity, 'values' | 'category' | 'links' | 'texts' | 'assets'> & {
   entity_id?: string;
   level?: number | null;
 };
@@ -50,6 +51,8 @@ export const columnValue = (source: Source, row: Row, form: LinkForm): unknown =
       return source.value;
     case 'template':
       return filledTemplate(source, row);
+    case 'assets':
+      return assetsValue(source, row.assets, form);
     case 'automatic':
       // Goes by the name of its column, which `sourceOfColumn` looks at
       return undefined;

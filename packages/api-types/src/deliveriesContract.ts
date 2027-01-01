@@ -82,6 +82,14 @@ export const supportsChanges = (method: DeliveryMethod, format: DeliveryFormat) 
 /** The columns that a CSV file for a target that is sent only changes has before its own. */
 export const CHANGES_COLUMNS = ['delivery', 'operation', 'entity_id', 'redirect_url'] as const;
 
+/** What a JSON or CSV file with an automatic layout has of the assets of each record. */
+export const DELIVERY_ASSETS = ['none', 'links'] as const;
+export const deliveryAssetsSchema = z.enum(DELIVERY_ASSETS);
+export type DeliveryAssets = z.infer<typeof deliveryAssetsSchema>;
+
+/** Whether a format can hold the assets of records as a list. */
+export const supportsAssets = (format: DeliveryFormat) => format === 'json' || format === 'csv';
+
 /** What decides the content of a target: the data as it is now, or what releases froze. */
 export const deliveryFollowsSchema = z.enum(['live', 'releases']);
 export type DeliveryFollows = z.infer<typeof deliveryFollowsSchema>;
@@ -265,6 +273,21 @@ const outputTemplateSchema = z
     'Use each column name only once'
   );
 
+/** Whether the files of a target hold the assets of records. In a layout, its columns decide. */
+export const sendsAssets = ({
+  format,
+  assets,
+  output_template
+}: {
+  format: DeliveryFormat;
+  assets: DeliveryAssets;
+  output_template: readonly DeliveryTemplateColumn[] | null;
+}) =>
+  supportsAssets(format) &&
+  (output_template === null
+    ? assets !== 'none'
+    : output_template.some(({ source }) => source.type === 'assets'));
+
 const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('required') }),
   z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
@@ -399,6 +422,9 @@ export const deliveryTargetSchema = z.object({
     .describe(
       'The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names'
     ),
+  assets: deliveryAssetsSchema.describe(
+    'Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide'
+  ),
   missing_sources: z
     .array(z.string())
     .describe(
@@ -508,6 +534,9 @@ export const deliveriesContract = {
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
+          assets: deliveryAssetsSchema
+            .default('none')
+            .describe('links is for JSON and CSV targets only'),
           gdsn: gdsnSettingsSchema.nullable().default(null),
           amazon: amazonSettingsSchema.nullable().default(null),
           merchant: merchantSettingsSchema.nullable().default(null),
@@ -550,7 +579,7 @@ export const deliveriesContract = {
           send: deliverySendSchema
             .optional()
             .describe(
-              'A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale or layout changes'
+              'A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale, layout or assets change'
             ),
           config: deliveryConfigSchema.optional(),
           validation_rules: validationRulesSchema
@@ -560,6 +589,9 @@ export const deliveriesContract = {
             .nullable()
             .optional()
             .describe('Replaces the template. Send null to send the whole shaped export again'),
+          assets: deliveryAssetsSchema
+            .optional()
+            .describe('links is for JSON and CSV targets only; another format sets it to none'),
           gdsn: gdsnSettingsSchema.nullable().optional(),
           amazon: amazonSettingsSchema.nullable().optional(),
           merchant: merchantSettingsSchema.nullable().optional(),

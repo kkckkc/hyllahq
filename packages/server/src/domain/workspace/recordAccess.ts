@@ -183,6 +183,26 @@ export const viewableLocales = async (
   return localesOf(access, 'data.view', { catalogs });
 };
 
+/** As `viewableLocales`, for many records at once. */
+export const viewableLocalesOf = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  ids: readonly string[]
+): Promise<Map<string, 'all' | string[]>> => {
+  if (authorize(access, 'data.view')) return new Map(ids.map(id => [id, 'all']));
+  const memberships = Map.groupBy(
+    await db.catalogs.listEffectiveForEntities(workspace, [...ids]),
+    row => row.entity_id
+  );
+  return new Map(
+    ids.map(id => {
+      const catalogs = (memberships.get(id) ?? []).map(row => row.catalog_code);
+      return [id, localesOf(access, 'data.view', { catalogs })];
+    })
+  );
+};
+
 /** Whether a value at the locale (`''` when it has none) is within what the user can read. */
 export const isViewable = (reach: 'all' | string[], locale: string) =>
   locale === '' || reach === 'all' || reach.includes(locale);

@@ -565,7 +565,8 @@ sent, or found wrong with it since.
 Targets that opt in must handle files named `rollback-v1-<delivery-id>.json` or `.csv` as changes to their
 feed. In JSON, the object contains `version` (1), `release_id`, `delivery_id`, and `operations`. Each operation
 contains `operation`, `entity_id`, `level`, and `values`. In CSV, the columns are `operation`, `entity_id`,
-`level`, and `values_json`, with the complete values object encoded as JSON in the last column. A `restore`
+`level`, and `values_json`, with the complete values object encoded as JSON. For a target that is sent [assets](channels.md#assets-in-files), a JSON operation also has
+`assets`, and CSV has them as JSON in a column `assets_json` after it. A `restore`
 operation replaces the values for that entity. An `unpublish` operation removes the entity and has null
 level and values in JSON and empty cells in CSV. Process each delivery ID once. Ordinary release files keep
 their existing format and represent upserts of their included rows for receivers that participate in rollback.

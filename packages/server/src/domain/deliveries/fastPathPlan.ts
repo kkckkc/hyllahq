@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import type {
-  DeliveryTemplateColumn,
-  DeliveryValidationRule,
-  FastPath
+import {
+  type DeliveryTemplateColumn,
+  type DeliveryValidationRule,
+  type FastPath,
+  sendsAssets
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ListingDb } from '../listings/db/listingsDatabase';
 import { templatedColumns } from './columnTemplate';
@@ -28,7 +29,9 @@ export const layoutOf = (target: DeliveryTargetDb) =>
           target.amazon.price_field,
           target.amazon.stock_field
         ]),
-    ...(target.merchant == null ? [] : [target.merchant])
+    ...(target.merchant == null ? [] : [target.merchant]),
+    // Left out when there are none, so that what targets were sent before is still known. Columns tell
+    ...(target.output_template === null && sendsAssets(target) ? [{ assets: target.assets }] : [])
   ]);
 
 /** Whether a target gets files that hold all the channel has, under the names it has there. */

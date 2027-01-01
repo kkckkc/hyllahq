@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { hasSetAttributes } from '@hyllahq/api-types/formatAttributes';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { useState } from 'react';
@@ -41,12 +42,17 @@ export const FileFields = ({
   // Only files hold more of a link than its id
   const read = columns && new Set(templateOf(columns).flatMap(fieldsOfColumn));
   const isFile = format === 'json' || format === 'csv';
-  const sendsAssets =
+  const listsAssets = sendsAssets({
+    format,
+    assets: draft.assets,
+    output_template: columns && templateOf(columns)
+  });
+  const refersToAssets =
     isFile &&
     (fields ?? []).some(
       ({ key, linksTo }) => linksTo === 'asset' && (read === null || read.has(key))
     );
-  const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: sendsAssets });
+  const assets = useQuery({ ...channelAssetsQuery(workspace, channel.code), enabled: isFile });
   const linksNothing =
     assets.data && (!assets.data.public_images || assets.data.renditions.length === 0);
   const hasLayout = format !== 'amazon_listings';
@@ -92,6 +98,27 @@ export const FileFields = ({
       {hasLayout && !isSet && columns === null && (
         <p className={styles.muted}>{t('targets.wholeExport')}</p>
       )}
+      {isFile && columns === null && (
+        <div className={styles.group}>
+          <div className={styles.assetsChoice}>
+            <span>{t('targets.assets')}</span>
+            <SegmentedControl
+              label={t('targets.assets')}
+              options={[
+                { value: 'none', label: t('targets.assetsNone') },
+                { value: 'links', label: t('targets.assetsLinks') }
+              ]}
+              value={draft.assets}
+              onValueChange={draft.setAssets}
+            />
+          </div>
+          {draft.assets === 'links' && (
+            <span className={styles.muted}>
+              {t(format === 'csv' ? 'targets.assetsInCsv' : 'targets.assetsInJson')}
+            </span>
+          )}
+        </div>
+      )}
       {hasLayout && rows !== null && (
         <ColumnsTable
           rows={rows}
@@ -100,12 +127,13 @@ export const FileFields = ({
           layout={layout}
           channel={channel}
           locale={draft.locale}
+          renditions={(isFile && assets.data?.renditions) || []}
           onChange={setColumns}
         />
       )}
-      {sendsAssets && linksNothing && (
+      {(refersToAssets || listsAssets) && linksNothing && (
         <p className={styles.muted}>
-          {t('targets.assetsWithoutUrl')}{' '}
+          {t(listsAssets ? 'targets.listedWithoutUrl' : 'targets.assetsWithoutUrl')}{' '}
           <Link
             to="/$workspace/channels/$channel"
             params={{ workspace, channel: channel.code }}

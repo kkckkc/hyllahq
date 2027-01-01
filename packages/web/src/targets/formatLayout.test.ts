@@ -179,4 +179,13 @@ describe('changes to a layout', () => {
       'price'
     ]);
   });
+
+  it('drops columns of assets for a format that has no lists of them', () => {
+    const rows = [
+      columnRow({ name: 'title', field: 'title' }),
+      columnRow({ name: 'description', type: 'assets' })
+    ];
+    expect(rowsForFormat(rows, 'csv')).toHaveLength(2);
+    expect(rowsForFormat(rows, 'openai_jsonl')?.map(({ name }) => name)).toEqual(['title']);
+  });
 });

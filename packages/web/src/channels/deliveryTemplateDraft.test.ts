@@ -181,4 +181,15 @@ describe('the columns of a file', () => {
     expect(order('a', 1)).toEqual(['b', 'a', 'c']);
     expect(order('none', 1)).toEqual(['a', 'b', 'c']);
   });
+
+  it('keeps what a column has of the assets of a record', () => {
+    const template = [
+      {
+        name: 'photos',
+        source: { type: 'assets' as const, role: 'gallery', part: 'url' as const, rendition: 'web' }
+      }
+    ];
+    expect(templateOf(columnRowsOf(template))).toEqual(template);
+    expect(columnRowsOf(template)[0]).toMatchObject({ type: 'assets', part: null });
+  });
 });

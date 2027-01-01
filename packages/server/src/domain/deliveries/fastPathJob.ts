@@ -202,7 +202,9 @@ export const createFastPathJob = (
           ? []
           : (
               await exportChannel(db, channel, target.locale, access, roots, {
-                ...(target.amazon === null ? exportOptionsOf(target) : {})
+                ...(target.amazon === null ? exportOptionsOf(target) : {}),
+                // Only the fields of the fast path are sent
+                assets: false
               })
             ).map(({ failed_checks: _failed, ...entity }): ExportedEntity => entity);
       const offers =

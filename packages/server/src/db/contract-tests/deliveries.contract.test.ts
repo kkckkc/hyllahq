@@ -79,6 +79,7 @@ for (const { driver, create, skip } of databases) {
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
+      assets: 'none',
       gdsn: null,
       amazon: null,
       merchant: null,
@@ -137,6 +138,14 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ output_template });
       await db.deliveries.updateTarget({ ...target, output_template: null });
       expect((await db.deliveries.getTargetById(target.id))?.output_template).toBeNull();
+    });
+
+    it('stores what is sent of assets', async () => {
+      const target = newTarget({ assets: 'links' });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ assets: 'links' });
+      await db.deliveries.updateTarget({ ...target, assets: 'none' });
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ assets: 'none' });
     });
 
     it('stores target rules and replaces a paginated rejection report', async () => {

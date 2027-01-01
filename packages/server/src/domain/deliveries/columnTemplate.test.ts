@@ -214,7 +214,13 @@ it('takes the path of a linked image for a web address', () => {
 describe('what a target receives', () => {
   const received = (format: DeliveryFormat, template: string, entity: ExportedEntity) =>
     receivedRow(
-      { format, output_template: [column(template)], fast_path: null, renamed_fields: null },
+      {
+        format,
+        output_template: [column(template)],
+        assets: 'none',
+        fast_path: null,
+        renamed_fields: null
+      },
       entity
     );
   const relabelled = { ...row, texts: { ...row.texts, color: 'Wine' } };

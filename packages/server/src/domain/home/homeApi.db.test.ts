@@ -176,6 +176,7 @@ describe('home channels', () => {
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
+      assets: 'none' as const,
       gdsn: null,
       amazon: null,
       merchant: null,

@@ -252,6 +252,55 @@ test('sends a target only changes, and everything again when asked', async ({ pa
   await expect(page).toHaveURL(/\?tab=targets$/);
 });
 
+test('lists the assets of records, in the whole file or in a column', async ({ page }) => {
+  const code = `assets_${Date.now()}`;
+  await page.goto('/');
+  await post(page, '/channels', { code, label: code, locale_codes: [] });
+  const { id } = await post(page, `/channels/${code}/deliveries`, { name: code, method: 'file' });
+  await page.goto(`/default/channels/${code}/targets/${id}`);
+  const file = fileForm(page);
+  const save = file.getByRole('button', { name: 'Save' });
+  const choice = file.getByRole('tablist', { name: 'Assets' });
+  await expect(choice.getByRole('tab', { name: 'Don’t include' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(file).not.toContainText('Images are listed without a URL');
+  await choice.getByRole('tab', { name: 'Links' }).click();
+  await expect(file).toContainText('Images are listed without a URL');
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
+  await expect(choice.getByRole('tab', { name: 'Links' })).toHaveAttribute('aria-selected', 'true');
+
+  // The columns of a manual layout decide for themselves
+  await file.getByRole('tab', { name: 'Manual' }).click();
+  await expect(choice).toHaveCount(0);
+  const choose = async (label: string, option: string) => {
+    await file.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  await choose('Channel field for id', 'Assets');
+  await choose('Number of assets for id', 'Only the first');
+  await choose('Part of the asset for id', 'Alt text');
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
+  await expect(file.getByRole('combobox', { name: 'Channel field for id' })).toContainText(
+    'Assets'
+  );
+  await expect(file.getByRole('combobox', { name: 'Asset role for id' })).toContainText(
+    'All roles'
+  );
+  await expect(file.getByRole('combobox', { name: 'Number of assets for id' })).toContainText(
+    'Only the first'
+  );
+  await expect(file.getByRole('combobox', { name: 'Part of the asset for id' })).toContainText(
+    'Alt text'
+  );
+  await expect(await page.request.delete(`${base}/channels/${code}`)).toBeOK();
+});
+
 test('lets a column take one part of a link, and tells when images have no URL', async ({
   page
 }) => {

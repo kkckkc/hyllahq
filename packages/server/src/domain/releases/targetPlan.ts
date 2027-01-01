@@ -1,10 +1,15 @@
-import { type DeliveryRejection, isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
+import {
+  type DeliveryRejection,
+  isFeedFormat,
+  sendsAssets
+} from '@hyllahq/api-types/deliveriesContract';
 import { inCurrentNames } from '../deliveries/fieldRenames';
 import type { PublicationOptions } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { templatedColumns } from '../deliveries/columnTemplate';
 import { applyTemplate, columnValue } from '../deliveries/deliveryTemplate';
+import { assetColumnsOf, withAssetUrls } from '../deliveries/assetValues';
 import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { layoutOf } from '../deliveries/fastPathPlan';
@@ -50,7 +55,10 @@ const listsRecords = (format: DeliveryTargetDb['format']) =>
  * those change between releases without a release being behind.
  */
 export const receivedRow = (
-  target: Pick<DeliveryTargetDb, 'format' | 'output_template' | 'fast_path' | 'renamed_fields'>,
+  target: Pick<
+    DeliveryTargetDb,
+    'format' | 'output_template' | 'assets' | 'fast_path' | 'renamed_fields'
+  >,
   stored: ExportedEntity
 ) => {
   // Without a layout the names are part of what it receives, so another name is a change. A column
@@ -65,7 +73,7 @@ export const receivedRow = (
   );
   const slow = <T>(items: Record<string, T> | undefined) =>
     items && Object.fromEntries(Object.entries(items).filter(([field]) => !fast.has(field)));
-  const { parent, links: _links, texts: _texts, ...record } = row;
+  const { parent, links: _links, texts: _texts, assets, ...record } = row;
   const links = slow(row.links);
   const texts = slow(row.texts);
   if (target.format === 'amazon_listings' && parent !== undefined) {
@@ -89,9 +97,28 @@ export const receivedRow = (
     target.format === 'csv' ? 'csv' : 'json',
     ''
   );
-  return target.output_template === null
-    ? withoutLinks(received)
-    : applyTemplate(target.output_template, { ...received, texts }, target.format);
+  const listed = sendsAssets(target) ? withAssetUrls({ assets }, '').assets : undefined;
+  if (target.output_template !== null) {
+    return applyTemplate(
+      target.output_template,
+      { ...received, texts, assets: listed },
+      target.format
+    );
+  }
+  if (listed === undefined) return withoutLinks(received);
+  return {
+    ...withoutLinks(received),
+    // What a CSV file leaves out, such as the other renditions, is no change
+    assets:
+      target.format === 'csv'
+        ? Object.fromEntries(
+            assetColumnsOf([{ assets: listed }]).map(({ name, cellFor }) => [
+              name,
+              cellFor({ assets: listed }) ?? ''
+            ])
+          )
+        : listed
+  };
 };
 
 /**

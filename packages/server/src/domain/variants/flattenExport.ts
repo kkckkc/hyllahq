@@ -1,8 +1,9 @@
-import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
+import { isFeedFormat, sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { publishedLabeller } from '../locales/modelLabels';
 import { loadChannelDelivery } from '../assets/channelAssetService';
+import { type SentAsset, withAssets } from '../channels/exportAssets';
 import { type SentLinks, withLinks } from '../channels/exportLinks';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
@@ -36,6 +37,8 @@ export type ExportedEntity = ExportedCategories & {
   links?: SentLinks;
   /** The texts that the values do not tell, for targets that have templates in their layout. */
   texts?: FieldTexts;
+  /** The assets the channel delivers of the record, for files that list them. */
+  assets?: SentAsset[];
   /** The checks that keep the record from the channel, by the name of the rule. */
   failed_checks?: { name: string; message: string }[];
   /**
@@ -102,6 +105,7 @@ export const loadExportShaping = async (
       target.format === 'csv' ||
       templateFields(target.output_template).size > 0
   );
+  const listsAssets = targets.some(sendsAssets);
   const taxonomy = exportTaxonomy(db, channel);
   const checks = await loadChecks(db, workspaceId, {
     channel: channel.code,
@@ -118,6 +122,7 @@ export const loadExportShaping = async (
     feed,
     freezesParents,
     hasFiles,
+    listsAssets,
     taxonomy,
     checks
   };
@@ -304,14 +309,18 @@ const withParents = async (
 };
 
 /**
- * Gives the rows of a release what only some targets need: what their links are to, and what the
+ * Gives the rows of a release what only some targets need: what their links are to, their assets, and what the
  * roots of variants hold. A release is made by those who can see the whole workspace.
  */
 export const withFrozen = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   rows: readonly ExportedEntity[]
-) => withParents(db, shaping, shaping.hasFiles ? await withLinks(db, shaping, rows) : rows);
+) => {
+  const linked = shaping.hasFiles ? await withLinks(db, shaping, rows) : rows;
+  const listed = shaping.listsAssets ? await withAssets(db, shaping, linked) : linked;
+  return withParents(db, shaping, listed);
+};
 
 /**
  * One entry per entity at the level the channel syndicates, with inherited values resolved in.
@@ -396,6 +405,8 @@ export type ExportOptions = {
   links?: boolean | ReadonlySet<string>;
   /** The fields to tell the texts of */
   texts?: ReadonlySet<string>;
+  /** Whether to tell which assets each record has */
+  assets?: boolean;
 };
 
 /**
@@ -409,7 +420,7 @@ export const flattenToLevel = async (
   locale: string,
   access?: Access,
   rootIds?: readonly string[],
-  { links = false, texts }: ExportOptions = {}
+  { links = false, texts, assets = false }: ExportOptions = {}
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const entities = await channelEntities(db, channel, access, rootIds);
@@ -435,6 +446,9 @@ export const flattenToLevel = async (
       ...(await exportExtras(db, shaping, entity.id, rootId, readable))
     });
   }
-  if (links === false) return exported;
-  return withLinks(db, shaping, exported, access, links === true ? undefined : links);
+  const linked =
+    links === false
+      ? exported
+      : await withLinks(db, shaping, exported, access, links === true ? undefined : links);
+  return assets ? withAssets(db, shaping, linked, access) : linked;
 };

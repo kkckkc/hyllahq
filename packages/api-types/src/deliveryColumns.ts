@@ -25,6 +25,35 @@ export type ColumnSource = z.infer<typeof columnSourceSchema>;
 export const LINK_PARTS = ['id', 'name', 'identifier', 'url'] as const;
 export type LinkPart = (typeof LINK_PARTS)[number];
 
+/** What a column can hold of an asset of a record. */
+export const ASSET_PARTS = ['url', 'name', 'alt', 'id'] as const;
+export type AssetPart = (typeof ASSET_PARTS)[number];
+
+const assetsSourceSchema = z
+  .object({
+    type: z.literal('assets'),
+    role: z.string().trim().min(1).max(64).optional().describe('Only those in the asset role'),
+    kind: z.enum(['image', 'video', 'document']).optional().describe('Only those of the kind'),
+    first: z.boolean().optional().describe('Only the first of them, instead of a list'),
+    part: z
+      .enum(ASSET_PARTS)
+      .optional()
+      .describe(
+        'The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV'
+      ),
+    rendition: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        'With the part `url`: the rendition to link to, instead of the first of the channel'
+      )
+  })
+  .describe('For JSON and CSV: the assets of the record that the channel delivers');
+export type AssetsSource = z.infer<typeof assetsSourceSchema>;
+
 /** As `columnSourceSchema`, for a file, whose columns can take one part of a link. */
 export const fileColumnSourceSchema = z.discriminatedUnion('type', [
   fieldSourceSchema.extend({
@@ -36,6 +65,7 @@ export const fileColumnSourceSchema = z.discriminatedUnion('type', [
       )
   }),
   ...otherSources,
+  assetsSourceSchema,
   z
     .object({
       type: z.literal('template'),

@@ -51,6 +51,7 @@ it('tells layouts apart by the Amazon settings that offers depend on', () => {
     locale: '',
     config: { url: 'https://example.com' },
     output_template: null,
+    assets: 'none',
     amazon: null
   } as DeliveryTargetDb;
   // What is stored for a target stays valid
@@ -83,4 +84,18 @@ it('compares and keeps what links are to', () => {
     price: { id: '1', name: 'New' },
     other: { id: '2', name: 'Old' }
   });
+});
+
+it('tells layouts apart by the assets of an automatic file only', () => {
+  const target = {
+    format: 'json',
+    output_template: null,
+    assets: 'none',
+    amazon: null
+  } as DeliveryTargetDb;
+  expect(layoutOf({ ...target, assets: 'links' })).not.toBe(layoutOf(target));
+  const output_template = [{ name: 'id', source: { type: 'entity_id' as const } }];
+  expect(layoutOf({ ...target, output_template, assets: 'links' })).toBe(
+    layoutOf({ ...target, output_template })
+  );
 });

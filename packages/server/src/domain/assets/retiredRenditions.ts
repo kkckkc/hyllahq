@@ -32,8 +32,9 @@ export const renditionsWithFiles = async (
 const linkedImages = async (db: DatabaseAdapter, workspaceId: string, channel: string) => {
   const links = new Set<string>();
   const add = (rows: readonly ExportedEntity[]) => {
-    for (const { images = [], links: linked = {}, parent } of rows) {
+    for (const { images = [], links: linked = {}, assets = [], parent } of rows) {
       for (const { url } of Object.values(linked).flat()) if (url !== undefined) links.add(url);
+      for (const { renditions = [] } of assets) for (const { url } of renditions) links.add(url);
       for (const image of [...images, ...(parent?.images ?? [])]) links.add(image);
     }
   };

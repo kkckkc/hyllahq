@@ -11,6 +11,7 @@ import { planChanges, productsToCompare } from './changesPlan';
 import type { DeliveryBaselineDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { checkDelivery } from './deliveryValidation';
 import { exportOptionsOf } from './linkValues';
+import { staleAssetRoots } from './staleAssets';
 import { staleLinkRoots } from './staleLinks';
 import { layoutOf } from './fastPathPlan';
 
@@ -65,7 +66,7 @@ export const prepareFull = async (asked: Asked) => {
 
 /**
  * What the target holds otherwise than it is to have, looking only at the products that may have
- * changed since the baseline, or that link to something that did. Expects what no longer matches to be marked.
+ * changed since the baseline, or that link to something that did, or whose assets did. Expects what no longer matches to be marked.
  */
 export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaselineDb }) => {
   const { db, target, channel, access, live, matched, position, signal, baseline } = asked;
@@ -78,7 +79,11 @@ export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaseline
       : await changedRoots(db, workspaceId, baseline.position, position, signal);
   const products = productsToCompare({
     changed: edited && [
-      ...new Set([...edited, ...(await staleLinkRoots(db, target, channel, access))])
+      ...new Set([
+        ...edited,
+        ...(await staleLinkRoots(db, target, channel, access)),
+        ...(await staleAssetRoots(db, target, channel, access))
+      ])
     ],
     matched,
     matchedBefore: baseline.matched,

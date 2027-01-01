@@ -17,6 +17,7 @@ import {
   type DeliveryFormat,
   type DeliverySkipReason,
   isFeedFormat,
+  sendsAssets,
   supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import { z } from 'zod';
@@ -87,6 +88,7 @@ import {
   sendFiles
 } from './deliverySending';
 import { syncMerchantStatusSchedule } from './deliveryScheduling';
+import { withoutAssets } from './assetValues';
 import { exportOptionsOf, withoutLinks } from './linkValues';
 import { isAutomaticFile, layoutOf } from './fastPathPlan';
 import { holdsAll, sentFingerprint } from './unchanged';
@@ -920,6 +922,7 @@ export const createDeliveryJob = (
         entities = (JSON.parse(snapshot) as ExportedEntity[])
           // An Amazon target has no layout, so nothing it is sent is made of its links
           .map(row => (target.amazon === null ? row : withoutLinks(row)))
+          .map(row => (sendsAssets(target) ? row : withoutAssets(row)))
           .map(inCurrentNames(target));
         if (publication === null) {
           if (
@@ -1107,7 +1110,8 @@ export const createDeliveryJob = (
               releaseId!,
               target.output_template,
               names,
-              env.publicAppUrl
+              env.publicAppUrl,
+              sendsAssets(target)
             );
 
       return await send([file], rollback?.operations.length);

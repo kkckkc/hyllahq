@@ -1,4 +1,9 @@
-import type { DeliveryFormat, DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
+import {
+  type DeliveryFormat,
+  type DeliveryTarget,
+  type DeliveryTemplateColumn,
+  sendsAssets
+} from '@hyllahq/api-types/deliveriesContract';
 import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import { templateFields } from './columnTemplate';
 import type { ExportOptions } from '../variants/flattenExport';
@@ -9,16 +14,18 @@ import type { SentLink, SentLinks } from '../channels/exportLinks';
 export const sendsLinks = (format: DeliveryFormat): format is 'json' | 'csv' =>
   format === 'json' || format === 'csv';
 
-/** What a target has to be told of the exported values: of links, and for its templates. */
-export const exportOptionsOf = ({
-  format,
-  output_template
-}: {
+/** What a target has to be told of the exported values: of links and assets, and for its templates. */
+export const exportOptionsOf = (target: {
   format: DeliveryFormat;
   output_template: readonly DeliveryTemplateColumn[] | null;
+  assets: DeliveryTarget['assets'];
 }): ExportOptions => {
-  const fields = templateFields(output_template);
-  return { links: sendsLinks(format) || (fields.size > 0 && fields), texts: fields };
+  const fields = templateFields(target.output_template);
+  return {
+    links: sendsLinks(target.format) || (fields.size > 0 && fields),
+    texts: fields,
+    assets: sendsAssets(target)
+  };
 };
 
 /** Whether links are written for a program or, in a cell of a CSV file, to be read. */
@@ -27,6 +34,10 @@ export type LinkForm = 'json' | 'csv';
 const SEPARATOR = ' | ';
 
 const escaped = (text: string) => text.replace(/[\\|]/g, '\\$&');
+
+/** Several texts in one cell; one that is missing is empty. */
+export const joinLinks = (texts: readonly (string | undefined)[]) =>
+  texts.map(text => escaped(text ?? '')).join(SEPARATOR);
 
 const isShown = (link: SentLink) => link.hidden === undefined;
 
@@ -56,9 +67,7 @@ export const linkValue = (
   if (form === 'json' && part === undefined) return shown;
   const texts = shown.map(link => (part === undefined ? cellOf(link) : partOf(link, part)));
   if (texts.every(text => text === undefined)) return undefined;
-  return form === 'json'
-    ? texts.map(text => text ?? null)
-    : texts.map(text => escaped(text ?? '')).join(SEPARATOR);
+  return form === 'json' ? texts.map(text => text ?? null) : joinLinks(texts);
 };
 
 type LinkedRow = { values: Record<string, unknown>; links?: SentLinks | undefined };

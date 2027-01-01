@@ -75547,6 +75547,53 @@
                                       "type": "object",
                                       "properties": {
                                         "type": {
+                                          "const": "assets"
+                                        },
+                                        "role": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "Only those in the asset role"
+                                        },
+                                        "kind": {
+                                          "enum": [
+                                            "image",
+                                            "video",
+                                            "document"
+                                          ],
+                                          "type": "string",
+                                          "description": "Only those of the kind"
+                                        },
+                                        "first": {
+                                          "type": "boolean",
+                                          "description": "Only the first of them, instead of a list"
+                                        },
+                                        "part": {
+                                          "enum": [
+                                            "url",
+                                            "name",
+                                            "alt",
+                                            "id"
+                                          ],
+                                          "type": "string",
+                                          "description": "The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV"
+                                        },
+                                        "rendition": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "With the part `url`: the rendition to link to, instead of the first of the channel"
+                                        }
+                                      },
+                                      "required": [
+                                        "type"
+                                      ],
+                                      "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
                                           "const": "template"
                                         },
                                         "template": {
@@ -75610,6 +75657,14 @@
                           }
                         ],
                         "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
+                      },
+                      "assets": {
+                        "enum": [
+                          "none",
+                          "links"
+                        ],
+                        "type": "string",
+                        "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
                       },
                       "missing_sources": {
                         "type": "array",
@@ -76764,6 +76819,7 @@
                       "config",
                       "validation_rules",
                       "output_template",
+                      "assets",
                       "missing_sources",
                       "gdsn",
                       "amazon",
@@ -77093,6 +77149,53 @@
                                   "type": "object",
                                   "properties": {
                                     "type": {
+                                      "const": "assets"
+                                    },
+                                    "role": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "Only those in the asset role"
+                                    },
+                                    "kind": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string",
+                                      "description": "Only those of the kind"
+                                    },
+                                    "first": {
+                                      "type": "boolean",
+                                      "description": "Only the first of them, instead of a list"
+                                    },
+                                    "part": {
+                                      "enum": [
+                                        "url",
+                                        "name",
+                                        "alt",
+                                        "id"
+                                      ],
+                                      "type": "string",
+                                      "description": "The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV"
+                                    },
+                                    "rendition": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "With the part `url`: the rendition to link to, instead of the first of the channel"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
                                       "const": "template"
                                     },
                                     "template": {
@@ -77156,6 +77259,15 @@
                       }
                     ],
                     "default": null
+                  },
+                  "assets": {
+                    "enum": [
+                      "none",
+                      "links"
+                    ],
+                    "type": "string",
+                    "default": "none",
+                    "description": "links is for JSON and CSV targets only"
                   },
                   "gdsn": {
                     "anyOf": [
@@ -78071,6 +78183,53 @@
                                     "type": "object",
                                     "properties": {
                                       "type": {
+                                        "const": "assets"
+                                      },
+                                      "role": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "Only those in the asset role"
+                                      },
+                                      "kind": {
+                                        "enum": [
+                                          "image",
+                                          "video",
+                                          "document"
+                                        ],
+                                        "type": "string",
+                                        "description": "Only those of the kind"
+                                      },
+                                      "first": {
+                                        "type": "boolean",
+                                        "description": "Only the first of them, instead of a list"
+                                      },
+                                      "part": {
+                                        "enum": [
+                                          "url",
+                                          "name",
+                                          "alt",
+                                          "id"
+                                        ],
+                                        "type": "string",
+                                        "description": "The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV"
+                                      },
+                                      "rendition": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "With the part `url`: the rendition to link to, instead of the first of the channel"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ],
+                                    "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
                                         "const": "template"
                                       },
                                       "template": {
@@ -78134,6 +78293,14 @@
                         }
                       ],
                       "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
+                    },
+                    "assets": {
+                      "enum": [
+                        "none",
+                        "links"
+                      ],
+                      "type": "string",
+                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
                     },
                     "missing_sources": {
                       "type": "array",
@@ -79288,6 +79455,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "assets",
                     "missing_sources",
                     "gdsn",
                     "amazon",
@@ -79496,7 +79664,7 @@
                       "changes"
                     ],
                     "type": "string",
-                    "description": "A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale or layout changes"
+                    "description": "A target that is sent only changes gets a full delivery next when this is turned on, or when its destination, format, locale, layout or assets change"
                   },
                   "config": {
                     "type": "object",
@@ -79722,6 +79890,53 @@
                                   "type": "object",
                                   "properties": {
                                     "type": {
+                                      "const": "assets"
+                                    },
+                                    "role": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "Only those in the asset role"
+                                    },
+                                    "kind": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string",
+                                      "description": "Only those of the kind"
+                                    },
+                                    "first": {
+                                      "type": "boolean",
+                                      "description": "Only the first of them, instead of a list"
+                                    },
+                                    "part": {
+                                      "enum": [
+                                        "url",
+                                        "name",
+                                        "alt",
+                                        "id"
+                                      ],
+                                      "type": "string",
+                                      "description": "The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV"
+                                    },
+                                    "rendition": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "With the part `url`: the rendition to link to, instead of the first of the channel"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
                                       "const": "template"
                                     },
                                     "template": {
@@ -79785,6 +80000,14 @@
                       }
                     ],
                     "description": "Replaces the template. Send null to send the whole shaped export again"
+                  },
+                  "assets": {
+                    "enum": [
+                      "none",
+                      "links"
+                    ],
+                    "type": "string",
+                    "description": "links is for JSON and CSV targets only; another format sets it to none"
                   },
                   "gdsn": {
                     "anyOf": [
@@ -80698,6 +80921,53 @@
                                     "type": "object",
                                     "properties": {
                                       "type": {
+                                        "const": "assets"
+                                      },
+                                      "role": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "Only those in the asset role"
+                                      },
+                                      "kind": {
+                                        "enum": [
+                                          "image",
+                                          "video",
+                                          "document"
+                                        ],
+                                        "type": "string",
+                                        "description": "Only those of the kind"
+                                      },
+                                      "first": {
+                                        "type": "boolean",
+                                        "description": "Only the first of them, instead of a list"
+                                      },
+                                      "part": {
+                                        "enum": [
+                                          "url",
+                                          "name",
+                                          "alt",
+                                          "id"
+                                        ],
+                                        "type": "string",
+                                        "description": "The only part to send. Leave it out for all of it in JSON, and the URL, name or id in CSV"
+                                      },
+                                      "rendition": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "With the part `url`: the rendition to link to, instead of the first of the channel"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ],
+                                    "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
                                         "const": "template"
                                       },
                                       "template": {
@@ -80761,6 +81031,14 @@
                         }
                       ],
                       "description": "The columns or fields of the file, in order. null sends the whole shaped export or, in a format with attribute names of its own, the fields of the channel with those names"
+                    },
+                    "assets": {
+                      "enum": [
+                        "none",
+                        "links"
+                      ],
+                      "type": "string",
+                      "description": "Whether a JSON or CSV file without an output_template lists the assets of each record, with links to the images. With a template its columns decide"
                     },
                     "missing_sources": {
                       "type": "array",
@@ -81915,6 +82193,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "assets",
                     "missing_sources",
                     "gdsn",
                     "amazon",

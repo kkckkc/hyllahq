@@ -2,7 +2,7 @@ import { attributeFieldName } from '@hyllahq/api-types/attributeFieldName';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { fieldsOfTemplate, renameFields } from '@hyllahq/api-types/channelTemplate';
 import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
-import type { LinkPart } from '@hyllahq/api-types/deliveryColumns';
+import type { AssetsSource, LinkPart } from '@hyllahq/api-types/deliveryColumns';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
   type DeliveryTarget,
@@ -12,6 +12,9 @@ import {
 
 /** Where a column takes its values from; `none` for an attribute that is shown but not in the file. */
 export type ColumnType = DeliveryTemplateColumn['source']['type'] | 'none';
+/** Which assets a column has, and what of them. */
+export type AssetChoice = Omit<AssetsSource, 'type'>;
+
 export type ColumnRow = {
   id: string;
   name: string;
@@ -24,6 +27,8 @@ export type ColumnRow = {
   template: string;
   /** The most the text of the template can hold; null for any length */
   limit: TemplateLimit | null;
+  /** For a column of assets */
+  assets: AssetChoice;
 };
 
 export const columnRow = (values: Partial<ColumnRow> = {}): ColumnRow => ({
@@ -35,11 +40,16 @@ export const columnRow = (values: Partial<ColumnRow> = {}): ColumnRow => ({
   part: null,
   template: '',
   limit: null,
+  assets: {},
   ...values
 });
 
 export const columnRowsOf = (template: DeliveryTemplateColumn[] | null) =>
-  (template ?? []).map(({ name, source }) => columnRow({ name, ...source }));
+  (template ?? []).map(({ name, source }) => {
+    if (source.type !== 'assets') return columnRow({ name, ...source });
+    const { type, ...assets } = source;
+    return columnRow({ name, type, assets });
+  });
 
 /** The rows without parts of links, for a format that takes links as ids. */
 export const withoutLinkParts = (rows: ColumnRow[]) => rows.map(row => ({ ...row, part: null }));
@@ -49,7 +59,8 @@ export const hasParts = (rows: readonly ColumnRow[], name: string) =>
   rows.some(row => row.type !== 'none' && row.name.startsWith(`${name}.`));
 
 export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[] =>
-  rows.flatMap(({ name, type, field, value, part, template, limit }): DeliveryTemplateColumn[] => {
+  rows.flatMap((row): DeliveryTemplateColumn[] => {
+    const { name, type, field, value, part, template, limit, assets } = row;
     switch (type) {
       case 'none':
         return [];
@@ -59,6 +70,8 @@ export const templateOf = (rows: readonly ColumnRow[]): DeliveryTemplateColumn[]
         return [{ name, source: { type, value } }];
       case 'template':
         return [{ name, source: { type, template, ...(limit === null ? {} : { limit }) } }];
+      case 'assets':
+        return [{ name, source: { type, ...assets } }];
       case 'automatic':
         // Its parts take its place
         return hasParts(rows, name) ? [] : [{ name, source: { type } }];
