@@ -4,6 +4,8 @@ import type { Translation } from '../translation';
 export const assets: Translation<typeof en.assets> = {
   notATypeAssetsCan: 'Inte en typ som resurser kan ha',
   library: 'Bibliotek',
+  chooseAsset: 'Välj resurs',
+  firstShown: 'Visar de första {{shown, num}} av {{total, num}}. Sök för att hitta andra.',
   searchByFileName: 'Sök på filnamn',
   noAssetsMatch: 'Inga resurser matchar.',
   noRoleTakesThisKind: 'Ingen roll tar den här sortens resurs',

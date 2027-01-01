@@ -126,6 +126,8 @@ export const AttributeValueField = ({
         if (!comments || event.key.toLowerCase() !== 'c') return;
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         if (isTextEntry(event.target)) return;
+        // Keys pressed in a dialog opened from the field also arrive here
+        if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         comments.onStart();
       }}

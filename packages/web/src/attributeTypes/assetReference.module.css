@@ -1,0 +1,49 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.thumbnail {
+  flex: none;
+  width: 4rem;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-foreground-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions,
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.muted,
+.stored {
+  margin: 0;
+  color: var(--color-foreground-muted);
+}
+
+.stored {
+  font-size: var(--font-size-hint);
+  overflow-wrap: anywhere;
+}

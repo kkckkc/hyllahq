@@ -76,6 +76,13 @@ export const assetsQuery = (workspace: string, search: AssetSearch) =>
     refetchInterval: query => thumbnailRefreshInterval(query.state.data?.items)
   });
 
+export const assetQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['assets', workspace, 'asset', id],
+    queryFn: () => api.assets.get({ workspace, id }),
+    refetchInterval: query => thumbnailRefreshInterval(query.state.data && [query.state.data])
+  });
+
 export const assetTagsQuery = (workspace: string) =>
   queryOptions({
     queryKey: ['assets', workspace, 'tags'],

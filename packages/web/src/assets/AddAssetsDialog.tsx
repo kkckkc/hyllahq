@@ -12,21 +12,18 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
-import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFacts, duplicateWarning, formatSize } from './assetFormat';
-import { Preview } from './AssetLibraryPage';
-import { assetsQuery, useUploadAsset } from './assetQueries';
+import { useUploadAsset } from './assetQueries';
 import { type DamChoice, DamPicker, damChoiceKey, kindOfDamAsset, reusedNotice } from './DamPicker';
 import { useLinkDamAsset } from './damQueries';
 import { defaultRole, kindOfFile, rolesFor } from './entityAssetGroups';
 import { useLinkAsset } from './entityAssetQueries';
+import { LibraryPicker } from './LibraryPicker';
 import styles from './EntityAssetsPanel.module.css';
 
 export type AddMode = 'upload' | 'library' | 'dam';
@@ -84,58 +81,6 @@ const rowOfDamAsset = (dam: DamChoice, roles: readonly AssetRole[], levelId: str
   levelId,
   status: 'idle'
 });
-
-/** Picks assets from the library, by name. */
-const LibraryPicker = ({
-  picked,
-  onToggle
-}: {
-  picked: ReadonlySet<string>;
-  onToggle: (asset: Asset) => void;
-}) => {
-  const workspace = useWorkspaceId();
-  const [search, setSearch] = useState('');
-  const list = useQuery(assetsQuery(workspace, { q: search.trim() || undefined }));
-  return (
-    <div className={styles.libraryPicker}>
-      <label className={styles.blockLabel} htmlFor="library-search">
-        {t('assets.library')}
-      </label>
-      <Input
-        id="library-search"
-        type="search"
-        placeholder={t('assets.searchByFileName')}
-        value={search}
-        onChange={event => setSearch(event.target.value)}
-      />
-      {list.error ? (
-        <p className={dialogStyles.error} role="alert">
-          {errorMessage(list.error)}
-        </p>
-      ) : (list.data?.items.length ?? 0) === 0 && !list.isPending ? (
-        <p className={styles.empty}>{t('assets.noAssetsMatch')}</p>
-      ) : (
-        <ul className={styles.picker}>
-          {list.data?.items.map(asset => (
-            <li key={asset.id}>
-              <button
-                type="button"
-                className={styles.pick}
-                aria-pressed={picked.has(asset.id)}
-                onClick={() => onToggle(asset)}
-              >
-                <Preview asset={asset} size="card" />
-                <span className={styles.pickName} title={asset.name}>
-                  {asset.name}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-};
 
 /**
  * Links assets on the record or on a level above it, each in a role of its own. Files are uploaded

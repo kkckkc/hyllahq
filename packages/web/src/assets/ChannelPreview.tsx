@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { errorMessage } from '../attributes/attributeQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { Preview } from './AssetLibraryPage';
+import { Preview } from './AssetPreview';
 import { assetPreviewQuery } from './channelAssetQueries';
 import { describeRule, FORMAT_LABELS, HELD_BACK_LABELS } from './channelAssetsDraft';
 import { formatSize } from './assetFormat';

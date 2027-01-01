@@ -20,7 +20,7 @@ import { damsQuery } from './damQueries';
 import { assetFacts, LICENCE_LABELS, rightsBadge, typeLabel } from './assetFormat';
 import { ChannelPreview } from './ChannelPreview';
 import { channelsText, ChannelsDialog } from './LinkChannels';
-import { Preview } from './AssetLibraryPage';
+import { Preview } from './AssetPreview';
 import { useFilePicker } from './useFilePicker';
 import { invalidateAssetData } from './assetCache';
 import { useReplaceAssetFile } from './assetQueries';

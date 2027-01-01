@@ -121,37 +121,6 @@
   }
 }
 
-.preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border-radius: 0.25rem;
-  background: var(--color-background-3);
-  color: var(--color-foreground-muted);
-
-  &[data-kind="video"] {
-    background: light-dark(oklch(0.92 0.03 150), oklch(0.32 0.05 150));
-  }
-
-  &[data-kind="document"] {
-    background: light-dark(oklch(0.93 0.03 25), oklch(0.3 0.04 25));
-  }
-
-  &[data-size="large"] {
-    /* In the details, a column that scrolls: with overflow hidden it would otherwise shrink to nothing */
-    flex: none;
-    border-radius: var(--radius-lg);
-  }
-
-  & img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-}
-
 .cardName {
   overflow: hidden;
   color: var(--color-foreground-strong);
