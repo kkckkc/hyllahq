@@ -10,6 +10,8 @@ import {
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
 import {
   Table,
   TableBody,
@@ -19,10 +21,11 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { Note } from '../lib/Note';
+import { TemplateLimitFields } from '../lib/TemplateLimitFields';
 import { templateProblem } from '../lib/templateProblem';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
@@ -31,26 +34,21 @@ import {
   DEFAULT,
   emptyMapping,
   emptyTemplate,
+  type FieldKind,
   mappingDraft,
   mappingProblem,
   templateDraft,
-  withField
+  withDraft
 } from './channelDraft';
+import { ChannelFieldPreview } from './ChannelFieldPreview';
 import { ChannelMappingFields } from './ChannelMappingFields';
 import { ChannelSettingsDialog } from './ChannelSettingsDialog';
+import styles from './ChannelsPage.module.css';
 import { ChannelTemplateFields } from './ChannelTemplateFields';
 import { deliveriesQuery } from './deliveryQueries';
 import { fieldOfColumn, usesField } from './deliveryTemplateDraft';
 import { passportQuery } from './passportQueries';
 import { useSaveChannel } from './useSaveChannel';
-
-type FieldDialogProps = {
-  channel: Channel;
-  locales: Locale[];
-  /** The name of the field that is changed; null to add one */
-  field: string | null;
-  onClose: () => void;
-};
 
 const codesOf = (locales: readonly Locale[]) => new Set(locales.map(locale => locale.code));
 
@@ -75,103 +73,185 @@ const SendsAgain = ({ channel, renames }: { channel: Channel; renames: boolean }
   );
 };
 
-/** Gives an attribute a name in the channel, and values of its own there. */
-export const ChannelMappingDialog = ({ channel, locales, field, onClose }: FieldDialogProps) => {
+/** As many attributes as can be looked over at a glance. */
+const MOST_OFFERED = 8;
+
+/** Adds a field to the channel or changes one: its name there, and where its value comes from. */
+export const ChannelFieldDialog = ({
+  channel,
+  locales,
+  original,
+  onClose
+}: {
+  channel: Channel;
+  locales: Locale[];
+  /** The field that is changed; null to add one */
+  original: { kind: FieldKind; field: string } | null;
+  onClose: () => void;
+}) => {
   const workspace = useWorkspaceId();
   const attributes = useQuery(attributesQuery(workspace));
   const passport = useQuery(passportQuery(workspace, channel.code));
-  const [saved] = useState(() => channel.attribute_mappings.map(mappingDraft));
-  const [draft, setDraft] = useState(
-    () => saved.find(mapping => mapping.target_field === field) ?? emptyMapping()
+  const [saved] = useState(() => ({
+    mappings: channel.attribute_mappings.map(mappingDraft),
+    templates: channel.templates.map(templateDraft)
+  }));
+  const own =
+    original?.kind === 'mapping'
+      ? saved.mappings.find(one => one.target_field === original.field)
+      : undefined;
+  const [kind, setKind] = useState<FieldKind>(original?.kind ?? 'mapping');
+  const [name, setName] = useState(original?.field ?? '');
+  // Each is kept while the other is looked at
+  const [mapping, setMapping] = useState(() => own ?? emptyMapping());
+  const [template, setTemplate] = useState(
+    () =>
+      (original?.kind === 'template' &&
+        saved.templates.find(one => one.target_field === original.field)) ||
+      emptyTemplate()
   );
   const save = useSaveChannel(channel.code, onClose);
+  const source = useId();
   const all = attributes.data ?? [];
-  const mappings = withField(saved, field, draft);
-  // An attribute is mapped once
-  const taken = new Set(
-    saved.filter(one => one.target_field !== field).map(one => one.attribute_id)
+  const fields = withDraft(
+    saved,
+    original,
+    kind === 'mapping'
+      ? { kind, mapping: { ...mapping, target_field: name } }
+      : { kind, template: { ...template, target_field: name } }
   );
-  const own = saved.find(one => one.target_field === field)?.attribute_id;
-  const complete = draft.attribute_id !== '' && draft.target_field.trim() !== '';
+  // An attribute is mapped once
+  const taken = new Set(saved.mappings.filter(one => one !== own).map(one => one.attribute_id));
+  const sent = new Set(channel.attribute_mappings.map(({ attribute_id }) => attribute_id));
+  // Those the channel sends already come to mind first; the others can be typed
+  const offered = [
+    ...channel.attribute_mappings.flatMap(({ attribute_id }) =>
+      all.filter(({ id }) => id === attribute_id)
+    ),
+    ...all.filter(({ id, archived }) => !archived && !sent.has(id))
+  ]
+    .map(({ code }) => code)
+    .filter(code => templateProblem(`{${code}}`, all) === null)
+    .slice(0, MOST_OFFERED);
+  const named = name.trim() !== '';
+  const complete =
+    named &&
+    (kind === 'mapping'
+      ? mapping.attribute_id !== ''
+      : (template.texts[DEFAULT] ?? '').trim() !== '');
+  const renamed = name.trim() !== original?.field;
+  const renames =
+    complete &&
+    (kind === 'mapping'
+      ? renamed || mapping.attribute_id !== own?.attribute_id
+      : original !== null && (renamed || original.kind === 'mapping'));
+  const kinds = [
+    { value: 'mapping', title: t('channels.fromAttribute'), text: t('channels.fromAttributeText') },
+    { value: 'template', title: t('channels.fromTemplate'), text: t('channels.fromTemplateText') }
+  ] as const;
 
   return (
     <ChannelSettingsDialog
-      title={t(field === null ? 'channels.addMapping' : 'channels.editMapping')}
-      description={t('channels.mappingText')}
+      size="lg"
+      title={
+        original === null
+          ? t('channels.addField')
+          : t('channels.editFieldNamed', { field: original.field })
+      }
+      description={t('channels.fieldText')}
       problem={
         complete && attributes.data
-          ? mappingProblem(mappings, channel.templates.map(templateDraft), attributes.data)
+          ? mappingProblem(fields.mappings, fields.templates, attributes.data)
           : null
       }
       error={save.error ?? attributes.error}
       // Settings are judged by the types of their attributes
       disabled={save.isPending || !attributes.data || !complete}
-      confirm={t(field === null ? 'common.add' : 'common.save')}
-      onSubmit={() =>
-        save.mutate({ attribute_mappings: cleanMappings(mappings, all, codesOf(locales)) })
-      }
+      confirm={t(original === null ? 'channels.addField' : 'common.save')}
+      onSubmit={() => {
+        const changes = (one: FieldKind) => kind === one || original?.kind === one;
+        save.mutate({
+          ...(changes('mapping') && {
+            attribute_mappings: cleanMappings(fields.mappings, all, codesOf(locales))
+          }),
+          ...(changes('template') && {
+            templates: cleanTemplates(fields.templates, codesOf(locales))
+          })
+        });
+      }}
       onClose={onClose}
     >
-      <ChannelMappingFields
-        draft={draft}
-        attributes={all.filter(({ id, archived }) => id === own || (!archived && !taken.has(id)))}
-        locales={overridable(channel, locales, draft.maps)}
-        passport={passport.data?.enabled === true}
-        onChange={setDraft}
-      />
-      <SendsAgain
-        channel={channel}
-        renames={complete && (draft.target_field.trim() !== field || draft.attribute_id !== own)}
-      />
-    </ChannelSettingsDialog>
-  );
-};
-
-/** As many attributes as can be looked over at a glance. */
-const MOST_OFFERED = 8;
-
-/** Composes a field of the channel from attribute values. */
-export const ChannelTemplateDialog = ({ channel, locales, field, onClose }: FieldDialogProps) => {
-  const attributes = useQuery(attributesQuery(useWorkspaceId()));
-  const [saved] = useState(() => channel.templates.map(templateDraft));
-  const [draft, setDraft] = useState(
-    () => saved.find(template => template.target_field === field) ?? emptyTemplate()
-  );
-  const save = useSaveChannel(channel.code, onClose);
-  const templates = withField(saved, field, draft);
-  const all = attributes.data ?? [];
-  // Those the channel sends already come to mind first; the others can be typed
-  const offered = channel.attribute_mappings
-    .flatMap(({ attribute_id }) => all.find(({ id }) => id === attribute_id)?.code ?? [])
-    .filter(code => templateProblem(`{${code}}`, all) === null)
-    .slice(0, MOST_OFFERED);
-  const complete = draft.target_field.trim() !== '' && (draft.texts[DEFAULT] ?? '').trim() !== '';
-
-  return (
-    <ChannelSettingsDialog
-      title={t(field === null ? 'channels.addTemplate' : 'channels.editTemplate')}
-      description={t('channels.templateText')}
-      problem={
-        complete && attributes.data
-          ? mappingProblem(channel.attribute_mappings.map(mappingDraft), templates, attributes.data)
-          : null
-      }
-      error={save.error ?? attributes.error}
-      disabled={save.isPending || !attributes.data || !complete}
-      confirm={t(field === null ? 'common.add' : 'common.save')}
-      onSubmit={() => save.mutate({ templates: cleanTemplates(templates, codesOf(locales)) })}
-      onClose={onClose}
-    >
-      <ChannelTemplateFields
-        draft={draft}
-        locales={overridable(channel, locales, draft.texts)}
-        codes={offered}
-        onChange={setDraft}
-      />
-      <SendsAgain
-        channel={channel}
-        renames={field !== null && complete && draft.target_field.trim() !== field}
-      />
+      <div className={kind === 'template' ? styles.nameAndLimit : undefined}>
+        <Field>
+          <FieldLabel>{t('channels.fieldNameInTheChannel')}</FieldLabel>
+          <Input
+            // Otherwise the browser suggests what was typed in other forms
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={t('channels.fieldNameExample')}
+            value={name}
+            onChange={event => setName(event.target.value)}
+          />
+          <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
+        </Field>
+        {kind === 'template' && (
+          <TemplateLimitFields
+            limit={template.limit}
+            onChange={limit => setTemplate({ ...template, limit })}
+          />
+        )}
+      </div>
+      <div className={styles.links}>
+        <span id={source}>{t('channels.valueComesFrom')}</span>
+        <div role="radiogroup" aria-labelledby={source} className={styles.modes}>
+          {kinds.map(({ value, title, text }) => (
+            <label key={value} className={styles.mode}>
+              <input
+                type="radio"
+                name={source}
+                value={value}
+                checked={kind === value}
+                onChange={() => setKind(value)}
+              />
+              <span>
+                <strong>{title}</strong>
+                <span className={styles.code}>{text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+      {kind === 'mapping' ? (
+        <ChannelMappingFields
+          draft={mapping}
+          attributes={all.filter(
+            ({ id, archived }) => id === own?.attribute_id || (!archived && !taken.has(id))
+          )}
+          locales={overridable(channel, locales, mapping.maps)}
+          passport={passport.data?.enabled === true}
+          onChange={setMapping}
+        />
+      ) : (
+        <ChannelTemplateFields
+          draft={template}
+          locales={overridable(channel, locales, template.texts)}
+          codes={offered}
+          onChange={setTemplate}
+        />
+      )}
+      {attributes.data && (
+        <ChannelFieldPreview
+          channel={channel}
+          locales={locales}
+          replaces={original?.field ?? null}
+          kind={kind}
+          mapping={mapping}
+          template={template}
+          attributes={attributes.data}
+        />
+      )}
+      <SendsAgain channel={channel} renames={renames} />
     </ChannelSettingsDialog>
   );
 };
@@ -184,7 +264,7 @@ export const RemoveFieldDialog = ({
   onClose
 }: {
   channel: Channel;
-  kind: 'mapping' | 'template';
+  kind: FieldKind;
   field: string;
   onClose: () => void;
 }) => {

@@ -299,6 +299,34 @@ describe('channels', () => {
       colour: 'Röd',
       title: 'Acme Röd, 123 cm'
     });
+
+    const preview = (body: object, cookie = admin) =>
+      call('POST', `${base}/web/field-preview`, body, cookie);
+    const sample = async (body: object, cookie = admin) => {
+      const response = await preview(body, cookie);
+      expect(response.status, await response.clone().text()).toBe(200);
+      return await response.json();
+    };
+    // A draft takes the place of the saved field, and is not saved
+    const navy = { attribute_id: color, value_map: { red: 'Navy' } };
+    expect(await sample({ replaces: 'colour', mapping: navy })).toEqual([
+      { entity_id: id, title: 'Acme', value: 'Navy', size: null }
+    ]);
+    expect(await sample({ mapping: { attribute_id: color } }, member)).toMatchObject([
+      { value: 'red' }
+    ]);
+    // Values of other fields go in a template as the channel names them
+    expect(
+      await sample({
+        locale: 'sv',
+        template: { template: '{brand} {color}', limit: { max: 5, unit: 'characters' } }
+      })
+    ).toMatchObject([{ value: 'Acme', size: 8 }]);
+    expect(await sample({ template: { template: '{brand}' } })).toMatchObject([{ size: 4 }]);
+    expect((await exported())[0]?.values).toMatchObject({ colour: 'Crimson' });
+    expect((await preview({ template: { template: '{nope}' } })).status).toBe(400);
+    expect((await preview({})).status).toBe(400);
+    expect((await preview({ mapping: navy, template: { template: 'x' } })).status).toBe(400);
   });
 
   it('serves localized structured data with the channel currency and rejects unnamed products', async () => {

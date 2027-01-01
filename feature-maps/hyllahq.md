@@ -573,8 +573,9 @@
       holds back records without one. A new channel asks only for its name, catalog, languages and currencies, and
       opens its page. There the Products and content tab sums up the rest in blocks that are each edited on their own:
       products, languages and currencies, required attributes, fields and values, images and files, AI content and the passport.
-      Each field shows whether it is required and which delivery targets have a column for it, also before it is removed. The
-      dialog for a templated field offers the attributes to insert, and examples. How values are reshaped is described
+      Each field shows whether it is required and which delivery targets have a column for it, also before it is removed. One
+      dialog adds or changes a field, whether its value comes from an attribute or a template, and previews what would be
+      sent for a few records of the channel. For a template it offers the attributes to insert, and examples. How values are reshaped is described
       under `hh.integration.channel-transformations`.
       - @id:hh.localization.channels.validation-report
         The page of a channel lists what holds back its records or warns about them, as the Readiness tab of each

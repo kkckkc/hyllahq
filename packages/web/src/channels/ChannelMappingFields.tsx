@@ -9,6 +9,15 @@ import { isMeasurementFamily, unitsInFamily } from '@hyllahq/api-types/measureme
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { useId, useState } from 'react';
 import { t } from '../i18n/i18n';
 import { DEFAULT, emptyMapping, type MappingDraft, type ValueEntry } from './channelDraft';
 import styles from './ChannelsPage.module.css';
@@ -27,6 +36,9 @@ const choicesOf = (attribute: Attribute) => {
   return attribute.type === 'text' ? null : (options ?? []);
 };
 
+/** How many values are listed until all are asked for. */
+const SHOWN = 10;
+
 /** What the channel calls each value of an attribute, in one locale or by default. */
 const ValueMapEditor = ({
   attribute,
@@ -37,6 +49,7 @@ const ValueMapEditor = ({
   entries: ValueEntry[];
   onChange: (entries: ValueEntry[]) => void;
 }) => {
+  const [all, setAll] = useState(false);
   const choices = choicesOf(attribute);
   const change = (id: string, next: Partial<ValueEntry>) =>
     onChange(entries.map(entry => (entry.id === id ? { ...entry, ...next } : entry)));
@@ -48,19 +61,47 @@ const ValueMapEditor = ({
           ? entries.map(entry => (entry.from === from ? { ...entry, to } : entry))
           : [...entries, { id: crypto.randomUUID(), from, to }]
       );
+    const shown = all ? choices : choices.slice(0, SHOWN);
     return (
       <div className={styles.links}>
-        {choices.map(choice => (
-          <div key={choice.code} className={styles.link}>
-            <span className={styles.value}>{choice.label}</span>
-            <Input
-              aria-label={t('channels.sentAsFor', { value: choice.label })}
-              placeholder={t('channels.sentAs')}
-              value={entries.find(entry => entry.from === choice.code)?.to ?? ''}
-              onChange={event => setChoice(choice.code, event.target.value)}
-            />
+        <Table size="sm">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('channels.valueHere')}</TableHead>
+              <TableHead>{t('channels.valueInChannel')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map(choice => (
+              <TableRow key={choice.code}>
+                <TableCell>{choice.label}</TableCell>
+                <TableCell>
+                  <Input
+                    size="sm"
+                    autoComplete="off"
+                    aria-label={t('channels.sentAsFor', { value: choice.label })}
+                    placeholder={choice.code}
+                    value={entries.find(entry => entry.from === choice.code)?.to ?? ''}
+                    onChange={event => setChoice(choice.code, event.target.value)}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {shown.length < choices.length && (
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              tone="neutral"
+              size="sm"
+              onClick={() => setAll(true)}
+            >
+              {t('channels.showAllValues', { count: choices.length })}
+            </Button>
           </div>
-        ))}
+        )}
       </div>
     );
   }
@@ -119,6 +160,7 @@ const MappingSettings = ({
   locales: Locale[];
   onChange: (change: Partial<MappingDraft>) => void;
 }) => {
+  const id = useId();
   if (attribute.type === 'measurement') {
     const { family = '' } = attribute.config as { family?: string };
     return (
@@ -154,13 +196,16 @@ const MappingSettings = ({
   const setMap = (locale: string, entries: ValueEntry[]) =>
     onChange({ maps: { ...row.maps, [locale]: entries } });
   return (
-    <details className={styles.settings}>
-      <summary>{t('channels.valueMapping')}</summary>
+    <section className={styles.links} aria-labelledby={id}>
+      <span id={id}>{t('channels.valueNames')}</span>
       <ValueMapEditor
         attribute={attribute}
         entries={row.maps[DEFAULT] ?? []}
         onChange={entries => setMap(DEFAULT, entries)}
       />
+      <span className={styles.code}>
+        {t(attribute.type === 'text' ? 'channels.valueNamesText' : 'channels.valueNamesHint')}
+      </span>
       {locales.map(locale => (
         <details key={locale.code} className={styles.settings}>
           <summary>{t('channels.overrideFor', { locale: locale.label })}</summary>
@@ -171,11 +216,18 @@ const MappingSettings = ({
           />
         </details>
       ))}
-    </details>
+    </section>
   );
 };
 
-/** The channel's name for one attribute, and how its values are reshaped for it. */
+const attributeHint = ({ type }: Attribute) => {
+  if (type === 'measurement') return t('channels.attributeMeasured');
+  return VALUE_MAPPED_TYPES.includes(type)
+    ? t('channels.attributeNamed')
+    : t('channels.attributeAsIs');
+};
+
+/** The attribute a field takes its value from, and how its values are reshaped for the channel. */
 export const ChannelMappingFields = ({
   draft,
   attributes,
@@ -196,33 +248,22 @@ export const ChannelMappingFields = ({
   const change = (next: Partial<MappingDraft>) => onChange({ ...draft, ...next });
   return (
     <>
-      <div className={styles.pair}>
-        <Field>
-          <FieldLabel>{t('channels.fieldNameInTheChannel')}</FieldLabel>
-          <Input
-            // Otherwise the browser suggests what was typed in other forms
-            autoComplete="off"
-            value={draft.target_field}
-            onChange={event => change({ target_field: event.target.value })}
-          />
-          <FieldDescription>{t('channels.fieldNameHint')}</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel>{t('common.attribute')}</FieldLabel>
-          <ChoiceSelect
-            label={t('common.attribute')}
-            value={draft.attribute_id}
-            items={[
-              { value: '', label: t('channels.chooseAttribute') },
-              ...attributes.map(choice => ({ value: choice.id, label: choice.label }))
-            ]}
-            onChange={id =>
-              // Settings belong to the attribute they were made for
-              onChange({ ...emptyMapping(), attribute_id: id, target_field: draft.target_field })
-            }
-          />
-        </Field>
-      </div>
+      <Field>
+        <FieldLabel>{t('common.attribute')}</FieldLabel>
+        <ChoiceSelect
+          label={t('common.attribute')}
+          value={draft.attribute_id}
+          items={[
+            { value: '', label: t('channels.chooseAttribute') },
+            ...attributes.map(({ id, code, label }) => ({ value: id, label: `${code} · ${label}` }))
+          ]}
+          onChange={id =>
+            // Settings belong to the attribute they were made for
+            onChange({ ...emptyMapping(), attribute_id: id })
+          }
+        />
+        {attribute && <FieldDescription>{attributeHint(attribute)}</FieldDescription>}
+      </Field>
       {attribute && (passport || draft.passport_access !== 'public') && (
         <Field>
           <FieldLabel>{t('channels.passportAccess')}</FieldLabel>
@@ -238,7 +279,13 @@ export const ChannelMappingFields = ({
         </Field>
       )}
       {attribute && (
-        <MappingSettings row={draft} attribute={attribute} locales={locales} onChange={change} />
+        <MappingSettings
+          key={attribute.id}
+          row={draft}
+          attribute={attribute}
+          locales={locales}
+          onChange={change}
+        />
       )}
     </>
   );

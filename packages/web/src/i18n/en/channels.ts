@@ -216,7 +216,6 @@ export const channels = {
   chooseAttribute: 'Choose attribute',
   fieldNameInTheChannel: 'Field name in the channel',
   fieldName: 'Field name',
-  addMapping: 'Add mapping',
   currencies: 'Currencies',
   fromCatalog: 'From the catalog',
   ofChannel: 'Set on the channel',
@@ -231,9 +230,7 @@ export const channels = {
   templateHint:
     '{{example}} fills a field from attribute codes. Text in [ ] is left out when a value inside it is missing.',
   template: 'Template',
-  addTemplate: 'Add templated field',
   overrideFor: 'Override for {{locale}}',
-  valueMapping: 'Value mapping',
   value: 'Value',
   sentAs: 'Sent as',
   addValue: 'Add value',
@@ -598,8 +595,8 @@ export const channels = {
   fieldsAndValues: 'Fields and values',
   fieldsAndValuesText:
     'What each value is called in this channel. Delivery targets pick their columns from these.',
-  fieldMappingsHint: 'Attributes that are not listed are sent under their own ids.',
-  fieldMappingsNone: 'No mappings: every attribute is sent as it is, under its own id.',
+  fieldMappingsHint: 'Attributes that are not listed are sent under their own codes.',
+  fieldMappingsNone: 'No mappings: every attribute is sent as it is, under its own code.',
   fieldInChannel: 'Field in the channel',
   madeFrom: 'Comes from',
   showAllFields: 'Show all {{count, num}} fields',
@@ -629,15 +626,10 @@ export const channels = {
   renameText: 'The code of the channel stays the same.',
   restLater:
     'Next, on the page of the channel: name the fields, then add a delivery target. Nothing is sent before that.',
-  editMapping: 'Edit mapping',
-  editTemplate: 'Edit templated field',
-  mappingText: 'What the channel calls an attribute, and how its values are changed for it.',
-  templateText:
-    'A field of the channel that is put together from the values of attributes, such as a title.',
   fieldActions: 'Actions for {{field}}',
   removeField: 'Remove {{field}}?',
   removeMappingText:
-    'The attribute is then sent as it is, under its own id, and is left out of the passport.',
+    'The attribute is then sent as it is, under its own code, and is left out of the passport.',
   removeTemplateText: 'The field is no longer sent to the channel.',
   fieldNameHint:
     'The name the receiving system uses, such as title or item_weight. Exports use it as the key.',
@@ -693,7 +685,7 @@ export const channels = {
   stepProducts: 'Products and languages',
   stepFields: 'Name the fields',
   stepFieldsText:
-    'What each value is called where it is sent. Without names, every attribute is sent under its own id.',
+    'What each value is called where it is sent. Without names, every attribute is sent under its own code.',
   stepFieldsDone_one: '{{count, num}} field has a name in the channel.',
   stepFieldsDone_other: '{{count, num}} fields have a name in the channel.',
   stepTarget: 'Add a delivery target',
@@ -735,5 +727,35 @@ export const channels = {
   exampleBeside: 'One after the other',
   exampleBrackets: 'The second in brackets',
   exampleOptional: 'Square brackets leave out a part whose value is empty',
-  requirementsAllFamilies: 'All families'
+  requirementsAllFamilies: 'All families',
+  addField: 'Add field',
+  editFieldNamed: 'Edit {{field}}',
+  fieldText:
+    'A field is what a value is called in this channel. Delivery targets pick their columns from the fields.',
+  fieldNameExample: 'e.g. color',
+  valueComesFrom: 'Value comes from',
+  fromAttribute: 'An attribute',
+  fromAttributeText: 'The value of one attribute. Its values can get their own names here.',
+  fromTemplate: 'A template',
+  fromTemplateText: 'Built from several attributes, such as a title.',
+  attributeNamed: 'Its values can get other names below.',
+  attributeMeasured: 'It can be converted to another unit below.',
+  attributeAsIs: 'The value is sent as it is.',
+  valueNames: 'Value names in this channel',
+  valueHere: 'In HyllaHQ',
+  valueInChannel: 'In the channel',
+  valueNamesHint: 'Values without a name here are sent as the code shown in grey.',
+  valueNamesText: 'Texts that are not listed are sent as they are.',
+  showAllValues: 'Show all {{count, num}} values',
+  preview: 'Preview',
+  previewIn: 'Preview in {{language}}',
+  previewRecord: 'Record',
+  previewSent: 'Sent',
+  previewLength: 'Length',
+  previewEmpty: 'No value',
+  previewNone: 'There are no records to show.',
+  previewTooLong_one:
+    '{{count, num}} of {{total, num}} examples is too long, and is cut after a whole word.',
+  previewTooLong_other:
+    '{{count, num}} of {{total, num}} examples are too long, and are cut after a whole word.'
 };

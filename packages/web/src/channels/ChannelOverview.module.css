@@ -652,6 +652,26 @@ a.above:hover,
   gap: 0.5rem;
 }
 
+.blockText {
+  flex: 1;
+  margin: 0;
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+  text-align: end;
+}
+
+@media (width < 48rem) {
+  .blockHead:has(.blockText) {
+    flex-wrap: wrap;
+  }
+
+  .blockText {
+    flex-basis: 100%;
+    order: 1;
+    text-align: start;
+  }
+}
+
 .facts[data-wide] {
   grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr);
   gap: 0.5rem 0.75rem;

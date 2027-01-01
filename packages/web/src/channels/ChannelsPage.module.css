@@ -198,3 +198,35 @@
   display: flex;
   flex-direction: column;
 }
+
+/* The name of a field beside its longest length, which has a unit of its own */
+.nameAndLimit {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+}
+
+/* A value in a preview, which can be a whole description */
+.sample {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.long {
+  color: var(--color-danger-text);
+}
+
+@media (width < 40rem) {
+  .pair,
+  .nameAndLimit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modes {
+    flex-direction: column;
+  }
+}

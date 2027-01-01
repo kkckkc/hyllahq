@@ -22,11 +22,8 @@ import { t } from '../i18n/i18n';
 import { Pill } from '../lib/Pill';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ChannelBlock } from './ChannelBlock';
-import {
-  ChannelMappingDialog,
-  ChannelTemplateDialog,
-  RemoveFieldDialog
-} from './ChannelFieldDialogs';
+import type { FieldKind } from './channelDraft';
+import { ChannelFieldDialog, RemoveFieldDialog } from './ChannelFieldDialogs';
 import styles from './ChannelOverview.module.css';
 import { usesField } from './deliveryTemplateDraft';
 import { mappingWords, templateWords } from './channelSummary';
@@ -34,10 +31,7 @@ import { mappingWords, templateWords } from './channelSummary';
 /** How many fields are listed until all are asked for. */
 const SHOWN = 10;
 
-type Kind = 'mapping' | 'template';
-type Open =
-  | { action: 'edit'; kind: Kind; field: string | null }
-  | { action: 'remove'; kind: Kind; field: string };
+type Open = { action: 'add' } | { action: 'edit' | 'remove'; kind: FieldKind; field: string };
 
 /** Whether values of the attribute have names of their own in the channel. */
 const hasValueNames = ({ value_map, locale_value_maps }: ChannelAttributeMapping) =>
@@ -109,32 +103,20 @@ export const ChannelMappings = ({
   return (
     <ChannelBlock
       title={t('channels.fieldsAndValues')}
+      text={t('channels.fieldsAndValuesText')}
       actions={
         canEdit && (
-          <>
-            <Button
-              variant="outline"
-              tone="neutral"
-              size="sm"
-              onClick={() => setOpen({ action: 'edit', kind: 'mapping', field: null })}
-            >
-              {t('channels.addMapping')}
-            </Button>
-            <Button
-              variant="outline"
-              tone="neutral"
-              size="sm"
-              onClick={() => setOpen({ action: 'edit', kind: 'template', field: null })}
-            >
-              {t('channels.addTemplate')}
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            onClick={() => setOpen({ action: 'add' })}
+          >
+            {t('channels.addField')}
+          </Button>
         )
       }
     >
-      <p className={styles.note}>
-        {t('channels.fieldsAndValuesText')} {fields.length > 0 && t('channels.fieldMappingsHint')}
-      </p>
       {fields.length === 0 ? (
         <p className={styles.note}>{t('channels.fieldMappingsNone')}</p>
       ) : (
@@ -213,6 +195,7 @@ export const ChannelMappings = ({
               </TableBody>
             </Table>
           </div>
+          <p className={styles.note}>{t('channels.fieldMappingsHint')}</p>
           {shown.length < fields.length && (
             <div>
               <Button variant="ghost" tone="neutral" size="sm" onClick={() => setAll(true)}>
@@ -222,19 +205,11 @@ export const ChannelMappings = ({
           )}
         </>
       )}
-      {open?.action === 'edit' && open.kind === 'mapping' && locales && (
-        <ChannelMappingDialog
+      {open && open.action !== 'remove' && locales && (
+        <ChannelFieldDialog
           channel={channel}
           locales={locales}
-          field={open.field}
-          onClose={close}
-        />
-      )}
-      {open?.action === 'edit' && open.kind === 'template' && locales && (
-        <ChannelTemplateDialog
-          channel={channel}
-          locales={locales}
-          field={open.field}
+          original={open.action === 'edit' ? open : null}
           onClose={close}
         />
       )}

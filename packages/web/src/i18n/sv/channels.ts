@@ -220,7 +220,6 @@ export const channels: Translation<typeof en.channels> = {
   chooseAttribute: 'Välj attribut',
   fieldNameInTheChannel: 'Fältnamn i kanalen',
   fieldName: 'Fältnamn',
-  addMapping: 'Lägg till mappning',
   currencies: 'Valutor',
   fromCatalog: 'Från katalogen',
   ofChannel: 'Angivet på kanalen',
@@ -235,9 +234,7 @@ export const channels: Translation<typeof en.channels> = {
   templateHint:
     '{{example}} fyller ett fält utifrån attributkoder. Text inom [ ] utelämnas när ett värde i den saknas.',
   template: 'Mall',
-  addTemplate: 'Lägg till mallat fält',
   overrideFor: 'Åsidosätt för {{locale}}',
-  valueMapping: 'Värdemappning',
   value: 'Värde',
   sentAs: 'Skickas som',
   addValue: 'Lägg till värde',
@@ -603,8 +600,8 @@ export const channels: Translation<typeof en.channels> = {
   fieldsAndValues: 'Fält och värden',
   fieldsAndValuesText:
     'Vad varje värde heter i den här kanalen. Leveransmålen väljer sina kolumner bland dem.',
-  fieldMappingsHint: 'Attribut som inte finns i listan skickas under sina egna id.',
-  fieldMappingsNone: 'Inga mappningar: varje attribut skickas som det är, under sitt eget id.',
+  fieldMappingsHint: 'Attribut som inte finns i listan skickas under sina egna koder.',
+  fieldMappingsNone: 'Inga mappningar: varje attribut skickas som det är, under sin egen kod.',
   fieldInChannel: 'Fält i kanalen',
   madeFrom: 'Kommer från',
   showAllFields: 'Visa alla {{count, num}} fält',
@@ -634,14 +631,10 @@ export const channels: Translation<typeof en.channels> = {
   renameText: 'Kanalens kod ändras inte.',
   restLater:
     'Härnäst, på kanalens sida: namnge fälten och lägg sedan till ett leveransmål. Inget skickas innan dess.',
-  editMapping: 'Redigera mappning',
-  editTemplate: 'Redigera mallat fält',
-  mappingText: 'Vad kanalen kallar ett attribut och hur dess värden ändras för den.',
-  templateText: 'Ett fält i kanalen som sätts ihop av attributens värden, till exempel en titel.',
   fieldActions: 'Åtgärder för {{field}}',
   removeField: 'Ta bort {{field}}?',
   removeMappingText:
-    'Attributet skickas då som det är, under sitt eget id, och ingår inte i passet.',
+    'Attributet skickas då som det är, under sin egen kod, och ingår inte i passet.',
   removeTemplateText: 'Fältet skickas inte längre till kanalen.',
   fieldNameHint:
     'Namnet som det mottagande systemet använder, till exempel title eller item_weight. Exporter använder det som nyckel.',
@@ -697,7 +690,7 @@ export const channels: Translation<typeof en.channels> = {
   stepProducts: 'Produkter och språk',
   stepFields: 'Namnge fälten',
   stepFieldsText:
-    'Vad varje värde heter dit det skickas. Utan namn skickas varje attribut under sitt eget id.',
+    'Vad varje värde heter dit det skickas. Utan namn skickas varje attribut under sin egen kod.',
   stepFieldsDone_one: '{{count, num}} fält har ett namn i kanalen.',
   stepFieldsDone_other: '{{count, num}} fält har ett namn i kanalen.',
   stepTarget: 'Lägg till ett leveransmål',
@@ -738,5 +731,35 @@ export const channels: Translation<typeof en.channels> = {
   exampleBeside: 'Det ena efter det andra',
   exampleBrackets: 'Det andra inom parentes',
   exampleOptional: 'Hakparenteser utelämnar en del vars värde är tomt',
-  requirementsAllFamilies: 'Alla familjer'
+  requirementsAllFamilies: 'Alla familjer',
+  addField: 'Lägg till fält',
+  editFieldNamed: 'Redigera {{field}}',
+  fieldText:
+    'Ett fält är vad ett värde heter i den här kanalen. Leveransmålen väljer sina kolumner bland fälten.',
+  fieldNameExample: 't.ex. color',
+  valueComesFrom: 'Värdet kommer från',
+  fromAttribute: 'Ett attribut',
+  fromAttributeText: 'Värdet av ett attribut. Dess värden kan få egna namn här.',
+  fromTemplate: 'En mall',
+  fromTemplateText: 'Sätts ihop av flera attribut, till exempel en titel.',
+  attributeNamed: 'Dess värden kan få andra namn nedan.',
+  attributeMeasured: 'Det kan räknas om till en annan enhet nedan.',
+  attributeAsIs: 'Värdet skickas som det är.',
+  valueNames: 'Värdenas namn i kanalen',
+  valueHere: 'I HyllaHQ',
+  valueInChannel: 'I kanalen',
+  valueNamesHint: 'Värden utan namn här skickas som koden som visas i grått.',
+  valueNamesText: 'Texter som inte finns i listan skickas som de är.',
+  showAllValues: 'Visa alla {{count, num}} värden',
+  preview: 'Förhandsvisning',
+  previewIn: 'Förhandsvisning på {{language}}',
+  previewRecord: 'Post',
+  previewSent: 'Skickas',
+  previewLength: 'Längd',
+  previewEmpty: 'Inget värde',
+  previewNone: 'Det finns inga poster att visa.',
+  previewTooLong_one:
+    '{{count, num}} av {{total, num}} exempel är för långt och kortas efter ett helt ord.',
+  previewTooLong_other:
+    '{{count, num}} av {{total, num}} exempel är för långa och kortas efter ett helt ord.'
 };

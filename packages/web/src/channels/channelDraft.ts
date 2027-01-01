@@ -255,3 +255,37 @@ export const withField = <T extends { target_field: string }>(
   original === null
     ? [...fields, field]
     : fields.map(one => (one.target_field === original ? field : one));
+
+/** Where the value of a field comes from: one attribute, or a template of several. */
+export type FieldKind = 'mapping' | 'template';
+
+export type FieldDrafts = {
+  mappings: readonly MappingDraft[];
+  templates: readonly TemplateDraft[];
+};
+
+const placed = <T extends { target_field: string }>(
+  fields: readonly T[],
+  original: string | null,
+  field: T | null
+) =>
+  field === null
+    ? fields.filter(one => one.target_field !== original)
+    : withField(fields, original, field);
+
+/** The fields with the draft in place of the original, which can have been of the other kind. */
+export const withDraft = (
+  { mappings, templates }: FieldDrafts,
+  original: { kind: FieldKind; field: string } | null,
+  draft: { kind: 'mapping'; mapping: MappingDraft } | { kind: 'template'; template: TemplateDraft }
+) => {
+  const nameIn = (kind: FieldKind) => (original?.kind === kind ? original.field : null);
+  return {
+    mappings: placed(mappings, nameIn('mapping'), draft.kind === 'mapping' ? draft.mapping : null),
+    templates: placed(
+      templates,
+      nameIn('template'),
+      draft.kind === 'template' ? draft.template : null
+    )
+  };
+};
