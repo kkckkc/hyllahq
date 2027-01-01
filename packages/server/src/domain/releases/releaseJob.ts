@@ -13,7 +13,7 @@ import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
 import { readinessOf } from '../readiness/readinessService';
 import {
   type ExportedEntity,
-  exportEntityValues,
+  exportEntityContent,
   exportExtras,
   isExportedAt,
   loadExportShaping,
@@ -121,7 +121,7 @@ const capture = async (
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: await exportEntityValues(db, shaping, entity.id),
+      ...(await exportEntityContent(db, shaping, entity.id, 'all')),
       ...extras
     });
     included.add(root);

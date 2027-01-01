@@ -1,3 +1,6 @@
+import { channelFieldsOf, checkFieldTemplate } from '../channels/channelFieldRules';
+import { previewColumn } from '../channels/channelFieldPreview';
+import { templatedColumns, templateFields } from './columnTemplate';
 import { sendsLinks } from './linkValues';
 import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
@@ -359,7 +362,11 @@ const checkFastPath = ({
   const laidOut = new Set(
     output_template.flatMap(({ source }) => (source.type === 'field' ? [source.field] : []))
   );
-  const missing = [...fast_path.fields, ...fast_path.key_fields].find(field => !laidOut.has(field));
+  // A template is sent again with the field, but is no way to find a record by it
+  const inTemplates = templateFields(output_template);
+  const missing =
+    fast_path.fields.find(field => !laidOut.has(field) && !inTemplates.has(field)) ??
+    fast_path.key_fields.find(field => !laidOut.has(field));
   if (missing !== undefined) {
     throw badRequest(`${missing} is in the fast path but not in the layout of the target`);
   }
@@ -374,6 +381,27 @@ const checkAutomaticColumns = ({ format, output_template }: DeliveryTargetDb) =>
       `${column.name} has no source, which only formats with attribute names of their own can do without`
     );
   }
+};
+
+/**
+ * Refuses templates that cannot be read, and rules about a column that has none. A field that the
+ * channel does not have is no reason to refuse one, as it can have gone since.
+ */
+const checkTemplates = async (
+  db: Context['db'],
+  channel: ChannelDb,
+  { output_template, validation_rules }: DeliveryTargetDb
+) => {
+  const columns = templatedColumns(output_template);
+  const ruled = validation_rules.find(
+    rule => rule.of === 'column' && !columns.some(({ name }) => name === rule.field)
+  );
+  if (ruled !== undefined) {
+    throw badRequest(`A rule is about ${ruled.field}, which is not a column with a template`);
+  }
+  if (columns.length === 0) return;
+  const fields = await channelFieldsOf(db, channel);
+  for (const { name, source } of columns) checkFieldTemplate(name, source.template, fields);
 };
 
 /** Refuses columns with a part of a link in a format that has no such thing. */
@@ -658,6 +686,7 @@ const prepareTarget = async (
   checkFastPath(prepared);
   checkAutomaticColumns(prepared);
   checkLinkParts(prepared);
+  await checkTemplates(context.db, channel, prepared);
   checkAssets(prepared);
   checkChanges(prepared);
   return prepared;
@@ -700,6 +729,16 @@ const router = base.router({
         method => method !== 'local' || context.config.devDeliveryDir !== undefined
       );
     }),
+
+    previewColumn: base.deliveries.previewColumn.handler(async ({ input, context }) =>
+      previewColumn(
+        context.db,
+        await requireChannel(context, input.workspace, input.channel),
+        input,
+        context.event.context.access!,
+        context.config.publicAppUrl
+      )
+    ),
 
     undecided: base.deliveries.undecided.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);

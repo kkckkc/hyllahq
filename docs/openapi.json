@@ -75396,7 +75396,11 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 100,
-                              "description": "The name in the shaped export values"
+                              "description": "The name in the shaped export values, or with `of` that of a column"
+                            },
+                            "of": {
+                              "const": "column",
+                              "description": "For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel"
                             },
                             "required": {
                               "type": "boolean",
@@ -75585,6 +75589,47 @@
                                         "type"
                                       ],
                                       "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "const": "template"
+                                        },
+                                        "template": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 5000
+                                        },
+                                        "limit": {
+                                          "type": "object",
+                                          "properties": {
+                                            "max": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            },
+                                            "unit": {
+                                              "enum": [
+                                                "characters",
+                                                "bytes"
+                                              ],
+                                              "type": "string",
+                                              "description": "`bytes` counts the text as UTF-8"
+                                            }
+                                          },
+                                          "required": [
+                                            "max",
+                                            "unit"
+                                          ],
+                                          "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "template"
+                                      ],
+                                      "description": "A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{\"Item name\"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image"
                                     },
                                     {
                                       "type": "object",
@@ -77026,7 +77071,11 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "The name in the shaped export values"
+                          "description": "The name in the shaped export values, or with `of` that of a column"
+                        },
+                        "of": {
+                          "const": "column",
+                          "description": "For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel"
                         },
                         "required": {
                           "type": "boolean",
@@ -77216,6 +77265,47 @@
                                     "type"
                                   ],
                                   "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "template"
+                                    },
+                                    "template": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 5000
+                                    },
+                                    "limit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000
+                                        },
+                                        "unit": {
+                                          "enum": [
+                                            "characters",
+                                            "bytes"
+                                          ],
+                                          "type": "string",
+                                          "description": "`bytes` counts the text as UTF-8"
+                                        }
+                                      },
+                                      "required": [
+                                        "max",
+                                        "unit"
+                                      ],
+                                      "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "template"
+                                  ],
+                                  "description": "A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{\"Item name\"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image"
                                 },
                                 {
                                   "type": "object",
@@ -78023,7 +78113,11 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100,
-                            "description": "The name in the shaped export values"
+                            "description": "The name in the shaped export values, or with `of` that of a column"
+                          },
+                          "of": {
+                            "const": "column",
+                            "description": "For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel"
                           },
                           "required": {
                             "type": "boolean",
@@ -78212,6 +78306,47 @@
                                       "type"
                                     ],
                                     "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "template"
+                                      },
+                                      "template": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 5000
+                                      },
+                                      "limit": {
+                                        "type": "object",
+                                        "properties": {
+                                          "max": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          },
+                                          "unit": {
+                                            "enum": [
+                                              "characters",
+                                              "bytes"
+                                            ],
+                                            "type": "string",
+                                            "description": "`bytes` counts the text as UTF-8"
+                                          }
+                                        },
+                                        "required": [
+                                          "max",
+                                          "unit"
+                                        ],
+                                        "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "template"
+                                    ],
+                                    "description": "A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{\"Item name\"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image"
                                   },
                                   {
                                     "type": "object",
@@ -79758,7 +79893,11 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "The name in the shaped export values"
+                          "description": "The name in the shaped export values, or with `of` that of a column"
+                        },
+                        "of": {
+                          "const": "column",
+                          "description": "For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel"
                         },
                         "required": {
                           "type": "boolean",
@@ -79948,6 +80087,47 @@
                                     "type"
                                   ],
                                   "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "template"
+                                    },
+                                    "template": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 5000
+                                    },
+                                    "limit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000
+                                        },
+                                        "unit": {
+                                          "enum": [
+                                            "characters",
+                                            "bytes"
+                                          ],
+                                          "type": "string",
+                                          "description": "`bytes` counts the text as UTF-8"
+                                        }
+                                      },
+                                      "required": [
+                                        "max",
+                                        "unit"
+                                      ],
+                                      "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "template"
+                                  ],
+                                  "description": "A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{\"Item name\"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image"
                                 },
                                 {
                                   "type": "object",
@@ -80751,7 +80931,11 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100,
-                            "description": "The name in the shaped export values"
+                            "description": "The name in the shaped export values, or with `of` that of a column"
+                          },
+                          "of": {
+                            "const": "column",
+                            "description": "For a rule about the text of a column with a template, by the name of the column. Leave it out for a field of the channel"
                           },
                           "required": {
                             "type": "boolean",
@@ -80940,6 +81124,47 @@
                                       "type"
                                     ],
                                     "description": "For JSON and CSV: the assets of the record that the channel delivers"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "template"
+                                      },
+                                      "template": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 5000
+                                      },
+                                      "limit": {
+                                        "type": "object",
+                                        "properties": {
+                                          "max": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          },
+                                          "unit": {
+                                            "enum": [
+                                              "characters",
+                                              "bytes"
+                                            ],
+                                            "type": "string",
+                                            "description": "`bytes` counts the text as UTF-8"
+                                          }
+                                        },
+                                        "required": [
+                                          "max",
+                                          "unit"
+                                        ],
+                                        "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "template"
+                                    ],
+                                    "description": "A text of several fields of the channel, in the syntax of its templates, such as `{brand} {name}[ - {color}]`. They are read by the names they have in `field`, in quotes for one that is not a plain word: `{\"Item name\"}`. A select inserts its label unless the channel maps it, a link the name of the record or the URL of the image"
                                   },
                                   {
                                     "type": "object",
@@ -82682,6 +82907,131 @@
                     "problem",
                     "total"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/column-preview": {
+      "post": {
+        "operationId": "deliveries.previewColumn",
+        "description": "What a column with a template would hold, before it is saved, for a few records that the channel sends. Records with a value come first. Only records and values the caller can view are used\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "type": "string",
+                    "maxLength": 35,
+                    "default": ""
+                  },
+                  "template": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "limit": {
+                    "type": "object",
+                    "properties": {
+                      "max": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000
+                      },
+                      "unit": {
+                        "enum": [
+                          "characters",
+                          "bytes"
+                        ],
+                        "type": "string",
+                        "description": "`bytes` counts the text as UTF-8"
+                      }
+                    },
+                    "required": [
+                      "max",
+                      "unit"
+                    ],
+                    "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                  }
+                },
+                "required": [
+                  "template"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The title of the record, or its primary identifier"
+                      },
+                      "value": {
+                        "description": "What the field holds, with links as in a CSV file; null when it has nothing"
+                      },
+                      "size": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "For a template: the length of the text before it is cut, in the unit of its limit, or else in characters"
+                      }
+                    },
+                    "required": [
+                      "entity_id",
+                      "title",
+                      "size"
+                    ]
+                  }
                 }
               }
             }

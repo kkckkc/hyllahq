@@ -286,7 +286,7 @@ export const channels = {
     'The next delivery to {{targets}} sends everything again, as a field gets another name in the file.',
   deliveryValidation: 'Validation rules',
   deliveryValidationHint:
-    'Rules use the field names in the channel export. Records that fail a rule are held back.',
+    'Rules are about the fields in the channel export, or the text of a column with a template. Records that fail a rule are held back.',
   deliveryExportedField: 'Exported field',
   deliveryValueType: 'Value type',
   deliveryAnyType: 'Any type',
@@ -732,6 +732,7 @@ export const channels = {
     'A channel is a place the catalogue is published to, such as a web shop or a print catalogue, with its own locales, currencies, field names and view of the variants.',
   templateInsert: 'Insert:',
   templateInsertOne: 'Insert {{code}}',
+  templateInsertOther: 'Other field…',
   templateExamples: 'Examples',
   templateUse: 'Use',
   templateUseOne: 'Use {{template}}',

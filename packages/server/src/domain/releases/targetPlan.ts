@@ -7,7 +7,8 @@ import { inCurrentNames } from '../deliveries/fieldRenames';
 import type { PublicationOptions } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
-import { applyTemplate } from '../deliveries/deliveryTemplate';
+import { templatedColumns } from '../deliveries/columnTemplate';
+import { applyTemplate, columnValue } from '../deliveries/deliveryTemplate';
 import { assetsFolderOf } from '../deliveries/assetPaths';
 import { assetColumnsOf, withAssetRefs } from '../deliveries/assetValues';
 import { withLinkValues, withoutLinks } from '../deliveries/linkValues';
@@ -77,17 +78,27 @@ export const receivedRow = (
   const values = Object.fromEntries(
     Object.entries(row.values).filter(([field]) => !fast.has(field))
   );
-  const { parent, links: _links, assets, ...record } = row;
+  const slow = <T>(items: Record<string, T> | undefined) =>
+    items && Object.fromEntries(Object.entries(items).filter(([field]) => !fast.has(field)));
+  const { parent, links: _links, texts: _texts, assets, ...record } = row;
+  const links = slow(row.links);
+  const texts = slow(row.texts);
   if (target.format === 'amazon_listings' && parent !== undefined) {
     const kept = Object.entries(parent.values).filter(([field]) => !fast.has(field));
     return { ...record, values, parent: { ...parent, values: Object.fromEntries(kept) } };
   }
-  if (listsRecords(target.format) || isFeedFormat(target.format)) return { ...record, values };
+  if (listsRecords(target.format) || isFeedFormat(target.format)) {
+    // A template can insert what the values do not tell, such as the name of a linked record
+    const templated = templatedColumns(target.output_template).map(({ name, source }) => [
+      name,
+      columnValue(source, { ...record, values, links, texts }, 'json')
+    ]);
+    return templated.length === 0
+      ? { ...record, values }
+      : { ...record, values, templated: Object.fromEntries(templated) };
+  }
   const { group_id: _group, options: _options, images: _images, ...plain } = record;
   // As in the file, so that another name or URL of a link is a change where it is sent
-  const links =
-    row.links &&
-    Object.fromEntries(Object.entries(row.links).filter(([field]) => !fast.has(field)));
   const received = withLinkValues(
     { ...plain, values, links },
     target.format === 'csv' ? 'csv' : 'json',
@@ -97,7 +108,11 @@ export const receivedRow = (
     ? withAssetRefs({ assets }, '', assetsFolderOf(target)).assets
     : undefined;
   if (target.output_template !== null) {
-    return applyTemplate(target.output_template, { ...received, assets: listed }, target.format);
+    return applyTemplate(
+      target.output_template,
+      { ...received, texts, assets: listed },
+      target.format
+    );
   }
   if (listed === undefined) return withoutLinks(received);
   return {
@@ -205,9 +220,10 @@ const receivedFields = (target: DeliveryTargetDb, row: ExportedEntity): Record<s
     group_id: _group,
     failed_checks: _checks,
     values,
+    templated,
     ...extras
-  } = received as ExportedEntity;
-  return { ...extras, ...values };
+  } = received as ExportedEntity & { templated?: Record<string, unknown> };
+  return { ...extras, ...values, ...templated };
 };
 
 /** What the target gets that it does not hold like that, and what goes from it. */

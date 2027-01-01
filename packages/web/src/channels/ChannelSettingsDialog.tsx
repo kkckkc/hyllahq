@@ -51,6 +51,8 @@ export const ChannelSettingsDialog = ({
         <DialogForm
           onSubmit={event => {
             event.preventDefault();
+            // Not to a form that the dialog is opened from
+            event.stopPropagation();
             onSubmit();
           }}
         >

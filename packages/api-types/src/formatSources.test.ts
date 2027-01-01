@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Channel } from './channelsContract';
 import type { DeliveryTemplateColumn } from './deliveriesContract';
-import type { Fill, SetFormat } from './formatAttributes';
+import { type Fill, requiredNames, type SetFormat } from './formatAttributes';
 import { fillsOf, missingAttributes } from './formatSources';
 
 const missing = (
@@ -41,6 +41,17 @@ describe('the required attributes without a source', () => {
       'availability',
       'price'
     ]);
+  });
+
+  it('do not include one with a template, unless the channel has none of its fields', () => {
+    const template = (text: string): DeliveryTemplateColumn[] =>
+      requiredNames('google_xml').map(name => ({
+        name,
+        source: { type: 'template', template: name === 'title' ? text : 'x' }
+      }));
+    expect(missing('google_xml', template('{brand}[ {gone}]'), ['brand'])).toEqual([]);
+    expect(missing('google_xml', template('New {gone}'), ['brand'])).toEqual(['title']);
+    expect(missing('google_xml', template('{brand'), ['brand'])).toEqual([]);
   });
 
   it('do not include one that has its parts, or that only some products need', () => {

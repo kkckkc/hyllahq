@@ -5,6 +5,8 @@ export const templates: Translation<typeof en.templates> = {
   unclosedBrace: 'En { är inte avslutad',
   strayBrace: 'En } saknar {',
   badPlaceholder: 'En platshållare måste vara en attributkod, till exempel {brand}',
+  badField:
+    'En platshållare måste vara ett av kanalens fält, till exempel {brand} eller {{quoted}}',
   badIndex: 'Läs ett värde i en lista som {materials[0]}, och en tabell som {features[0].name}',
   badJoin: 'Sätt ihop värden som {join(materials, features[*].name, ", ")}',
   allOutsideJoin: '[*] kan bara användas i en join',
@@ -22,8 +24,16 @@ export const templates: Translation<typeof en.templates> = {
     'Attributet {{code}} är en tabell; ange en rad och en kolumn, till exempel {{example}}',
   needsColumn: 'Attributet {{code}} är en tabell; ange en kolumn, till exempel {{example}}',
   unknownColumn: 'Attributet {{code}} har ingen kolumn {{column}}',
+  fieldUnknown: 'Kanalen har inget fält {{field}}',
+  fieldNoText: 'Fältet {{field}} har ingen text att sätta in i en mall',
+  fieldNoItems: 'Fältet {{field}} har inte flera värden att välja bland',
+  fieldNoColumns: 'Fältet {{field}} är ingen tabell och har inga kolumner',
+  fieldNeedsCell:
+    'Fältet {{field}} är en tabell; ange en rad och en kolumn, till exempel {{example}}',
+  fieldNeedsColumn: 'Fältet {{field}} är en tabell; ange en kolumn, till exempel {{example}}',
+  fieldUnknownColumn: 'Fältet {{field}} har ingen kolumn {{column}}',
   listsHint:
-    '{{item}} läser ett alternativ i ett flerval och {{cell}} en cell i en tabell, räknat från 0. {{join}} sätter värdena i flera attribut eller en hel kolumn efter varandra, utan tomma värden och dubbletter.',
+    '{{item}} läser ett alternativ i ett flerval och {{cell}} en cell i en tabell, räknat från 0. {{join}} sätter flera värden eller en hel kolumn efter varandra, utan tomma värden och dubbletter.',
   limit: 'Maximal längd',
   limitUnit: 'Räknas i',
   characters: 'Tecken',

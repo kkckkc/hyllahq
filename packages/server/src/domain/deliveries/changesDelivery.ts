@@ -1,4 +1,3 @@
-import { sendsAssets } from '@hyllahq/api-types/deliveriesContract';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { exportChannel } from '../channels/channelExport';
@@ -7,11 +6,11 @@ import type { LiveDeliveryDb } from '../liveDeliveries/db/liveDeliveriesDatabase
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { fingerprint } from '../releases/fingerprint';
 import { reachAtStart } from '../transfers/runAuthority';
-import { assetsFolderOf } from './assetPaths';
 import { changedRoots, rootsById } from './changedProducts';
 import { planChanges, productsToCompare } from './changesPlan';
 import type { DeliveryBaselineDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { checkDelivery } from './deliveryValidation';
+import { exportOptionsOf } from './linkValues';
 import { staleAssetRoots } from './staleAssets';
 import { staleLinkRoots } from './staleLinks';
 import { layoutOf } from './fastPathPlan';
@@ -47,11 +46,14 @@ export const prepareFull = async (asked: Asked) => {
       ? (await db.listings.listed(target.id)).map(listing => listing.root_id)
       : [];
   const products = matched && [...new Set([...matched, ...kept])];
-  const entities = await exportChannel(db, channel, target.locale, access, products, {
-    links: true,
-    assets: sendsAssets(target),
-    files: assetsFolderOf(target) !== null
-  });
+  const entities = await exportChannel(
+    db,
+    channel,
+    target.locale,
+    access,
+    products,
+    exportOptionsOf(target)
+  );
   const { accepted, rejections } = checkDelivery(entities, target);
   return {
     upserts: accepted,
@@ -90,11 +92,7 @@ export const prepareChanges = async (asked: Asked & { baseline: DeliveryBaseline
   const exported =
     products?.length === 0
       ? []
-      : await exportChannel(db, channel, target.locale, access, products, {
-          links: true,
-          assets: sendsAssets(target),
-          files: assetsFolderOf(target) !== null
-        });
+      : await exportChannel(db, channel, target.locale, access, products, exportOptionsOf(target));
   const { accepted, rejections } = checkDelivery(exported, target);
   const held = products?.length === 0 ? [] : await db.listings.listed(target.id, products);
 

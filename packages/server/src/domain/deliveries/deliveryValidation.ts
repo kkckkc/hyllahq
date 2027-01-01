@@ -7,7 +7,9 @@ import {
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
-import { linkValue } from './linkValues';
+import { templatedColumns } from './columnTemplate';
+import { columnValue } from './deliveryTemplate';
+import { linkValue, withLinkUrls } from './linkValues';
 import { validateBmecatFeed } from './bmecatFeed';
 import { validateFeed } from './googleFeed';
 import { validateOpenAiFeed } from './openaiFeed';
@@ -26,13 +28,28 @@ const checkedValue = ({ values, links }: ExportedEntity, field: string) => {
   return link !== undefined && linkValue(link, 'json') === undefined ? undefined : values[field];
 };
 
+/** Stands for the URL of the app, which is put before the paths of links once they are sent. */
+const ANY_APP = 'https://app.invalid';
+
+/** What the templates of a layout hold for a record, by the name of their column. */
+const filler = (template: readonly DeliveryTemplateColumn[] | null) => {
+  const sources = new Map(templatedColumns(template).map(({ name, source }) => [name, source]));
+  return (entity: ExportedEntity, column: string) => {
+    const source = sources.get(column);
+    return source && columnValue(source, withLinkUrls(entity, ANY_APP), 'json');
+  };
+};
+
 /**
  * Tells the records that keep to the rules from those that do not, or that lack the category the
  * channel requires or fail a check that blocks.
  */
 export const validateDelivery = (
   entities: ExportedEntity[],
-  rules: readonly DeliveryValidationRule[]
+  rules: readonly DeliveryValidationRule[],
+  template: readonly DeliveryTemplateColumn[] | null = null,
+  /** All there is of a record that is exported in part */
+  wholeOf: (entity: ExportedEntity) => ExportedEntity = entity => entity
 ) => {
   if (
     rules.length === 0 &&
@@ -41,6 +58,7 @@ export const validateDelivery = (
     return { accepted: entities, rejections: [], rejectedRecords: 0 };
   }
 
+  const filled = filler(template);
   const accepted: ExportedEntity[] = [];
   const rejections: DeliveryRejection[] = [];
   for (const entity of entities) {
@@ -61,7 +79,8 @@ export const validateDelivery = (
     }
     for (const rule of rules) {
       const { field } = rule;
-      const value = checkedValue(entity, field);
+      const value =
+        rule.of === 'column' ? filled(wholeOf(entity), field) : checkedValue(entity, field);
       const reject = (reason: DeliveryRejection['reason']) =>
         rejections.push({ entity_id: entity.entity_id, field, reason });
       if (isEmpty(value)) {
@@ -102,9 +121,12 @@ export const checkDelivery = (
     output_template: readonly DeliveryTemplateColumn[] | null;
   }
 ) => {
-  const checked = validateDelivery(entities, target.validation_rules);
+  const checked = validateDelivery(entities, target.validation_rules, target.output_template);
   if (!isFeedFormat(target.format) && target.format !== 'google_merchant') return checked;
-  const refused = VALIDATORS[target.format](entities, target.output_template);
+  const refused = VALIDATORS[target.format](
+    entities.map(entity => withLinkUrls(entity, ANY_APP)),
+    target.output_template
+  );
   const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
   const accepted = checked.accepted.filter(entity => !refusedIds.has(entity.entity_id));
   return {

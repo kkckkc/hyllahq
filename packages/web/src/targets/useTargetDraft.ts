@@ -25,7 +25,12 @@ import {
   fastPathWithin,
   offerFieldsOf
 } from '../channels/amazonDraft';
-import { type DeliveryRuleRow, validationRulesOf } from '../channels/deliveryRules';
+import {
+  type DeliveryRuleRow,
+  deliveryRuleRowsOf,
+  rulesInUse,
+  validationRulesOf
+} from '../channels/deliveryRules';
 import {
   columnRowsOf,
   exportFieldsOf,
@@ -120,21 +125,20 @@ export const useTargetDraft = ({
   const fastPath = fastPathWithin(chosenFastPath, offerFields);
   // A feed always is, by sending it again; a GDSN, an Amazon and a Merchant Center target cannot be
   const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || isMerchant;
-  const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
-    (source?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
-      ...rule,
-      id: crypto.randomUUID(),
-      maximum: max_length === undefined ? '' : String(max_length),
-      values: (allowed_values ?? []).map(value => ({ id: crypto.randomUUID(), value }))
-    }))
+  const [allRules, setAllRules] = useState(() =>
+    deliveryRuleRowsOf(source?.validation_rules ?? [], columns ?? [])
   );
+  const rules = rulesInUse(allRules, columns ?? []);
+  // The others come back when their columns have a template again
+  const setRules = (next: DeliveryRuleRow[]) =>
+    setAllRules([...next, ...allRules.filter(rule => !rules.includes(rule))]);
 
   // As this form has it, which can differ in form from what the server sent
   const file = JSON.stringify([
     columns && templateOf(columns),
     assets,
     folder,
-    validationRulesOf(rules),
+    validationRulesOf(rules, columns ?? []),
     chosenFastPath
   ]);
   const [initialFile] = useState(file);
@@ -161,7 +165,7 @@ export const useTargetDraft = ({
         ...(live === undefined ? {} : { live })
       };
       const file = {
-        validation_rules: validationRulesOf(rules),
+        validation_rules: validationRulesOf(rules, (isAmazon ? null : sent) ?? []),
         output_template:
           sent === null || isAmazon
             ? null

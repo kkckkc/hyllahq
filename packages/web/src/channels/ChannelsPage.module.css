@@ -95,6 +95,10 @@
 
 .template {
   width: 100%;
+  /* Grows with its text where the browser can */
+  field-sizing: content;
+  min-block-size: 4lh;
+  max-block-size: 12lh;
   padding: 0.375rem 0.5rem;
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);

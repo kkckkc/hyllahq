@@ -290,7 +290,7 @@ export const channels: Translation<typeof en.channels> = {
     'Nästa leverans till {{targets}} skickar allt igen, eftersom ett fält får ett annat namn i filen.',
   deliveryValidation: 'Valideringsregler',
   deliveryValidationHint:
-    'Reglerna använder fältnamnen i kanalens export. Poster som bryter mot en regel hålls tillbaka.',
+    'Reglerna gäller fälten i kanalens export, eller texten i en kolumn med mall. Poster som bryter mot en regel hålls tillbaka.',
   deliveryExportedField: 'Exporterat fält',
   deliveryValueType: 'Värdetyp',
   deliveryAnyType: 'Valfri typ',
@@ -736,6 +736,7 @@ export const channels: Translation<typeof en.channels> = {
     'En kanal är en plats som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog, med egna språk, valutor, fältnamn och egen syn på varianterna.',
   templateInsert: 'Infoga:',
   templateInsertOne: 'Infoga {{code}}',
+  templateInsertOther: 'Annat fält…',
   templateExamples: 'Exempel',
   templateUse: 'Använd',
   templateUseOne: 'Använd {{template}}',
