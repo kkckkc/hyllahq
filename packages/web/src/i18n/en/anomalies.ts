@@ -1,7 +1,8 @@
 export const anomalies = {
-  title: 'Anomalies',
-  subtitle: 'Suspicious values: outliers and inconsistencies, listed for you to check.',
-  keywords: 'outliers suspicious inconsistent errors',
+  title: 'Suspicious values',
+  subtitle:
+    'Values that look wrong, such as outliers and inconsistencies, for you to fix or dismiss',
+  keywords: 'anomalies outliers suspicious inconsistent errors',
   scanNow: 'Scan now',
   scanning: 'Scanning…',
   lastScanned: 'Last scanned {{time}}. Values are also scanned every night.',

@@ -185,35 +185,13 @@ export const PAGES = [
     }
   },
   {
-    id: 'completeness',
+    id: 'data-quality',
     get label() {
-      return t('common.completeness');
+      return t('quality.overview');
     },
     section: 'manage',
     group: 'quality',
-    to: '/$workspace/completeness'
-  },
-  {
-    id: 'translations',
-    get label() {
-      return t('translations.title');
-    },
-    section: 'manage',
-    group: 'quality',
-    to: '/$workspace/translations',
-    visible: canEditRecords,
-    get keywords() {
-      return t('navigation.keywordsTranslations');
-    }
-  },
-  {
-    id: 'quality',
-    get label() {
-      return t('common.quality');
-    },
-    section: 'manage',
-    group: 'quality',
-    to: '/$workspace/quality',
+    to: '/$workspace/data-quality',
     get keywords() {
       return t('navigation.keywordsQuality');
     }
@@ -228,6 +206,19 @@ export const PAGES = [
     to: '/$workspace/anomalies',
     get keywords() {
       return t('anomalies.keywords');
+    }
+  },
+  {
+    id: 'translations',
+    get label() {
+      return t('translations.title');
+    },
+    section: 'manage',
+    group: 'quality',
+    to: '/$workspace/translations',
+    visible: canEditRecords,
+    get keywords() {
+      return t('navigation.keywordsTranslations');
     }
   },
   {
@@ -343,6 +334,17 @@ export const PAGES = [
     visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
     get keywords() {
       return t('navigation.keywordsGlossary');
+    }
+  },
+  {
+    id: 'spelling',
+    get label() {
+      return t('quality.spelling');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/spelling',
+    get keywords() {
+      return t('navigation.keywordsSpelling');
     }
   },
   {

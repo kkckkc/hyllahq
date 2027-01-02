@@ -1,19 +1,7 @@
-.page {
+.view {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  padding: 1.25rem;
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.heading {
-  margin: 0;
-  font-size: var(--font-size-heading);
 }
 
 .muted {
@@ -21,28 +9,12 @@
   color: var(--color-foreground-muted);
 }
 
-.word {
-  max-width: 16rem;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .cell {
   display: inline-flex;
   align-items: baseline;
   gap: 0.5rem;
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .score {
@@ -50,7 +22,6 @@
   font-weight: 600;
 }
 
-.cell[aria-pressed="true"] .score,
 .cell:hover .score {
   text-decoration: underline;
 }

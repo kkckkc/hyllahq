@@ -87,12 +87,15 @@ export const EntityTypeEditor = ({
   entityType: existing,
   groups,
   canEdit,
+  initialTab = 'general',
   onNewFamily
 }: {
   /** The type to edit; null to define a new one, which is created when the editor is saved */
   entityType: EntityType | null;
   groups: AttributeGroup[];
   canEdit: boolean;
+  /** The tab it opens on */
+  initialTab?: 'general' | 'quality';
   onNewFamily: () => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -322,7 +325,7 @@ export const EntityTypeEditor = ({
   const failure = error ?? saved.error ?? savedAssets.error ?? assetRoles.error;
   return (
     <div className={styles.family}>
-      <Tabs defaultValue="general" className={styles.tabs}>
+      <Tabs defaultValue={initialTab} className={styles.tabs}>
         <section className={styles.hero}>
           <PageHeader
             eyebrow={t('common.entityType')}
@@ -357,7 +360,7 @@ export const EntityTypeEditor = ({
             <Tab value="general">{t('entities.tabGeneral')}</Tab>
             <Tab value="attributes">{t('common.attributes')}</Tab>
             <Tab value="assets">{t('common.assets')}</Tab>
-            <Tab value="quality">{t('common.quality')}</Tab>
+            <Tab value="quality">{t('quality.contentScore')}</Tab>
           </TabsList>
         </section>
         {entityType.plugin !== null && (

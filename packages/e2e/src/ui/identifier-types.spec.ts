@@ -71,7 +71,7 @@ test('creates an entity type together with its identifier types', async ({ page 
   const dialog = page.getByRole('dialog', { name: 'New identifier type' });
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Barcode');
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('tab', { name: 'Quality' }).click();
+  await page.getByRole('tab', { name: 'Content score' }).click();
   await page.getByRole('button', { name: 'Create entity type' }).click();
   await expect(page).toHaveURL(/\/entity-types\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: `Gadget ${unique}` })).toBeVisible();
@@ -112,7 +112,7 @@ test('waits for the saved identifiers and quality criteria before letting an adm
   const tab = (name: string) => page.getByRole('tab', { name });
   try {
     await expect(add).toBeDisabled();
-    await tab('Quality').click();
+    await tab('Content score').click();
     await expect(addCriterion).toBeDisabled();
   } finally {
     resolve();

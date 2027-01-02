@@ -2,9 +2,10 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const anomalies: Translation<typeof en.anomalies> = {
-  title: 'Avvikelser',
-  subtitle: 'Misstänkta värden: extremvärden och inkonsekvenser att kontrollera.',
-  keywords: 'avvikare misstänkta inkonsekvenser fel',
+  title: 'Misstänkta värden',
+  subtitle:
+    'Värden som ser fel ut, till exempel extremvärden och inkonsekvenser, att rätta eller avfärda',
+  keywords: 'avvikelser avvikare misstänkta inkonsekvenser fel',
   scanNow: 'Sök nu',
   scanning: 'Söker…',
   lastScanned: 'Senast genomsökt {{time}}. Värdena söks också igenom varje natt.',

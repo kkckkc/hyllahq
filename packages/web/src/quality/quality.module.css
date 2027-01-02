@@ -1,0 +1,76 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.tabPanel {
+  padding-top: 0.875rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-heading);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-foreground-muted);
+}
+
+.link {
+  color: var(--color-primary-bg);
+  text-underline-offset: 0.1875rem;
+}
+
+.word {
+  max-width: 16rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cell[aria-pressed="true"] .score,
+.cell:hover .score {
+  text-decoration: underline;
+}
+
+.detail {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}

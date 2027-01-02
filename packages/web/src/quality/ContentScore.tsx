@@ -1,6 +1,5 @@
 import { format, t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -15,14 +14,10 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { channelsQuery } from '../channels/channelQueries';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
-import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { IgnoredWords } from './IgnoredWords';
-import { SpellCheckerSetting } from './SpellCheckerSetting';
-import styles from './QualityPage.module.css';
+import styles from './quality.module.css';
 import { lowestQualityQuery, qualityOverviewQuery } from './qualityQueries';
 
 /** The records of one channel and locale that score lowest. */
@@ -79,17 +74,14 @@ const LowestRecords = ({
   );
 };
 
-/** The quality of the records per channel and locale, and the dictionary of the spell checking. */
-export const QualityPage = () => {
+/** How well the records meet the criteria of their type, per channel and locale. */
+export const ContentScore = ({ entityTypeId }: { entityTypeId: string }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const entityTypes = useQuery(entityTypesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const canEdit = useCan('schema.edit');
-  const [chosen, setChosen] = useState<string>();
   const [selected, setSelected] = useState<{ channel: string; locale: string }>();
-  const entityTypeId = chosen ?? entityTypes.data?.[0]?.id;
   const overview = useQuery(qualityOverviewQuery(workspace, entityTypeId));
   const recheck = useMutation({
     mutationFn: () => api.quality.recheck({ workspace }),
@@ -105,22 +97,27 @@ export const QualityPage = () => {
     cells.some(cell => cell.channel === channel.code)
   );
   const columns = [...new Set(cells.map(cell => cell.locale))].toSorted();
-  const failure =
-    entityTypes.error ?? channels.error ?? locales.error ?? overview.error ?? recheck.error;
+  const failure = channels.error ?? locales.error ?? overview.error ?? recheck.error;
   const shown = cells.find(
     cell => cell.channel === selected?.channel && cell.locale === selected.locale
   );
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('navigation.dataQuality')}
-        title={t('common.quality')}
-        subtitle={t('quality.howWellTheRecordsMeet')}
-      >
+    <div className={styles.view}>
+      <p className={styles.muted}>{t('quality.contentScoreHelp')}</p>
+      <div className={styles.filters}>
+        <Link
+          to="/$workspace/entity-types/$entityTypeId"
+          params={{ workspace, entityTypeId }}
+          search={{ tab: 'quality' }}
+          className={styles.link}
+        >
+          {canEdit ? t('quality.editCriteria') : t('quality.showCriteria')}
+        </Link>
         {canEdit && (
           <Button
             type="button"
+            size="sm"
             variant="outline"
             tone="neutral"
             disabled={recheck.isPending}
@@ -129,35 +126,14 @@ export const QualityPage = () => {
             {t('quality.checkEverythingAgain')}
           </Button>
         )}
-      </PageHeader>
+      </div>
       {recheck.isSuccess && (
         <p className={styles.muted} role="status">
           {t('quality.everyRecordIsQueuedTo')}
         </p>
       )}
-      {entityTypes.data && entityTypeId && (
-        <div className={styles.filters}>
-          <Select
-            items={entityTypes.data.map(type => ({ value: type.id, label: type.label }))}
-            value={entityTypeId}
-            onValueChange={value => {
-              setChosen(String(value));
-              setSelected(undefined);
-            }}
-          >
-            <SelectTrigger aria-label={t('common.entityType')} size="sm" />
-            <SelectContent>
-              {entityTypes.data.map(type => (
-                <SelectItem key={type.id} value={type.id}>
-                  {type.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {entityTypeId && overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
+      {overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
       {overview.data && scored.length === 0 && (
         <p className={styles.muted}>{t('quality.nothingIsScoredYetAdd')}</p>
       )}
@@ -214,7 +190,7 @@ export const QualityPage = () => {
           </TableBody>
         </Table>
       )}
-      {shown && entityTypeId && (
+      {shown && (
         <LowestRecords
           entityTypeId={entityTypeId}
           channel={shown.channel}
@@ -222,8 +198,6 @@ export const QualityPage = () => {
           title={`${scored.find(c => c.code === shown.channel)?.label ?? shown.channel}, ${localeLabel(shown.locale)}`}
         />
       )}
-      <SpellCheckerSetting canEdit={canEdit} />
-      <IgnoredWords canEdit={canEdit} />
     </div>
   );
 };

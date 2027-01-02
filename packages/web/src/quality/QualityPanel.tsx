@@ -40,8 +40,8 @@ export const QualityPanel = ({
     attributes.find(attribute => attribute.id === id)?.label ?? id;
 
   return (
-    <section className={styles.section} aria-label={t('common.quality')}>
-      <h2 className={styles.sectionTitle}>{t('common.quality')}</h2>
+    <section className={styles.section} aria-label={t('quality.contentScore')}>
+      <h2 className={styles.sectionTitle}>{t('quality.contentScore')}</h2>
       {data.pending && (
         <p className={styles.muted} role="status">
           {t('quality.checkingTheScoresAreBeing')}

@@ -36,7 +36,14 @@ export const EntityTypesIndexPage = () => {
 };
 
 /** One entity type: its details and the requirements of all its families. */
-export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
+export const EntityTypePage = ({
+  entityTypeId,
+  tab
+}: {
+  entityTypeId: string;
+  /** The tab to open on; the first when left out */
+  tab?: 'quality' | undefined;
+}) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const [addingFamily, setAddingFamily] = useState(false);
@@ -66,6 +73,7 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
         entityType={entityType}
         groups={groups.data ?? []}
         canEdit={canEdit}
+        initialTab={tab ?? 'general'}
         onNewFamily={() => setAddingFamily(true)}
       />
       {addingFamily && (

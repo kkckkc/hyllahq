@@ -13,7 +13,9 @@ export const completeness = {
   ofRequiredValuesFilledOf:
     '{{where}}: {{score}}% of required values filled, {{incomplete}} of {{entities}} records incomplete',
   selectACellToOpen: 'Select a cell to open the incomplete records',
-  theShareOfRequiredValues: 'The share of required values that are filled, per channel and locale',
+  requiredValues: 'Required values',
+  requiredValuesHelp:
+    'Completeness: the share of the values each channel requires that are filled. A complete record can still be held back from a channel, for example by a rule or a missing document. The Readiness tab of the record shows why.',
   thereAreNoEntityTypes: 'There are no entity types yet, so there is nothing to score.',
   nothingIsScoredYetMark:
     'Nothing is scored yet. Mark attributes as required for a channel on the entity type or family.',

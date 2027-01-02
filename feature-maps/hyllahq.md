@@ -672,7 +672,8 @@
         Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records
         or to those at least a chosen percentage complete.
       - @id:hh.localization.completeness.overview
-        An overview shows completeness by channel and locale for an entity type, linking to the incomplete records.
+        The Required values tab of the overview under Data quality shows completeness by channel and locale for an
+        entity type, linking to the incomplete records.
       - @id:hh.localization.completeness.home
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
@@ -702,7 +703,7 @@
       channel: completeness, text length, number of images, required assets (the share that is met), spelling, no
       rule warnings and up-to-date translations.
     - @id:hh.quality.score
-      Every record gets a score from 0 to 100% per channel and locale, updated in the background. The record page
+      Every record gets a content score from 0 to 100% per channel and locale, updated in the background. The record page
       shows it with the criteria that lower it.
     - @id:hh.quality.spelling @status:partial
       Localizable texts are spell-checked in the language of each locale, with suggestions on the record page.
@@ -710,11 +711,13 @@
       languages that checker knows. A text the checker refuses as too long is skipped, and the record page
       says why, while the other texts and locales are still checked.
     - @id:hh.quality.dictionary
-      Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all.
+      Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all, on
+      the Spelling page under Settings, where the spell checker is also chosen. Words can also be added from the record page.
     - @id:hh.quality.overview
-      An overview shows the average score by channel and locale for an entity type, and the lowest-scoring records.
+      The Content score tab of the overview under Data quality shows the average score by channel and locale for an
+      entity type, and the lowest-scoring records, and links to the criteria.
     - @id:hh.quality.anomalies
-      Suspicious values are found every night, or when an administrator asks: numbers, measurements and prices
+      The Suspicious values page under Data quality lists what is found every night, or when an administrator asks: numbers, measurements and prices
       far from and set apart from those of similar records (with a hint when the unit or decimal point looks wrong), short texts
       spelled differently from the usual way, and a variant that differs from all its siblings.
       - @id:hh.quality.anomalies.review
@@ -743,7 +746,7 @@
       Data quality, Data in & out and Settings. Entity types show their configured icons in the
       main sidebar and under Model. Related pages share one entry that opens the first page
       of its group and folds out the others as a list below it: Model holds attributes, entity types, relation types and asset roles,
-      Data quality holds completeness and quality, and Data in & out holds import, import sources, catalogs & channels and
+      Data quality holds the overview, suspicious values and translations, and Data in & out holds import, import sources, catalogs & channels and
       jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
       folded in and out, and each browser remembers which; the entry holding the current page stays open.
       The whole sidebar can be collapsed to a narrow icon rail with a button at its foot or the `[` key: entries
