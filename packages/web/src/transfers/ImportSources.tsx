@@ -15,21 +15,23 @@ import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
+import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
-import { PageHeader } from '../routes/PageHeader';
 import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
 import { MappingTable, useMappableAttributes } from './MappingTable';
 import {
   type ColumnDraft,
   draftsFromSource,
+  guessColumn,
+  guessSourceCode,
   mappingProblem,
+  sourceProblem,
   toColumnMappings
 } from './transferDraft';
 import styles from './TransfersPage.module.css';
@@ -74,11 +76,12 @@ const CreateRecordsFields = ({
         <div className={styles.inline}>
           <Field>
             <FieldLabel>{t('common.entityType')}</FieldLabel>
-            <select
-              className={styles.select}
+            <ChoiceSelect
+              label={t('common.entityType')}
               value={value.entity_type_id}
-              onChange={event => {
-                const type = types.data?.find(candidate => candidate.id === event.target.value);
+              items={(types.data ?? []).map(type => ({ value: type.id, label: type.label }))}
+              onChange={id => {
+                const type = types.data?.find(candidate => candidate.id === id);
                 if (type) {
                   onChange({
                     ...value,
@@ -87,27 +90,19 @@ const CreateRecordsFields = ({
                   });
                 }
               }}
-            >
-              {types.data?.map(type => (
-                <option key={type.id} value={type.id}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
           <Field>
             <FieldLabel>{t('common.family')}</FieldLabel>
-            <select
-              className={styles.select}
+            <ChoiceSelect
+              label={t('common.family')}
               value={value.family_id}
-              onChange={event => onChange({ ...value, family_id: event.target.value })}
-            >
-              {families.data?.map(family => (
-                <option key={family.id} value={family.id}>
-                  {family.label}
-                </option>
-              ))}
-            </select>
+              items={(families.data ?? []).map(family => ({
+                value: family.id,
+                label: family.label
+              }))}
+              onChange={id => onChange({ ...value, family_id: id })}
+            />
           </Field>
           {(catalogs.data?.length ?? 0) > 0 && (
             <fieldset className={styles.checks}>
@@ -136,51 +131,90 @@ const CreateRecordsFields = ({
   );
 };
 
-/** Changes the name, mapping and record creation of a source. */
-const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => void }) => {
+/** Makes a source, or changes the name, mapping and record creation of one. */
+const SourceEditor = ({ source, onDone }: { source: ImportSource | null; onDone: () => void }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const { error: attributesError } = useMappableAttributes();
-  const [name, setName] = useState(source.name);
-  const [match, setMatch] = useState(source.match);
-  const [drafts, setDrafts] = useState<ColumnDraft[]>(
-    () =>
-      draftsFromSource(
-        source.columns.map(column => column.column),
-        source
-      ).drafts
+  const { mappable, error: attributesError } = useMappableAttributes();
+  const [name, setName] = useState(source?.name ?? '');
+  const [match, setMatch] = useState(source?.match ?? { column: '', system: '' });
+  const [code, setCode] = useState(source?.code ?? '');
+  const [drafts, setDrafts] = useState<ColumnDraft[]>(() =>
+    source === null
+      ? []
+      : draftsFromSource(
+          source.columns.map(column => column.column),
+          source
+        ).drafts
   );
-  const [create, setCreate] = useState<CreateDraft>(source.create);
+  const [column, setColumn] = useState('');
+  const columnName = column.trim();
+  const canAddColumn =
+    columnName !== '' &&
+    columnName !== match.column.trim() &&
+    !drafts.some(draft => draft.column.trim() === columnName);
+  const addColumn = () => {
+    if (!canAddColumn) return;
+    setDrafts([...drafts, guessColumn(columnName, mappable)]);
+    setColumn('');
+  };
+  const [create, setCreate] = useState<CreateDraft>(source?.create ?? null);
 
   const save = useMutation({
-    mutationFn: () =>
-      api.importSources.update({
+    mutationFn: () => {
+      const definition = {
         workspace,
-        id: source.id,
         name: name.trim(),
         match,
         columns: toColumnMappings(drafts),
         create
-      }),
+      };
+      return source === null
+        ? api.importSources.create({ ...definition, code })
+        : api.importSources.update({ ...definition, id: source.id });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) });
       onDone();
     }
   });
   const problem =
-    name.trim() === ''
-      ? t('transfers.nameTheSource')
-      : (mappingProblem(drafts, match) ??
-        (create !== null && create.family_id === '' ? t('transfers.chooseFamily') : null));
+    sourceProblem({ name, code }) ??
+    mappingProblem(drafts, match) ??
+    (create !== null && create.family_id === '' ? t('transfers.chooseFamily') : null);
   const failure = save.error ?? attributesError;
 
   return (
-    <div className={styles.card}>
+    <section
+      className={styles.card}
+      aria-label={source === null ? t('transfers.newSource') : source.name}
+    >
+      {source === null && <h2 className={styles.sectionTitle}>{t('transfers.newSource')}</h2>}
       <div className={styles.inline}>
         <Field>
           <FieldLabel>{t('common.name')}</FieldLabel>
-          <Input value={name} onChange={event => setName(event.target.value)} />
+          <Input
+            value={name}
+            placeholder={t('transfers.erp2')}
+            onChange={event => {
+              setName(event.target.value);
+              // The code follows the name until it is changed by hand
+              if (source === null && code === guessSourceCode(name)) {
+                setCode(guessSourceCode(event.target.value));
+              }
+            }}
+          />
         </Field>
+        {source === null && (
+          <Field>
+            <FieldLabel>{t('common.code')}</FieldLabel>
+            <Input
+              value={code}
+              placeholder={t('transfers.erp')}
+              onChange={event => setCode(event.target.value)}
+            />
+          </Field>
+        )}
         <Field>
           <FieldLabel>{t('transfers.identifierColumn')}</FieldLabel>
           <Input
@@ -191,23 +225,42 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
         <Field>
           <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
           <IdentifierSystemSelect
-            className={styles.select}
-            aria-label={t('transfers.identifierSystem')}
+            label={t('transfers.identifierSystem')}
             value={match.system}
             entityTypeId={create?.entity_type_id}
             onChange={system => setMatch({ ...match, system })}
           />
         </Field>
       </div>
-      <MappingTable
-        drafts={drafts}
-        matchColumn={match.column}
-        samplesOf={() => []}
-        onChange={(index, next) =>
-          setDrafts(drafts.map((draft, at) => (at === index ? next : draft)))
-        }
-      />
-      <p className={styles.muted}>{t('transfers.columnsAreAddedByImporting')}</p>
+      {drafts.length > 0 && (
+        <MappingTable
+          drafts={drafts}
+          matchColumn={match.column}
+          samplesOf={() => []}
+          onChange={(index, next) =>
+            setDrafts(drafts.map((draft, at) => (at === index ? next : draft)))
+          }
+        />
+      )}
+      <div className={styles.inline}>
+        <Field>
+          <FieldLabel>{t('transfers.addColumnNamed')}</FieldLabel>
+          <Input
+            value={column}
+            onChange={event => setColumn(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addColumn();
+              }
+            }}
+          />
+        </Field>
+        <Button variant="ghost" size="sm" disabled={!canAddColumn} onClick={addColumn}>
+          {t('transfers.addColumn')}
+        </Button>
+      </div>
+      <p className={styles.muted}>{t('transfers.columnsOfASource')}</p>
       <CreateRecordsFields value={create} onChange={setCreate} />
       {failure && (
         <p className={styles.error} role="alert">
@@ -223,7 +276,7 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
           {t('common.cancel')}
         </Button>
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -251,13 +304,12 @@ const PushEndpoint = ({ source }: { source: ImportSource }) => {
 };
 
 /** The upstream systems whose files or pushed records are imported with a saved mapping. */
-export const ImportSourcesPage = () => {
+export const ImportSources = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const sources = useQuery(importSourcesQuery(workspace));
   const canEdit = useCan('schema.edit');
-  const canImport = useCanSomewhere('data.edit');
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ImportSource | null>(null);
 
@@ -268,25 +320,29 @@ export const ImportSourcesPage = () => {
   const failure = sources.error ?? remove.error;
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('common.dataInOut')}
-        title={t('common.importSources')}
-        subtitle={t('transfers.upstreamSystemsWhoseFilesOr')}
-      >
-        {canImport && (
-          <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
-            {t('transfers.importAFile')}
-          </Button>
-        )}
-      </PageHeader>
+    <>
+      <p className={styles.muted}>{t('transfers.upstreamSystemsWhoseFilesOr')}</p>
+      {canEdit && !creating && (
+        <div>
+          <Button onClick={() => setCreating(true)}>{t('transfers.newSource')}</Button>
+        </div>
+      )}
+      {creating && <SourceEditor source={null} onDone={() => setCreating(false)} />}
       {failure && (
         <p className={styles.error} role="alert">
           {errorMessage(failure)}
         </p>
       )}
-      {sources.data?.length === 0 && (
-        <p className={styles.muted}>{t('transfers.noSourcesYetImportA')}</p>
+      {sources.data?.length === 0 && !creating && (
+        <section className={styles.card} aria-labelledby="no-sources">
+          <h2 id="no-sources" className={styles.sectionTitle}>
+            {t('transfers.noSourcesYet')}
+          </h2>
+          <ul className={styles.uses}>
+            <li>{t('transfers.sourceForFiles')}</li>
+            <li>{t('transfers.sourceForPushes')}</li>
+          </ul>
+        </section>
       )}
       <div className={styles.sourceList}>
         {sources.data?.map(source =>
@@ -354,6 +410,6 @@ export const ImportSourcesPage = () => {
           </AlertDialogActions>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 };

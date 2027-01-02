@@ -3,7 +3,7 @@ export const transfers = {
   showMore: 'Show more',
   exportCsv: 'Export CSV',
   oneRowPerRecordOne:
-    'One row per record, one column per attribute and locale. It runs as a job; download the file from Jobs when it is done.',
+    'One row per record, one column per attribute and locale. It runs in the background; download the file from History when it is done.',
   in: 'In {{entry}}',
   localesOfLocalizableAttributes: 'Locales of localizable attributes',
   noLocales: 'No locales',
@@ -12,19 +12,25 @@ export const transfers = {
   noIdentifierColumn: 'No identifier column',
   startExport: 'Start export',
   steps: 'Steps',
-  importBmecat: 'Import a BMEcat catalog',
   bmecatHelp:
     'A BMEcat 2005 catalog is imported with the mapping of a saved source, which names the fields of an article (supplier_aid, description_short, ean, price_amount…). ETIM classes and features are mapped automatically once their class is activated.',
   chooseSource: 'Choose a source',
-  bmecatFile: 'BMEcat catalog (XML)',
   importBmecatAction: 'Import catalog',
-  importCsv: 'Import CSV or Excel',
+  importExportSubtitle:
+    'Import values from files and other systems, export records to CSV, and follow how it went.',
+  tabImport: 'Import',
+  tabExport: 'Export',
+  tabSources: 'Sources',
+  tabHistory: 'History',
+  bmecatNeedsSource:
+    'A BMEcat catalog is imported with the mapping of a saved source, and there is none yet.',
   setsAttributeValuesOnRecords:
     'Sets attribute values on records matched by an identifier. Rows unchanged since the last import are skipped, and values set by hand are kept.',
   oneOffMapping: 'One-off mapping',
   manageSources: 'Manage sources',
-  csvFileUtf8Separated:
-    'CSV file (UTF-8, separated by commas, semicolons or tabs) or Excel workbook (.xlsx)',
+  fileToImport: 'File',
+  fileFormats:
+    'CSV (UTF-8, separated by commas, semicolons or tabs), Excel (.xlsx) or a BMEcat 2005 catalog (.xml). The format is detected from the file.',
   excelSheet: 'Sheet',
   headerRow: 'Row with the column names',
   uploading: 'Uploading…',
@@ -44,23 +50,28 @@ export const transfers = {
     'An empty cell removes the value the source set before; values set by hand stay.',
   applyEveryRowAlsoThose: 'Apply every row, also those unchanged since the last import',
   itRunsAsAJob:
-    'It runs as a job that you can follow, stop and resume in Jobs. Each row becomes one version in the history of its record.',
+    'It runs in the background; you can follow, stop and resume it in History. Each row becomes one version in the history of its record.',
   cancelImport: 'Cancel import',
   back: 'Back',
   continue: 'Continue',
   startImport: 'Start import',
   createARecordForAn: 'Create a record for an identifier no record has',
   identifierColumn: 'Identifier column',
-  columnsAreAddedByImporting:
-    'Columns are added by importing a file with the source and saving its mapping. Rows are applied again on the next import once the mapping changes.',
+  addColumnNamed: 'Column or field in the file',
+  addColumn: 'Add column',
+  columnsOfASource:
+    'Name the columns as the file or the pushed records do, or import a file and save its mapping as a source to fill them in. An ignored column is left out when you save. Rows are applied again on the next import once the mapping changes.',
   pushEndpoint: 'Push endpoint',
   systemsWithAnApiToken:
     'Systems with an API token that can edit data send { "records": [ … ] }, each record an object with the identifier and the mapped columns as properties.',
   upstreamSystemsWhoseFilesOr:
     'Upstream systems whose files, or the JSON records they push, are imported with a saved mapping. Each writes its values as its own source, and only rows that changed since its last import are applied.',
-  importAFile: 'Import a file',
-  noSourcesYetImportA:
-    'No sources yet. Import a file and save its mapping as a source to reuse it.',
+  newSource: 'New source',
+  noSourcesYet: 'No sources yet',
+  sourceForFiles:
+    'Reuse a mapping: the next file from the same system needs no mapping, and only what changed is imported.',
+  sourceForPushes:
+    'Receive records: each source has an address that a system can push JSON records to, without any file.',
   unknownIdentifiersAreReported: 'Unknown identifiers are reported.',
   unknownIdentifiersCreateNewRecords: 'Unknown identifiers create new records.',
   theValuesItImportedStay:
@@ -140,6 +151,7 @@ export const transfers = {
   errors: 'Errors',
   started2: 'Started',
   noJobsYet: 'No jobs yet.',
+  noFilesYet: 'No imports or exports yet.',
   noJobsMatch: 'No jobs match.',
   step_upload: 'Upload',
   missingColumns: 'The file has no column {{columns}}, which the source maps',

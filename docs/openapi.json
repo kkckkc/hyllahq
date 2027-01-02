@@ -157368,12 +157368,8 @@
             "name": "kind",
             "in": "query",
             "schema": {
-              "enum": [
-                "import",
-                "export",
-                "bulk"
-              ],
-              "type": "string"
+              "type": "string",
+              "description": "Comma separated: import, export, bulk; all when left out"
             },
             "allowEmptyValue": true,
             "allowReserved": true

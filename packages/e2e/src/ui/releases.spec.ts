@@ -962,7 +962,7 @@ test('shows releases to a viewer without anything to change them', async ({ page
   await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(viewer).toHaveURL(/\/default$/);
   const menu = viewer.getByRole('navigation', { name: 'Main' });
-  await menu.getByRole('link', { name: 'Data in & out' }).click();
+  await menu.getByRole('link', { name: 'Publishing' }).click();
   await menu.getByRole('link', { name: 'Releases', exact: true }).click();
   await expect(viewer.getByRole('button', { name: 'New release' })).toHaveCount(0);
   await viewer

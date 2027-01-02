@@ -596,7 +596,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           await requireWorkspace(context.db, input.workspace);
           const { items, total } = await context.db.jobs.listRuns({
             workspaceId: input.workspace,
-            jobTypePrefixes: (input.kind === undefined ? KIND_PREFIXES : [input.kind]).map(
+            jobTypePrefixes: (input.kind?.length ? input.kind : KIND_PREFIXES).map(
               kind => `${kind}.`
             ),
             status: input.status,

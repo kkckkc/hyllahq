@@ -1,7 +1,7 @@
 # Import and export
 
 `/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the
-job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web app follows them.
+job server (`import.csv-values`, `export.csv-values`). The History of Import & export in the web app, and its Background jobs page, follow them.
 
 - Uploaded and exported files are stored in the database in 1 MiB parts. Uploads are limited to
   `IMPORT_MAX_FILE_BYTES` (default 50 MiB); files no job took are deleted after a day.

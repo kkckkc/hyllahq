@@ -3,6 +3,7 @@ import type { Translation } from '../translation';
 
 export const jobs: Translation<typeof en.jobs> = {
   systemJobs: 'Systemjobb',
+  backgroundJobs: 'Bakgrundsjobb',
   error: 'Fel',
   payload: 'Nyttolast',
   priority: '{{run}} · prioritet {{priority}}',

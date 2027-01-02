@@ -281,10 +281,10 @@ export const IdentifiersPanel = ({
             {editing ? t('catalog.editIdentifierReplacesTheOld') : t('catalog.addIdentifier')}
           </span>
           <div className={styles.formRow}>
-            <label className={styles.formField} htmlFor="identifier-system">
-              {t('common.system')}
+            <div className={styles.formField}>
+              <span aria-hidden="true">{t('common.system')}</span>
               <IdentifierSystemSelect
-                id="identifier-system"
+                label={t('common.system')}
                 className={styles.systemInput}
                 entityTypeId={entityType?.id}
                 value={draft.system}
@@ -293,7 +293,7 @@ export const IdentifiersPanel = ({
                   setDraft(current => ({ ...current, system }));
                 }}
               />
-            </label>
+            </div>
             <label className={styles.formField} htmlFor="identifier-value" data-grow="">
               {t('common.identifier')}
               <Input

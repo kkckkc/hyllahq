@@ -24,6 +24,7 @@ import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
+import { seedDemoImportSources } from '../domain/importSources/demoImportSources';
 import { seedDemoReleases } from '../domain/releases/demoReleases';
 import { seedDemoRules } from '../domain/rules/demoRules';
 import { seedDemoRequirements } from '../domain/requirements/demoRequirements';
@@ -114,6 +115,7 @@ const main = async () => {
     console.log(`Added ${await seedDemoRules(db)} rules.`);
 
     if (dataset === 'demo') {
+      console.log(`Added ${await seedDemoImportSources(db)} import source.`);
       console.log(`Added ${await seedDemoDeliveryTargets(db, admin.id)} delivery targets.`);
     }
 

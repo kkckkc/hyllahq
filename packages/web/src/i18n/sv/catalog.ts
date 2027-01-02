@@ -308,7 +308,7 @@ export const catalog: Translation<typeof en.catalog> = {
   changeRecords: 'Ändra {{records}}',
   findReplace: 'Sök och ersätt',
   allTextAttributes: 'Alla textattribut',
-  openInJobs: 'Öppna i Jobb',
+  openInJobs: 'Öppna i Bakgrundsjobb',
   find: 'Sök efter',
   replaceWith: 'Ersätt med',
   in: 'I',
@@ -403,7 +403,7 @@ export const catalog: Translation<typeof en.catalog> = {
   recordsAndVariantsSelected_other: '{{count, num}} poster och deras varianter markerade',
   ownedUpstream: '{{attribute}} (ägs av en källa)',
   runsInBackground:
-    '[name] körs i bakgrunden. Du får ett meddelande i inkorgen när den är klar, och du kan granska och ångra ändringarna på sidan Jobb.',
+    '[name] körs i bakgrunden. Du får ett meddelande i inkorgen när den är klar, och du kan granska och ångra ändringarna på sidan Bakgrundsjobb.',
   familyFilter: 'Familj: {{family}}',
   hintDraft: 'Under arbete, inte klar att användas',
   hintActive: 'Används',

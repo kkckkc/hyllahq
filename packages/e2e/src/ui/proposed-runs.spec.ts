@@ -94,7 +94,7 @@ test('a bulk action under a change policy is proposed, and approved together', a
       )
     ).toBeVisible();
     await dialog.getByRole('button', { name: 'Change 1 record' }).click();
-    await dialog.getByRole('button', { name: 'Open in Jobs' }).click();
+    await dialog.getByRole('button', { name: 'Open in Background jobs' }).click();
     await expect(page).toHaveURL(/run=/);
     const run = { id: new URL(page.url()).searchParams.get('run')! };
     await runJobs();

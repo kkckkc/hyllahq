@@ -6,7 +6,7 @@ export const transfers: Translation<typeof en.transfers> = {
   showMore: 'Visa fler',
   exportCsv: 'Exportera CSV',
   oneRowPerRecordOne:
-    'En rad per post, en kolumn per attribut och språk. Det körs som ett jobb; ladda ned filen från Jobb när den är klar.',
+    'En rad per post, en kolumn per attribut och språk. Det körs i bakgrunden; ladda ned filen från Historik när den är klar.',
   in: 'I {{entry}}',
   localesOfLocalizableAttributes: 'Språk för språkberoende attribut',
   noLocales: 'Inga språk',
@@ -15,19 +15,25 @@ export const transfers: Translation<typeof en.transfers> = {
   noIdentifierColumn: 'Ingen identifierarkolumn',
   startExport: 'Starta exporten',
   steps: 'Steg',
-  importBmecat: 'Importera en BMEcat-katalog',
   bmecatHelp:
     'En BMEcat 2005-katalog importeras med mappningen i en sparad källa, som anger artikelns fält (supplier_aid, description_short, ean, price_amount…). ETIM-klasser och egenskaper mappas automatiskt när klassen har aktiverats.',
   chooseSource: 'Välj källa',
-  bmecatFile: 'BMEcat-katalog (XML)',
   importBmecatAction: 'Importera katalog',
-  importCsv: 'Importera CSV eller Excel',
+  importExportSubtitle:
+    'Importera värden från filer och andra system, exportera poster till CSV och följ hur det gick.',
+  tabImport: 'Importera',
+  tabExport: 'Exportera',
+  tabSources: 'Källor',
+  tabHistory: 'Historik',
+  bmecatNeedsSource:
+    'En BMEcat-katalog importeras med mappningen i en sparad källa, och det finns ingen ännu.',
   setsAttributeValuesOnRecords:
     'Anger attributvärden på poster som matchas med en identifierare. Rader som inte ändrats sedan förra importen hoppas över, och handangivna värden behålls.',
   oneOffMapping: 'Engångsmappning',
   manageSources: 'Hantera källor',
-  csvFileUtf8Separated:
-    'CSV-fil (UTF-8, åtskild med komman, semikolon eller tabbar) eller Excel-arbetsbok (.xlsx)',
+  fileToImport: 'Fil',
+  fileFormats:
+    'CSV (UTF-8, åtskild med komman, semikolon eller tabbar), Excel (.xlsx) eller en BMEcat 2005-katalog (.xml). Formatet känns av från filen.',
   excelSheet: 'Blad',
   headerRow: 'Rad med kolumnnamnen',
   uploading: 'Laddar upp…',
@@ -47,23 +53,28 @@ export const transfers: Translation<typeof en.transfers> = {
     'En tom cell tar bort värdet som källan angav tidigare; handangivna värden blir kvar.',
   applyEveryRowAlsoThose: 'Tillämpa alla rader, även de som inte ändrats sedan förra importen',
   itRunsAsAJob:
-    'Det körs som ett jobb som du kan följa, stoppa och återuppta i Jobb. Varje rad blir en version i postens historik.',
+    'Det körs i bakgrunden; du kan följa, stoppa och återuppta det i Historik. Varje rad blir en version i postens historik.',
   cancelImport: 'Avbryt importen',
   back: 'Tillbaka',
   continue: 'Fortsätt',
   startImport: 'Starta importen',
   createARecordForAn: 'Skapa en post för en identifierare som ingen post har',
   identifierColumn: 'Identifierarkolumn',
-  columnsAreAddedByImporting:
-    'Kolumner läggs till genom att importera en fil med källan och spara mappningen. Raderna tillämpas igen vid nästa import när mappningen ändrats.',
+  addColumnNamed: 'Kolumn eller fält i filen',
+  addColumn: 'Lägg till kolumn',
+  columnsOfASource:
+    'Namnge kolumnerna som i filen eller de inskickade posterna, eller importera en fil och spara mappningen som en källa för att fylla i dem. En ignorerad kolumn tas bort när du sparar. Raderna tillämpas igen vid nästa import när mappningen ändrats.',
   pushEndpoint: 'Ändpunkt för att skicka in',
   systemsWithAnApiToken:
     'System med en API-token som får redigera data skickar { "records": [ … ] }, där varje post är ett objekt med identifieraren och de mappade kolumnerna som egenskaper.',
   upstreamSystemsWhoseFilesOr:
     'Källsystem vars filer, eller JSON-poster de skickar in, importeras med en sparad mappning. Var och en skriver sina värden som en egen källa, och bara rader som ändrats sedan förra importen tillämpas.',
-  importAFile: 'Importera en fil',
-  noSourcesYetImportA:
-    'Inga källor ännu. Importera en fil och spara mappningen som en källa för att återanvända den.',
+  newSource: 'Ny källa',
+  noSourcesYet: 'Inga källor ännu',
+  sourceForFiles:
+    'Återanvänd en mappning: nästa fil från samma system behöver ingen mappning, och bara det som ändrats importeras.',
+  sourceForPushes:
+    'Ta emot poster: varje källa har en adress som ett system kan skicka JSON-poster till, helt utan fil.',
   unknownIdentifiersAreReported: 'Okända identifierare rapporteras.',
   unknownIdentifiersCreateNewRecords: 'Okända identifierare skapar nya poster.',
   theValuesItImportedStay:
@@ -143,6 +154,7 @@ export const transfers: Translation<typeof en.transfers> = {
   errors: 'Fel',
   started2: 'Startade',
   noJobsYet: 'Inga jobb ännu.',
+  noFilesYet: 'Inga importer eller exporter ännu.',
   noJobsMatch: 'Inga jobb matchar.',
   step_upload: 'Ladda upp',
   missingColumns: 'Filen saknar kolumnen {{columns}}, som källan mappar',

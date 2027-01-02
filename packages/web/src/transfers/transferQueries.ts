@@ -17,15 +17,15 @@ export const transfersKey = (workspace: string) => ['transfers', workspace] as c
 
 const isActive = (run: TransferRun) => run.status === 'queued' || run.status === 'running';
 
-/** Polls while a run is queued or running. */
-export const transferRunsQuery = (workspace: string, search: TransfersSearch) =>
+/** Polls while a run is queued or running. With `files`, only imports and exports are listed. */
+export const transferRunsQuery = (workspace: string, search: TransfersSearch, files: boolean) =>
   queryOptions({
-    queryKey: [...transfersKey(workspace), 'runs', search.status, search.kind],
+    queryKey: [...transfersKey(workspace), 'runs', search.status, search.kind, files],
     queryFn: () =>
       api.transfers.runs.list({
         workspace,
         status: search.status,
-        kind: search.kind,
+        kind: search.kind ?? (files ? 'import,export' : undefined),
         limit: TRANSFER_PAGE_SIZE,
         offset: 0
       }),

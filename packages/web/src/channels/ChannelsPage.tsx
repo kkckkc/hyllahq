@@ -174,7 +174,7 @@ export const ChannelsPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.dataInOut')}
+        eyebrow={t('navigation.publishing')}
         title={t('common.catalogsChannels')}
         subtitle={<span className={styles.intro}>{t('channels.catalogsChannelsIntro')}</span>}
       >

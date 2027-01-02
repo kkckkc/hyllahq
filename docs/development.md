@@ -39,6 +39,9 @@ check values, one of them paused and one a draft. Four sample photos are availab
 in the asset library and on their products when file storage is configured. Bootstrap reuses the
 same storage keys for those photos and skips media with in-memory storage.
 
+The demo has an import source, ERP, for files with the columns `Item number`, `Net weight`, `Origin` and
+`Carton quantity`; it matches products on their ERP identifier, and is listed under Import & export → Sources.
+
 The demo also has four delivery targets that need no credentials: a JSON download, a CSV price list and a
 JSON sync with photos for the web shop, and a Swedish CSV download for the print catalogue. Use "Deliver
 now" to try them. The price list and the sync write to `price-list` and `shop-sync` below

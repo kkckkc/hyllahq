@@ -128,7 +128,7 @@ test('keeps a target up to date with what matches, and copies it for another lan
   // Both are in the overview of all channels
   await page
     .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Data in & out' })
+    .getByRole('link', { name: 'Publishing' })
     .click();
   await page
     .getByRole('navigation', { name: 'Main' })

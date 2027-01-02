@@ -92,8 +92,12 @@ import { WebhooksPage } from './settings/WebhooksPage';
 import { SuggestModelPage } from './modelProposals/SuggestModelPage';
 import { ModelTransferPage } from './modelTransfer/ModelTransferPage';
 import { SettingsLayout } from './settings/SettingsLayout';
-import { ImportPage } from './transfers/ImportPage';
-import { ImportSourcesPage } from './transfers/ImportSourcesPage';
+import { ImportExportPage } from './transfers/ImportExportPage';
+import {
+  type ImportExportSearch,
+  importExportSearch,
+  transfersSearch
+} from './transfers/transfersSearch';
 import { ChangesPage } from './changes/ChangesPage';
 import { CHANGE_VIEWS, type ChangesSearch } from './changes/changeRequestQueries';
 import { ConflictsPage } from './conflicts/ConflictsPage';
@@ -1039,22 +1043,10 @@ const anomaliesRoute = createRoute({
   component: AnomaliesPage
 });
 
-const transferStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
-
 const transfersRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'jobs',
-  validateSearch: (search: Record<string, unknown>): TransfersSearch => {
-    const status = transferStatuses.find(candidate => candidate === search['status']);
-    const kind = (['import', 'export', 'bulk'] as const).find(
-      candidate => candidate === search['kind']
-    );
-    return {
-      ...(status ? { status } : {}),
-      ...(kind ? { kind } : {}),
-      ...(typeof search['run'] === 'string' && search['run'] !== '' ? { run: search['run'] } : {})
-    };
-  },
+  validateSearch: (search: Record<string, unknown>): TransfersSearch => transfersSearch(search),
   component: () => {
     const navigate = transfersRoute.useNavigate();
     return (
@@ -1066,17 +1058,47 @@ const transfersRoute = createRoute({
   }
 });
 
+const importExportRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'import-export',
+  validateSearch: (search: Record<string, unknown>): ImportExportSearch =>
+    importExportSearch(search),
+  component: () => {
+    const navigate = importExportRoute.useNavigate();
+    return (
+      <ImportExportPage
+        search={importExportRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
+/** Import and import sources were pages of their own. */
 const importRoute = createRoute({
-  beforeLoad: requireCan('data.edit'),
   getParentRoute: () => workspaceRoute,
   path: 'import',
-  component: ImportPage
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/$workspace/import-export',
+      params,
+      search: { tab: 'import' },
+      replace: true
+    });
+  }
 });
 
 const importSourcesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'import-sources',
-  component: ImportSourcesPage
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/$workspace/import-export',
+      params,
+      search: { tab: 'sources' },
+      replace: true
+    });
+  }
 });
 
 const conflictsRoute = createRoute({
@@ -1226,6 +1248,7 @@ export const router = createRouter({
         translationsRoute,
         anomaliesRoute,
         transfersRoute,
+        importExportRoute,
         importRoute,
         importSourcesRoute,
         conflictsRoute,

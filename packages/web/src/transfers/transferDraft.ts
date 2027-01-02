@@ -7,6 +7,10 @@ import {
   type TransferRun
 } from '@hyllahq/api-types/transfersContract';
 
+/** Whether a chosen file is XML, which only BMEcat catalogs are; else it is a table. */
+export const isXmlFile = ({ name, type }: Pick<File, 'name' | 'type'>) =>
+  /\.xml$/i.test(name) || type === 'application/xml' || type === 'text/xml';
+
 /** What the mapping step needs to know of an attribute. */
 export type MappableAttribute = {
   id: string;

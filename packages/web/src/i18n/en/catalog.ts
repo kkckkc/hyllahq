@@ -306,7 +306,7 @@ export const catalog = {
   changeRecords: 'Change {{records}}',
   findReplace: 'Find & replace',
   allTextAttributes: 'All text attributes',
-  openInJobs: 'Open in Jobs',
+  openInJobs: 'Open in Background jobs',
   find: 'Find',
   replaceWith: 'Replace with',
   in: 'In',
@@ -400,7 +400,7 @@ export const catalog = {
   recordsAndVariantsSelected_other: '{{count, num}} records and their variants selected',
   ownedUpstream: '{{attribute}} (owned upstream)',
   runsInBackground:
-    '[name] runs in the background. You will be told in your inbox when it is done, and you can review and undo its changes on the Jobs page.',
+    '[name] runs in the background. You will be told in your inbox when it is done, and you can review and undo its changes on the Background jobs page.',
   familyFilter: 'Family: {{family}}',
   hintDraft: 'Being edited, not ready for use',
   hintActive: 'In use',

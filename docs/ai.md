@@ -76,7 +76,7 @@ channel's settings. Generated output exceeding a channel or attribute limit is r
 
 `POST .../ai/generate-content` takes a bulk `selection`, `channel`, `locale`, `kinds` (`title`,
 `description`, `bullets`), `instructions` and `missing_only`. It starts a `bulk.ai_generate_content`
-job, including for a single record. The Jobs page reports progress and field errors. The valid
+job, including for a single record. The Background jobs page reports progress and field errors. The valid
 proposals go through the existing AI suggestions review workflow, with the prompt and model stored
 as provenance. Cancel and resume continue from the last committed batch of records.
 
@@ -151,7 +151,7 @@ does; a plugin provider does when it has a `classify` method (see
   `instructions` and `provider` (the first that can classify when left out). Only a record without
   a parent can be classified, and the family of a tree with a variant definition is not asked for.
 - `POST .../ai/classify` does the same for a selection of records, like a bulk action, in a job of
-  type `bulk.ai_classify`. It is followed on the Jobs page; it changes nothing on the records, and
+  type `bulk.ai_classify`. It is followed on the Background jobs page; it changes nothing on the records, and
   its changed count is of records it proposed something for. A record the provider could not
   classify is reported and skipped.
 

@@ -101,7 +101,8 @@ export const ai = {
   contentMaxBullets: 'Maximum bullet points',
   contentMaxBulletLength: 'Maximum characters per bullet',
   generateContent: 'Generate content',
-  generationStarted: 'Content generation runs in the background. Follow it on the Jobs page.',
+  generationStarted:
+    'Content generation runs in the background. Follow it on the Background jobs page.',
   generateMissingOnly: 'Generate only missing values',
   generationReviewHint: 'Generated content is saved as suggestions for review.',
   fillEmpty: 'AI fill empty cells',
@@ -162,6 +163,6 @@ export const ai = {
   selectClassification: 'Select the suggested {{target}} for {{record}}',
   selectAllShown: 'Select all shown',
   classifyRunsInBackground:
-    '[name] runs in the background. Follow it on the Jobs page; its suggestions are listed under Changes, AI classifications, as they come.',
+    '[name] runs in the background. Follow it on the Background jobs page; its suggestions are listed under Changes, AI classifications, as they come.',
   kind: 'Kind'
 };

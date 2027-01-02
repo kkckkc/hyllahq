@@ -40,7 +40,7 @@ export const DeliveriesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.dataInOut')}
+        eyebrow={t('navigation.publishing')}
         title={t('targets.title')}
         subtitle={t('targets.subtitle')}
       />

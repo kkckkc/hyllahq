@@ -31,7 +31,7 @@ export const ErpSetupStep = () => {
       <p>{t('workspaces.erpHelp')}</p>
       <SuggestModelContent setup />
       {canImport && (types.data?.length ?? 0) > 0 && (
-        <Link to="/$workspace/import" params={{ workspace }}>
+        <Link to="/$workspace/import-export" params={{ workspace }} search={{ tab: 'import' }}>
           {t('workspaces.openRecordImport')}
         </Link>
       )}

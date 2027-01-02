@@ -39,7 +39,7 @@ export const changes = {
   rejectAll: 'Reject all',
   approveRun: 'Approve everything from “{{run}}”?',
   approveRunText:
-    'Values that have changed since they were proposed are left waiting and reported on the Jobs page.',
+    'Values that have changed since they were proposed are left waiting and reported on the Background jobs page.',
   approveCount_one: 'Approve {{count, num}} request',
   approveCount_other: 'Approve {{count, num}} requests',
   rejectCount_one: 'Reject {{count, num}} request',
