@@ -2,7 +2,7 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const externalConnectors: Translation<typeof en.externalConnectors> = {
-  title: 'Sandlådekopplingar',
+  title: 'Kopplingar',
   subtitle:
     'Kopplingar som hämtar eller skickar poster och levereras som JavaScript-paket. De körs i en sandlåda och kan bara anropa värdar du godkänner.',
   add: 'Lägg till koppling',

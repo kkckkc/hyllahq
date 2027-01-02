@@ -52,6 +52,28 @@
   }
 }
 
+/* Entries under a heading of their own */
+.group,
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group + .group {
+  margin-top: 1rem;
+}
+
+.groupLabel {
+  padding-bottom: 0.25rem;
+}
+
 /* A second level: the children of the selected entry, set in from it */
 .children {
   display: flex;

@@ -1,5 +1,5 @@
 export const externalConnectors = {
-  title: 'Sandboxed connectors',
+  title: 'Connectors',
   subtitle:
     'Connectors that pull or push records, supplied as JavaScript bundles. They run in a sandbox, and can only request the hosts you approve.',
   add: 'Add connector',

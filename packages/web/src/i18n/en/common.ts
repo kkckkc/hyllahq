@@ -123,7 +123,7 @@ export const common = {
   settings: 'Settings',
   serviceAccounts: 'Service accounts',
   users: 'Users',
-  apiTokens: 'API tokens',
+  apiTokens: 'My API tokens',
   webhooks: 'Webhooks',
   changePassword: 'Change password',
   createWorkspace: 'Create workspace',

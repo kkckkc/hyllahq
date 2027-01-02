@@ -34,7 +34,7 @@ Send `Authorization: Bearer <token>` with every request. The token is one of the
   owner's access, optionally limited to catalogs, locales and attribute groups. It never has more
   than its owner has now. Tokens cannot do what is meant for a person: account and token
   management, webhooks and service accounts.
-  - **Personal tokens** are created by a user under Settings > API tokens (`/api/auth/tokens`).
+  - **Personal tokens** are created by a user under Settings > My API tokens (`/api/auth/tokens`).
     They stop working when that user loses access.
   - **Service account tokens** are for integrations. A service account is a member of one
     workspace that is not a person. It has roles like any member, has no password and cannot sign

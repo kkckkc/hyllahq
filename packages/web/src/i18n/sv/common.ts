@@ -126,7 +126,7 @@ export const common: Translation<typeof en.common> = {
   settings: 'Inställningar',
   serviceAccounts: 'Tjänstekonton',
   users: 'Användare',
-  apiTokens: 'API-token',
+  apiTokens: 'Mina API-token',
   webhooks: 'Webhookar',
   changePassword: 'Byt lösenord',
   createWorkspace: 'Skapa arbetsyta',

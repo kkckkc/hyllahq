@@ -50,7 +50,7 @@ export const workspaces = {
   colourBlue: 'Blue',
   colourPurple: 'Purple',
   colourPink: 'Pink',
-  appearance: 'Appearance',
+  appearance: 'Workspace appearance',
   appearanceHelp:
     'How the workspace is shown in the workspace switcher and in the list of workspaces.',
   appearanceKeywords: 'environment production staging demo colour color avatar',

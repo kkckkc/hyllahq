@@ -27,6 +27,10 @@ test('switches between required values and content score, and keeps it in the ad
 
 test('keeps the dictionary under Settings', async ({ page }) => {
   await page.goto('/default/settings');
+  await expect(page).toHaveURL(/\/default\/settings\/setup$/);
+  const languageAndText = page.getByRole('list', { name: 'Language & text' });
+  await expect(languageAndText.getByRole('link')).toHaveText(['Languages', 'Glossary', 'Spelling']);
+  await page.screenshot({ path: test.info().outputPath('settings-menu.png') });
   await page.getByRole('link', { name: 'Spelling', exact: true }).click();
   await page.getByRole('textbox', { name: 'Word' }).fill('Hyllatest');
   await page.getByRole('button', { name: 'Add word' }).click();

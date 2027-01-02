@@ -1,5 +1,5 @@
 export const settings = {
-  requireProposals: 'Require proposals',
+  requireProposals: 'Change proposals',
   requireProposalsHelp:
     'People and roles chosen here propose changes for review instead of saving them. Values of chosen attribute groups are proposed by everyone.',
   requireProposalsSaved: 'The policy was saved',

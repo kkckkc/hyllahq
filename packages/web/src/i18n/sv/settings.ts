@@ -2,7 +2,7 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const settings: Translation<typeof en.settings> = {
-  requireProposals: 'Kräv förslag',
+  requireProposals: 'Ändringsförslag',
   requireProposalsHelp:
     'De personer och roller som väljs här föreslår ändringar för granskning i stället för att spara dem. Värden i valda attributgrupper föreslås av alla.',
   requireProposalsSaved: 'Policyn sparades',
