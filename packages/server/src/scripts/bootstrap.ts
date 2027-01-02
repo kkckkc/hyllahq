@@ -17,6 +17,7 @@ import { seedDemoAttention } from '../domain/demoAttention';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { prepareDemoAiConfig } from '../domain/ai/demoAiConfig';
 import { checkAdminInput, createAdminUser } from '../domain/auth/createAdminUser';
+import { seedDemoDeliveryTargets } from '../domain/deliveries/demoDeliveryTargets';
 import { seedDemoUsers } from '../domain/auth/demoUsers';
 import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
@@ -108,6 +109,10 @@ const main = async () => {
     console.log(`Added ${relations.types} relation types with ${relations.relations} relations.`);
 
     console.log(`Added ${await seedDemoRules(db)} rules.`);
+
+    if (dataset === 'demo') {
+      console.log(`Added ${await seedDemoDeliveryTargets(db, admin.id)} delivery targets.`);
+    }
 
     const attention = await seedDemoAttention(db);
     console.log(

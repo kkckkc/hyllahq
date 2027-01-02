@@ -39,6 +39,12 @@ check values, one of them paused and one a draft. Four sample photos are availab
 in the asset library and on their products when file storage is configured. Bootstrap reuses the
 same storage keys for those photos and skips media with in-memory storage.
 
+The demo also has four delivery targets that need no credentials: a JSON download, a CSV price list and a
+JSON sync with photos for the web shop, and a Swedish CSV download for the print catalogue. Use "Deliver
+now" to try them. The price list and the sync write to `price-list` and `shop-sync` below
+[`DEV_DELIVERY_DIR`](#developer-tooling), which is `packages/server/data/deliveries` with `pnpm dev`. The sync has
+an hourly schedule that starts paused.
+
 Use `pnpm bootstrap --dataset test` with the same development database and admin options to load
 the compact catalog used by automated API tests, with five product models and their nine variants.
 
