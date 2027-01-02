@@ -2,6 +2,7 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const jobs: Translation<typeof en.jobs> = {
+  systemJobs: 'Systemjobb',
   error: 'Fel',
   payload: 'Nyttolast',
   priority: '{{run}} · prioritet {{priority}}',

@@ -529,7 +529,7 @@
       - @id:hh.model.external-taxonomies.version-check
         When Google publishes a new version of its taxonomy, administrators of workspaces that hold an earlier one are
         notified once, with a link to the tree to import it into. Platform administrators can switch the daily check
-        off on the Jobs page under Settings.
+        off on the System jobs page under Settings.
       - @id:hh.model.external-taxonomies.change-list
         Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
         replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match
@@ -1910,7 +1910,7 @@
 
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
-      servers, schedules and runs, trigger or enable schedules and cancel queued runs. A Jobs page under Settings shows
+      servers, schedules and runs, trigger or enable schedules and cancel queued runs. A System jobs page under Settings shows
       server availability, schedules and run history filtered by status and type, with attempts, progress, errors and
       results. Administrators can also ask a running run to stop.
 

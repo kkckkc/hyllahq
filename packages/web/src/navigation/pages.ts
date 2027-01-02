@@ -491,7 +491,7 @@ export const PAGES = [
   {
     id: 'system-jobs',
     get label() {
-      return t('common.jobs');
+      return t('jobs.systemJobs');
     },
     section: 'settings',
     to: '/$workspace/settings/jobs',
