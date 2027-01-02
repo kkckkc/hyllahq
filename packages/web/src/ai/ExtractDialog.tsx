@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { rich } from '../i18n/rich';
 import { localesQuery } from '../locales/localeQueries';
@@ -125,18 +126,12 @@ export const ExtractDialog = ({
               <div className={styles.popover}>
                 <Field>
                   <FieldLabel>{t('ai.extractLocale')}</FieldLabel>
-                  <select
-                    className={styles.select}
-                    aria-label={t('ai.extractLocale')}
+                  <ChoiceSelect
+                    label={t('ai.extractLocale')}
                     value={locale?.code ?? ''}
-                    onChange={event => setChosen(event.target.value)}
-                  >
-                    {locales.map(item => (
-                      <option key={item.code} value={item.code}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
+                    items={locales.map(item => ({ value: item.code, label: item.label }))}
+                    onChange={setChosen}
+                  />
                 </Field>
                 <Checkbox checked={missingOnly} onCheckedChange={setMissingOnly}>
                   {t('ai.onlyWithoutValue')}

@@ -25,6 +25,7 @@ import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { relativeTime } from '../catalog/relativeTime';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -98,18 +99,12 @@ const SendDialog = ({
           <DialogBody>
             <Field>
               <FieldLabel>{t('translations.service')}</FieldLabel>
-              <select
-                className={styles.select}
-                aria-label={t('translations.service')}
+              <ChoiceSelect
+                label={t('translations.service')}
                 value={chosen ?? ''}
-                onChange={event => setService(event.target.value)}
-              >
-                {services.data?.map(candidate => (
-                  <option key={candidate.code} value={candidate.code}>
-                    {candidate.label}
-                  </option>
-                ))}
-              </select>
+                items={(services.data ?? []).map(item => ({ value: item.code, label: item.label }))}
+                onChange={setService}
+              />
             </Field>
             {chosen === AI_TRANSLATION_SERVICE && (
               <p className={styles.muted}>
@@ -118,19 +113,15 @@ const SendDialog = ({
             )}
             <Field>
               <FieldLabel>{t('translations.onlyEntityType')}</FieldLabel>
-              <select
-                className={styles.select}
-                aria-label={t('translations.onlyEntityType')}
+              <ChoiceSelect
+                label={t('translations.onlyEntityType')}
                 value={entityType}
-                onChange={event => setEntityType(event.target.value)}
-              >
-                <option value="">{t('translations.everyEntityType')}</option>
-                {entityTypes.data?.map(candidate => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.label}
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('translations.everyEntityType') },
+                  ...(entityTypes.data ?? []).map(({ id, label }) => ({ value: id, label }))
+                ]}
+                onChange={setEntityType}
+              />
             </Field>
             <Field>
               <FieldLabel>{t('translations.jobName')}</FieldLabel>

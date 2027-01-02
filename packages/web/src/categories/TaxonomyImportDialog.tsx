@@ -11,6 +11,7 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
@@ -113,24 +114,21 @@ export const TaxonomyImportDialog = ({
               <>
                 <DialogField label={t('categories.taxonomySource')}>
                   {id => (
-                    <select
+                    <ChoiceSelect
                       id={id}
-                      // biome-ignore lint/a11y/noAutofocus: otherwise the close button of the dialog has the focus
                       autoFocus
-                      className={styles.select}
+                      label={t('categories.taxonomySource')}
                       value={source}
-                      onChange={event => {
-                        const next = event.target.value as TaxonomySource;
+                      items={Object.entries(SOURCE_NAMES).map(([value, label]) => ({
+                        value,
+                        label
+                      }))}
+                      onChange={value => {
+                        const next = value as TaxonomySource;
                         setSource(next);
                         setLabel(SOURCE_NAMES[next]);
                       }}
-                    >
-                      {Object.entries(SOURCE_NAMES).map(([value, name]) => (
-                        <option key={value} value={value}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                 </DialogField>
                 <DialogField label={t('common.name')}>

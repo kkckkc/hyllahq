@@ -6,6 +6,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { api } from '../lib/apiClient';
 import styles from './Portal.module.css';
 import { type Draft, draftKey, itemsOf, valueToText } from './portalValue';
@@ -59,21 +60,17 @@ const ValueInput = ({
           ]
         : optionsOf(attribute);
     return (
-      <select
-        className={styles.select}
-        aria-label={label}
-        aria-invalid={invalid}
+      <ChoiceSelect
+        invalid={invalid}
         disabled={disabled}
+        label={label}
         value={value}
-        onChange={event => onChange(event.target.value)}
-      >
-        <option value="">{t('suppliers.yesNo')}</option>
-        {options.map(option => (
-          <option key={option.code} value={option.code}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        items={[
+          { value: '', label: t('suppliers.yesNo') },
+          ...options.map(item => ({ value: item.code, label: item.label }))
+        ]}
+        onChange={onChange}
+      />
     );
   }
   return (

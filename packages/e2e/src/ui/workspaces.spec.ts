@@ -201,8 +201,8 @@ test('configures a workspace and resumes skipped setup steps', async ({ page }) 
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('Code (for example sv-SE)', { exact: false }).fill('sv-SE');
   await dialog.getByLabel('Name').fill('Swedish');
-  await expect(dialog.getByLabel('Fallback, tried when this locale has no value')).toHaveValue(
-    'en'
+  await expect(dialog.getByLabel('Fallback, tried when this locale has no value')).toHaveText(
+    'English (en)'
   );
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(dialog).toHaveCount(0);

@@ -1,5 +1,6 @@
 import type { TaskStatus } from '@hyllahq/api-types/tasksContract';
 import { Button } from '@hyllahq/components/Button';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { InboxEyebrow } from '../routes/InboxEyebrow';
 import { PageHeader } from '../routes/PageHeader';
@@ -76,32 +78,27 @@ const TaskList = ({
     <div className={styles.page}>
       <PageHeader eyebrow={<InboxEyebrow />} title={t('tasks.heading')}>
         <div className={styles.filters}>
-          <label>
-            {t('tasks.viewLabel')}
-            <select
+          <Field>
+            <FieldLabel>{t('tasks.viewLabel')}</FieldLabel>
+            <ChoiceSelect
+              label={t('tasks.viewLabel')}
               value={view}
-              onChange={event => onSearchChange({ view: event.target.value as TaskView, status })}
-            >
-              {TASK_VIEWS.filter(view => view !== 'all' || canAdminister).map(view => (
-                <option key={view} value={view}>
-                  {t(`tasks.view.${view}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('tasks.productStatus')}
-            <select
+              items={TASK_VIEWS.filter(view => view !== 'all' || canAdminister).map(view => ({
+                value: view,
+                label: t(`tasks.view.${view}`)
+              }))}
+              onChange={view => onSearchChange({ view: view as TaskView, status })}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>{t('tasks.productStatus')}</FieldLabel>
+            <ChoiceSelect
+              label={t('tasks.productStatus')}
               value={status}
-              onChange={event => onSearchChange({ view, status: event.target.value as TaskStatus })}
-            >
-              {TASK_STATUSES.map(status => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </select>
-          </label>
+              items={TASK_STATUSES.map(status => ({ value: status, label: statusLabel(status) }))}
+              onChange={status => onSearchChange({ view, status: status as TaskStatus })}
+            />
+          </Field>
         </div>
       </PageHeader>
       {query.error ? (

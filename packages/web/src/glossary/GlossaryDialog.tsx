@@ -18,10 +18,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import styles from './GlossaryPage.module.css';
 
 /** Adds a term to the glossary, or changes one. */
 export const GlossaryDialog = ({
@@ -79,19 +79,18 @@ export const GlossaryDialog = ({
           <DialogBody>
             <Field>
               <FieldLabel>{t('glossary.language')}</FieldLabel>
-              <select
-                aria-label={t('glossary.language')}
-                className={styles.select}
+              <ChoiceSelect
+                label={t('glossary.language')}
                 value={locale}
-                onChange={event => setLocale(event.target.value)}
-              >
-                <option value="">{t('glossary.everyLanguage')}</option>
-                {targets.map(candidate => (
-                  <option key={candidate.code} value={candidate.code}>
-                    {candidate.label} ({candidate.code})
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('glossary.everyLanguage') },
+                  ...targets.map(item => ({
+                    value: item.code,
+                    label: `${item.label} (${item.code})`
+                  }))
+                ]}
+                onChange={setLocale}
+              />
             </Field>
             <Field>
               <FieldLabel>{t('glossary.term')}</FieldLabel>

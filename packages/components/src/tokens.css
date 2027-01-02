@@ -122,7 +122,6 @@
   /* Browsers give these a font of their own */
   button,
   input,
-  select,
   textarea {
     font-family: inherit;
     font-size: inherit;

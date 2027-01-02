@@ -13,6 +13,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { typeLabel } from '../i18n/labels';
 import { localesQuery } from '../locales/localeQueries';
@@ -126,20 +127,14 @@ export const DraftEditor = ({
                   typeLabel(attribute.type)
                 ) : (
                   <div className={styles.inline}>
-                    <select
-                      className={styles.select}
-                      aria-label={t('modelProposals.typeOf', { item: attribute.label })}
+                    <ChoiceSelect
+                      label={t('modelProposals.typeOf', { item: attribute.label })}
                       value={attribute.type}
-                      onChange={event =>
-                        update(retypeAttribute(draft, index, event.target.value as AttributeType))
+                      items={PROPOSED_TYPES.map(type => ({ value: type, label: typeLabel(type) }))}
+                      onChange={type =>
+                        update(retypeAttribute(draft, index, type as AttributeType))
                       }
-                    >
-                      {PROPOSED_TYPES.map(type => (
-                        <option key={type} value={type}>
-                          {typeLabel(type)}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     {attribute.type !== 'boolean' && (
                       <Button
                         type="button"
@@ -174,21 +169,17 @@ export const DraftEditor = ({
                     {attribute.localizable && (
                       <>
                         {' '}
-                        <select
-                          className={styles.select}
-                          aria-label={t('modelProposals.languageOf', { item: column.column })}
+                        <ChoiceSelect
+                          label={t('modelProposals.languageOf', { item: column.column })}
                           value={column.locale ?? ''}
-                          onChange={event =>
-                            update(localizeColumn(draft, column.column, event.target.value || null))
+                          items={[
+                            { value: '', label: t('modelProposals.noLanguage') },
+                            ...locales.map(item => ({ value: item.code, label: item.label }))
+                          ]}
+                          onChange={code =>
+                            update(localizeColumn(draft, column.column, code === '' ? null : code))
                           }
-                        >
-                          <option value="">{t('modelProposals.noLanguage')}</option>
-                          {locales.map(locale => (
-                            <option key={locale.code} value={locale.code}>
-                              {locale.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </>
                     )}
                     <div className={styles.samples}>{column.samples.slice(0, 3).join(' · ')}</div>

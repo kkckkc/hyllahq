@@ -8,16 +8,6 @@
   justify-self: start;
 }
 
-.filters label {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.filters select {
-  font: inherit;
-  color: inherit;
-}
-
 .metadata,
 .filters {
   display: flex;

@@ -101,3 +101,22 @@ export const chooseForTarget = async (page: Page, name: string, action: RegExp) 
     .click();
   await page.getByRole('menuitem', { name: action }).click();
 };
+
+/** Adds the first field that the list offers, and gives the key it is saved under. */
+export const addFirstField = async (dropdown: Locator, offered?: number) => {
+  const page = dropdown.page();
+  await dropdown.click();
+  const options = page.getByRole('option');
+  if (offered !== undefined) await expect(options).toHaveCount(offered);
+  const label = await options.first().innerText();
+  await options.first().click();
+  // Added above the list, which is ready for another one
+  await expect(page.getByRole('button', { name: `Remove ${label}`, exact: true })).toBeVisible();
+
+  // A mapped attribute goes by its field, shown in brackets, and another one by its id
+  const mapped = /\(([^()]+)\)$/.exec(label)?.[1];
+  if (mapped !== undefined) return mapped;
+  const response = await page.request.get('/api/workspaces/default/attributes');
+  const attributes = (await response.json()) as { id: string; label: string }[];
+  return attributes.find(attribute => attribute.label === label)?.id ?? label;
+};

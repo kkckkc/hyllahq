@@ -3,6 +3,7 @@ import type { ModelProposalReport } from '@hyllahq/api-types/modelProposalContra
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type FormEvent, useId, useRef, useState } from 'react';
@@ -208,13 +209,20 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
           <div className={styles.fields}>
             <Field>
               <FieldLabel>{t('transfers.excelSheet')}</FieldLabel>
-              <select name="sheet" className={styles.select} defaultValue={proposal.sheet}>
-                {proposal.sheets.map(sheet => (
-                  <option key={sheet} value={sheet}>
-                    {sheet}
-                  </option>
-                ))}
-              </select>
+              <Select
+                name="sheet"
+                defaultValue={proposal.sheet}
+                items={proposal.sheets.map(sheet => ({ value: sheet, label: sheet }))}
+              >
+                <SelectTrigger aria-label={t('transfers.excelSheet')} />
+                <SelectContent>
+                  {proposal.sheets.map(sheet => (
+                    <SelectItem key={sheet} value={sheet}>
+                      {sheet}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field>
               <FieldLabel>{t('transfers.headerRow')}</FieldLabel>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickOption } from '../support/dropdown';
 
 const api = '/api/workspaces/battery-e2e';
 
@@ -17,7 +18,7 @@ test('creates a battery passport from the template and publishes a model', async
   await page.goto('/battery-e2e/channels');
   await page.getByRole('button', { name: 'New battery passport' }).click();
   const dialog = page.getByRole('dialog', { name: 'New battery passport' });
-  await dialog.getByRole('combobox', { name: 'Entity type' }).selectOption('pack');
+  await pickOption(dialog.getByRole('combobox', { name: 'Entity type' }), 'Battery pack');
   await dialog.getByRole('checkbox', { name: 'Electric vehicle' }).check();
   await dialog.getByRole('button', { name: 'Preview' }).click();
   await expect(
@@ -73,9 +74,10 @@ test('creates a battery passport from the template and publishes a model', async
   await settings.getByRole('button', { name: 'Access codes' }).click();
   await settings.getByRole('button', { name: 'New access code' }).click();
   await settings.getByRole('textbox', { name: 'Given to' }).fill('Scrapyard Ltd');
-  await settings
-    .getByRole('combobox', { name: 'Kind of reader' })
-    .selectOption('Treatment facility for vehicles or electronic waste');
+  await pickOption(
+    settings.getByRole('combobox', { name: 'Kind of reader' }),
+    'Treatment facility for vehicles or electronic waste'
+  );
   await settings.getByLabel('Expires').fill('2099-01-01');
   await settings.getByRole('button', { name: 'Create access code' }).click();
   const code = await settings

@@ -16,3 +16,20 @@ export const Default: StoryObj = {
     </Select>
   )
 };
+
+export const Nested: StoryObj = {
+  render: () => (
+    <Select>
+      <SelectTrigger aria-label="Parent" placeholder="Pick a parent" />
+      <SelectContent>
+        <SelectItem value="furniture">Furniture</SelectItem>
+        <SelectItem value="chairs" nested>
+          Chairs
+        </SelectItem>
+        <SelectItem value="office" nested={2}>
+          Office chairs
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  )
+};

@@ -5,6 +5,7 @@ import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { askModel } from '../../../server/src/domain/ai/aiModel';
 import { createTranslationSendJob } from '../../../server/src/domain/translations/translationJobs';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 
 const base = '/api/workspaces/default';
@@ -141,7 +142,7 @@ test('has the AI model translate, and submits the translations for approval', as
   await page.goto(`/default/translations?locale=${locale}`);
   await page.getByRole('button', { name: 'Send to translation service' }).click();
   const dialog = page.getByRole('dialog', { name: 'Send to translation service' });
-  await dialog.getByLabel('Service').selectOption({ label: 'AI' });
+  await pickOption(dialog.getByLabel('Service'), 'AI');
   await expect(dialog.getByText('AI translations are sent for approval')).toBeVisible();
   await dialog.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -175,7 +176,7 @@ test('shows glossary terms and suggests earlier translations', async ({ page }) 
   await page.goto('/default/settings/glossary');
   await page.getByRole('button', { name: 'Add term' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add term' });
-  await dialog.getByLabel('Language').selectOption(locale);
+  await pickOption(dialog.getByLabel('Language'), 'Danish (da)');
   const item = await firstNameToTranslate(page, 'todo', locale);
   const source = String(item.source.value);
   await dialog.getByLabel('Term', { exact: true }).fill(source);

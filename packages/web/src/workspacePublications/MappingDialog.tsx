@@ -19,6 +19,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -54,23 +55,21 @@ const Mappings = ({
         return (
           <div key={item.code}>
             <label htmlFor={`${id}-${item.code}`}>{item.label}</label>
-            <select
+            <ChoiceSelect
               id={`${id}-${item.code}`}
               className={styles.select}
+              label={item.label}
               value={own.some(one => one.code === target) ? target : ''}
-              onChange={event => onChange(item.code, event.target.value)}
-            >
-              <option value="">{t('workspacePublications.doNotReceive')}</option>
-              {own.map(one => (
-                <option
-                  key={one.code}
-                  value={one.code}
-                  disabled={one.code !== target && taken.has(one.code)}
-                >
-                  {one.label}
-                </option>
-              ))}
-            </select>
+              items={[
+                { value: '', label: t('workspacePublications.doNotReceive') },
+                ...own.map(one => ({
+                  value: one.code,
+                  label: one.label,
+                  disabled: one.code !== target && taken.has(one.code)
+                }))
+              ]}
+              onChange={code => onChange(item.code, code)}
+            />
           </div>
         );
       })}

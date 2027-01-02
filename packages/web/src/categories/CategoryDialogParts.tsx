@@ -10,6 +10,7 @@ import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { type ReactNode, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import styles from './CategoryDialog.module.css';
 
@@ -72,22 +73,21 @@ export const ParentField = ({
 }) => (
   <DialogField label={t('categories.parent')}>
     {id => (
-      <select
+      <ChoiceSelect
         id={id}
-        // biome-ignore lint/a11y/noAutofocus: otherwise the close button of the dialog has the focus
         autoFocus={autoFocus}
-        className={styles.select}
+        label={t('categories.parent')}
         value={value}
-        onChange={event => onChange(event.target.value)}
-      >
-        <option value="">{t('categories.topLevel')}</option>
-        {options.map(({ category, depth }) => (
-          <option key={category.id} value={category.id}>
-            {'  '.repeat(depth)}
-            {category.label}
-          </option>
-        ))}
-      </select>
+        items={[
+          { value: '', label: t('categories.topLevel') },
+          ...options.map(({ category, depth }) => ({
+            value: category.id,
+            label: category.label,
+            nested: depth
+          }))
+        ]}
+        onChange={onChange}
+      />
     )}
   </DialogField>
 );

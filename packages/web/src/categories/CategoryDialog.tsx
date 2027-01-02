@@ -10,6 +10,7 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { type FormEvent, useState } from 'react';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
@@ -123,19 +124,16 @@ export const CategoryTreeDialog = ({
             {showCatalog && (
               <DialogField label={t('common.catalog')}>
                 {id => (
-                  <select
+                  <ChoiceSelect
                     id={id}
-                    className={styles.select}
+                    label={t('common.catalog')}
                     value={catalogCode}
-                    onChange={event => setCatalogCode(event.target.value)}
-                  >
-                    <option value="">{t('categories.noneSharedByTheWhole')}</option>
-                    {catalogs.map(catalog => (
-                      <option key={catalog.code} value={catalog.code}>
-                        {catalog.label}
-                      </option>
-                    ))}
-                  </select>
+                    items={[
+                      { value: '', label: t('categories.noneSharedByTheWhole') },
+                      ...catalogs.map(item => ({ value: item.code, label: item.label }))
+                    ]}
+                    onChange={setCatalogCode}
+                  />
                 )}
               </DialogField>
             )}

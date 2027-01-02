@@ -169,10 +169,10 @@ test('channels follow the market of their catalog until they have their own', as
   const affected = dialog.getByRole('region', { name: 'What changes when you save' });
 
   await market.getByRole('button', { name: 'Edit market' }).click();
-  await dialog.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Sweden' });
+  await pickOption(dialog.getByRole('combobox', { name: 'Country' }), 'Sweden');
   await dialog.getByRole('checkbox', { name: 'English' }).check();
   await dialog.getByRole('textbox', { name: /^Currencies/ }).fill('SEK');
-  await dialog.getByRole('combobox', { name: 'Size system' }).selectOption('EU');
+  await pickOption(dialog.getByRole('combobox', { name: 'Size system' }), 'EU');
   await expect(affected).toHaveText('No channel changes on save.');
   await dialog.getByRole('button', { name: 'Save market' }).click();
   await expect(dialog).toBeHidden();
