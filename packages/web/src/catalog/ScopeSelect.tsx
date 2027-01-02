@@ -42,16 +42,3 @@ export const ScopeSelect = ({
     </SelectContent>
   </Select>
 );
-
-/** The same choices as options of a native select, which cannot be styled and so indents by text. */
-export const ScopeOptions = ({ choices }: { choices: readonly ScopeChoice[] }) =>
-  choices.map(choice => (
-    <option
-      key={choice.value}
-      value={choice.value}
-      disabled={choice.disabled}
-      aria-label={choice.fullLabel}
-    >
-      {choice.nested ? `\u00a0\u00a0\u00a0\u00a0${choice.label}` : choice.label}
-    </option>
-  ));

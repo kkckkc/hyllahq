@@ -21,7 +21,7 @@ const evaluateReadiness = async () => {
 test('shows the channels under their catalogs and opens one', async ({ page }) => {
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Main' });
-  await menu.getByRole('link', { name: 'Data in & out' }).click();
+  await menu.getByRole('link', { name: 'Publishing' }).click();
   await menu.getByRole('link', { name: 'Catalogs & channels' }).click();
   await expect(page).toHaveURL(/\/default\/channels$/);
 

@@ -1,20 +1,23 @@
 import { rich } from '../i18n/rich';
 import { t } from '../i18n/i18n';
-import { importSourceValueSource, type UploadedFile } from '@hyllahq/api-types/transfersContract';
+import {
+  importSourceValueSource,
+  type TransferRun,
+  type UploadedFile
+} from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { IdentifierSystemSelect, identifierTypesOf } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
-import { PageHeader } from '../routes/PageHeader';
-import { BmecatImportCard } from './BmecatImportCard';
 import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
 import { MappingTable, useMappableAttributes } from './MappingTable';
 import { PolicySplit } from './PolicySplit';
@@ -24,6 +27,7 @@ import {
   guessColumn,
   guessSourceCode,
   guessSystem,
+  isXmlFile,
   mappingProblem,
   sameMapping,
   sourceProblem,
@@ -53,20 +57,26 @@ const Steps = ({ current }: { current: number }) => (
   </ol>
 );
 
-/**
- * Upload a CSV file, map its columns to attributes, or take the mapping of a saved source, and
- * start the import as a job.
- */
 /** The sheet and header row of a workbook, to start its import with. */
 const sheetOf = (file: UploadedFile) =>
   file.sheet === null ? {} : { sheet: file.sheet, header_row: file.header_row ?? 1 };
 
-export const ImportPage = () => {
+/**
+ * Upload a CSV file or workbook, map its columns to attributes, or take the mapping of a saved
+ * source, and start the import as a job. An XML file is a BMEcat catalog, which starts at once with
+ * the mapping of a saved source.
+ */
+export const ImportFile = ({
+  onStarted,
+  onCancel
+}: {
+  onStarted: (run: TransferRun) => void;
+  onCancel: () => void;
+}) => {
   const workspace = useWorkspaceId();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputId = useId();
-  const sourceFieldId = useId();
+  const helpId = useId();
   const { mappable, error: attributesError } = useMappableAttributes();
   const sources = useQuery(importSourcesQuery(workspace));
   const entityTypes = useQuery(entityTypesQuery(workspace));
@@ -84,6 +94,7 @@ export const ImportPage = () => {
   const [step, setStep] = useState(0);
 
   const source = sources.data?.find(candidate => candidate.id === sourceId) ?? null;
+  const bmecat = chosen !== null && isXmlFile(chosen);
   const edited = source !== null && !sameMapping(source, match, drafts);
 
   /** Takes a file, or another sheet of a workbook, as the one to map. */
@@ -113,6 +124,17 @@ export const ImportPage = () => {
   const upload = useMutation({
     mutationFn: (selected: File) => api.transfers.files.upload({ workspace, file: selected }),
     onSuccess: adopt
+  });
+
+  // A BMEcat catalog names its fields itself, so there are no columns to map before it starts
+  const importCatalog = useMutation({
+    mutationFn: (input: { source: string; file: File }) =>
+      api.transfers.imports.bmecat({ workspace, source_id: input.source, file: input.file }),
+    onSuccess: ({ run }) => {
+      queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
+      // Features without an attribute are reported where the run is followed
+      onStarted(run);
+    }
   });
 
   const preview = useMutation({
@@ -170,11 +192,7 @@ export const ImportPage = () => {
     onSuccess: run => {
       queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
       queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) });
-      navigate({
-        to: '/$workspace/jobs',
-        params: { workspace },
-        search: { run: run.id }
-      });
+      onStarted(run);
     }
   });
 
@@ -188,68 +206,102 @@ export const ImportPage = () => {
   const mappedCount = drafts.filter(draft => draft.attribute_id !== null).length;
   const samplesOf = (index: number) =>
     (file?.sample_rows ?? []).map(row => row[index] ?? '').filter(cell => cell.trim() !== '');
-  const failure = upload.error ?? preview.error ?? start.error ?? attributesError ?? sources.error;
+  const failure =
+    upload.error ??
+    importCatalog.error ??
+    preview.error ??
+    start.error ??
+    attributesError ??
+    sources.error;
   const creates = source !== null && source.create !== null && (!edited || saveSource);
   const clears = source !== null;
 
   const submitUpload = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen) upload.mutate(chosen);
+    if (!chosen) return;
+    if (!bmecat) upload.mutate(chosen);
+    else if (source) importCatalog.mutate({ source: source.id, file: chosen });
   };
+  const manageSources = (
+    <Link to="/$workspace/import-export" params={{ workspace }} search={{ tab: 'sources' }}>
+      {t('transfers.manageSources')}
+    </Link>
+  );
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('common.dataInOut')}
-        title={t('transfers.importCsv')}
-        subtitle={t('transfers.setsAttributeValuesOnRecords')}
-      />
-      <Steps current={step} />
+    <>
+      <p className={styles.muted}>{t('transfers.setsAttributeValuesOnRecords')}</p>
+      {!bmecat && <Steps current={step} />}
 
       {step === 0 && (
         <form className={styles.card} onSubmit={submitUpload}>
-          {(sources.data?.length ?? 0) > 0 && (
-            <div className={styles.fileField}>
-              <label htmlFor={sourceFieldId}>{t('common.source')}</label>
-              <select
-                id={sourceFieldId}
-                className={styles.select}
-                value={sourceId}
-                onChange={event => setSourceId(event.target.value)}
-              >
-                <option value="">{t('transfers.oneOffMapping')}</option>
-                {sources.data?.map(candidate => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.name} ({candidate.code})
-                  </option>
-                ))}
-              </select>
-              <p className={styles.muted}>
-                {t('transfers.savedSourceMaps')}{' '}
-                <Link to="/$workspace/import-sources" params={{ workspace }}>
-                  {t('transfers.manageSources')}
-                </Link>
-              </p>
-            </div>
-          )}
           <div className={styles.fileField}>
-            <label htmlFor={inputId}>{t('transfers.csvFileUtf8Separated')}</label>
+            <label htmlFor={inputId}>{t('transfers.fileToImport')}</label>
             <input
               id={inputId}
               type="file"
               required
-              accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={event => setChosen(event.target.files?.[0] ?? null)}
+              aria-describedby={helpId}
+              accept=".csv,.tsv,.txt,.xlsx,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/xml,text/xml"
+              onChange={event => {
+                setChosen(event.target.files?.[0] ?? null);
+                upload.reset();
+                importCatalog.reset();
+              }}
             />
+            <p id={helpId} className={styles.muted}>
+              {bmecat ? t('transfers.bmecatHelp') : t('transfers.fileFormats')}
+            </p>
           </div>
+          {bmecat && sources.data?.length === 0 && (
+            <p role="status">
+              {t('transfers.bmecatNeedsSource')} {manageSources}
+            </p>
+          )}
+          {(sources.data?.length ?? 0) > 0 && (
+            <div className={styles.fileField}>
+              <span aria-hidden="true">{t('common.source')}</span>
+              <ChoiceSelect
+                label={t('common.source')}
+                unmapped={bmecat && source === null}
+                value={sourceId}
+                items={[
+                  {
+                    value: '',
+                    label: bmecat ? t('transfers.chooseSource') : t('transfers.oneOffMapping')
+                  },
+                  ...(sources.data ?? []).map(candidate => ({
+                    value: candidate.id,
+                    label: `${candidate.name} (${candidate.code})`
+                  }))
+                ]}
+                onChange={setSourceId}
+              />
+              <p className={styles.muted}>
+                {t('transfers.savedSourceMaps')} {manageSources}
+              </p>
+            </div>
+          )}
+          {bmecat && source && <PolicySplit columns={source.columns} />}
           <div>
-            <Button type="submit" disabled={chosen === null || upload.isPending}>
-              {upload.isPending ? t('transfers.uploading') : t('common.upload')}
+            <Button
+              type="submit"
+              disabled={
+                chosen === null ||
+                upload.isPending ||
+                importCatalog.isPending ||
+                (bmecat && source === null)
+              }
+            >
+              {upload.isPending || importCatalog.isPending
+                ? t('transfers.uploading')
+                : bmecat
+                  ? t('transfers.importBmecatAction')
+                  : t('common.upload')}
             </Button>
           </div>
         </form>
       )}
-      {step === 0 && (sources.data?.length ?? 0) > 0 && <BmecatImportCard />}
 
       {step === 1 && file && (
         <>
@@ -266,23 +318,13 @@ export const ImportPage = () => {
               <div className={styles.inline}>
                 <Field>
                   <FieldLabel>{t('transfers.excelSheet')}</FieldLabel>
-                  <select
-                    className={styles.select}
+                  <ChoiceSelect
+                    label={t('transfers.excelSheet')}
                     value={file.sheet}
                     disabled={preview.isPending}
-                    onChange={event =>
-                      preview.mutate({
-                        sheet: event.target.value,
-                        header_row: file.header_row ?? 1
-                      })
-                    }
-                  >
-                    {file.sheets.map(sheet => (
-                      <option key={sheet} value={sheet}>
-                        {sheet}
-                      </option>
-                    ))}
-                  </select>
+                    items={file.sheets.map(sheet => ({ value: sheet, label: sheet }))}
+                    onChange={sheet => preview.mutate({ sheet, header_row: file.header_row ?? 1 })}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel>{t('transfers.headerRow')}</FieldLabel>
@@ -308,28 +350,19 @@ export const ImportPage = () => {
             <div className={styles.inline}>
               <Field>
                 <FieldLabel>{t('transfers.matchRecordsOnColumn')}</FieldLabel>
-                <select
-                  className={styles.select}
+                <ChoiceSelect
+                  label={t('transfers.matchRecordsOnColumn')}
                   value={match.column}
-                  onChange={event =>
-                    setMatch({
-                      column: event.target.value,
-                      system: guessSystem(event.target.value, systems) || match.system
-                    })
+                  items={file.columns.map(column => ({ value: column, label: column }))}
+                  onChange={column =>
+                    setMatch({ column, system: guessSystem(column, systems) || match.system })
                   }
-                >
-                  {file.columns.map(column => (
-                    <option key={column} value={column}>
-                      {column}
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
               <Field>
                 <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
                 <IdentifierSystemSelect
-                  className={styles.select}
-                  aria-label={t('transfers.identifierSystem')}
+                  label={t('transfers.identifierSystem')}
                   value={match.system}
                   entityTypeId={creates ? source.create?.entity_type_id : undefined}
                   onChange={system => setMatch({ ...match, system })}
@@ -423,17 +456,7 @@ export const ImportPage = () => {
 
       {step > 0 && (
         <div className={styles.footer}>
-          <Button
-            variant="ghost"
-            tone="neutral"
-            onClick={() =>
-              navigate({
-                to: '/$workspace/jobs',
-                params: { workspace },
-                search: {}
-              })
-            }
-          >
+          <Button variant="ghost" tone="neutral" onClick={onCancel}>
             {t('transfers.cancelImport')}
           </Button>
           <span className={styles.spacer} />
@@ -451,6 +474,6 @@ export const ImportPage = () => {
           )}
         </div>
       )}
-    </div>
+    </>
   );
 };

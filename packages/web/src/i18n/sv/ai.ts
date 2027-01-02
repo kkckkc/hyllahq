@@ -102,7 +102,7 @@ export const ai = {
   contentMaxBullets: 'Maximalt antal punkter',
   contentMaxBulletLength: 'Maximalt antal tecken per punkt',
   generateContent: 'Generera innehåll',
-  generationStarted: 'Innehållsgenereringen körs i bakgrunden. Följ den på sidan Jobb.',
+  generationStarted: 'Innehållsgenereringen körs i bakgrunden. Följ den på sidan Bakgrundsjobb.',
   generateMissingOnly: 'Generera endast saknade värden',
   generationReviewHint: 'Genererat innehåll sparas som förslag för granskning.',
   fillEmpty: 'Fyll tomma celler med AI',
@@ -163,6 +163,6 @@ export const ai = {
   selectClassification: 'Markera förslaget {{target}} för {{record}}',
   selectAllShown: 'Markera alla som visas',
   classifyRunsInBackground:
-    '[name] körs i bakgrunden. Följ det på sidan Jobb; förslagen visas under Ändringar, AI-klassificeringar, allt eftersom.',
+    '[name] körs i bakgrunden. Följ det på sidan Bakgrundsjobb; förslagen visas under Ändringar, AI-klassificeringar, allt eftersom.',
   kind: 'Typ'
 };

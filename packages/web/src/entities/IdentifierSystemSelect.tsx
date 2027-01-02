@@ -1,6 +1,6 @@
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import { useQuery } from '@tanstack/react-query';
-import type { ComponentProps } from 'react';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { entityTypesQuery } from './entityTypeQueries';
@@ -15,36 +15,50 @@ export const identifierTypesOf = (entityTypes: readonly EntityType[], entityType
 
 /** Chooses which system identifiers belong to, among the identifier types that are defined. */
 export const IdentifierSystemSelect = ({
+  label,
   value,
   onChange,
   entityTypeId,
   placeholder,
-  ...props
-}: Omit<ComponentProps<'select'>, 'value' | 'onChange'> & {
+  className,
+  unmapped
+}: {
+  label: string;
   value: string;
   onChange: (system: string) => void;
   /** Only the identifier types of this entity type */
-  entityTypeId?: string;
+  entityTypeId?: string | undefined;
   /** What no choice is called */
   placeholder?: string;
+  className?: string | undefined;
+  /** Marks that a choice is still to be made */
+  unmapped?: boolean;
 }) => {
   const entityTypes = useQuery(entityTypesQuery(useWorkspaceId()));
   const types = identifierTypesOf(entityTypes.data ?? [], entityTypeId);
   const known = value === '' || types.some(type => type.code === value);
   return (
-    <select {...props} value={value} onChange={event => onChange(event.target.value)}>
-      <option value="">{placeholder ?? t('transfers.choose')}</option>
-      {types.map(({ code, label }) => (
-        <option key={code} value={code}>
-          {label} ({code})
-        </option>
-      ))}
-      {/* What was saved before stays visible */}
-      {!known && (
-        <option value={value}>
-          {entityTypes.data ? t('entities.undefinedIdentifierType', { code: value }) : value}
-        </option>
-      )}
-    </select>
+    <ChoiceSelect
+      label={label}
+      value={value}
+      className={className}
+      unmapped={unmapped ?? false}
+      items={[
+        { value: '', label: placeholder ?? t('transfers.choose') },
+        ...types.map(type => ({ value: type.code, label: `${type.label} (${type.code})` })),
+        // What was saved before stays visible
+        ...(known
+          ? []
+          : [
+              {
+                value,
+                label: entityTypes.data
+                  ? t('entities.undefinedIdentifierType', { code: value })
+                  : value
+              }
+            ])
+      ]}
+      onChange={onChange}
+    />
   );
 };

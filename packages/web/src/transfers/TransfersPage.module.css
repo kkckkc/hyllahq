@@ -14,6 +14,16 @@
   padding: 1.25rem;
 }
 
+/* As .page, in a tab of a page that has its own padding */
+.runs {
+  display: flex;
+  flex: 999 1 36rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+  padding-right: 1.25rem;
+}
+
 .panel {
   display: flex;
   flex: 1 1 22rem;
@@ -303,6 +313,18 @@
   }
 }
 
+/* A form directly on the page */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 48rem;
+
+  & p {
+    margin: 0;
+  }
+}
+
 .fileField {
   display: flex;
   flex-direction: column;
@@ -330,17 +352,11 @@
   overflow-y: auto;
 }
 
-.select {
-  padding: 0.375rem 0.5rem;
-  border: var(--border-width) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: none;
-  color: inherit;
-  font: inherit;
-
-  &[data-unmapped] {
-    border-style: dashed;
-  }
+.uses {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
 }
 
 .scroll {
@@ -433,4 +449,16 @@
 .split dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* A hidden panel that stays mounted keeps the display of the hidden attribute */
+.tabPanel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+
+  /* The tabs already keep their distance */
+  & > p {
+    margin: 0;
+  }
 }

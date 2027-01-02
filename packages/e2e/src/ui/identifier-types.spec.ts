@@ -31,7 +31,8 @@ test('defines an identifier type, uses it on a record and keeps it while in use'
 
   await page.goto(`/default/catalog/${product.id}/${id}?tab=classification`);
   await page.getByRole('button', { name: 'Add identifier' }).click();
-  await page.getByLabel('System').selectOption(code);
+  await page.getByRole('combobox', { name: 'System' }).click();
+  await page.getByRole('option', { name: `(${code})` }).click();
   await page.getByLabel('Identifier', { exact: true }).fill('12a');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('The identifier can only have digits')).toBeVisible();

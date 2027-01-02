@@ -1,6 +1,8 @@
 export const navigation = {
   home: 'Home',
   dataQuality: 'Data quality',
+  importExport: 'Import & export',
+  publishing: 'Publishing',
   unitWaiting: 'waiting for you',
   pagesOf: 'Pages in {{group}}',
   collapseSidebar: 'Collapse sidebar',
@@ -11,8 +13,8 @@ export const navigation = {
   keywordsQuality: 'data quality completeness required values content score',
   keywordsSpelling: 'spell checker dictionary ignored words',
   keywordsTranslations: 'translate language locale outdated missing',
-  keywordsImport: 'upload csv excel',
-  keywordsJobs: 'export',
+  keywordsImportExport: 'upload download csv excel bmecat sources history jobs',
+  keywordsJobs: 'bulk actions imports exports progress',
   keywordsLanguages: 'locales',
   keywordsGlossary: 'terminology terms translate',
   keywordsMembers: 'access permissions',
@@ -20,5 +22,5 @@ export const navigation = {
   keywordsCopyModel: 'export import promote workspace configuration',
   keywordsSharedWorkspaces: 'publish receive upstream derived franchise',
   keywordsAuditLog: 'history',
-  keywordsSystemJobs: 'schedules'
+  keywordsSystemJobs: 'schedules servers'
 };

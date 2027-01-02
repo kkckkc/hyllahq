@@ -172,7 +172,7 @@ export const categories = {
   oldIdsUntil: 'Old ids are accepted until {{date}}.',
   importing: 'Importing…',
   importFailed: 'The import failed.',
-  importStillRunning: 'The import is still running. Follow it on the Jobs page.',
+  importStillRunning: 'The import is still running. Follow it on the Background jobs page.',
   typeToSearch: 'Type a name or an id to search',
   findCategory: 'Find category',
   noCategoriesMatch: 'No categories match.',

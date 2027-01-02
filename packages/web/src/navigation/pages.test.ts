@@ -20,24 +20,31 @@ describe('navEntries', () => {
     expect(names(admin, 'top')).toEqual(['home', 'inbox']);
     expect(names(admin, 'inbox')).toEqual(['changes', 'conflicts', 'tasks']);
     expect(names(admin, 'products')).toEqual(['categories', 'assets']);
-    expect(names(admin, 'manage')).toEqual(['group:model', 'group:quality', 'group:data']);
+    expect(names(admin, 'manage')).toEqual([
+      'group:model',
+      'group:quality',
+      'import-export',
+      'group:publishing'
+    ]);
+    expect(names(admin, 'unlisted')).toEqual(['jobs']);
     expect(names(admin, 'system')).toEqual(['settings']);
   });
 
   it('opens a group at its first page the user may see', () => {
     const landing = (context: NavContext) =>
       navEntries(context, 'manage').find(
-        entry => entry.kind === 'group' && entry.group.id === 'data'
+        entry => entry.kind === 'group' && entry.group.id === 'publishing'
       )!;
-    expect(landing(admin)).toMatchObject({ to: '/$workspace/import' });
-    expect(landing(viewer)).toMatchObject({ to: '/$workspace/import-sources' });
+    expect(landing(admin)).toMatchObject({ to: '/$workspace/channels' });
+    expect(landing(viewer)).toMatchObject({ to: '/$workspace/channels' });
   });
 
   it('still lists the groups with pages everyone sees while access loads', () => {
     expect(names({ access: undefined, user: undefined }, 'manage')).toEqual([
       'group:model',
       'group:quality',
-      'group:data'
+      'import-export',
+      'group:publishing'
     ]);
   });
 });
@@ -57,28 +64,22 @@ describe('groupPages', () => {
       'anomalies',
       'translations'
     ]);
-    expect(groupPages(admin, 'data').map(page => page.id)).toEqual([
-      'import',
-      'import-sources',
+    expect(groupPages(admin, 'publishing').map(page => page.id)).toEqual([
       'channels',
       'deliveries',
-      'releases',
-      'jobs'
+      'releases'
     ]);
   });
 
   it('skips the pages the user may not see', () => {
-    expect(groupPages(viewer, 'data').map(page => page.id)).toEqual([
-      'import-sources',
-      'channels',
-      'deliveries',
-      'releases',
-      'jobs'
+    expect(groupPages(viewer, 'quality').map(page => page.id)).toEqual([
+      'data-quality',
+      'anomalies'
     ]);
   });
 
   it('keeps every page of a group in the section of the group', () => {
-    const sections = { model: 'manage', data: 'manage' } as const;
+    const sections = { model: 'manage', publishing: 'manage' } as const;
     for (const page of PAGES) {
       const group = groupOf(page);
       if (group && group in sections) {

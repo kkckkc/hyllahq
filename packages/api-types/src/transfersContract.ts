@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { splitList } from './entitiesContract';
 import { recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 import { scopeSchema, unscoped } from './valuesContract';
 
@@ -501,7 +502,14 @@ export const transfersContract = {
         .input(
           workspaceParam.extend({
             status: transferStatusSchema.optional(),
-            kind: transferKindSchema.optional(),
+            kind: z
+              .string()
+              .transform(splitList)
+              .pipe(z.array(transferKindSchema))
+              .optional()
+              .describe(
+                `Comma separated: ${transferKindSchema.options.join(', ')}; all when left out`
+              ),
             limit: z.coerce.number().int().min(1).max(100).default(25),
             offset: z.coerce.number().int().min(0).default(0)
           })

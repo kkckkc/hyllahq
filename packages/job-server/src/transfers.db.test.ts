@@ -1288,6 +1288,9 @@ describe('runs', () => {
     expect(list.total).toBe(1);
     expect(list.items[0]?.id).toBe(started['id']);
     expect((await json(call('GET', `${base}/transfers/runs?kind=export`)))['total']).toBe(0);
+    expect((await json(call('GET', `${base}/transfers/runs?kind=import,export`)))['total']).toBe(1);
+    expect((await json(call('GET', `${base}/transfers/runs?kind=bulk,export`)))['total']).toBe(0);
+    expect((await call('GET', `${base}/transfers/runs?kind=import,other`)).status).toBe(400);
 
     expect((await call('POST', `${base}/transfers/runs/${started['id']}/resume`)).status).toBe(409);
     expect(

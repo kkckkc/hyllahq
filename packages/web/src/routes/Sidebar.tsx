@@ -76,11 +76,19 @@ const AssetsIcon = () => (
   </Icon>
 );
 
-const ImportIcon = () => (
+const ImportExportIcon = () => (
   <Icon>
-    <path d="M12 3v12" />
-    <path d="m7 10 5 5 5-5" />
-    <path d="M5 21h14" />
+    <path d="M7 4v16" />
+    <path d="m3 16 4 4 4-4" />
+    <path d="M17 20V4" />
+    <path d="m13 8 4-4 4 4" />
+  </Icon>
+);
+
+const PublishingIcon = () => (
+  <Icon>
+    <path d="m22 2-7 20-4-9-9-4z" />
+    <path d="M22 2 11 13" />
   </Icon>
 );
 
@@ -141,13 +149,14 @@ const PAGE_ICONS: Partial<Record<PageId, () => ReactNode>> = {
   inbox: InboxIcon,
   categories: CategoryTreesIcon,
   assets: AssetsIcon,
+  'import-export': ImportExportIcon,
   settings: SettingsIcon
 };
 
 const GROUP_ICONS: Record<NavGroupId, () => ReactNode> = {
   model: EntityTypesIcon,
   quality: QualityIcon,
-  data: ImportIcon
+  publishing: PublishingIcon
 };
 
 const Count = ({ value, unit }: { value: number; unit: string }) =>

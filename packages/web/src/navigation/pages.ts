@@ -9,11 +9,13 @@ export type NavContext = {
 
 /**
  * `inbox` holds the pages the Inbox opens, such as the full review of changes. They have no entry
- * in the sidebar but the command palette finds them.
+ * in the sidebar but the command palette finds them. Nor has an `unlisted` page, which is opened from
+ * what it is about.
  */
-export type PageSection = 'top' | 'inbox' | 'products' | 'manage' | 'system' | 'settings';
+export type PageSection =
+  'top' | 'inbox' | 'unlisted' | 'products' | 'manage' | 'system' | 'settings';
 
-export type NavGroupId = 'model' | 'quality' | 'data';
+export type NavGroupId = 'model' | 'quality' | 'publishing';
 
 /** Pages that share one sidebar entry, which folds out to list them. */
 export const NAV_GROUPS = [
@@ -32,10 +34,10 @@ export const NAV_GROUPS = [
     }
   },
   {
-    id: 'data',
+    id: 'publishing',
     section: 'manage',
     get label() {
-      return t('common.dataInOut');
+      return t('navigation.publishing');
     }
   }
 ] as const satisfies readonly { id: NavGroupId; section: PageSection; label: string }[];
@@ -222,26 +224,15 @@ export const PAGES = [
     }
   },
   {
-    id: 'import',
+    id: 'import-export',
     get label() {
-      return t('common.import');
+      return t('navigation.importExport');
     },
     section: 'manage',
-    group: 'data',
-    to: '/$workspace/import',
-    visible: canEditRecords,
+    to: '/$workspace/import-export',
     get keywords() {
-      return t('navigation.keywordsImport');
+      return t('navigation.keywordsImportExport');
     }
-  },
-  {
-    id: 'import-sources',
-    get label() {
-      return t('common.importSources');
-    },
-    section: 'manage',
-    group: 'data',
-    to: '/$workspace/import-sources'
   },
   {
     id: 'channels',
@@ -249,7 +240,7 @@ export const PAGES = [
       return t('common.catalogsChannels');
     },
     section: 'manage',
-    group: 'data',
+    group: 'publishing',
     to: '/$workspace/channels',
     get keywords() {
       return t('navigation.keywordsChannels');
@@ -261,7 +252,7 @@ export const PAGES = [
       return t('targets.title');
     },
     section: 'manage',
-    group: 'data',
+    group: 'publishing',
     to: '/$workspace/deliveries',
     visible: ({ access }: NavContext) => access !== undefined && authorize(access, 'data.view'),
     get keywords() {
@@ -274,7 +265,7 @@ export const PAGES = [
       return t('channels.releases');
     },
     section: 'manage',
-    group: 'data',
+    group: 'publishing',
     to: '/$workspace/releases',
     visible: ({ access }: NavContext) => access !== undefined && authorize(access, 'data.view'),
     get keywords() {
@@ -284,10 +275,9 @@ export const PAGES = [
   {
     id: 'jobs',
     get label() {
-      return t('common.jobs');
+      return t('jobs.backgroundJobs');
     },
-    section: 'manage',
-    group: 'data',
+    section: 'unlisted',
     to: '/$workspace/jobs',
     get keywords() {
       return t('navigation.keywordsJobs');

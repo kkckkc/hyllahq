@@ -1,5 +1,6 @@
 export const jobs = {
   systemJobs: 'System jobs',
+  backgroundJobs: 'Background jobs',
   error: 'Error',
   payload: 'Payload',
   priority: '{{run}} · priority {{priority}}',

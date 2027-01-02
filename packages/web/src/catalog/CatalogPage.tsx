@@ -178,6 +178,7 @@ export const CatalogPage = ({
   const canManageChannels = useCan('schema.edit');
   const canReadWorkspace = useCan('data.view');
   const canManageMembers = useCan('members.manage');
+  const canExport = useCan('workspace.view');
   const canRelease = canManageChannels && canReadWorkspace;
   const canSelect = canEdit || canRelease;
   const navigate = useNavigate();
@@ -805,7 +806,20 @@ export const CatalogPage = ({
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
                   </MenuItem>
                 )}
-                {/* Neither can follow the sub-filter of archived records */}
+                {/* None of these can follow the sub-filter of archived records */}
+                {canExport && search.archive === undefined && (
+                  <MenuItem
+                    onClick={() =>
+                      void navigate({
+                        to: '/$workspace/import-export',
+                        params: { workspace },
+                        search: { tab: 'export', type: entityTypeId, filter }
+                      })
+                    }
+                  >
+                    {t('transfers.exportCsv')}
+                  </MenuItem>
+                )}
                 {canRelease && search.archive === undefined && (
                   <MenuItem onClick={() => setReleaseOpen(true)}>
                     {t('channels.createRelease')}

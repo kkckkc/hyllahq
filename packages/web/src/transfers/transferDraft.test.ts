@@ -7,6 +7,7 @@ import {
   guessSourceCode,
   guessSystem,
   guessValueMap,
+  isXmlFile,
   mappingProblem,
   optionsOf,
   sameMapping,
@@ -374,5 +375,19 @@ describe('splitByPolicy', () => {
       proposed: ['Name', 'Price'],
       skipped: ['Category']
     });
+  });
+});
+
+describe('isXmlFile', () => {
+  it('goes by the name or the type', () => {
+    expect(isXmlFile({ name: 'Catalog.XML', type: '' })).toBe(true);
+    expect(isXmlFile({ name: 'catalog', type: 'text/xml' })).toBe(true);
+    expect(isXmlFile({ name: 'prices.csv', type: 'text/csv' })).toBe(false);
+    expect(
+      isXmlFile({
+        name: 'prices.xlsx',
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+    ).toBe(false);
   });
 });

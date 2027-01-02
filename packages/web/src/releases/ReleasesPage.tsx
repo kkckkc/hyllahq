@@ -138,7 +138,7 @@ export const ReleasesPage = ({
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.dataInOut')}
+        eyebrow={t('navigation.publishing')}
         title={t('channels.releases')}
         subtitle={t('releases.subtitle')}
       >

@@ -41,7 +41,7 @@ export const changes: Translation<typeof en.changes> = {
   rejectAll: 'Avslå alla',
   approveRun: 'Godkänna allt från ”{{run}}”?',
   approveRunText:
-    'Värden som har ändrats sedan de föreslogs får vänta och rapporteras på sidan Jobb.',
+    'Värden som har ändrats sedan de föreslogs får vänta och rapporteras på sidan Bakgrundsjobb.',
   approveCount_one: 'Godkänn {{count, num}} förslag',
   approveCount_other: 'Godkänn {{count, num}} förslag',
   rejectCount_one: 'Avslå {{count, num}} förslag',

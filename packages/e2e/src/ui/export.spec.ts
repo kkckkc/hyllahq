@@ -45,36 +45,65 @@ test('exports what matches a filter, or a saved view', async ({ page }) => {
   });
   await expect(view).toBeOK();
 
-  await page.goto('/default/jobs');
-  await page.getByRole('button', { name: 'Export CSV' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export CSV' });
-  const start = dialog.getByRole('button', { name: 'Start export' });
-  await dialog.getByLabel('Records', { exact: true }).selectOption('Matching a filter');
-  await dialog.getByLabel('Record type').selectOption('Product');
-  await expect(dialog.getByText(/records match now/)).toBeVisible();
-  const text = await addCondition(dialog, 'Contains text (at least 3 characters)');
+  await page.goto('/default');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Import & export' })
+    .click();
+  await page.getByRole('tab', { name: 'Export' }).click();
+  const form = page.getByRole('form', { name: 'Export CSV' });
+  const start = form.getByRole('button', { name: 'Start export' });
+  const records = form.getByRole('combobox', { name: 'Records', exact: true });
+  await records.click();
+  await page.getByRole('option', { name: 'Matching a filter' }).click();
+  await form.getByRole('combobox', { name: 'Record type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await expect(form.getByText(/records match now/)).toBeVisible();
+  const text = await addCondition(form, 'Contains text (at least 3 characters)');
   // Leaving out what is unfinished would export more than was meant
   await expect(start).toBeDisabled();
   await text.getByRole('textbox').fill('Trail Backpack 30L');
-  await expect(dialog.getByText(/1 record matches now/)).toBeVisible();
+  await expect(form.getByText(/1 record matches now/)).toBeVisible();
   await expect(start).toBeEnabled();
 
-  await dialog.getByLabel('Records', { exact: true }).selectOption(`Saved view: ${name}`);
-  await expect(dialog.getByText(/matching “Backpack”/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Edit a copy of the criteria' }).click();
-  await expect(dialog.getByText(/Changes to the view no longer count/)).toBeVisible();
-  await dialog.getByRole('textbox', { name: /Contains text/ }).fill('Trail Backpack 30L');
-  await expect(dialog.getByText(/1 record matches now/)).toBeVisible();
+  await records.click();
+  await page.getByRole('option', { name: `Saved view: ${name}` }).click();
+  await expect(form.getByText(/matching “Backpack”/)).toBeVisible();
+  await form.getByRole('button', { name: 'Edit a copy of the criteria' }).click();
+  await expect(form.getByText(/Changes to the view no longer count/)).toBeVisible();
+  await form.getByRole('textbox', { name: /Contains text/ }).fill('Trail Backpack 30L');
+  await expect(form.getByText(/1 record matches now/)).toBeVisible();
   const started = page.waitForResponse(
     response => response.url().endsWith('/transfers/exports') && response.ok()
   );
   await start.click();
   const { id } = (await (await started).json()) as { id: string };
-  await expect(dialog).toBeHidden();
+  // It is followed in the history
+  await expect(page).toHaveURL(new RegExp(`/import-export\\?tab=history&run=${id}`));
+  await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
   await runJobs();
   const file = await page.request.get(`${base}/transfers/runs/${id}/file`);
   await expect(file).toBeOK();
   const csv = await file.text();
   expect(csv).toContain('Trail Backpack 30L');
   expect(csv).not.toContain('Socks');
+});
+
+test('exports what a record list shows', async ({ page }) => {
+  await page.goto('/default');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Product' })).toBeVisible();
+  await page.goto(`${page.url()}?q=Trail%20Backpack%2030L`);
+  await page.getByRole('button', { name: 'More actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Export CSV' }).click();
+  const form = page.getByRole('form', { name: 'Export CSV' });
+  await expect(form.getByRole('combobox', { name: 'Records', exact: true })).toHaveText(
+    'Matching a filter'
+  );
+  await expect(form.getByText(/1 record matches now/)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/catalog\//);
 });

@@ -743,11 +743,11 @@
       open or do.
     - @id:hh.search.sidebar
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
-      Data quality, Data in & out and Settings. Entity types show their configured icons in the
+      Data quality, Import & export, Publishing and Settings. Entity types show their configured icons in the
       main sidebar and under Model. Related pages share one entry that opens the first page
       of its group and folds out the others as a list below it: Model holds attributes, entity types, relation types and asset roles,
-      Data quality holds the overview, suspicious values and translations, and Data in & out holds import, import sources, catalogs & channels and
-      jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
+      Data quality holds the overview, suspicious values and translations, and Publishing holds catalogs & channels,
+      deliveries and releases. Import & export is one page. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
       folded in and out, and each browser remembers which; the entry holding the current page stays open.
       The whole sidebar can be collapsed to a narrow icon rail with a button at its foot or the `[` key: entries
       show as icons with a dot for waiting items, and grouped entries open their pages in a flyout beside the rail.
@@ -1210,7 +1210,7 @@
     - @id:hh.ai.classify
       Users who may edit a record can ask AI to suggest categories from a category tree they pick
       (the master taxonomy by default) and a family, on the record's Classification tab or for many
-      selected records at once in a background job followed on the Jobs page. Each suggestion says
+      selected records at once in a background job followed on the Background jobs page. Each suggestion says
       how sure the model is (high, medium or low, with a percentage) and why. Variants are not
       classified, and the family of a tree with a variant definition is not suggested.
       - @id:hh.ai.classify.review
@@ -1799,8 +1799,13 @@
       and a format (any text, digits only, or a GTIN with a correct check digit). Others are refused by hand, through
       the API and in imports. They see how many and which records use a type, and can remove it once none do.
 
+    - @id:hh.integration.import-export-page
+      Importing, exporting, the import sources and the history of imports and exports are tabs of one Import & export
+      page. Each user sees the tabs they may use, and a started import or export is followed in the history.
+
     - @id:hh.integration.csv-import
       Users can upload a CSV file or an Excel workbook (.xlsx, choosing the sheet and the row with the column names),
+      whose format, or that of a BMEcat catalog, is detected from the file,
       map its columns to attributes with a locale and channel, match rows to existing records
       by an external identifier and import the values as a background job. Each row becomes one version in the record's
       history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
@@ -1813,8 +1818,8 @@
       Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values
       as that system's own source (`import:<code>`), so an import replaces only what the system set before and values set
       by hand are kept; the attribute's ownership policy decides which of them is shown, and a change to a value set by
-      hand is raised as a conflict to review. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
-      Import sources page, and changes to them are recorded in the audit log.
+      hand is raised as a conflict to review. An empty cell removes the source's own value. Administrators list, create, edit and delete sources
+      under Import & export, naming the columns by hand or saving the mapping of an imported file, and changes to them are recorded in the audit log.
 
     - @id:hh.integration.conflict-review
       When an import changes a value to something other than the value set by hand at the same place, a conflict is
@@ -1870,8 +1875,8 @@
       identifier and mapped columns as top-level properties; strings are read as CSV cells, other values as the value
       API takes them, a property left out keeps its value and null removes the source's own value. The push runs as an
       import with the source's mapping, skips records unchanged since the source last applied them, from a file or a
-      push, and reports errors per record; it is followed on the Jobs page. The Import sources page shows each
-      source's push endpoint.
+      push, and reports errors per record; it is followed in the history of Import & export. The Sources tab shows
+      each source's push endpoint.
 
     - @id:hh.integration.change-feed
       Other systems can follow what changes in a workspace, in the order it was committed, from a position they
@@ -1895,8 +1900,8 @@
 
     - @id:hh.integration.csv-export
       Users can export the values of all records, a catalog's records, or the records that match a filter or a saved
-      view, to a CSV file with one column per attribute and locale. The filter can be edited in the dialog, which
-      shows how many records match; their variants are exported too. The export can have an external identifier, and runs as
+      view, to a CSV file with one column per attribute and locale. An export is started under Import & export, or from a
+      record list, whose filters it then starts with. The filter can be edited there, which shows how many records match; their variants are exported too. The export can have an external identifier, and runs as
       a background job whose file they download when it is done.
 
   - @id:hh.operations
@@ -1907,6 +1912,7 @@
       values, sample rules that write, propose and check values, and downloadable sample photos with persistent
       storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.
+      A sample import source maps the files of an ERP.
       Sample delivery targets for both channels write downloads and local files without any credentials; one has an
       hourly schedule that starts paused. Sample releases are published, cancelled, scheduled or ready to confirm.
       Bootstrap also offers a compact five-product catalog for automated tests.
@@ -1918,7 +1924,8 @@
       results. Administrators can also ask a running run to stop.
 
     - @id:hh.operations.workspace-jobs
-      A Jobs page lists the workspace's imports, exports and bulk actions with their status and progress. The user who started a job,
+      A Background jobs page, opened from the command palette, the recent activity on the home page and the jobs
+      themselves, lists the workspace's imports, exports and bulk actions with their status and progress. The user who started a job,
       and workspace administrators, can cancel it while it runs, resume it from where it stopped after it failed or was
       cancelled, see its errors per record and download the error report or the exported file. This takes access to all
       the data the job was started with, so a narrower API token, or a user who has since lost access, cannot.

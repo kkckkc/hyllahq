@@ -181,7 +181,11 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
             {created.importSource && !setup && (
               <>
                 {' · '}
-                <Link to="/$workspace/import" params={{ workspace }}>
+                <Link
+                  to="/$workspace/import-export"
+                  params={{ workspace }}
+                  search={{ tab: 'import' }}
+                >
                   {t('modelProposals.importRecords')}
                 </Link>
               </>

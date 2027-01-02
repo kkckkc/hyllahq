@@ -176,7 +176,7 @@ export const categories: Translation<typeof en.categories> = {
   oldIdsUntil: 'Gamla id godtas till och med {{date}}.',
   importing: 'Importerar…',
   importFailed: 'Importen misslyckades.',
-  importStillRunning: 'Importen pågår fortfarande. Följ den på sidan Jobb.',
+  importStillRunning: 'Importen pågår fortfarande. Följ den på sidan Bakgrundsjobb.',
   typeToSearch: 'Skriv ett namn eller id för att söka',
   findCategory: 'Sök kategori',
   noCategoriesMatch: 'Inga kategorier matchar.',

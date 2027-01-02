@@ -1,5 +1,5 @@
 import { scopeChoices, scopeFromId, scopeId } from '../catalog/contentScope';
-import { ScopeOptions } from '../catalog/ScopeSelect';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
@@ -90,20 +90,19 @@ const ValueMapEditor = ({
           <div key={from} className={styles.valueMapRow}>
             <span className={styles.mono}>{from}</span>
             <span aria-hidden="true">→</span>
-            <select
-              aria-label={t('transfers.optionFor', { from })}
-              className={styles.select}
-              data-unmapped={to === '' || undefined}
+            <ChoiceSelect
+              label={t('transfers.optionFor', { from })}
+              unmapped={to === ''}
               value={to}
-              onChange={event => set({ ...map, [from]: event.target.value })}
-            >
-              <option value="">{t('transfers.choose')}</option>
-              {options.map(option => (
-                <option key={option.code} value={option.code}>
-                  {option.label} ({option.code})
-                </option>
-              ))}
-            </select>
+              items={[
+                { value: '', label: t('transfers.choose') },
+                ...options.map(option => ({
+                  value: option.code,
+                  label: `${option.label} (${option.code})`
+                }))
+              ]}
+              onChange={code => set({ ...map, [from]: code })}
+            />
             <button
               type="button"
               className={styles.textButton}
@@ -171,20 +170,19 @@ const LinkEditor = ({
   if (link.kind === 'category') {
     return (
       <>
-        <select
-          aria-label={t('transfers.linkTree', { column: draft.column })}
-          className={styles.select}
-          data-unmapped={link.tree_code === '' || undefined}
+        <ChoiceSelect
+          label={t('transfers.linkTree', { column: draft.column })}
+          unmapped={link.tree_code === ''}
           value={link.tree_code}
-          onChange={event => onChange({ ...link, tree_code: event.target.value })}
-        >
-          <option value="">{t('transfers.choose')}</option>
-          {(trees.data ?? []).map(tree => (
-            <option key={tree.code} value={tree.code}>
-              {tree.label} ({tree.code})
-            </option>
-          ))}
-        </select>
+          items={[
+            { value: '', label: t('transfers.choose') },
+            ...(trees.data ?? []).map(({ code, label }) => ({
+              value: code,
+              label: `${label} (${code})`
+            }))
+          ]}
+          onChange={tree_code => onChange({ ...link, tree_code })}
+        />
         <p className={styles.muted}>{t('transfers.categoriesHint')}</p>
       </>
     );
@@ -192,29 +190,27 @@ const LinkEditor = ({
   if (link.kind === 'asset') {
     return (
       <>
-        <select
-          aria-label={t('transfers.linkAssetRole', { column: draft.column })}
-          className={styles.select}
-          data-unmapped={link.role_code === '' || undefined}
+        <ChoiceSelect
+          label={t('transfers.linkAssetRole', { column: draft.column })}
+          unmapped={link.role_code === ''}
           value={link.role_code}
-          onChange={event => onChange({ ...link, role_code: event.target.value })}
-        >
-          <option value="">{t('transfers.choose')}</option>
-          {(roles.data ?? []).map(role => (
-            <option key={role.code} value={role.code}>
-              {role.label} ({role.code})
-            </option>
-          ))}
-        </select>
+          items={[
+            { value: '', label: t('transfers.choose') },
+            ...(roles.data ?? []).map(({ code, label }) => ({
+              value: code,
+              label: `${label} (${code})`
+            }))
+          ]}
+          onChange={role_code => onChange({ ...link, role_code })}
+        />
         <p className={styles.muted}>{t('transfers.assetUrlsHint')}</p>
       </>
     );
   }
   const system = (
     <IdentifierSystemSelect
-      aria-label={t('transfers.linkSystem', { column: draft.column })}
-      className={styles.select}
-      data-unmapped={link.system === '' || undefined}
+      label={t('transfers.linkSystem', { column: draft.column })}
+      unmapped={link.system === ''}
       value={link.system}
       onChange={system => onChange({ ...link, system })}
     />
@@ -229,31 +225,30 @@ const LinkEditor = ({
   }
   return (
     <>
-      <select
-        aria-label={t('transfers.linkRelationType', { column: draft.column })}
-        className={styles.select}
-        data-unmapped={link.relation_type_code === '' || undefined}
+      <ChoiceSelect
+        label={t('transfers.linkRelationType', { column: draft.column })}
+        unmapped={link.relation_type_code === ''}
         value={link.relation_type_code}
-        onChange={event => onChange({ ...link, relation_type_code: event.target.value })}
-      >
-        <option value="">{t('transfers.choose')}</option>
-        {(relationTypes.data ?? []).map(type => (
-          <option key={type.code} value={type.code}>
-            {type.label} ({type.code})
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label={t('transfers.linkDirection', { column: draft.column })}
-        className={styles.select}
+        items={[
+          { value: '', label: t('transfers.choose') },
+          ...(relationTypes.data ?? []).map(({ code, label }) => ({
+            value: code,
+            label: `${label} (${code})`
+          }))
+        ]}
+        onChange={relation_type_code => onChange({ ...link, relation_type_code })}
+      />
+      <ChoiceSelect
+        label={t('transfers.linkDirection', { column: draft.column })}
         value={link.direction}
-        onChange={event =>
-          onChange({ ...link, direction: event.target.value as 'outgoing' | 'incoming' })
+        items={[
+          { value: 'outgoing', label: t('transfers.linkOutgoing') },
+          { value: 'incoming', label: t('transfers.linkIncoming') }
+        ]}
+        onChange={direction =>
+          onChange({ ...link, direction: direction as 'outgoing' | 'incoming' })
         }
-      >
-        <option value="outgoing">{t('transfers.linkOutgoing')}</option>
-        <option value="incoming">{t('transfers.linkIncoming')}</option>
-      </select>
+      />
       {system}
     </>
   );
@@ -311,15 +306,22 @@ export const MappingTable = ({
                   {isKey ? (
                     <span className={styles.muted}>{t('common.identifier')}</span>
                   ) : (
-                    <select
-                      aria-label={t('transfers.attributeFor', { column: draft.column })}
-                      className={styles.select}
-                      data-unmapped={
-                        (draft.attribute_id === null && draft.link === undefined) || undefined
-                      }
+                    <ChoiceSelect
+                      label={t('transfers.attributeFor', { column: draft.column })}
+                      unmapped={draft.attribute_id === null && draft.link === undefined}
                       value={draft.link ? `@${draft.link.kind}` : (draft.attribute_id ?? '')}
-                      onChange={event => {
-                        const value = event.target.value;
+                      items={[
+                        { value: '', label: t('transfers.ignoreColumn') },
+                        { value: '@category', label: t('transfers.linkCategory') },
+                        { value: '@relation', label: t('transfers.linkRelation') },
+                        { value: '@parent', label: t('transfers.linkParent') },
+                        { value: '@asset', label: t('transfers.linkAsset') },
+                        ...mappable.map(({ id, label, code }) => ({
+                          value: id,
+                          label: `${label} (${code})`
+                        }))
+                      ]}
+                      onChange={value => {
                         const kind = LINK_KINDS.find(candidate => `@${candidate}` === value);
                         change(
                           kind
@@ -327,58 +329,39 @@ export const MappingTable = ({
                             : withAttribute(draft, attributeOf(value))
                         );
                       }}
-                    >
-                      <option value="">{t('transfers.ignoreColumn')}</option>
-                      <option value="@category">{t('transfers.linkCategory')}</option>
-                      <option value="@relation">{t('transfers.linkRelation')}</option>
-                      <option value="@parent">{t('transfers.linkParent')}</option>
-                      <option value="@asset">{t('transfers.linkAsset')}</option>
-                      {mappable.map(candidate => (
-                        <option key={candidate.id} value={candidate.id}>
-                          {candidate.label} ({candidate.code})
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                 </TableCell>
                 <TableCell>
                   {!isKey && attribute?.localizable && (
-                    <select
-                      aria-label={t('transfers.localeFor', { column: draft.column })}
-                      className={styles.select}
+                    <ChoiceSelect
+                      label={t('transfers.localeFor', { column: draft.column })}
                       value={draft.locale}
-                      onChange={event => change({ ...draft, locale: event.target.value })}
-                    >
-                      <option value="">{t('transfers.choose')}</option>
-                      {enabledLocales.map(locale => (
-                        <option key={locale.code} value={locale.code}>
-                          {locale.label}
-                        </option>
-                      ))}
-                    </select>
+                      items={[
+                        { value: '', label: t('transfers.choose') },
+                        ...enabledLocales.map(({ code, label }) => ({ value: code, label }))
+                      ]}
+                      onChange={locale => change({ ...draft, locale })}
+                    />
                   )}
                 </TableCell>
                 <TableCell>
                   {!isKey && attribute?.scopable && (
-                    <select
-                      aria-label={t('transfers.channelFor', { column: draft.column })}
-                      className={styles.select}
+                    <ChoiceSelect
+                      label={t('transfers.channelFor', { column: draft.column })}
                       value={draft.channel === '' ? '' : scopeId(draft)}
-                      onChange={event =>
+                      items={[
+                        { value: '', label: t('transfers.choose') },
+                        // A column without a scope would set shared values, which imports refuse
+                        ...scopeChoices(catalogs.data ?? [], channels.data ?? []).slice(1)
+                      ]}
+                      onChange={id =>
                         change({
                           ...draft,
-                          ...(event.target.value === ''
-                            ? { catalog: '*', channel: '' }
-                            : scopeFromId(event.target.value))
+                          ...(id === '' ? { catalog: '*', channel: '' } : scopeFromId(id))
                         })
                       }
-                    >
-                      <option value="">{t('transfers.choose')}</option>
-                      {/* A column without a scope would set shared values, which imports refuse */}
-                      <ScopeOptions
-                        choices={scopeChoices(catalogs.data ?? [], channels.data ?? []).slice(1)}
-                      />
-                    </select>
+                    />
                   )}
                 </TableCell>
                 <TableCell>
@@ -402,10 +385,9 @@ export const MappingTable = ({
                   )}
                   {!isKey && attribute && takesReferenceSystem(attribute) && (
                     <IdentifierSystemSelect
-                      aria-label={t('transfers.identifierSystemOfTheReferences', {
+                      label={t('transfers.identifierSystemOfTheReferences', {
                         column: draft.column
                       })}
-                      className={styles.select}
                       value={draft.reference_system ?? ''}
                       placeholder={t('transfers.recordIdsOrASystem')}
                       onChange={system => {
