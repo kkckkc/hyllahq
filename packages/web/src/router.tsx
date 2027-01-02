@@ -69,7 +69,7 @@ import {
   type Workspace
 } from '@hyllahq/api-types/workspacesContract';
 import { WorkspaceSetupPage } from './workspaces/WorkspaceSetupPage';
-import { workspacesQuery } from './auth/workspaceAccess';
+import { accessOf, workspacesQuery } from './auth/workspaceAccess';
 import { lastWorkspace, pickWorkspace } from './workspaces/pickWorkspace';
 import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
 import { WorkspacesPage } from './workspaces/WorkspacesPage';
@@ -91,6 +91,7 @@ import { ExternalConnectorsPage } from './settings/ExternalConnectorsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
 import { SuggestModelPage } from './modelProposals/SuggestModelPage';
 import { ModelTransferPage } from './modelTransfer/ModelTransferPage';
+import { settingsMenu } from './navigation/pages';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportExportPage } from './transfers/ImportExportPage';
 import {
@@ -630,8 +631,14 @@ const settingsRoute = createRoute({
 const settingsIndexRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/',
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: '/$workspace/settings/locales', params });
+  beforeLoad: async ({ params }) => {
+    const [workspaces, user] = await Promise.all([
+      queryClient.ensureQueryData(workspacesQuery),
+      queryClient.ensureQueryData(currentUserQuery)
+    ]);
+    const access = accessOf(workspaces.find(({ id }) => id === params.workspace));
+    const [first] = settingsMenu({ access, user: user ?? undefined });
+    throw redirect({ to: first?.pages[0]?.to ?? '/$workspace/settings/locales', params });
   }
 });
 

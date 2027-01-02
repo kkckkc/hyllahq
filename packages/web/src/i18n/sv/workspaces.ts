@@ -52,7 +52,7 @@ export const workspaces: Translation<typeof en.workspaces> = {
   colourBlue: 'Blå',
   colourPurple: 'Lila',
   colourPink: 'Rosa',
-  appearance: 'Utseende',
+  appearance: 'Arbetsytans utseende',
   appearanceHelp: 'Hur arbetsytan visas i arbetsyteväljaren och i listan över arbetsytor.',
   appearanceKeywords: 'miljö produktion staging demo färg avatar',
   appearanceSaved: 'Arbetsytans utseende har sparats.',

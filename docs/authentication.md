@@ -83,7 +83,7 @@ For a local provider run `docker compose --profile sso up -d dex` and set
 ## API tokens
 
 Systems sign in with API tokens (`hqt_…`, sent as `Authorization: Bearer`). Users create their own
-under Settings > API tokens. Workspace administrators create service accounts under Settings >
+under Settings > My API tokens. Workspace administrators create service accounts under Settings >
 Service accounts and issue tokens for them. A service account is an `app_user` with
 `kind = 'service'` that belongs to one workspace, holds roles there like any member, has no
 password and is not listed with the platform users.

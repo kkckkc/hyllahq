@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type NavContext, PAGES, groupOf, groupPages, navEntries } from './pages';
+import { type NavContext, PAGES, groupOf, groupPages, navEntries, settingsMenu } from './pages';
 
 const admin: NavContext = {
   access: { isAdmin: true, grants: [] },
@@ -86,5 +86,38 @@ describe('groupPages', () => {
         expect(page.section).toBe(sections[group as keyof typeof sections]);
       }
     }
+  });
+});
+
+describe('settingsMenu', () => {
+  const menu = (context: NavContext) =>
+    settingsMenu(context).map(({ group, pages }) => [group.id, pages.map(page => page.id)]);
+
+  it('lists the pages under their headings', () => {
+    expect(
+      menu({ access: admin.access, user: { is_admin: true, can_manage_users: true } })
+    ).toEqual([
+      [
+        'workspace',
+        ['workspace-setup', 'workspace-appearance', 'ai', 'copy-model', 'shared-workspaces']
+      ],
+      ['language', ['languages', 'glossary', 'spelling']],
+      ['access', ['members', 'suppliers', 'audit-log']],
+      ['approvals', ['change-policy', 'release-policy']],
+      ['integrations', ['service-accounts', 'api-tokens', 'webhooks', 'external-connectors']],
+      ['system', ['users', 'system-jobs']]
+    ]);
+  });
+
+  it('leaves out headings without a page the user may see', () => {
+    expect(menu(viewer)).toEqual([
+      ['language', ['languages', 'spelling']],
+      ['integrations', ['api-tokens', 'webhooks']]
+    ]);
+  });
+
+  it('has a heading for every page of the settings', () => {
+    const listed = PAGES.filter(page => page.section === 'settings');
+    expect(listed.filter(page => !('settingsGroup' in page))).toEqual([]);
   });
 });

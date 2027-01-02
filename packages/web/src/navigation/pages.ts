@@ -44,12 +44,57 @@ export const NAV_GROUPS = [
 
 export type NavGroup = (typeof NAV_GROUPS)[number];
 
+export type SettingsGroupId =
+  'workspace' | 'language' | 'access' | 'approvals' | 'integrations' | 'system';
+
+/** The headings the settings menu lists its pages under. */
+export const SETTINGS_GROUPS = [
+  {
+    id: 'workspace',
+    get label() {
+      return t('navigation.settingsWorkspace');
+    }
+  },
+  {
+    id: 'language',
+    get label() {
+      return t('navigation.settingsLanguage');
+    }
+  },
+  {
+    id: 'access',
+    get label() {
+      return t('navigation.settingsAccess');
+    }
+  },
+  {
+    id: 'approvals',
+    get label() {
+      return t('navigation.settingsApprovals');
+    }
+  },
+  {
+    id: 'integrations',
+    get label() {
+      return t('navigation.settingsIntegrations');
+    }
+  },
+  {
+    id: 'system',
+    get label() {
+      return t('navigation.settingsSystem');
+    }
+  }
+] as const satisfies readonly { id: SettingsGroupId; label: string }[];
+
 type Page = {
   id: string;
   label: string;
   section: PageSection;
   /** The sidebar entry the page shares with others; the page then has the section of the group. */
   group?: NavGroupId;
+  /** The heading a page of the settings is listed under. */
+  settingsGroup?: SettingsGroupId;
   to: `/$workspace${string}`;
   /** Left out for a page that everyone in the workspace is shown. */
   visible?: (context: NavContext) => boolean;
@@ -297,6 +342,7 @@ export const PAGES = [
       return t('workspaces.setup');
     },
     section: 'settings',
+    settingsGroup: 'workspace',
     to: '/$workspace/settings/setup',
     visible: ({ access }: NavContext) =>
       access !== undefined &&
@@ -304,57 +350,12 @@ export const PAGES = [
       authorize(access, 'members.manage')
   },
   {
-    id: 'languages',
-    get label() {
-      return t('common.languages');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/locales',
-    get keywords() {
-      return t('navigation.keywordsLanguages');
-    }
-  },
-  {
-    id: 'glossary',
-    get label() {
-      return t('glossary.title');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/glossary',
-    visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
-    get keywords() {
-      return t('navigation.keywordsGlossary');
-    }
-  },
-  {
-    id: 'spelling',
-    get label() {
-      return t('quality.spelling');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/spelling',
-    get keywords() {
-      return t('navigation.keywordsSpelling');
-    }
-  },
-  {
-    id: 'members',
-    get label() {
-      return t('common.membersRoles');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/members',
-    visible: canManageMembers,
-    get keywords() {
-      return t('navigation.keywordsMembers');
-    }
-  },
-  {
     id: 'workspace-appearance',
     get label() {
       return t('workspaces.appearance');
     },
     section: 'settings',
+    settingsGroup: 'workspace',
     to: '/$workspace/settings/appearance',
     visible: canManageMembers,
     get keywords() {
@@ -362,84 +363,12 @@ export const PAGES = [
     }
   },
   {
-    id: 'change-policy',
-    get label() {
-      return t('settings.requireProposals');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/change-policy',
-    visible: canManageMembers
-  },
-  {
-    id: 'release-policy',
-    get label() {
-      return t('settings.releasePolicy');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/release-policy',
-    visible: canManageMembers,
-    get keywords() {
-      return t('settings.releasePolicyKeywords');
-    }
-  },
-  {
-    id: 'service-accounts',
-    get label() {
-      return t('common.serviceAccounts');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/service-accounts',
-    visible: canManageMembers
-  },
-  {
-    id: 'users',
-    get label() {
-      return t('common.users');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/users',
-    visible: ({ user }) => user?.can_manage_users === true
-  },
-  {
-    id: 'api-tokens',
-    get label() {
-      return t('common.apiTokens');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/api-tokens'
-  },
-  {
-    id: 'webhooks',
-    get label() {
-      return t('common.webhooks');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/webhooks'
-  },
-  {
-    id: 'external-connectors',
-    get label() {
-      return t('externalConnectors.title');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/external-connectors',
-    visible: canManageMembers
-  },
-  {
-    id: 'suppliers',
-    get label() {
-      return t('suppliers.title');
-    },
-    section: 'settings',
-    to: '/$workspace/settings/suppliers',
-    visible: canManageMembers
-  },
-  {
     id: 'ai',
     get label() {
       return t('ai.title');
     },
     section: 'settings',
+    settingsGroup: 'workspace',
     to: '/$workspace/settings/ai',
     visible: canManageMembers
   },
@@ -449,6 +378,7 @@ export const PAGES = [
       return t('common.copyModel');
     },
     section: 'settings',
+    settingsGroup: 'workspace',
     to: '/$workspace/settings/model',
     visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
     get keywords() {
@@ -461,6 +391,7 @@ export const PAGES = [
       return t('workspacePublications.title');
     },
     section: 'settings',
+    settingsGroup: 'workspace',
     to: '/$workspace/settings/shared-workspaces',
     visible: ({ access }) =>
       access !== undefined && authorize(access, 'schema.edit') && authorize(access, 'data.view'),
@@ -469,11 +400,72 @@ export const PAGES = [
     }
   },
   {
+    id: 'languages',
+    get label() {
+      return t('common.languages');
+    },
+    section: 'settings',
+    settingsGroup: 'language',
+    to: '/$workspace/settings/locales',
+    get keywords() {
+      return t('navigation.keywordsLanguages');
+    }
+  },
+  {
+    id: 'glossary',
+    get label() {
+      return t('glossary.title');
+    },
+    section: 'settings',
+    settingsGroup: 'language',
+    to: '/$workspace/settings/glossary',
+    visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
+    get keywords() {
+      return t('navigation.keywordsGlossary');
+    }
+  },
+  {
+    id: 'spelling',
+    get label() {
+      return t('quality.spelling');
+    },
+    section: 'settings',
+    settingsGroup: 'language',
+    to: '/$workspace/settings/spelling',
+    get keywords() {
+      return t('navigation.keywordsSpelling');
+    }
+  },
+  {
+    id: 'members',
+    get label() {
+      return t('common.membersRoles');
+    },
+    section: 'settings',
+    settingsGroup: 'access',
+    to: '/$workspace/settings/members',
+    visible: canManageMembers,
+    get keywords() {
+      return t('navigation.keywordsMembers');
+    }
+  },
+  {
+    id: 'suppliers',
+    get label() {
+      return t('suppliers.title');
+    },
+    section: 'settings',
+    settingsGroup: 'access',
+    to: '/$workspace/settings/suppliers',
+    visible: canManageMembers
+  },
+  {
     id: 'audit-log',
     get label() {
       return t('common.auditLog');
     },
     section: 'settings',
+    settingsGroup: 'access',
     to: '/$workspace/settings/audit-log',
     visible: ({ access }) => access !== undefined && authorize(access, 'audit.view'),
     get keywords() {
@@ -481,11 +473,89 @@ export const PAGES = [
     }
   },
   {
+    id: 'change-policy',
+    get label() {
+      return t('settings.requireProposals');
+    },
+    section: 'settings',
+    settingsGroup: 'approvals',
+    to: '/$workspace/settings/change-policy',
+    visible: canManageMembers,
+    get keywords() {
+      return t('navigation.keywordsChangePolicy');
+    }
+  },
+  {
+    id: 'release-policy',
+    get label() {
+      return t('settings.releasePolicy');
+    },
+    section: 'settings',
+    settingsGroup: 'approvals',
+    to: '/$workspace/settings/release-policy',
+    visible: canManageMembers,
+    get keywords() {
+      return t('settings.releasePolicyKeywords');
+    }
+  },
+  {
+    id: 'service-accounts',
+    get label() {
+      return t('common.serviceAccounts');
+    },
+    section: 'settings',
+    settingsGroup: 'integrations',
+    to: '/$workspace/settings/service-accounts',
+    visible: canManageMembers
+  },
+  {
+    id: 'api-tokens',
+    get label() {
+      return t('common.apiTokens');
+    },
+    section: 'settings',
+    settingsGroup: 'integrations',
+    to: '/$workspace/settings/api-tokens'
+  },
+  {
+    id: 'webhooks',
+    get label() {
+      return t('common.webhooks');
+    },
+    section: 'settings',
+    settingsGroup: 'integrations',
+    to: '/$workspace/settings/webhooks'
+  },
+  {
+    id: 'external-connectors',
+    get label() {
+      return t('externalConnectors.title');
+    },
+    section: 'settings',
+    settingsGroup: 'integrations',
+    to: '/$workspace/settings/external-connectors',
+    visible: canManageMembers,
+    get keywords() {
+      return t('navigation.keywordsConnectors');
+    }
+  },
+  {
+    id: 'users',
+    get label() {
+      return t('common.users');
+    },
+    section: 'settings',
+    settingsGroup: 'system',
+    to: '/$workspace/settings/users',
+    visible: ({ user }) => user?.can_manage_users === true
+  },
+  {
     id: 'system-jobs',
     get label() {
       return t('jobs.systemJobs');
     },
     section: 'settings',
+    settingsGroup: 'system',
     to: '/$workspace/settings/jobs',
     visible: ({ user }) => user?.is_admin === true,
     get keywords() {
@@ -531,4 +601,13 @@ export const navEntries = (context: NavContext, section: PageSection): NavEntry[
     }
   }
   return entries;
+};
+
+/** The settings the user may see under their headings, leaving out a heading without any. */
+export const settingsMenu = (context: NavContext) => {
+  const pages = visiblePages(context).filter(page => page.section === 'settings');
+  return SETTINGS_GROUPS.map(group => ({
+    group,
+    pages: pages.filter(page => page.settingsGroup === group.id)
+  })).filter(entry => entry.pages.length > 0);
 };

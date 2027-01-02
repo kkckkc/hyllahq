@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
 import styles from './SecondaryLayout.module.css';
 import sidebarStyles from './Sidebar.module.css';
 
@@ -41,6 +41,21 @@ export const SecondaryLayout = ({
     </div>
   </div>
 );
+
+/** Entries of a secondary sidebar under a heading of their own, each in an `li`. */
+export const SecondaryGroup = ({ label, children }: { label: string; children: ReactNode }) => {
+  const id = useId();
+  return (
+    <div className={styles.group}>
+      <span id={id} className={`${styles.label} ${styles.groupLabel}`}>
+        {label}
+      </span>
+      <ul aria-labelledby={id} className={styles.entries}>
+        {children}
+      </ul>
+    </div>
+  );
+};
 
 /** The entries below an entry of a secondary sidebar, indented under it. */
 export const SecondaryChildren = ({ children }: { children: ReactNode }) => (

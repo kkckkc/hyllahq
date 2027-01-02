@@ -752,6 +752,10 @@
       The whole sidebar can be collapsed to a narrow icon rail with a button at its foot or the `[` key: entries
       show as icons with a dot for waiting items, and grouped entries open their pages in a flyout beside the rail.
       Each browser remembers the choice; narrow screens always show the full sidebar.
+    - @id:hh.search.settings-menu
+      Settings lists its pages under headings: Workspace, Language & text, People & access, Approvals, Integrations,
+      and All workspaces for what reaches beyond the current one. Users see only the headings and pages they have
+      access to, and Settings opens on the first of them.
     - @id:hh.search.global
       Products and variants of every type are found by name or any other text value in any language, SKU, GTIN
       or other external identifier, or id. Only values the user may read are matched. Numbers are not searched.
