@@ -147,7 +147,7 @@ test('configures channel content generation and reviews a generated title', asyn
   await page.getByRole('button', { name: 'Generate content' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start', exact: true }).click();
-  await dialog.getByRole('link', { name: 'Open in Jobs' }).click();
+  await dialog.getByRole('link', { name: 'Open in Background jobs' }).click();
   await runGeneration();
   await page.getByRole('link', { name: 'Review generated content' }).click();
   const proposal = page.getByRole('row').filter({ hasText: name });
@@ -196,7 +196,7 @@ test('fills empty content from the bulk action dialog', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: 'Generate', exact: true })).toBeDisabled();
   await dialog.getByRole('checkbox', { name: 'Title' }).check();
   await generate.click();
-  await dialog.getByRole('link', { name: 'Open in Jobs' }).click();
+  await dialog.getByRole('link', { name: 'Open in Background jobs' }).click();
   await runGeneration();
   await page.getByRole('link', { name: 'Review generated content' }).click();
   await expect(page.getByRole('row').filter({ hasText: name }).getByText('Stub value')).toBeVisible(

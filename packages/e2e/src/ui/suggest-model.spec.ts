@@ -14,7 +14,7 @@ const reviewSuggestion = async (page: Page, workspace: string) => {
   });
   expect(created.ok()).toBe(true);
   await page.goto(`/${workspace}/entity-types`);
-  await page.getByRole('link', { name: 'Suggest model…' }).click();
+  await page.getByRole('link', { name: 'Suggest model' }).click();
   await page.getByLabel('Sample file').setInputFiles({
     name: 'articles.csv',
     mimeType: 'text/csv',
