@@ -27,7 +27,17 @@ export const quality = {
   lowestScores: 'Lowest scores, {{title}}',
   everyRecordHasAFull: 'Every record has a full score.',
   score: 'Score',
-  howWellTheRecordsMeet: 'How well the records meet the quality criteria, per channel and locale',
+  overview: 'Overview',
+  overviewSubtitle: 'How the records are doing, per channel and locale',
+  measure: 'Measure',
+  contentScore: 'Content score',
+  contentScoreHelp:
+    'How well the records meet the quality criteria you set for their entity type, such as text length, images and spelling.',
+  editCriteria: 'Edit criteria',
+  showCriteria: 'Show criteria',
+  spelling: 'Spelling',
+  spellingSubtitle:
+    'How texts are spell-checked. Spelling counts towards the content score where an entity type has it as a criterion.',
   checkEverythingAgain: 'Check everything again',
   everyRecordIsQueuedTo: 'Every record is queued to be checked again.',
   nothingIsScoredYetAdd:

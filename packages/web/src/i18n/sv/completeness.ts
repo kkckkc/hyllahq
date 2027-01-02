@@ -16,7 +16,9 @@ export const completeness: Translation<typeof en.completeness> = {
   ofRequiredValuesFilledOf:
     '{{where}}: {{score}} % av de obligatoriska värdena ifyllda, {{incomplete}} av {{entities}} poster ofullständiga',
   selectACellToOpen: 'Välj en cell för att öppna de ofullständiga posterna',
-  theShareOfRequiredValues: 'Andelen obligatoriska värden som är ifyllda, per kanal och språk',
+  requiredValues: 'Obligatoriska värden',
+  requiredValuesHelp:
+    'Fullständighet: andelen av värdena som varje kanal kräver som är ifyllda. En fullständig post kan ändå hållas tillbaka från en kanal, till exempel av en regel eller ett dokument som saknas. Fliken Beredskap på posten visar varför.',
   thereAreNoEntityTypes: 'Det finns inga entitetstyper ännu, så det finns inget att bedöma.',
   nothingIsScoredYetMark:
     'Inget bedöms ännu. Markera attribut som obligatoriska för en kanal på entitetstypen eller familjen.',

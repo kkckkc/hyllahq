@@ -53,10 +53,9 @@ describe('groupPages', () => {
       'suggest-model'
     ]);
     expect(groupPages(admin, 'quality').map(page => page.id)).toEqual([
-      'completeness',
-      'translations',
-      'quality',
-      'anomalies'
+      'data-quality',
+      'anomalies',
+      'translations'
     ]);
     expect(groupPages(admin, 'data').map(page => page.id)).toEqual([
       'import',

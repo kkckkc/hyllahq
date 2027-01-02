@@ -16,7 +16,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import styles from './QualityPage.module.css';
+import styles from './quality.module.css';
 import { ignoredWordsQuery } from './qualityQueries';
 
 const ALL_LOCALES = 'all';

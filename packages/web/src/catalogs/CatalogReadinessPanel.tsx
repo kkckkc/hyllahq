@@ -104,7 +104,7 @@ export const CatalogReadinessPanel = ({
       <div className={styles.blockHead}>
         <h2 id="catalog-readiness">{t('catalogs.readyFor')}</h2>
         {matrix.channels.length > 0 && (
-          <Link to="/$workspace/completeness" params={{ workspace }} className={styles.textLink}>
+          <Link to="/$workspace/data-quality" params={{ workspace }} className={styles.textLink}>
             {t('catalogs.openReadiness')}
           </Link>
         )}

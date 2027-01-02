@@ -89,7 +89,7 @@ test('opens pages, and only actions after >', async ({ page }) => {
   await expect(field(page)).toHaveValue('');
   await field(page).fill('completeness');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/default\/completeness$/);
+  await expect(page).toHaveURL(/\/default\/data-quality$/);
 });
 
 test('moves with the arrow keys and opens a saved view', async ({ page }) => {

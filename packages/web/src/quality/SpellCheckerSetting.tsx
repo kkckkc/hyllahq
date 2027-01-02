@@ -4,7 +4,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import styles from './QualityPage.module.css';
+import styles from './quality.module.css';
 import { qualitySettingsQuery } from './qualityQueries';
 
 const DEFAULT = 'default';

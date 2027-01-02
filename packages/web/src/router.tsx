@@ -9,10 +9,11 @@ import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/
 import { AccountPage } from './account/AccountPage';
 import { AssetLibraryPage } from './assets/AssetLibraryPage';
 import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
-import { CompletenessPage } from './completeness/CompletenessPage';
 import { type TranslationsSearch, TranslationsPage } from './translations/TranslationsPage';
 import { AnomaliesPage } from './anomalies/AnomaliesPage';
-import { QualityPage } from './quality/QualityPage';
+import { DataQualityPage } from './quality/DataQualityPage';
+import { type DataQualitySearch, dataQualitySearch } from './quality/dataQualitySearch';
+import { SpellingPage } from './quality/SpellingPage';
 import { CatalogDetailPage } from './catalogs/CatalogDetailPage';
 import { ChannelPage } from './channels/ChannelPage';
 import { type ChannelPageSearch, channelPageSearch } from './channels/channelPageSearch';
@@ -435,7 +436,14 @@ const newEntityTypeRoute = createRoute({
 const entityTypeRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId',
-  component: () => <EntityTypePage entityTypeId={entityTypeRoute.useParams().entityTypeId} />
+  validateSearch: (search: Record<string, unknown>): { tab?: 'quality' } =>
+    search['tab'] === 'quality' ? { tab: 'quality' } : {},
+  component: () => (
+    <EntityTypePage
+      entityTypeId={entityTypeRoute.useParams().entityTypeId}
+      tab={entityTypeRoute.useSearch().tab}
+    />
+  )
 });
 
 const categoryTreesRoute = createRoute({
@@ -657,6 +665,12 @@ const glossaryRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/glossary',
   component: GlossaryPage
+});
+
+const spellingRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/spelling',
+  component: SpellingPage
 });
 
 const membersRoute = createRoute({
@@ -980,10 +994,19 @@ const catalogDetailRoute = createRoute({
   component: () => <CatalogDetailPage code={catalogDetailRoute.useParams().catalog} />
 });
 
-const completenessRoute = createRoute({
+const dataQualityRoute = createRoute({
   getParentRoute: () => workspaceRoute,
-  path: 'completeness',
-  component: CompletenessPage
+  path: 'data-quality',
+  validateSearch: (search: Record<string, unknown>): DataQualitySearch => dataQualitySearch(search),
+  component: () => {
+    const navigate = dataQualityRoute.useNavigate();
+    return (
+      <DataQualityPage
+        search={dataQualityRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
 });
 
 const translationsRoute = createRoute({
@@ -1008,12 +1031,6 @@ const translationsRoute = createRoute({
       />
     );
   }
-});
-
-const qualityRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
-  path: 'quality',
-  component: QualityPage
 });
 
 const anomaliesRoute = createRoute({
@@ -1205,9 +1222,8 @@ export const router = createRouter({
         newTargetRoute,
         targetRoute,
         catalogDetailRoute,
-        completenessRoute,
+        dataQualityRoute,
         translationsRoute,
-        qualityRoute,
         anomaliesRoute,
         transfersRoute,
         importRoute,
@@ -1220,6 +1236,7 @@ export const router = createRouter({
           workspaceSetupRoute,
           localesRoute,
           glossaryRoute,
+          spellingRoute,
           membersRoute,
           suppliersRoute,
           supplierRoute,

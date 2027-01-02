@@ -1,5 +1,4 @@
 import { format, t } from '../i18n/i18n';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -10,24 +9,18 @@ import {
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { channelsQuery } from '../channels/channelQueries';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { localesQuery } from '../locales/localeQueries';
-import { PageHeader } from '../routes/PageHeader';
 import { completenessOverviewQuery } from './completenessQueries';
-import styles from './CompletenessPage.module.css';
+import styles from './RequiredValues.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** How complete the records are for each channel and locale, linking to the records that fall short. */
-export const CompletenessPage = () => {
+export const RequiredValues = ({ entityTypeId }: { entityTypeId: string }) => {
   const workspace = useWorkspaceId();
-  const entityTypes = useQuery(entityTypesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
-  const entityTypeId = chosen ?? entityTypes.data?.[0]?.id;
   const overview = useQuery(completenessOverviewQuery(workspace, entityTypeId));
 
   const cellOf = (channel: string, locale: string) =>
@@ -42,45 +35,17 @@ export const CompletenessPage = () => {
   );
   const columns = [...new Set((overview.data?.cells ?? []).map(cell => cell.locale))].toSorted();
 
-  const failure = entityTypes.error ?? channels.error ?? locales.error ?? overview.error;
+  const failure = channels.error ?? locales.error ?? overview.error;
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('navigation.dataQuality')}
-        title={t('common.completeness')}
-        subtitle={t('completeness.theShareOfRequiredValues')}
-      />
-      {entityTypes.data && entityTypes.data.length > 0 && entityTypeId && (
-        <div className={styles.filters}>
-          <Select
-            items={entityTypes.data.map(type => ({
-              value: type.id,
-              label: type.label
-            }))}
-            value={entityTypeId}
-            onValueChange={value => setChosen(String(value))}
-          >
-            <SelectTrigger aria-label={t('common.entityType')} size="sm" />
-            <SelectContent>
-              {entityTypes.data.map(type => (
-                <SelectItem key={type.id} value={type.id}>
-                  {type.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+    <div className={styles.view}>
+      <p className={styles.muted}>{t('completeness.requiredValuesHelp')}</p>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {entityTypes.data?.length === 0 && (
-        <p className={styles.muted}>{t('completeness.thereAreNoEntityTypes')}</p>
-      )}
-      {entityTypeId && overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
+      {overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
       {overview.data && scored.length === 0 && (
         <p className={styles.muted}>{t('completeness.nothingIsScoredYetMark')}</p>
       )}
-      {overview.data && scored.length > 0 && entityTypeId && (
+      {overview.data && scored.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>

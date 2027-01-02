@@ -21,7 +21,7 @@ export const quality: Translation<typeof en.quality> = {
   chooseNoneToCheckEvery:
     'Välj inga för att kontrollera alla språkberoende texter. Bara språkberoende texter kontrolleras.',
   everyLanguage: 'Alla språk',
-  dictionary: 'Ordlista',
+  dictionary: 'Godkända ord',
   wordsSuchAsBrandNames: 'Ord, till exempel varumärken, som inte rapporteras som felstavade.',
   word: 'Ord',
   language: 'Språk',
@@ -30,7 +30,17 @@ export const quality: Translation<typeof en.quality> = {
   lowestScores: 'Lägst poäng, {{title}}',
   everyRecordHasAFull: 'Alla poster har full poäng.',
   score: 'Poäng',
-  howWellTheRecordsMeet: 'Hur väl posterna uppfyller kvalitetskriterierna, per kanal och språk',
+  overview: 'Översikt',
+  overviewSubtitle: 'Hur det står till med posterna, per kanal och språk',
+  measure: 'Mått',
+  contentScore: 'Innehållspoäng',
+  contentScoreHelp:
+    'Hur väl posterna uppfyller kvalitetskriterierna som ni har satt för deras entitetstyp, till exempel textlängd, bilder och stavning.',
+  editCriteria: 'Redigera kriterier',
+  showCriteria: 'Visa kriterier',
+  spelling: 'Stavning',
+  spellingSubtitle:
+    'Hur texter stavningskontrolleras. Stavningen räknas in i innehållspoängen där en entitetstyp har den som kriterium.',
   checkEverythingAgain: 'Kontrollera allt igen',
   everyRecordIsQueuedTo: 'Alla poster står i kö för att kontrolleras igen.',
   nothingIsScoredYetAdd:
@@ -40,8 +50,8 @@ export const quality: Translation<typeof en.quality> = {
   ofRecordsBelow100: '{{below}} av {{entities}} poster under 100 %',
   checkingTheScoresAreBeing: 'Kontrollerar… poängen uppdateras.',
   notScored: 'inte poängsatt',
-  addToDictionary: 'Lägg till i ordlistan',
-  addToTheDictionary: 'Lägg till {{word}} i ordlistan för {{locale}}',
+  addToDictionary: 'Lägg till bland godkända ord',
+  addToTheDictionary: 'Lägg till {{word}} bland godkända ord för {{locale}}',
   hintCompleteness: 'Andelen av värdena som kanalen kräver som är ifyllda.',
   hintTextLength: 'En text måste vara tillräckligt lång, men inte för lång.',
   hintImageCount: 'Posten måste leverera tillräckligt många bilder till kanalen.',
