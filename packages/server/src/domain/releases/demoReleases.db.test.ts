@@ -31,7 +31,8 @@ beforeEach(async () => {
 
 afterEach(() => db.core.close());
 
-it('leaves releases that have come differently far, once', async () => {
+// Checking and publishing releases for the full demo catalog can exceed 5 s on PostgreSQL in CI.
+it('leaves releases that have come differently far, once', { timeout: 20_000 }, async () => {
   const env = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
   const admin = (await db.auth.getUserByUsername('admin'))!;
   expect(await seedDemoReleases(db, env, admin)).toEqual({ targets: 3, releases: 5 });
