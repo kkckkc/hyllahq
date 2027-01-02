@@ -11,10 +11,6 @@
   gap: 0.875rem;
 }
 
-.tabPanel {
-  padding-top: 0.875rem;
-}
-
 .section {
   display: flex;
   flex-direction: column;

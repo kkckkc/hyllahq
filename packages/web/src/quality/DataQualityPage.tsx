@@ -66,10 +66,10 @@ export const DataQualityPage = ({
               <Tab value="required">{t('completeness.requiredValues')}</Tab>
               <Tab value="score">{t('quality.contentScore')}</Tab>
             </TabsList>
-            <TabsPanel value="required" className={styles.tabPanel}>
+            <TabsPanel value="required">
               <RequiredValues entityTypeId={entityTypeId} />
             </TabsPanel>
-            <TabsPanel value="score" className={styles.tabPanel}>
+            <TabsPanel value="score">
               {/* Another type has other channels and locales, so the chosen cell starts over */}
               <ContentScore key={entityTypeId} entityTypeId={entityTypeId} />
             </TabsPanel>
