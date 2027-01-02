@@ -8,6 +8,7 @@ import { type AuthenticatedEvent, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { userNames } from '../auth/userNames';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
 import { countMatches, reasonOf } from '../liveDeliveries/liveCriteria';
 import { readTitles } from '../variants/variantTree';
@@ -96,12 +97,37 @@ const readRelease = async (db: DatabaseAdapter, workspace: string, id: string) =
   return { release, rows };
 };
 
-const describe = async (
+type Described = Parameters<typeof toReleaseApi>;
+
+/** Releases as they are returned, with their channel releases by the release. */
+const describeAll = async (
   db: DatabaseAdapter,
-  release: Parameters<typeof toReleaseApi>[0],
-  rows: Parameters<typeof toReleaseApi>[1]
-) =>
-  toReleaseApi(release, rows, (await db.releases.countChanged([release.id])).get(release.id) ?? 0);
+  releases: readonly Described[0][],
+  rows: ReadonlyMap<string, Described[1]>
+) => {
+  const ids = releases.map(release => release.id);
+  const changed = await db.releases.countChanged(ids);
+  const rolledBack = await db.releases.rolledBackBy(ids);
+  const names = await userNames(
+    db,
+    releases.map(release => release.created_by)
+  );
+  return releases.map(release =>
+    toReleaseApi(release, rows.get(release.id) ?? [], {
+      changed: changed.get(release.id) ?? 0,
+      creator: names.get(release.created_by) ?? null,
+      rolledBackBy: rolledBack.get(release.id) ?? null
+    })
+  );
+};
+
+const describe = async (db: DatabaseAdapter, release: Described[0], rows: Described[1]) =>
+  (await describeAll(db, [release], new Map([[release.id, rows]])))[0]!;
+
+const filterOf = <T extends { since?: string | undefined }>({ since, ...filter }: T) => ({
+  ...filter,
+  since: since === undefined ? undefined : new Date(since)
+});
 
 /** Saved views are searched as whoever asks, which a token is not. */
 const refuseTokenViews = (event: AuthenticatedEvent, selection: ReleaseSelection) => {
@@ -167,15 +193,18 @@ const router = base.router({
     }),
     list: base.workspaceReleases.list.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
-      const { workspace, ...page } = input;
+      const { workspace, ...filter } = input;
       await requireWorkspace(db, workspace);
-      const releases = await db.releases.listReleases(workspace, page);
+      const releases = await db.releases.listReleases(workspace, filterOf(filter));
       const ids = releases.map(release => release.id);
       const rows = Map.groupBy(await db.releases.listParts(workspace, ids), row => row.release_id);
-      const changed = await db.releases.countChanged(ids);
-      return releases.map(release =>
-        toReleaseApi(release, rows.get(release.id) ?? [], changed.get(release.id) ?? 0)
-      );
+      return describeAll(db, releases, rows);
+    }),
+    counts: base.workspaceReleases.counts.handler(async ({ input, context: { db, event } }) => {
+      requireReleaseAccess(event.context.access!);
+      const { workspace, ...filter } = input;
+      await requireWorkspace(db, workspace);
+      return db.releases.countReleases(workspace, filterOf(filter));
     }),
     get: base.workspaceReleases.get.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
@@ -226,10 +255,10 @@ const router = base.router({
     }),
     changes: base.workspaceReleases.changes.handler(async ({ input, context: { db, event } }) => {
       requireReleaseAccess(event.context.access!);
-      const { workspace, id, ...page } = input;
+      const { workspace, id, offset, limit, ...filter } = input;
       const { rows } = await readRelease(db, workspace, id);
       const parts = new Map(rows.map(row => [row.id, { row, plan: publicationOf(row) }]));
-      const listed = await db.releases.listChanges(id, page);
+      const listed = await db.releases.listChanges(id, { ...filter, offset, limit });
       const products = [...Map.groupBy(listed, change => change.product_id)].map(
         ([product_id, changes]) => ({
           product_id,
@@ -250,7 +279,7 @@ const router = base.router({
       ];
       return {
         recorded: [...parts.values()].some(({ plan }) => plan?.compared === true),
-        total: (await db.releases.countChanged([id])).get(id) ?? 0,
+        total: await db.releases.countChanges(id, filter),
         products,
         titles: Object.fromEntries(ids.length === 0 ? [] : await readTitles(db, workspace, ids))
       };

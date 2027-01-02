@@ -1,24 +1,25 @@
 import type { PublicationOptions, Release } from '@hyllahq/api-types/releasesContract';
 import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
 import { Button } from '@hyllahq/components/Button';
+import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { currentUserQuery } from '../auth/session';
 import { useCan, useCurrentWorkspace } from '../auth/workspaceAccess';
-import overview from '../channels/ChannelOverview.module.css';
 import { ReleaseCriteriaPanel } from '../channels/ReleaseCriteria';
 import { publicationError } from '../channels/releaseText';
 import { useCriteria } from '../criteria/useCriteria';
 import { format, t } from '../i18n/i18n';
+import { Pill } from '../lib/Pill';
 import { useChannelTargets } from '../targets/targetQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CopyReleaseDialog } from './CopyReleaseDialog';
 import { ReleaseBlockers } from './ReleaseBlockers';
 import { ReleaseChanges } from './ReleaseChanges';
-import { ReleaseChannel } from './ReleaseChannel';
+import { ReleasePlan } from './ReleasePlan';
 import { optionsComplete, ReleaseOptionsFields } from './ReleaseOptionsFields';
 import styles from './Releases.module.css';
 import {
@@ -34,11 +35,14 @@ import {
   canRetry,
   placeOfTargets,
   releaseErrors,
+  releaseName,
+  releaseNumber,
   releaseStatus,
-  releaseTitle,
+  releaseTone,
   timingLabel
 } from './releaseText';
 import { ReleaseBreadcrumb } from './ReleaseBreadcrumb';
+import { ReleaseSignOff } from './ReleaseSignOff';
 import { RollbackRelease } from './RollbackRelease';
 import { RollbackDetails } from './RollbackReport';
 
@@ -48,6 +52,16 @@ type Planned = WorkspaceRelease & {
   entity_type_id: string;
 };
 
+const RolledBackLink = ({ id, number }: NonNullable<WorkspaceRelease['rolled_back_by']>) => (
+  <Link
+    to="/$workspace/releases/$id"
+    params={{ workspace: useWorkspaceId(), id }}
+    className={styles.link}
+  >
+    {t('releases.undoneBy', { release: releaseNumber(number) })}
+  </Link>
+);
+
 const ReleaseHeader = ({
   release,
   children
@@ -55,29 +69,51 @@ const ReleaseHeader = ({
   release: WorkspaceRelease;
   children?: ReactNode;
 }) => {
+  const { options, published_at, created_at, created_by_name, rolled_back_by } = release;
+  const about = [
+    ...(published_at !== null
+      ? [t('channels.publicationSentAt', { date: format().dateTime(published_at) })]
+      : options !== null
+        ? [timingLabel(options)]
+        : []),
+    created_by_name === null
+      ? t('releases.createdAt', { date: format().dateTime(created_at) })
+      : t('releases.createdAtBy', {
+          date: format().dateTime(created_at),
+          user: created_by_name
+        })
+  ];
+  const number = releaseNumber(release.number);
   return (
     <>
-      <ReleaseBreadcrumb page={releaseTitle(release)} />
+      <ReleaseBreadcrumb page={number} />
       <PageHeader
-        eyebrow={t('releases.release')}
-        title={releaseTitle(release)}
-        subtitle={
-          <>
-            <span role="status">{releaseStatus(release)}</span>
-            {release.options !== null && ` · ${timingLabel(release.options)}`}
-          </>
+        eyebrow={`${t('releases.release')} ${number}`}
+        title={releaseName(release)}
+        badge={
+          <span role="status">
+            <Pill tone={releaseTone(release)}>{releaseStatus(release)}</Pill>
+          </span>
         }
+        subtitle={about.join(' · ')}
       >
         {children}
       </PageHeader>
+      {rolled_back_by !== null && (
+        <p className={styles.notice}>
+          <RolledBackLink {...rolled_back_by} />
+        </p>
+      )}
     </>
   );
 };
 
-const PlannedRelease = ({ release }: { release: Planned }) => {
+type ReleaseTab = 'overview' | 'settings';
+type TabProps = { tab: ReleaseTab; onTabChange: (tab: ReleaseTab) => void };
+
+const PlannedRelease = ({ release, tab, onTabChange }: TabProps & { release: Planned }) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
-  const placeLabel = usePlaceLabel();
   const [draft, setDraft] = useState(release.options);
   const [copying, setCopying] = useState(false);
   const currentUser = useQuery(currentUserQuery);
@@ -148,29 +184,77 @@ const PlannedRelease = ({ release }: { release: Planned }) => {
   const errors = releaseErrors(release.channels);
   const failure = check.error ?? action.error ?? matches.error;
   const pendingReviews = Math.max(0, ...plans.map(plan => plan.publication.pending_reviews));
-  const figure = (label: string, value: number | null) => (
-    <div className={overview.tile}>
+  const figure = (label: string, value: number | null, tone?: 'warn') => (
+    <div className={styles.stat}>
       <dt>{label}</dt>
-      <dd>{value === null ? '–' : format().number(value)}</dd>
+      <dd data-tone={tone}>{value === null ? '–' : format().number(value)}</dd>
     </div>
+  );
+  // What a rollback sends follows from the release it undoes
+  const hasSettings = editable || !release.rollback;
+  const overview = (
+    <>
+      {!release.rollback && (
+        <dl className={styles.stats}>
+          {figure(t('common.products'), release.products)}
+          {figure(t('releases.changed'), release.changed_products)}
+          {figure(
+            t('releases.blocked'),
+            release.blocked_products,
+            release.blocked_products > 0 ? 'warn' : undefined
+          )}
+          {figure(t('common.channels'), new Set(plans.map(plan => plan.channel)).size)}
+        </dl>
+      )}
+      <div className={styles.beside}>
+        <ReleasePlan
+          plans={plans}
+          state={release.state}
+          errors={errors.own}
+          comparable={release.changed_products === null}
+        />
+        <ReleaseSignOff release={release} />
+      </div>
+      {release.rollback && <RollbackDetails release={release} />}
+      {!release.rollback && (
+        <>
+          <ReleaseBlockers
+            release={release}
+            exclusions={options.exclusions}
+            onExclude={
+              editable
+                ? (product, _title, excluded) =>
+                    setDraft({
+                      ...options,
+                      exclusions: excluded
+                        ? [...options.exclusions, product]
+                        : options.exclusions.filter(id => id !== product)
+                    })
+                : undefined
+            }
+          />
+          <ReleaseChanges release={release} />
+        </>
+      )}
+    </>
   );
   return (
     <>
       <ReleaseHeader release={release}>
         {canEdit && canCancel(release) && (
-          <Button variant="ghost" disabled={pending} onClick={() => act('cancel')}>
+          <Button tone="neutral" disabled={pending} onClick={() => act('cancel')}>
             {t('channels.publicationCancel')}
           </Button>
         )}
         <RollbackRelease release={release} />
         {canEdit && !release.rollback && (
-          <Button variant="ghost" onClick={() => setCopying(true)}>
+          <Button tone="neutral" onClick={() => setCopying(true)}>
             {t('releases.copy')}
           </Button>
         )}
         {editable && (
           <Button
-            variant="outline"
+            tone="neutral"
             disabled={pending || !optionsComplete(options) || criteria.unfinished}
             onClick={checkAgain}
           >
@@ -208,85 +292,50 @@ const PlannedRelease = ({ release }: { release: Planned }) => {
       </ReleaseHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {errors.shared !== null && <p role="alert">{publicationError(errors.shared)}</p>}
-      {editable && changed && <p>{t('releases.unchecked')}</p>}
+      {editable && changed && <p className={styles.notice}>{t('releases.unchecked')}</p>}
       {release.options.action === 'remove' && <p>{t('channels.publicationRemoves')}</p>}
-      {release.published_at !== null && (
-        <p>{t('channels.publicationSentAt', { date: format().dateTime(release.published_at) })}</p>
-      )}
       {pendingReviews > 0 && (
         <p>{t('channels.publicationReviewCount', { count: pendingReviews })}</p>
       )}
-      {release.approval_role && (
-        <p>
-          {t('channels.publicationRole', { role: release.approval_label ?? release.approval_role })}
-        </p>
-      )}
-      {release.approved_by && release.approved_at && (
-        <p>
-          {t('channels.publicationApprovedBy', {
-            user: release.approved_name ?? release.approved_by,
-            date: format().dateTime(release.approved_at)
-          })}
-        </p>
-      )}
-      {!release.rollback && (
-        <dl className={overview.tiles}>
-          {figure(t('common.products'), release.products)}
-          {figure(t('releases.changed'), release.changed_products)}
-          {figure(t('releases.blocked'), release.blocked_products)}
-        </dl>
-      )}
-      <section aria-labelledby="release-plan" className={styles.panel}>
-        <h2 id="release-plan">{t('releases.plan')}</h2>
-        {plans.map((plan, index) => (
-          <ReleaseChannel
-            key={plan.id}
-            release={plan}
-            label={placeLabel(plan)}
-            state={release.state}
-            error={errors.own[index] ?? null}
-            comparable={release.changed_products === null}
-          />
-        ))}
-      </section>
-      {release.rollback && <RollbackDetails release={release} />}
-      {!release.rollback && (
-        <>
-          <ReleaseBlockers
-            release={release}
-            exclusions={options.exclusions}
-            onExclude={
-              editable
-                ? (product, _title, excluded) =>
-                    setDraft({
-                      ...options,
-                      exclusions: excluded
-                        ? [...options.exclusions, product]
-                        : options.exclusions.filter(id => id !== product)
-                    })
-                : undefined
-            }
-          />
-          <ReleaseChanges release={release} />
-          <div className={styles.panel}>
-            <ReleaseCriteriaPanel
-              release={versioned}
-              own={own}
-              edited={editable ? criteria : undefined}
-            />
-          </div>
-        </>
-      )}
-      {editable && (
-        <section aria-label={t('common.settings')} className={styles.panel}>
-          <h2>{t('common.settings')}</h2>
-          <ReleaseOptionsFields
-            available={available}
-            previews={edited ? matches.data : undefined}
-            options={options}
-            onChange={setDraft}
-          />
-        </section>
+      {hasSettings ? (
+        <Tabs
+          value={tab}
+          onValueChange={value => onTabChange(value === 'settings' ? 'settings' : 'overview')}
+        >
+          <TabsList aria-label={releaseName(release)} activateOnFocus={false}>
+            <Tab value="overview">{t('channels.tabOverview')}</Tab>
+            <Tab value="settings">{t('common.settings')}</Tab>
+          </TabsList>
+          <TabsPanel value="overview" className={styles.tab}>
+            {overview}
+          </TabsPanel>
+          <TabsPanel value="settings" className={styles.tab}>
+            <div className={styles.settings}>
+              {editable && (
+                <section aria-label={t('common.settings')} className={styles.panel}>
+                  <h2>{t('common.settings')}</h2>
+                  <ReleaseOptionsFields
+                    available={available}
+                    previews={edited ? matches.data : undefined}
+                    options={options}
+                    onChange={setDraft}
+                  />
+                </section>
+              )}
+              {!release.rollback && (
+                <div className={styles.panel}>
+                  <ReleaseCriteriaPanel
+                    release={versioned}
+                    own={own}
+                    edited={editable ? { criteria, targets: options.targets } : undefined}
+                  />
+                </div>
+              )}
+            </div>
+          </TabsPanel>
+        </Tabs>
+      ) : (
+        overview
       )}
       {copying && (
         <CopyReleaseDialog
@@ -331,7 +380,7 @@ const SnapshotRelease = ({ release, part }: { release: WorkspaceRelease; part: R
 };
 
 /** A release with all its channels: what it holds, how far it has come, and what can be done with it. */
-export const ReleasePage = ({ id }: { id: string }) => {
+export const ReleasePage = ({ id, ...tabs }: TabProps & { id: string }) => {
   const { data: release, error } = useQuery(releaseQuery(useWorkspaceId(), id));
   if (!release) {
     return <div className={styles.page}>{error && <p role="alert">{errorMessage(error)}</p>}</div>;
@@ -342,7 +391,7 @@ export const ReleasePage = ({ id }: { id: string }) => {
       {state === null || options === null || entity_type_id === null ? (
         <SnapshotRelease release={release} part={channels[0]!} />
       ) : (
-        <PlannedRelease release={{ ...release, state, options, entity_type_id }} />
+        <PlannedRelease release={{ ...release, state, options, entity_type_id }} {...tabs} />
       )}
     </div>
   );

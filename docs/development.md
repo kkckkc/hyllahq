@@ -45,6 +45,9 @@ now" to try them. The price list and the sync write to `price-list` and `shop-sy
 [`DEV_DELIVERY_DIR`](#developer-tooling), which is `packages/server/data/deliveries` with `pnpm dev`. The sync has
 an hourly schedule that starts paused.
 
+Five releases are published, cancelled, scheduled (two weeks ahead) or ready to confirm. They go to three more
+targets, which only take releases. `pnpm bootstrap --no-releases` leaves both out, as the UI tests do.
+
 Use `pnpm bootstrap --dataset test` with the same development database and admin options to load
 the compact catalog used by automated API tests, with five product models and their nine variants.
 

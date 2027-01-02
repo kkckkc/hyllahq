@@ -17,7 +17,7 @@ export const RollbackRelease = ({ release }: { release: WorkspaceRelease }) => {
   if (!canPublish || !canRollBack(release)) return null;
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
+      <Button variant="outline" tone="danger" onClick={() => setOpen(true)}>
         {t('channels.rollbackRelease')}
       </Button>
       {open && (

@@ -13,7 +13,7 @@ import { fetchGoogleTaxonomy } from './taxonomyImportJob';
 
 export const TAXONOMY_CHECK_JOB_TYPE = 'taxonomy.check';
 
-/** Switched off, like any schedule, on the Jobs page under Settings. */
+/** Switched off, like any schedule, on the System jobs page under Settings. */
 export const taxonomyCheckSchedule: SystemSchedule = {
   name: 'check-google-taxonomy',
   jobType: TAXONOMY_CHECK_JOB_TYPE,

@@ -17,6 +17,7 @@ export const ReleaseTargetsField = ({
   selected,
   previews,
   changesOnly,
+  stacked,
   onChange
 }: {
   available: ReturnType<typeof useChannelTargets>;
@@ -25,6 +26,7 @@ export const ReleaseTargetsField = ({
   previews?: readonly LivePreview[] | undefined;
   /** Whether only what changed is sent, which not every target can take */
   changesOnly: boolean;
+  stacked?: boolean | undefined;
   onChange: (targets: string[]) => void;
 }) => (
   <ChannelTargetsField
@@ -32,6 +34,7 @@ export const ReleaseTargetsField = ({
     selected={selected}
     previews={previews}
     problemOf={problemOf}
+    stacked={stacked}
     noteOf={target =>
       changesOnly && problemOf(target) === null && isFeedFormat(target.format)
         ? t('channels.publicationAlwaysComplete')

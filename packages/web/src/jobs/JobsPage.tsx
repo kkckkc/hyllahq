@@ -98,7 +98,7 @@ export const JobsPage = ({
   if (!isAdmin) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow={t('common.settings')} title={t('common.jobs')} />
+        <PageHeader eyebrow={t('common.settings')} title={t('jobs.systemJobs')} />
         <p className={styles.muted}>{t('jobs.onlyAdministratorsCanSeeJobs')}</p>
       </div>
     );
@@ -126,7 +126,7 @@ export const JobsPage = ({
     <div className={styles.page}>
       <PageHeader
         eyebrow={t('common.settings')}
-        title={t('common.jobs')}
+        title={t('jobs.systemJobs')}
         subtitle={t('jobs.jobServersRecurringSchedulesAnd')}
       />
       {failure && <p role="alert">{errorMessage(failure)}</p>}

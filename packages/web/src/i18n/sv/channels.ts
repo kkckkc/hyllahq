@@ -92,8 +92,6 @@ export const channels: Translation<typeof en.channels> = {
   publicationPlannedFor: 'Planerad till {{date}}',
   publicationSentAt: 'Skickades först {{date}}',
   publicationReviewCount: 'Väntande granskningar: {{count, num}}',
-  publicationRole: 'Behörig roll: {{role}}',
-  publicationApprovedBy: 'Godkänd av {{user}} den {{date}}',
   publicationTarget_pending: 'Planerad',
   publicationTarget_skipped: 'Inga giltiga produkter',
   publicationTarget_queued: 'Köad',
@@ -116,9 +114,6 @@ export const channels: Translation<typeof en.channels> = {
     '{{target}} har inga produkter än och får bara produkterna i den här utgåvan.',
   publicationRemoves: 'Den här utgåvan tar bort sina produkter från målen.',
   publicationSent: 'Skickas',
-  publicationUnchanged: 'Oförändrade',
-  publicationRemoved: 'Tas bort',
-  publicationHeldAfter: 'Finns efteråt',
   publicationComplete: 'komplett fil',
   publicationTargetChanged:
     'Något annat skickades till ett mål efter att utgåvan bekräftades. Kontrollera den igen och bekräfta sedan.',

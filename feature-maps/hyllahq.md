@@ -529,7 +529,7 @@
       - @id:hh.model.external-taxonomies.version-check
         When Google publishes a new version of its taxonomy, administrators of workspaces that hold an earlier one are
         notified once, with a link to the tree to import it into. Platform administrators can switch the daily check
-        off on the Jobs page under Settings.
+        off on the System jobs page under Settings.
       - @id:hh.model.external-taxonomies.change-list
         Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
         replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match
@@ -1695,12 +1695,17 @@
       its products or criteria, targets and settings.
 
     - @id:hh.integration.releases-page
-      The Releases page lists the releases of all channels, or of one, with number, name, status, time, products and
-      blocked products. A release has a page of its own with its products, how many of them are left for each channel after each step (selected, in the assortment, passed
-      the checks), the status per channel and target, what is
+      The Releases page shows what is to be sent next and what was sent last, and lists the releases with number,
+      name, status, time, products, changed products, channels, targets, problems and who made them. The list is
+      divided into upcoming, published and rolled back releases with how many there are of each, and can be searched
+      by name or number and limited to a period, a channel or a delivery target. A release that was undone, at least
+      in part, says so and links to the rollback. A release has a page of its own with its products, one delivery plan with every target, its channel with how many products go there and why others do
+      not, what is sent and its status, what is
       held back from any channel in one list, with the channel, a link to the record and a way to exclude the
-      product, and what changes compared with what each target held before, by product. Administrators can plan a
-      release there from criteria or a saved view, beside a preview of its products, channels, blockers and who has
+      product, and what changes compared with what each target held before, by product, which can be searched and limited to what
+      is added, changed or removed. It also tells who has to sign the release off, or who did and when. The criteria and the
+      settings of a release are on a tab of their own. Administrators can plan a
+      release there from criteria or a saved view, with how many products match at each chosen target, beside a preview of its products, channels, blockers and who has
       to sign it off; the rules of the targets are checked once it is made. Once sent, it lists what
       Amazon or Google refused or later disapproved. A channel's page lists the latest
       releases that include it. Links in the inbox, delivery history and the history of records open the
@@ -1900,12 +1905,12 @@
       storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.
       Sample delivery targets for both channels write downloads and local files without any credentials; one has an
-      hourly schedule that starts paused.
+      hourly schedule that starts paused. Sample releases are published, cancelled, scheduled or ready to confirm.
       Bootstrap also offers a compact five-product catalog for automated tests.
 
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
-      servers, schedules and runs, trigger or enable schedules and cancel queued runs. A Jobs page under Settings shows
+      servers, schedules and runs, trigger or enable schedules and cancel queued runs. A System jobs page under Settings shows
       server availability, schedules and run history filtered by status and type, with attempts, progress, errors and
       results. Administrators can also ask a running run to stop.
 

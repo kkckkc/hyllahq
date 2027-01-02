@@ -9,6 +9,7 @@ import type {
 import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { ReleaseSelection } from '@hyllahq/api-types/releasesContract';
+import type { ReleaseGroup } from '@hyllahq/api-types/workspaceReleasesContract';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
 /** What the channel releases of a release share. */
@@ -24,6 +25,23 @@ export type ReleaseDb = {
   selection: ReleaseSelection;
   /** Changes with every change of the release or its parts. */
   revision: number;
+};
+
+/** Which releases of a workspace to list or count. */
+export type ReleaseListFilter = {
+  channel?: string | undefined;
+  target?: string | undefined;
+  /** Part of the name, or the number with or without its `r`. */
+  q?: string | undefined;
+  since?: Date | undefined;
+};
+export type ReleaseGroupCounts = Record<'all' | ReleaseGroup, number>;
+
+/** Which changes of a release to list or count. */
+export type ReleaseChangeFilter = {
+  kind?: RecordChange['kind'] | undefined;
+  /** Text in a value or an external identifier of the product. */
+  q?: string | undefined;
 };
 
 /** What is frozen of a release for one channel and locale. */
@@ -252,15 +270,28 @@ export type ReleasesDatabase = {
   /** Removes a part of which nothing was sent. */
   removePart(workspace: string, id: string): Promise<void>;
   getRelease(workspace: string, id: string): Promise<ReleaseDb | null>;
-  /** Newest first, without those whose channels are all gone; of one channel when it is given. */
+  /** Newest first, without those whose channels are all gone. */
   listReleases(
     workspace: string,
-    page: { offset: number; limit: number; channel?: string }
+    filter: ReleaseListFilter & {
+      group?: ReleaseGroup | undefined;
+      offset: number;
+      limit: number;
+    }
   ): Promise<Omit<ReleaseDb, 'selection'>[]>;
+  /** How many of them are in each group; those that ended without anything sent are only in `all`. */
+  countReleases(workspace: string, filter: ReleaseListFilter): Promise<ReleaseGroupCounts>;
+  /** The latest rollback that was sent of each of the releases; those without one are left out. */
+  rolledBackBy(releases: readonly string[]): Promise<Map<string, { id: string; number: number }>>;
   /** How many products each of the releases changes on some target; those with none are left out. */
   countChanged(releases: readonly string[]): Promise<Map<string, number>>;
-  /** What a release changes on its targets, for a page of its products. */
-  listChanges(id: string, page: { offset: number; limit: number }): Promise<StoredChange[]>;
+  /** What a release changes on its targets, for a page of the products the filter leaves. */
+  listChanges(
+    id: string,
+    filter: ReleaseChangeFilter & { offset: number; limit: number }
+  ): Promise<StoredChange[]>;
+  /** How many products the filter leaves. */
+  countChanges(id: string, filter: ReleaseChangeFilter): Promise<number>;
   /** The channel releases of releases, by channel and locale. */
   listParts(workspace: string, releases: readonly string[]): Promise<ReleaseSummary[]>;
   /**

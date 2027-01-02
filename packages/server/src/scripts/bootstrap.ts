@@ -7,7 +7,8 @@ import {
   loadDemoAiConfig,
   loadPluginConfig,
   loadSetupEnv,
-  loadStorageConfig
+  loadStorageConfig,
+  loadWebhookConfig
 } from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
@@ -23,6 +24,7 @@ import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
+import { seedDemoReleases } from '../domain/releases/demoReleases';
 import { seedDemoRules } from '../domain/rules/demoRules';
 import { seedDemoRequirements } from '../domain/requirements/demoRequirements';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
@@ -40,6 +42,7 @@ const main = async () => {
       email: { type: 'string' },
       'setup-file': { type: 'string' },
       'no-setup-file': { type: 'boolean' },
+      'no-releases': { type: 'boolean' },
       dataset: { type: 'string', default: 'demo' }
     }
   });
@@ -125,6 +128,14 @@ const main = async () => {
     await syncAllWorkspaces(db, plugins);
     // The demo categories and relations are placed without a history that would mark them
     await markReadinessStale(db, 'default');
+
+    if (dataset === 'demo' && !values['no-releases']) {
+      const env = { ai: loadAiConfig(process.env), webhooks: loadWebhookConfig(process.env) };
+      const released = await seedDemoReleases(db, env, admin);
+      console.log(
+        `Added ${released.releases} releases and the ${released.targets} delivery targets they go to.`
+      );
+    }
   } finally {
     await db.core.close();
   }

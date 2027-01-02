@@ -1,4 +1,7 @@
 import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import type { ReleaseGroup } from '@hyllahq/api-types/workspaceReleasesContract';
+import { likePattern } from '../../entities/db/entitiesDatabase';
+import { UNDERWAY } from '../releaseState';
 import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
@@ -6,9 +9,12 @@ import {
   type PublicationUpdate,
   type RecordSequence,
   type ReleaseCapture,
+  type ReleaseChangeFilter,
   type ReleaseDb,
   type ReleasedRecord,
   type ReleaseFilter,
+  type ReleaseGroupCounts,
+  type ReleaseListFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
   type StoredChange,
@@ -239,21 +245,97 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
+  /** The releases the filter leaves, as rows of `w` with the `release_group` each is in. */
+  private listed(workspace: string, { channel, target, q, since }: ReleaseListFilter) {
+    const clauses = ['w.workspace_id = ?'];
+    const params: unknown[] = [JSON.stringify(UNDERWAY), workspace, workspace];
+    const add = (clause: string, ...values: unknown[]) => {
+      clauses.push(clause);
+      params.push(...values);
+    };
+    const part = 'SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id';
+    if (channel === undefined) add(`EXISTS (${part})`);
+    else add(`EXISTS (${part} AND r.channel_code = ?)`, channel);
+    if (target !== undefined) {
+      add(
+        `EXISTS (${part} AND ? IN
+          (SELECT value FROM json_each(json_extract(r.publication, '$.options.targets'))))`,
+        target
+      );
+    }
+    if (q !== undefined && q !== '') {
+      add(
+        `(w.name LIKE ? ESCAPE '\\' OR ? IN (w.number || '', 'r' || w.number))`,
+        likePattern(q),
+        q.toLowerCase()
+      );
+    }
+    if (since !== undefined) add('w.created_at >= ?', since.toISOString());
+    return {
+      sql: `SELECT w.*, CASE
+          WHEN EXISTS (${part} AND json_extract(r.publication, '$.state') IN
+            (SELECT value FROM json_each(?))) THEN 'upcoming'
+          WHEN w.id IN (SELECT s.workspace_release_id FROM channel_release b
+            JOIN channel_release s ON s.id = b.rollback_source_id
+            WHERE b.workspace_id = ? AND b.published_at IS NOT NULL) THEN 'rolled_back'
+          WHEN EXISTS (${part} AND r.published_at IS NOT NULL) THEN 'published'
+        END AS release_group
+        FROM workspace_release w WHERE ${clauses.join(' AND ')}`,
+      params
+    };
+  }
+
   async listReleases(
     workspace: string,
-    { offset, limit, channel }: { offset: number; limit: number; channel?: string }
+    {
+      offset,
+      limit,
+      group,
+      ...filter
+    }: ReleaseListFilter & { group?: ReleaseGroup | undefined; offset: number; limit: number }
   ) {
+    const { sql, params } = this.listed(workspace, filter);
     return this.all(
       `SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
-       FROM workspace_release w WHERE workspace_id = ?
-         AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id
-           AND r.channel_code = COALESCE(?, r.channel_code))
+       FROM (${sql}) WHERE ${group === undefined ? 'true' : 'release_group = ?'}
        ORDER BY number DESC LIMIT ? OFFSET ?`,
-      [workspace, channel ?? null, limit, offset],
+      [...params, ...(group === undefined ? [] : [group]), limit, offset],
       (row): Omit<ReleaseDb, 'selection'> => ({
         ...(row as unknown as ReleaseDb),
         created_at: new Date(row['created_at'] as string)
       })
+    );
+  }
+
+  async countReleases(workspace: string, filter: ReleaseListFilter) {
+    const { sql, params } = this.listed(workspace, filter);
+    return this.get<ReleaseGroupCounts>(
+      `SELECT COUNT(*) AS "all",
+         COUNT(*) FILTER (WHERE release_group = 'upcoming') AS upcoming,
+         COUNT(*) FILTER (WHERE release_group = 'published') AS published,
+         COUNT(*) FILTER (WHERE release_group = 'rolled_back') AS rolled_back
+       FROM (${sql})`,
+      params
+    )!;
+  }
+
+  async rolledBackBy(releases: readonly string[]) {
+    return new Map(
+      this.all(
+        `SELECT s.workspace_release_id AS source, w.id, w.number
+         FROM channel_release s JOIN channel_release b ON b.rollback_source_id = s.id
+         JOIN workspace_release w ON w.id = b.workspace_release_id
+         WHERE s.workspace_release_id IN (SELECT value FROM json_each(?))
+           AND b.published_at IS NOT NULL
+         ORDER BY w.number`,
+        [JSON.stringify(releases)],
+        // The last one of each counts
+        row =>
+          [
+            row['source'] as string,
+            { id: row['id'] as string, number: row['number'] as number }
+          ] as const
+      )
     );
   }
 
@@ -270,21 +352,53 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
-  async listChanges(id: string, { offset, limit }: { offset: number; limit: number }) {
+  /** What a release changes, as rows with the channel and locale. */
+  private changesOf(id: string, { kind, q }: ReleaseChangeFilter) {
+    const clauses = ['r.workspace_release_id = ?'];
+    const params: unknown[] = [id];
+    if (kind !== undefined) {
+      clauses.push('c.kind = ?');
+      params.push(kind);
+    }
+    if (q !== undefined && q !== '') {
+      const pattern = likePattern(q);
+      clauses.push(`(EXISTS (SELECT 1 FROM search_value s WHERE s.workspace_id = r.workspace_id
+          AND s.entity_id = c.product_id AND s.text LIKE ? ESCAPE '\\')
+        OR EXISTS (SELECT 1 FROM external_identifier x WHERE x.workspace_id = r.workspace_id
+          AND x.entity_id = c.product_id AND x.id LIKE ? ESCAPE '\\'))`);
+      params.push(pattern, pattern);
+    }
+    return {
+      sql: `SELECT c.*, r.channel_code, r.locale
+        FROM release_change c JOIN channel_release r ON r.id = c.release_id
+        WHERE ${clauses.join(' AND ')}`,
+      params
+    };
+  }
+
+  async listChanges(
+    id: string,
+    { offset, limit, ...filter }: ReleaseChangeFilter & { offset: number; limit: number }
+  ) {
+    const { sql, params } = this.changesOf(id, filter);
     return this.all(
-      `WITH own AS (
-         SELECT c.*, r.channel_code, r.locale
-         FROM release_change c JOIN channel_release r ON r.id = c.release_id
-         WHERE r.workspace_release_id = ?
-       )
+      `WITH own AS (${sql})
        SELECT release_id, target_id, product_id, entity_id, kind, fields FROM own
        WHERE product_id IN (
          SELECT DISTINCT product_id FROM own ORDER BY product_id LIMIT ? OFFSET ?
        )
        ORDER BY product_id, channel_code, locale, target_id, entity_id`,
-      [id, limit, offset],
+      [...params, limit, offset],
       row => ({ ...row, fields: JSON.parse(row['fields'] as string) }) as unknown as StoredChange
     );
+  }
+
+  async countChanges(id: string, filter: ReleaseChangeFilter) {
+    const { sql, params } = this.changesOf(id, filter);
+    return this.get<{ products: number }>(
+      `SELECT COUNT(DISTINCT product_id) AS products FROM (${sql})`,
+      params
+    )!.products;
   }
 
   async listParts(workspace: string, releases: readonly string[]) {

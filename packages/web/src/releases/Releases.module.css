@@ -15,10 +15,206 @@
 
 .link {
   color: var(--color-foreground-strong);
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
-.filter {
-  max-inline-size: 18rem;
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+}
+
+.hint {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.code {
+  color: var(--color-foreground);
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.number[data-tone="warn"],
+.stat dd[data-tone="warn"] {
+  color: color-mix(in oklab, oklch(0.7 0.14 75) 65%, var(--color-foreground-strong));
+}
+
+.notice {
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-primary-bg) 12%, transparent);
+  color: var(--color-foreground-strong);
+}
+
+/* The figures of a release */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+}
+
+.stat {
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-background-2);
+}
+
+.stat dt {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.stat dd {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filters > * {
+  flex: 0 1 13rem;
+}
+
+.filters > input {
+  flex-basis: 16rem;
+}
+
+/* What a release comes to, or what it is made from */
+.tab:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding-block-start: 0.875rem;
+}
+
+/* What is sent next, and what was sent last */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  gap: 0.375rem;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cardName {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.note[data-tone="warn"] {
+  color: color-mix(in oklab, oklch(0.7 0.14 75) 65%, var(--color-foreground-strong));
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.pages > :first-child {
+  flex: 1;
+}
+
+/* The settings, with the criteria beside them in a third of the width where there is room */
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.settings > * {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.settings > :first-child:not(:last-child) {
+  flex: 2 1 36rem;
+}
+
+/* The plan beside who signs it off, which goes below it where there is no room */
+.beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.beside > :first-child {
+  flex: 999 1 36rem;
+}
+
+.beside > :last-child {
+  flex: 1 1 18rem;
+}
+
+.signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  color: var(--color-foreground-strong);
+}
+
+.signature > :last-child {
+  margin-inline-start: auto;
+}
+
+.headLink {
+  margin-inline-start: auto;
+  color: var(--color-primary-bg);
+  font-size: var(--font-size-hint);
+  text-decoration: none;
+}
+
+.headLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+}
+
+.tools {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.tools > * {
+  flex: 0 1 13rem;
 }
 
 .panel {
@@ -30,6 +226,22 @@
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+}
+
+.panel[data-tone="warn"] {
+  border-color: color-mix(in oklab, oklch(0.7 0.14 75) 55%, transparent);
+  background: color-mix(in oklab, oklch(0.7 0.14 75) 6%, var(--color-surface));
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+
+.preview .panelHead {
+  justify-content: space-between;
 }
 
 .panel h2,
@@ -63,6 +275,74 @@
   border-block-start: var(--border-width) solid var(--color-border-subtle);
 }
 
+/* Rows that reach the edges of their panel */
+.panel > .list {
+  margin-inline: -0.875rem;
+}
+
+.panel > .list > li {
+  padding-inline: 0.875rem;
+}
+
+.panel > .list:last-child {
+  margin-block-end: -0.5rem;
+}
+
+.issues {
+  container: issues / inline-size;
+}
+
+/* The product, why it is held back, and leaving it out */
+.issue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.issue > ul {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.issue > button {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+@container issues (inline-size > 40rem) {
+  .issue {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 7rem;
+  }
+
+  .issue > ul {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .issue > button {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+
+.change {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 2fr) minmax(5rem, 1fr) minmax(5rem, 1fr);
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  /* Beside the marker that opens it */
+  inline-size: calc(100% - 1.5rem);
+  color: var(--color-foreground-strong);
+  vertical-align: middle;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
 .product {
   display: flex;
   flex-wrap: wrap;
@@ -75,8 +355,12 @@
 }
 
 .reasons {
-  margin: 0.25rem 0 0;
-  padding-inline-start: 1.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
 }
 
@@ -132,36 +416,123 @@
   white-space: pre-line;
 }
 
-/* The preview stays in view beside the form, and goes below it where there is no room */
+/* The form beside what the release will hold, which goes below it where there is no room */
 .planner {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   container: planner / inline-size;
 }
 
-.plan {
-  display: grid;
-  align-items: start;
+.planner p {
+  margin: 0;
+}
+
+.plannerHead {
+  display: flex;
+  flex-direction: column;
   gap: 0.875rem;
+  padding: 1.25rem 1.25rem 1rem;
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.plannerBody {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
   min-inline-size: 0;
+  padding: 1.25rem;
 }
 
-.figures {
+.basics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+  max-inline-size: 44rem;
+}
+
+.short {
+  max-inline-size: 28rem;
+}
+
+.time {
+  max-inline-size: 16rem;
+}
+
+.formEnd {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin-block-start: auto;
+  padding-block-start: 0.875rem;
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.formEnd > p {
+  flex: 1;
+}
+
+.preview {
+  min-inline-size: 0;
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.previewBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.preview h2 {
+  margin: 0;
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-badge);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.preview h3 {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size);
+  font-weight: 500;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
   margin: 0;
 }
 
-.figures dt {
-  color: var(--color-foreground-muted);
+.tiles > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
 }
 
-.figures dd {
+.tiles dt {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.tiles dd {
   margin: 0;
   color: var(--color-foreground-strong);
   font-size: var(--font-size-title);
@@ -169,31 +540,65 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container planner (inline-size > 56rem) {
-  .plan {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+@container planner (inline-size > 52rem) {
+  .plannerBody {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
   }
 
   .preview {
+    border-block-start: 0;
+    border-inline-start: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  .previewBody {
     position: sticky;
-    inset-block-start: 1.25rem;
-    max-block-size: calc(100dvb - 2.5rem);
+    inset-block-start: 0;
+    max-block-size: 100dvb;
+    box-sizing: border-box;
     overflow-y: auto;
   }
 }
 
-/* What is left of the products after each step, which the arrows tell the order of */
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+/* How many products criteria find for each target */
+.matches {
+  display: grid;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.steps > li:not(:first-child)::before {
-  margin-inline-end: 0.5rem;
-  color: var(--color-foreground-muted);
-  content: "→" / "";
+.match {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* A table that reaches the edges of its panel, which then draws the frame */
+.flush {
+  margin-inline: -0.875rem;
+}
+
+.flush:last-child {
+  margin-block-end: -0.875rem;
+}
+
+.flush > div {
+  border-width: var(--border-width) 0;
+  border-radius: 0;
+}
+
+.flush:last-child > div {
+  border-block-end: 0;
+  border-end-start-radius: calc(var(--radius-lg) - var(--border-width));
+  border-end-end-radius: calc(var(--radius-lg) - var(--border-width));
+}
+
+/* In line with the heading of the panel */
+.flush :is(th, td):first-child {
+  padding-inline-start: 0.875rem;
+}
+
+.flush :is(th, td):last-child {
+  padding-inline-end: 0.875rem;
 }
