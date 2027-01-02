@@ -1,4 +1,5 @@
 import type {
+  ReleaseChange,
   ReleaseIssueKind,
   WorkspaceRelease
 } from '@hyllahq/api-types/workspaceReleasesContract';
@@ -7,7 +8,6 @@ import type {
   ReleaseSelectionInput
 } from '@hyllahq/api-types/releasesContract';
 import {
-  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
   useMutation,
@@ -20,22 +20,47 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { periodStart, type ReleasesSearch } from './releasesSearch';
 
 const releaseKey = (workspace: string) => ['workspace-releases', workspace];
 
-const LISTED = 25;
+/** How many products the lists on the page of a release show at a time. */
+export const DETAILS = 10;
 
-/** The releases of the workspace, or those that include a channel, newest first. */
-export const releasesQuery = (workspace: string, channel?: string, limit = LISTED) =>
-  infiniteQueryOptions({
-    queryKey: [...releaseKey(workspace), 'list', channel, limit],
-    initialPageParam: 0,
-    queryFn: ({ pageParam: offset }) =>
-      api.workspaceReleases.list({ workspace, channel, offset, limit }),
-    getNextPageParam: (last, _pages, offset) =>
-      last.length === limit ? offset + limit : undefined,
+const askedOf = ({ period, ...search }: ReleasesSearch) => ({
+  ...search,
+  since: period === undefined ? undefined : periodStart(period)
+});
+
+/** A page of the releases that the search leaves, newest first. */
+export const releasesPageQuery = (
+  workspace: string,
+  search: ReleasesSearch,
+  offset = 0,
+  limit = PAGE
+) => {
+  const input = { ...askedOf(search), offset, limit };
+  return queryOptions({
+    queryKey: [...releaseKey(workspace), 'list', input],
+    queryFn: () => api.workspaceReleases.list({ workspace, ...input }),
+    placeholderData: keepPreviousData,
     refetchInterval: 5000
   });
+};
+
+/** How many releases the search leaves in each group. */
+export const releaseCountsQuery = (
+  workspace: string,
+  { group: _group, ...search }: ReleasesSearch
+) => {
+  const input = askedOf(search);
+  return queryOptions({
+    queryKey: [...releaseKey(workspace), 'counts', input],
+    queryFn: () => api.workspaceReleases.counts({ workspace, ...input }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5000
+  });
+};
 
 /** What is live in a channel for each locale, and what is to be sent next. */
 export const currentReleasesQuery = (workspace: string, channel: string) =>
@@ -67,7 +92,7 @@ export const releaseIssuesQuery = (
 ) =>
   queryOptions({
     queryKey: ['release-issues', workspace, id, revision, kind, offset],
-    queryFn: () => api.workspaceReleases.issues({ workspace, id, kind, offset, limit: PAGE }),
+    queryFn: () => api.workspaceReleases.issues({ workspace, id, kind, offset, limit: DETAILS }),
     placeholderData: keepPreviousData
   });
 
@@ -75,11 +100,13 @@ export const releaseChangesQuery = (
   workspace: string,
   id: string,
   revision: number,
+  filter: { kind?: ReleaseChange['kind'] | undefined; q?: string | undefined },
   offset: number
 ) =>
   queryOptions({
-    queryKey: ['release-changes', workspace, id, revision, offset],
-    queryFn: () => api.workspaceReleases.changes({ workspace, id, offset, limit: PAGE }),
+    queryKey: ['release-changes', workspace, id, revision, filter, offset],
+    queryFn: () =>
+      api.workspaceReleases.changes({ workspace, id, ...filter, offset, limit: DETAILS }),
     placeholderData: keepPreviousData
   });
 

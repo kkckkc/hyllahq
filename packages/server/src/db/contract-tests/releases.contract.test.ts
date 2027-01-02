@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { publicationOptionFields } from '@hyllahq/api-types/releasesContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { PublicationData } from '../../domain/releases/db/releasesDatabase';
 import { newPlan, saveRelease } from '../../domain/releases/releaseStore';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
@@ -100,6 +101,12 @@ for (const { driver, create, skip } of databases) {
         { release_id: web, ...change('b') }
       ]);
       expect(await list(2, 2)).toEqual([{ release_id: app, ...change('c') }]);
+      expect(await db.releases.countChanges(id, {})).toBe(3);
+      expect(await db.releases.countChanges(id, { kind: 'changed' })).toBe(3);
+      expect(await db.releases.countChanges(id, { kind: 'added' })).toBe(0);
+      // None of them is a record with a value or an identifier
+      expect(await db.releases.countChanges(id, { q: 'a' })).toBe(0);
+      expect(await db.releases.listChanges(id, { q: 'a', offset: 0, limit: 10 })).toEqual([]);
 
       // Left out they stay, and given they replace what was there
       await save(id, 1, { due: null, parts: [{ id: web, update: { data } }] });
@@ -132,6 +139,79 @@ for (const { driver, create, skip } of databases) {
       expect(await db.releases.getSummary('default', 'web', sent)).toMatchObject({
         rollback_release_id: null,
         rollback_release_number: null
+      });
+    });
+
+    it('groups and finds releases by how far they have come', async () => {
+      const made = [];
+      for (let index = 0; index < 5; index++) made.push(await newRelease());
+      const [sent, next, ended, undone, undo] = made.map(({ id, number }) => ({
+        id,
+        number,
+        part: randomUUID()
+      }));
+      const planned = (state: PublicationData['state'], targets: string[]) => ({
+        ...newPlan({ ...options, targets }, 'product'),
+        state
+      });
+      const add = (
+        release: { id: string; part: string } | undefined,
+        data: PublicationData,
+        more: { channel_code?: string; rollback_source_id?: string } = {}
+      ) =>
+        save(release!.id, 0, {
+          due: null,
+          added: [{ id: release!.part, channel_code: 'web', locale: '', ...more }],
+          parts: [{ id: release!.part, update: { data } }]
+        });
+      await add(sent, planned('published', ['one', 'two']));
+      await add(next, planned('scheduled', ['two']), { channel_code: 'app' });
+      await add(ended, planned('cancelled', ['one']));
+      await add(undone, planned('published', ['one']));
+      await add(undo, planned('published', ['one']), { rollback_source_id: undone!.part });
+      const numbers = async (filter: Parameters<typeof db.releases.countReleases>[1] = {}) =>
+        (await db.releases.listReleases('default', { ...filter, offset: 0, limit: 10 })).map(
+          release => release.number
+        );
+      const inGroup = async (group: 'upcoming' | 'published' | 'rolled_back') =>
+        (await db.releases.listReleases('default', { group, offset: 0, limit: 10 })).map(
+          release => release.number
+        );
+
+      // Nothing was sent yet, so nothing was undone either
+      expect(await db.releases.countReleases('default', {})).toEqual({
+        all: 5,
+        upcoming: 1,
+        published: 0,
+        rolled_back: 0
+      });
+      for (const release of [sent, undone, undo])
+        await db.releases.markPublished(release!.part, at);
+      expect(await db.releases.countReleases('default', {})).toEqual({
+        all: 5,
+        upcoming: 1,
+        published: 2,
+        rolled_back: 1
+      });
+      expect(await inGroup('upcoming')).toEqual([next!.number]);
+      expect(await inGroup('published')).toEqual([undo!.number, sent!.number]);
+      expect(await inGroup('rolled_back')).toEqual([undone!.number]);
+      expect(await db.releases.rolledBackBy(made.map(({ id }) => id))).toEqual(
+        new Map([[undone!.id, { id: undo!.id, number: undo!.number }]])
+      );
+
+      expect(await numbers({ target: 'two' })).toEqual([next!.number, sent!.number]);
+      expect(await numbers({ target: 'two', channel: 'web' })).toEqual([sent!.number]);
+      expect(await numbers({ q: 'LAUN' })).toHaveLength(5);
+      expect(await numbers({ q: 'R2' })).toEqual([2]);
+      expect(await numbers({ q: '2' })).toEqual([2]);
+      expect(await numbers({ q: 'La_nch' })).toEqual([]);
+      expect(await numbers({ since: at })).toHaveLength(5);
+      expect(await numbers({ since: new Date(at.getTime() + 1) })).toEqual([]);
+      expect(await db.releases.countReleases('default', { target: 'two' })).toMatchObject({
+        all: 2,
+        upcoming: 1,
+        published: 1
       });
     });
 

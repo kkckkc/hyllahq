@@ -87,8 +87,6 @@ export const channels = {
   publicationPlannedFor: 'Planned for {{date}}',
   publicationSentAt: 'First sent {{date}}',
   publicationReviewCount: 'Pending reviews: {{count, num}}',
-  publicationRole: 'Required role: {{role}}',
-  publicationApprovedBy: 'Signed off by {{user}} on {{date}}',
   publicationTarget_pending: 'Planned',
   publicationTarget_skipped: 'No eligible products',
   publicationTarget_queued: 'Queued',
@@ -111,9 +109,6 @@ export const channels = {
     '{{target}} holds nothing yet, so it is sent only the products of this release.',
   publicationRemoves: 'This release takes its products off the targets.',
   publicationSent: 'Sent',
-  publicationUnchanged: 'Unchanged',
-  publicationRemoved: 'Taken off',
-  publicationHeldAfter: 'Held afterwards',
   publicationComplete: 'complete file',
   publicationTargetChanged:
     'A target was sent something else after this release was confirmed. Check it again, then confirm.',

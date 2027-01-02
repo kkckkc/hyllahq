@@ -197,8 +197,16 @@ const countsOf = (plan: PublicationData): ReleaseCounts | null => {
 export const toReleaseApi = (
   release: Omit<ReleaseDb, 'selection'>,
   rows: readonly ReleaseSummary[],
-  /** How many products it changes on some target */
-  changed: number
+  {
+    changed,
+    creator,
+    rolledBackBy
+  }: {
+    /** How many products it changes on some target */
+    changed: number;
+    creator: string | null;
+    rolledBackBy: WorkspaceRelease['rolled_back_by'];
+  }
 ): WorkspaceRelease => {
   const plans = rows.flatMap(row => {
     const plan = publicationOf(row);
@@ -221,6 +229,7 @@ export const toReleaseApi = (
     number: release.number,
     name: release.name,
     created_by: release.created_by,
+    created_by_name: creator,
     created_at: release.created_at.toISOString(),
     revision: release.revision,
     state: first === undefined ? null : releaseState(plans),
@@ -249,6 +258,7 @@ export const toReleaseApi = (
             number: undone.rollback_release_number!,
             reason: publicationOf(undone)?.rollback?.reason ?? ''
           },
+    rolled_back_by: rolledBackBy,
     channels: rows.map(toApi)
   };
 };

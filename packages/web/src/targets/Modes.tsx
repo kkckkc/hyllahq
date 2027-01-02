@@ -8,6 +8,7 @@ export const Modes = <Value extends string>({
   value,
   modes,
   required = false,
+  stacked = false,
   children,
   onChange
 }: {
@@ -16,12 +17,14 @@ export const Modes = <Value extends string>({
   value: Value | null;
   modes: readonly { value: Value; label: string; text: string; disabled?: boolean }[];
   required?: boolean;
+  /** A section of a page of its own, with one below the other */
+  stacked?: boolean;
   children?: ReactNode;
   onChange: (value: Value) => void;
 }) => {
   const name = useId();
   return (
-    <fieldset className={styles.group}>
+    <fieldset className={styles.group} data-stacked={stacked || undefined}>
       <legend>{legend}</legend>
       <div className={[channelStyles.modes, styles.modes].join(' ')}>
         {modes.map(mode => (

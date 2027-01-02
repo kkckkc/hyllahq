@@ -2,6 +2,7 @@ import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import { archiveContract } from '@hyllahq/api-types/archiveContract';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
+import { userNames } from '../auth/userNames';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -44,17 +45,6 @@ const releasesHolding = async (
     }
   }
   return holding;
-};
-
-/** The names of the users, by id. */
-const namesOf = async (db: DatabaseAdapter, ids: readonly (string | null)[]) => {
-  const names = new Map<string, string>();
-  for (const id of new Set(ids)) {
-    if (id === null) continue;
-    const user = await db.auth.getUser(id);
-    if (user) names.set(id, user.display_name ?? user.username);
-  }
-  return names;
 };
 
 const router = base.router({
@@ -228,7 +218,7 @@ const router = base.router({
       const ids = page.map(row => row.entity.id);
       const reaches = await valueReachesOf(db, access, workspace, ids);
       const titles = await readTitles(db, workspace, ids, reaches);
-      const names = await namesOf(
+      const names = await userNames(
         db,
         page.map(row => row.deletion.archive!.archived_by)
       );

@@ -1,22 +1,45 @@
 import type { ReleaseChange, WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
+import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
-import { Pagination } from '../channels/Pagination';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
+import { Pill } from '../lib/Pill';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './Releases.module.css';
-import { releaseChangesQuery, usePlaceLabel } from './releaseQueries';
-import { changeValue } from './releaseText';
+import { PageFooter } from './PageFooter';
+import { DETAILS, releaseChangesQuery, usePlaceLabel } from './releaseQueries';
+import { changesIn, changeValue } from './releaseText';
+
+const KIND_TONES = { added: 'good', changed: undefined, removed: 'bad' } as const;
+const KINDS = ['added', 'changed', 'removed'] as const;
+const SEARCH_DELAY_MS = 300;
+
+/** The text once it has not changed for a moment. */
+const useDebounced = (text: string) => {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return settled;
+};
 
 /** What the targets of a release get that they did not hold before, by product. */
 export const ReleaseChanges = ({ release: { id, revision } }: { release: WorkspaceRelease }) => {
   const workspace = useWorkspaceId();
   const placeLabel = usePlaceLabel();
   const attributes = useQuery(attributesQuery(workspace));
-  const [page, setPage] = useState({ revision, offset: 0 });
-  const offset = page.revision === revision ? page.offset : 0;
-  const changes = useQuery(releaseChangesQuery(workspace, id, revision, offset));
+  const [text, setText] = useState('');
+  const [kind, setKind] = useState<ReleaseChange['kind'] | ''>('');
+  const q = useDebounced(text.trim());
+  const filter = { kind: kind || undefined, q: q || undefined };
+  const isLimited = kind !== '' || q !== '';
+  const asked = JSON.stringify([revision, filter]);
+  const [page, setPage] = useState({ asked, offset: 0 });
+  const offset = page.asked === asked ? page.offset : 0;
+  const changes = useQuery(releaseChangesQuery(workspace, id, revision, filter, offset));
   // Fields the channel renames have the name they are sent by
   const fieldLabel = (field: string) =>
     field === 'parent'
@@ -51,22 +74,53 @@ export const ReleaseChanges = ({ release: { id, revision } }: { release: Workspa
 
   return (
     <section aria-labelledby="release-changes" className={styles.panel}>
-      <h2 id="release-changes">{t('common.changes')}</h2>
-      <p className={styles.muted}>{t('releases.changesText')}</p>
+      <div className={styles.panelHead}>
+        <h2 id="release-changes">{t('common.changes')}</h2>
+        {changes.data?.recorded && (isLimited || changes.data.total > 0) && (
+          <div className={styles.tools}>
+            <Input
+              type="search"
+              aria-label={t('releases.findProduct')}
+              placeholder={t('releases.findProduct')}
+              maxLength={100}
+              value={text}
+              onChange={event => setText(event.target.value)}
+            />
+            <ChoiceSelect
+              label={t('releases.kind')}
+              value={kind}
+              items={[
+                { value: '', label: t('releases.allKinds') },
+                ...KINDS.map(value => ({ value, label: t(`channels.publicationDiff_${value}`) }))
+              ]}
+              onChange={value => setKind(KINDS.find(one => one === value) ?? '')}
+            />
+          </div>
+        )}
+      </div>
+      <p className={styles.hint}>{t('releases.changesText')}</p>
       {changes.error && <p role="alert">{errorMessage(changes.error)}</p>}
       {changes.data && !changes.data.recorded && <p>{t('releases.changesNotRecorded')}</p>}
-      {changes.data?.recorded && changes.data.total === 0 && <p>{t('releases.noChanges')}</p>}
+      {changes.data?.recorded && changes.data.total === 0 && (
+        <p>{t(isLimited ? 'releases.noChangeMatches' : 'releases.noChanges')}</p>
+      )}
       <ul className={styles.list}>
         {changes.data?.products.map(({ product_id, changes: own }) => (
           <li key={product_id}>
             <details>
               <summary>
-                {changes.data.titles[product_id] ?? product_id}
-                <span className={styles.muted}>
-                  {' · '}
-                  {[...new Set(own.map(change => change.kind))]
-                    .map(kind => t(`channels.publicationDiff_${kind}`))
-                    .join(', ')}
+                <span className={styles.change}>
+                  <span>{changes.data.titles[product_id] ?? product_id}</span>
+                  <span className={styles.hint}>
+                    {t('releases.changeCount', { count: changesIn(own) })}
+                  </span>
+                  <span className={styles.kinds}>
+                    {[...new Set(own.map(change => change.kind))].map(one => (
+                      <Pill key={one} tone={KIND_TONES[one]}>
+                        {t(`channels.publicationDiff_${one}`)}
+                      </Pill>
+                    ))}
+                  </span>
                 </span>
               </summary>
               {[...Map.groupBy(own, change => change.target_id)].map(([target, records]) => (
@@ -81,11 +135,15 @@ export const ReleaseChanges = ({ release: { id, revision } }: { release: Workspa
           </li>
         ))}
       </ul>
-      <Pagination
-        offset={offset}
-        total={changes.data?.total ?? 0}
-        onChange={next => setPage({ revision, offset: next })}
-      />
+      {changes.data && changes.data.total > DETAILS && (
+        <PageFooter
+          offset={offset}
+          shown={changes.data.products.length}
+          total={changes.data.total}
+          size={DETAILS}
+          onChange={next => setPage({ asked, offset: next })}
+        />
+      )}
     </section>
   );
 };

@@ -7,7 +7,7 @@ type PartState = {
 };
 
 /** While any part is in one of these, so is the release. The first that is found counts. */
-const UNDERWAY = [
+export const UNDERWAY = [
   'checking',
   'confirming',
   'publishing',

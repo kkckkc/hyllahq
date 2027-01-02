@@ -1,6 +1,7 @@
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
+import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import { type EditedCriteria, NO_CRITERIA } from '../criteria/useCriteria';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { withoutPlace } from '../targets/targetText';
+import { ReleaseCriteriaDialog } from '../releases/ReleaseCriteriaDialog';
 import { releaseCriteriaQuery, usePlaceLabel } from '../releases/releaseQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
@@ -224,12 +226,13 @@ export const ReleaseCriteriaPanel = ({
   release: Parameters<typeof releaseCriteriaQuery>[1];
   /** Completes conditions that need a channel and locale */
   own?: OwnScope;
-  /** Set while other criteria can still be chosen */
-  edited?: EditedCriteria | undefined;
+  /** Set while other criteria can still be chosen, with the targets to count products for */
+  edited?: { criteria: EditedCriteria; targets: readonly string[] } | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const placeLabel = usePlaceLabel();
   const [offset, setOffset] = useState(0);
+  const [editing, setEditing] = useState(false);
   const criteria = useQuery({
     ...releaseCriteriaQuery(workspace, release, offset),
     placeholderData: keepPreviousData
@@ -269,7 +272,8 @@ export const ReleaseCriteriaPanel = ({
       ? t('channels.releaseReadyWords')
       : null;
   // What was found before says nothing about other criteria
-  const changed = edited !== undefined && edited.draft !== null;
+  const changed = edited !== undefined && edited.criteria.draft !== null;
+  const filter = edited?.criteria.known ? edited.criteria.filter : made.record_filter;
   return (
     <section aria-label={t('channels.releaseCriteria')}>
       <h3>{t('channels.releaseCriteria')}</h3>
@@ -282,29 +286,42 @@ export const ReleaseCriteriaPanel = ({
               : t('channels.releaseFollowsView', { view: made.view.name })}
         </p>
       )}
-      {edited ? (
-        <>
-          <CriteriaField
-            entityTypeId={made.entity_type_id}
-            criteria={edited}
-            shown={shown(edited.filter)}
-            view={made.view?.name}
-            own={own}
+      {changed && made.view?.name != null && (
+        <p className={styles.muted}>{t('conditions.copyOfView', { view: made.view.name })}</p>
+      )}
+      {filter && (
+        <p>
+          <CriteriaSummary
+            criteria={{ entity_type_id: made.entity_type_id, record_filter: shown(filter) }}
           />
-          {readyToo && <p className={styles.muted}>{readyToo}</p>}
-        </>
-      ) : (
-        made.record_filter && (
-          <p>
-            <CriteriaSummary
-              criteria={{
-                entity_type_id: made.entity_type_id,
-                record_filter: shown(made.record_filter)
-              }}
-            />
-            {readyToo && ` · ${readyToo}`}
-          </p>
-        )
+          {readyToo && ` · ${readyToo}`}
+        </p>
+      )}
+      {edited && (
+        <p>
+          <Button variant="outline" tone="neutral" size="sm" onClick={() => setEditing(true)}>
+            {t(
+              made.view?.name != null && !changed
+                ? 'conditions.editCopy'
+                : 'conditions.editCriteria'
+            )}
+          </Button>{' '}
+          {changed && edited.criteria.undo && (
+            <Button variant="ghost" tone="neutral" size="sm" onClick={edited.criteria.undo}>
+              {t('conditions.undoChanges')}
+            </Button>
+          )}
+        </p>
+      )}
+      {edited && editing && (
+        <ReleaseCriteriaDialog
+          entityTypeId={made.entity_type_id}
+          criteria={edited.criteria}
+          targets={edited.targets}
+          view={made.view?.name}
+          own={own}
+          onClose={() => setEditing(false)}
+        />
       )}
       <p className={styles.muted}>
         {made.frozen ? t('channels.releaseCriteriaFrozen') : t('channels.releaseCriteriaLive')}

@@ -278,6 +278,39 @@ it('goes to several channels and languages, frozen at the same moment', async ()
   expect(listed.map(release => release.number)).toEqual([2, 1]);
 });
 
+it('lists releases by how far they have come, and finds them and their products', async () => {
+  const web = await newTarget('web', 'web');
+  const phone = await newTarget('app', 'phone');
+  const sent = await publish([web], [a, b]);
+  await plan([phone], [a]);
+  const numbers = async (query: string) =>
+    (await json<WorkspaceRelease[]>(call('GET', `${releases}?${query}`))).map(
+      release => release.number
+    );
+  expect(await numbers('group=upcoming')).toEqual([2]);
+  expect(await numbers('group=published')).toEqual([1]);
+  expect(await numbers(`target=${web.id}`)).toEqual([1]);
+  expect(await numbers('q=r2')).toEqual([2]);
+  expect(await numbers('since=2999-01-01T00:00:00.000Z')).toEqual([]);
+  expect(await json(call('GET', `${releases}/counts`))).toEqual({
+    all: 2,
+    upcoming: 1,
+    published: 1,
+    rolled_back: 0
+  });
+  expect(sent).toMatchObject({ created_by_name: 'admin', rolled_back_by: null });
+
+  const found = async (query: string) => {
+    const { total, products } = await json<{ total: number; products: { product_id: string }[] }>(
+      call('GET', `${releases}/${sent.id}/changes?${query}`)
+    );
+    return [total, products.map(({ product_id }) => product_id)];
+  };
+  expect(await found('q=chai')).toEqual([1, [a]]);
+  expect(await found('kind=added&q=table')).toEqual([1, [b]]);
+  expect(await found('kind=removed')).toEqual([0, []]);
+});
+
 it('sends what was frozen when it was confirmed, also when that is later', async () => {
   const web = await newTarget('web', 'web');
   const phone = await newTarget('app', 'phone');

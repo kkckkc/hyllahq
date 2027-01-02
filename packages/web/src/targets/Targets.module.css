@@ -42,11 +42,73 @@
   font-weight: 500;
 }
 
+/* The targets to choose from in one frame, under the channel each belongs to */
+.channels {
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.channel {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.channel + .channel {
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.channel > legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0.5rem 0.75rem 0.25rem;
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
 .target {
   display: flex;
-  flex-wrap: wrap;
+  clear: both;
   align-items: center;
-  gap: 0.125rem 0.75rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 2.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.target + .target {
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.target:hover {
+  background: var(--color-background-2);
+}
+
+.target > label {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.targetText {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--color-foreground-strong);
+  overflow-wrap: anywhere;
+}
+
+.targetNote {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.targetCount {
+  flex: none;
+  max-inline-size: 50%;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 /* As many beside each other as there is room for */
@@ -399,4 +461,30 @@
 
 .filters > :last-child {
   flex: none;
+}
+
+/* Ways to go as a section of a page, one below the other */
+.group[data-stacked] > legend {
+  margin-block-end: 0.5rem;
+  color: var(--color-foreground-strong);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+.group[data-stacked] > .modes {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.group[data-stacked] > .modes input {
+  margin-block-start: 0.1875rem;
+  accent-color: var(--color-primary-bg);
+}
+
+.group[data-stacked] > .modes strong {
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+}
+
+.group[data-stacked] > .modes > :has(input:checked) {
+  background: color-mix(in oklab, var(--color-primary-bg) 12%, var(--color-background));
 }

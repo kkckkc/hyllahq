@@ -134,7 +134,7 @@ test('creates a release from the search of the list and shows its criteria after
   await expect(criteria.getByText(/products? matched/)).toBeVisible();
   await expect(criteria.getByText('The records are settled.', { exact: false })).toBeVisible();
   await releases.getByRole('link', { name: 'Releases', exact: true }).click();
-  await releases.getByRole('link', { name: /· Active release$/ }).click();
+  await releases.getByRole('link', { name: 'Active release', exact: true }).click();
   await expect(criteria).toBeVisible();
 });
 
@@ -193,6 +193,7 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
   await expect(creation.getByText('0 products match')).toBeVisible();
   await submit.click();
 
+  await releases.getByRole('tab', { name: 'Settings', exact: true }).click();
   await expect(criteria.getByText(/matching “nothing is called this”/)).toBeVisible();
   await expect
     .poll(async () => {
@@ -200,8 +201,13 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
       return releases.getByText('No records match the criteria.').count();
     }, SLOW)
     .toBeGreaterThan(0);
+  const editing = page.getByRole('dialog', { name: 'Edit criteria' });
   await criteria.getByRole('button', { name: 'Edit criteria' }).click();
-  await criteria.getByRole('button', { name: /^Remove condition 2/ }).click();
+  await editing.getByRole('button', { name: /^Remove condition 2/ }).click();
+  await expect(editing.getByText(/^[1-9]\d* products? match(es)?$/)).toBeVisible();
+  await editing.getByRole('button', { name: 'Apply' }).click();
+  await expect(editing).toBeHidden();
+  await expect(criteria.getByText(/matching “nothing is called this”/)).toBeHidden();
   await expect(releases.getByText(/^[1-9]\d* products? match(es)?$/)).toBeVisible();
   await releases.getByRole('button', { name: 'Check again' }).click();
   await expect(criteria.getByRole('button', { name: 'Undo changes' })).toBeHidden();
@@ -213,7 +219,15 @@ test('edits a copy of the criteria of a saved view, also of a release', async ({
     }, SLOW)
     .toBe(1);
   await expect(confirm).toBeEnabled();
+  // What is not applied changes nothing
   await criteria.getByRole('button', { name: 'Edit criteria' }).click();
+  await editing.getByRole('button', { name: /^Remove condition 1/ }).click();
+  await editing.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editing).toBeHidden();
+  await expect(confirm).toBeEnabled();
+  await criteria.getByRole('button', { name: 'Edit criteria' }).click();
+  await editing.getByRole('button', { name: /^Remove condition 1/ }).click();
+  await editing.getByRole('button', { name: 'Apply' }).click();
   await expect(confirm).toBeDisabled();
   await criteria.getByRole('button', { name: 'Undo changes' }).click();
   await expect(confirm).toBeEnabled();
@@ -365,7 +379,7 @@ test('rolls a release back on all its channels, with one reason', async ({ page 
   await undo.getByRole('textbox', { name: 'Rollback reason' }).fill('Withdraw the product');
   await submit.click();
   await expect(
-    main.getByRole('heading', { name: new RegExp(`^r\\d+ · Rollback of r\\d+ · ${name}$`) })
+    main.getByRole('heading', { name: new RegExp(`^Rollback of r\\d+ · ${name}$`) })
   ).toBeVisible();
   await expect(main.getByText('Withdraw the product', { exact: true })).toBeVisible();
   const files = main.getByRole('button', { name: 'Download rollback file' });
@@ -380,10 +394,30 @@ test('rolls a release back on all its channels, with one reason', async ({ page 
   expect((await download).suggestedFilename()).toMatch(/^rollback-v1-.+\.json$/);
 
   await main.getByRole('link', { name: /^Open r\d+, which it undoes$/ }).click();
-  await expect(main.getByRole('heading', { name: new RegExp(`^r\\d+ · ${name}$`) })).toBeVisible();
+  await expect(main.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
   await page.goto('/default/releases');
   const row = main.getByRole('row').filter({ hasText: 'Withdraw the product' });
   await expect(row).toContainText(`Rollback of r`);
+  await main.getByRole('tab', { name: /^Rolled back/ }).click();
+  await main.getByRole('searchbox', { name: 'Search by name or number' }).fill(name);
+  await expect(page).toHaveURL(/group=rolled_back/);
+  await expect(page).toHaveURL(/q=/);
+  await expect(main.getByRole('row')).toHaveCount(2);
+  const undone = main.getByRole('row').filter({ hasText: name });
+  await expect(undone).toContainText(/rolled back by r\d+/);
+  await undone.getByRole('link', { name, exact: true }).click();
+  await expect(main.getByRole('status').first()).toHaveText('Rolled back');
+  // The way back is to the list as it was
+  await main.getByRole('link', { name: 'Releases', exact: true }).click();
+  await expect(main.getByRole('tab', { name: /^Rolled back/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(main.getByRole('searchbox')).toHaveValue(name);
+  await main.getByRole('searchbox').fill('Withdraw nothing');
+  await expect(main.getByText('No releases match.')).toBeVisible();
+  await main.getByRole('tab', { name: /^All/ }).click();
+  await main.getByRole('searchbox').fill('');
   await expect(row).toContainText(`Resale ${stamp}`);
 
   // It still holds the product, which other tests expect to be live in the web shop only
@@ -667,7 +701,13 @@ test('adds a release to a feed, and takes its products off again', async ({ page
     await runJobs();
     await expect(history.getByText('Ready to confirm', { exact: true })).toBeVisible(SLOW);
     // Records sent, unchanged, taken off and held afterwards
-    const counts = (await feedRow.getByRole('cell').allTextContents()).slice(1, 5).map(Number);
+    const effect = (await feedRow.getByRole('cell').nth(2).textContent())!;
+    const counts = [
+      /Sends (\d+)/,
+      /(\d+) unchanged/,
+      /takes off (\d+)/i,
+      /(\d+) held afterwards/
+    ].map(part => Number(part.exec(effect)?.[1] ?? 0));
     await history.getByRole('button', { name: 'Confirm publication' }).click();
     await expect
       .poll(async () => {
@@ -743,8 +783,9 @@ test('goes to several channels, is sent again where it failed, and is made anew'
   await expect(status).toHaveText('Checking products');
   await runJobs();
   await expect(status).toHaveText('Ready to confirm');
-  await expect(releases.getByRole('region', { name: 'Web shop' })).toContainText(shop);
-  const partners = releases.getByRole('region', { name: `Partners ${stamp}` });
+  const plan = releases.getByRole('region', { name: 'Delivery plan' });
+  await expect(plan.getByRole('row').filter({ hasText: shop })).toContainText('Web shop');
+  const partners = plan.getByRole('row').filter({ hasText: `Partners ${stamp}` });
   await expect(partners).toContainText(partner);
   await releases.getByRole('button', { name: 'Confirm publication' }).click();
   await runJobs();
@@ -773,7 +814,7 @@ test('goes to several channels, is sent again where it failed, and is made anew'
   await copying.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(copying).toBeHidden();
   await expect(
-    releases.getByRole('heading', { name: new RegExp(`^r\\d+ · Relaunch ${stamp}$`) })
+    releases.getByRole('heading', { name: `Relaunch ${stamp}`, level: 1 })
   ).toBeVisible();
   await finish('Ready to confirm');
 });
@@ -804,6 +845,11 @@ test('plans a release on its page, leaves out what is held back, and follows it 
   await page.getByRole('button', { name: 'New release' }).click();
   const form = page.getByRole('form', { name: 'New release' });
   const preview = page.getByRole('region', { name: 'Preview' });
+  const [formBox, previewBox] = [await form.boundingBox(), await preview.boundingBox()];
+  expect(previewBox!.x).toBeGreaterThanOrEqual(formBox!.x + formBox!.width);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page).toHaveURL(/\/default\/releases$/);
+  await page.getByRole('button', { name: 'New release' }).click();
   await expect(preview).toContainText('Choose at least one delivery target');
   await form.getByRole('textbox', { name: 'Name', exact: true }).fill(`Planned ${stamp}`);
   await form.getByRole('combobox', { name: 'Entity type' }).click();
@@ -825,6 +871,12 @@ test('plans a release on its page, leaves out what is held back, and follows it 
   const status = page.getByRole('main').getByRole('status').first();
   await runJobs();
   await expect(status).toHaveText('Ready to confirm', SLOW);
+  // What can be changed is apart from what the release comes to
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\?tab=settings$/);
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Overview' }).click();
   const blockers = page.getByRole('region', { name: 'Blockers' });
   const outside = blockers.getByText(/times a product is not in the assortment of a channel$/);
   await outside.click();
@@ -841,7 +893,18 @@ test('plans a release on its page, leaves out what is held back, and follows it 
   await expect(status).toHaveText('Checking products');
   await runJobs();
   await expect(status).toHaveText('Ready to confirm', SLOW);
-  await expect(page.getByRole('region', { name: 'Changes', exact: true })).toContainText('Added');
+  await expect(page.getByRole('region', { name: 'Sign-off' })).toContainText(
+    'The sign-off policy decides when the release is confirmed.'
+  );
+  const changes = page.getByRole('region', { name: 'Changes', exact: true });
+  await expect(changes).toContainText('Added');
+  await changes.getByRole('searchbox', { name: 'Find a product' }).fill('no such product');
+  await expect(changes).toContainText('No changes match.');
+  await changes.getByRole('searchbox', { name: 'Find a product' }).fill('');
+  await expect(changes).toContainText('Added');
+  await expect(changes).toContainText(/1–10 of \d+/);
+  await changes.getByRole('button', { name: 'Next page' }).click();
+  await expect(changes).toContainText(/11–\d+ of \d+/);
   await confirm.click();
   await expect
     .poll(async () => {
@@ -902,7 +965,10 @@ test('shows releases to a viewer without anything to change them', async ({ page
   await menu.getByRole('link', { name: 'Data in & out' }).click();
   await menu.getByRole('link', { name: 'Releases', exact: true }).click();
   await expect(viewer.getByRole('button', { name: 'New release' })).toHaveCount(0);
-  await viewer.getByRole('link', { name: new RegExp(`Viewed ${stamp}$`) }).click();
+  await viewer
+    .getByRole('table')
+    .getByRole('link', { name: `Viewed ${stamp}` })
+    .click();
   await expect(viewer.getByRole('heading', { level: 1 })).toContainText(`Viewed ${stamp}`);
   await expect(viewer.getByRole('main').getByRole('status').first()).toHaveText('Ready to confirm');
   await expect(viewer.getByRole('region', { name: 'Blockers' })).toBeVisible();

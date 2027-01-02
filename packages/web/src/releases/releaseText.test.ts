@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  byTurn,
   canCancel,
   canRetry,
+  NEW_OPTIONS,
   canRollBack,
+  changesIn,
   changeValue,
+  releaseDelivery,
   releaseErrors,
+  releaseNotes,
   releaseStatus,
   releaseTime,
   releaseTitle
@@ -20,6 +25,11 @@ describe('releaseStatus', () => {
     const channels = [{ status: 'ready' as const }];
     expect(releaseStatus({ state: 'published', channels })).toBe('Published');
     expect(releaseStatus({ state: null, channels })).toBe('Ready');
+    const rolled_back_by = { id: 'undo', number: 2 };
+    expect(releaseStatus({ state: 'published', channels, rolled_back_by })).toBe('Rolled back');
+    expect(releaseStatus({ state: 'publishing', channels, rolled_back_by })).not.toBe(
+      'Rolled back'
+    );
   });
 });
 
@@ -126,5 +136,70 @@ it('tells an error once when all channels have it', () => {
   expect(releaseErrors(channels(null, 'no_matches'))).toEqual({
     shared: null,
     own: [null, 'no_matches']
+  });
+});
+
+describe('releaseDelivery', () => {
+  const release = { rolled_back_by: null, blocked_products: 0, channels: [] };
+
+  it('counts the targets of all channels, and tells what went wrong', () => {
+    const channels = [part('published', [['succeeded', 'a']]), part('failed', [['failed', 'b']])];
+    expect(releaseDelivery({ ...release, channels: channels.slice(0, 1) })).toEqual({
+      text: '1 target',
+      warn: false
+    });
+    expect(releaseDelivery({ ...release, blocked_products: 4, channels })).toEqual({
+      text: '2 targets · 1 failed · 4 products blocked',
+      warn: true
+    });
+    expect(releaseDelivery({ ...release, rolled_back_by: { id: 'undo', number: 5 } })).toEqual({
+      text: 'rolled back by r5',
+      warn: true
+    });
+  });
+});
+
+describe('releaseNotes', () => {
+  it('tells what holds a release up, else what it changes', () => {
+    const release = {
+      state: 'waiting_approval' as const,
+      blocked_products: 1,
+      changed_products: 3,
+      approval_role: 'role',
+      approval_label: 'Publisher'
+    };
+    expect(releaseNotes(release)).toEqual({
+      text: '1 product blocked · waits for Publisher to sign off',
+      warn: true
+    });
+    expect(releaseNotes({ ...release, state: 'published', blocked_products: 0 })).toEqual({
+      text: '3 products change',
+      warn: false
+    });
+  });
+});
+
+describe('byTurn', () => {
+  it('has the soonest first, then the newest without a time', () => {
+    const at = (number: number, time?: string) => ({
+      number,
+      options: {
+        ...NEW_OPTIONS,
+        timing: time ? { mode: 'scheduled' as const, at: time } : { mode: 'now' as const }
+      }
+    });
+    const releases = [at(4), at(1, '2026-03-01T00:00:00Z'), at(5), at(2, '2026-02-01T00:00:00Z')];
+    expect(releases.toSorted(byTurn).map(({ number }) => number)).toEqual([2, 1, 5, 4]);
+  });
+});
+
+describe('changesIn', () => {
+  it('counts a field that several targets get once', () => {
+    const change = (...fields: string[]) => ({
+      entity_id: 'a',
+      kind: 'changed' as const,
+      fields: fields.map(field => ({ field, before: 1, after: 2 }))
+    });
+    expect(changesIn([change('name', 'size'), change('name'), change()])).toBe(3);
   });
 });

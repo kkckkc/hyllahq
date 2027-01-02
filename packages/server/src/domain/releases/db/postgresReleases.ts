@@ -1,4 +1,7 @@
 import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import type { ReleaseGroup } from '@hyllahq/api-types/workspaceReleasesContract';
+import { likePattern } from '../../entities/db/entitiesDatabase';
+import { UNDERWAY } from '../releaseState';
 import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
@@ -6,9 +9,12 @@ import {
   type PublicationUpdate,
   type RecordSequence,
   type ReleaseCapture,
+  type ReleaseChangeFilter,
   type ReleaseDb,
   type ReleasedRecord,
   type ReleaseFilter,
+  type ReleaseGroupCounts,
+  type ReleaseListFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
   type StoredChange,
@@ -186,17 +192,75 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       : { ...row, selection: readReleaseSelection(JSON.parse(row.selection)) };
   }
 
+  /** The releases the filter leaves, as rows of `w` with the `release_group` each is in. */
+  private listed(workspace: string, { channel, target, q, since }: ReleaseListFilter) {
+    const none = this.sql``;
+    const part = this.sql`SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id`;
+    return this.sql`
+      SELECT w.*, CASE
+        WHEN EXISTS (${part} AND r.publication::jsonb ->> 'state' = ANY(${[...UNDERWAY]}::text[]))
+          THEN 'upcoming'
+        WHEN w.id IN (SELECT s.workspace_release_id FROM channel_release b
+          JOIN channel_release s ON s.id = b.rollback_source_id
+          WHERE b.workspace_id = ${workspace} AND b.published_at IS NOT NULL) THEN 'rolled_back'
+        WHEN EXISTS (${part} AND r.published_at IS NOT NULL) THEN 'published'
+      END AS release_group
+      FROM workspace_release w WHERE w.workspace_id = ${workspace}
+        AND EXISTS (${part} ${channel === undefined ? none : this.sql`AND r.channel_code = ${channel}`})
+        ${
+          target === undefined
+            ? none
+            : this.sql`AND EXISTS (${part} AND ${target} IN (SELECT jsonb_array_elements_text(
+                r.publication::jsonb #> '{options,targets}')))`
+        }
+        ${
+          q === undefined || q === ''
+            ? none
+            : this.sql`AND (w.name ILIKE ${likePattern(q)}
+                OR ${q.toLowerCase()}::text IN (w.number::text, 'r' || w.number::text))`
+        }
+        ${since === undefined ? none : this.sql`AND w.created_at >= ${since}`}`;
+  }
+
   async listReleases(
     workspace: string,
-    { offset, limit, channel }: { offset: number; limit: number; channel?: string }
+    {
+      offset,
+      limit,
+      group,
+      ...filter
+    }: ReleaseListFilter & { group?: ReleaseGroup | undefined; offset: number; limit: number }
   ) {
     return await this.sql<Omit<ReleaseDb, 'selection'>[]>`
       SELECT id, workspace_id, number, name, created_by, token_id, created_at, revision
-      FROM workspace_release w WHERE workspace_id = ${workspace}
-        AND EXISTS (SELECT 1 FROM channel_release r WHERE r.workspace_release_id = w.id
-          ${channel === undefined ? this.sql`` : this.sql`AND r.channel_code = ${channel}`})
+      FROM (${this.listed(workspace, filter)}) l
+      ${group === undefined ? this.sql`` : this.sql`WHERE l.release_group = ${group}`}
       ORDER BY number DESC LIMIT ${limit} OFFSET ${offset}
     `.catch(normalizePostgresError);
+  }
+
+  async countReleases(workspace: string, filter: ReleaseListFilter) {
+    const [row] = await this.sql<ReleaseGroupCounts[]>`
+      SELECT COUNT(*)::int AS "all",
+        (COUNT(*) FILTER (WHERE l.release_group = 'upcoming'))::int AS upcoming,
+        (COUNT(*) FILTER (WHERE l.release_group = 'published'))::int AS published,
+        (COUNT(*) FILTER (WHERE l.release_group = 'rolled_back'))::int AS rolled_back
+      FROM (${this.listed(workspace, filter)}) l
+    `.catch(normalizePostgresError);
+    return row!;
+  }
+
+  async rolledBackBy(releases: readonly string[]) {
+    const rows = await this.sql<{ source: string; id: string; number: number }[]>`
+      SELECT s.workspace_release_id AS source, w.id, w.number
+      FROM channel_release s JOIN channel_release b ON b.rollback_source_id = s.id
+      JOIN workspace_release w ON w.id = b.workspace_release_id
+      WHERE s.workspace_release_id = ANY(${[...releases]}::text[])
+        AND b.published_at IS NOT NULL
+      ORDER BY w.number
+    `.catch(normalizePostgresError);
+    // The last one of each counts
+    return new Map(rows.map(({ source, id, number }) => [source, { id, number }]));
   }
 
   async countChanged(releases: readonly string[]) {
@@ -209,13 +273,33 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     return new Map(rows.map(({ id, products }) => [id, products]));
   }
 
-  async listChanges(id: string, { offset, limit }: { offset: number; limit: number }) {
+  /** What a release changes, as rows with the channel and locale. */
+  private changesOf(id: string, { kind, q }: ReleaseChangeFilter) {
+    const none = this.sql``;
+    const pattern = likePattern(q ?? '');
+    return this.sql`
+      SELECT c.*, r.channel_code, r.locale
+      FROM release_change c JOIN channel_release r ON r.id = c.release_id
+      WHERE r.workspace_release_id = ${id}
+        ${kind === undefined ? none : this.sql`AND c.kind = ${kind}`}
+        ${
+          q === undefined || q === ''
+            ? none
+            : this.sql`AND (EXISTS (SELECT 1 FROM search_value s
+                WHERE s.workspace_id = r.workspace_id AND s.entity_id = c.product_id
+                  AND s.text ILIKE ${pattern})
+              OR EXISTS (SELECT 1 FROM external_identifier x
+                WHERE x.workspace_id = r.workspace_id AND x.entity_id = c.product_id
+                  AND x.id ILIKE ${pattern}))`
+        }`;
+  }
+
+  async listChanges(
+    id: string,
+    { offset, limit, ...filter }: ReleaseChangeFilter & { offset: number; limit: number }
+  ) {
     const rows = await this.sql<(Omit<StoredChange, 'fields'> & { fields: string })[]>`
-      WITH own AS (
-        SELECT c.*, r.channel_code, r.locale
-        FROM release_change c JOIN channel_release r ON r.id = c.release_id
-        WHERE r.workspace_release_id = ${id}
-      )
+      WITH own AS (${this.changesOf(id, filter)})
       SELECT release_id, target_id, product_id, entity_id, kind, fields FROM own
       WHERE product_id IN (
         SELECT product_id FROM own GROUP BY product_id
@@ -230,6 +314,13 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
         fields: JSON.parse(row.fields) as StoredChange['fields']
       })
     );
+  }
+
+  async countChanges(id: string, filter: ReleaseChangeFilter) {
+    const [row] = await this.sql<{ products: number }[]>`
+      SELECT COUNT(DISTINCT product_id)::int AS products FROM (${this.changesOf(id, filter)}) c
+    `.catch(normalizePostgresError);
+    return row!.products;
   }
 
   async listParts(workspace: string, releases: readonly string[]) {

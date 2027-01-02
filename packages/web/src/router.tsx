@@ -29,6 +29,7 @@ import { GlossaryPage } from './glossary/GlossaryPage';
 import { NewReleasePage } from './releases/NewReleasePage';
 import { ReleasePage } from './releases/ReleasePage';
 import { ReleasesPage } from './releases/ReleasesPage';
+import { readReleasesSearch } from './releases/releasesSearch';
 import type { CatalogDefaultStart } from './rules/ruleDraft';
 import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
@@ -557,16 +558,13 @@ const releasesRoute = createRoute({
   beforeLoad: requireCan('data.view'),
   getParentRoute: () => workspaceRoute,
   path: 'releases',
-  validateSearch: (search: Record<string, unknown>): { channel?: string } =>
-    typeof search['channel'] === 'string' && search['channel'] !== ''
-      ? { channel: search['channel'] }
-      : {},
+  validateSearch: readReleasesSearch,
   component: () => {
     const navigate = releasesRoute.useNavigate();
     return (
       <ReleasesPage
-        channel={releasesRoute.useSearch().channel}
-        onChannelChange={channel => navigate({ search: { channel }, replace: true })}
+        search={releasesRoute.useSearch()}
+        onSearchChange={search => navigate({ search: readReleasesSearch(search), replace: true })}
       />
     );
   }
@@ -583,9 +581,19 @@ const releaseRoute = createRoute({
   beforeLoad: requireCan('data.view'),
   getParentRoute: () => workspaceRoute,
   path: 'releases/$id',
+  validateSearch: (search: Record<string, unknown>): { tab?: 'settings' } =>
+    search['tab'] === 'settings' ? { tab: 'settings' } : {},
   component: () => {
     const { id } = releaseRoute.useParams();
-    return <ReleasePage key={id} id={id} />;
+    const navigate = releaseRoute.useNavigate();
+    return (
+      <ReleasePage
+        key={id}
+        id={id}
+        tab={releaseRoute.useSearch().tab ?? 'overview'}
+        onTabChange={tab => navigate({ search: tab === 'settings' ? { tab } : {}, replace: true })}
+      />
+    );
   }
 });
 

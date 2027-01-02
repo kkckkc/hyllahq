@@ -57,7 +57,10 @@ export const changeRelease = (
 
 const stateOf = ({ parts }: PlannedRelease) => releaseState(parts.map(({ plan }) => plan));
 
-const requireOwner = ({ release }: PlannedRelease, { context }: AuthenticatedEvent) => {
+/** Who asks for a command. */
+type By = { context: Pick<AuthenticatedEvent['context'], 'user'> };
+
+const requireOwner = ({ release }: PlannedRelease, { context }: By) => {
   if (release.created_by !== context.user.id) throw new ORPCError('FORBIDDEN');
 };
 
@@ -121,7 +124,7 @@ export const checkRelease =
   };
 
 export const confirmRelease =
-  (event: AuthenticatedEvent): Command =>
+  (event: By): Command =>
   loaded => {
     requireOwner(loaded, event);
     if (stateOf(loaded) !== 'checked') throw conflict();

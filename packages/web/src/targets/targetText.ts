@@ -1,6 +1,6 @@
-import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import type { DeliveryTarget, LivePreview } from '@hyllahq/api-types/deliveriesContract';
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
-import { deliveryStatus } from '../channels/deliveryRunText';
+import { deliveryReason, deliveryStatus } from '../channels/deliveryRunText';
 import { format, t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
 
@@ -57,3 +57,7 @@ export const lastResult = ({ last_run }: Pick<DeliveryTarget, 'last_run'>) =>
         deliveryStatus(last_run),
         ...(last_run.finished_at === null ? [] : [ago(last_run.finished_at)])
       ].join(' · ');
+
+/** How many products criteria find for a target, or why they find none. */
+export const matchText = ({ matched, problem }: LivePreview) =>
+  problem === null ? t('targets.matchCount', { count: matched ?? 0 }) : deliveryReason(problem);

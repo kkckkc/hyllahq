@@ -21,6 +21,7 @@ export const workspaceReleaseSchema = z.object({
   number: z.number().int().describe('Counts within the workspace; shown as r1, r2, …'),
   name: z.string(),
   created_by: z.string(),
+  created_by_name: z.string().nullable().describe('Null when the user is gone'),
   created_at: z.string(),
   revision: z.number().int(),
   state: publicationStateSchema
@@ -63,6 +64,10 @@ export const workspaceReleaseSchema = z.object({
     })
     .nullable()
     .describe('The release that a rollback undoes, and why'),
+  rolled_back_by: z
+    .object({ id: z.string(), number: z.number().int() })
+    .nullable()
+    .describe('The latest rollback that was sent and undoes it, or some of it'),
   channels: z
     .array(releaseSchema)
     .describe('What it holds for each channel and locale, all frozen at the same moment')
@@ -147,6 +152,13 @@ export const releaseRollbackSchema = rollbackReportFields.extend({
 });
 export type ReleaseRollback = z.infer<typeof releaseRollbackSchema>;
 
+export const releaseGroupSchema = z
+  .enum(['upcoming', 'published', 'rolled_back'])
+  .describe(
+    'upcoming is still to be sent, or on its way; published was sent, also when only in part; rolled_back was sent and then undone, at least in part'
+  );
+export type ReleaseGroup = z.infer<typeof releaseGroupSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 const params = workspaceParam.extend({ id: z.string() });
 const revised = params.extend({ revision: z.number().int() });
@@ -155,6 +167,12 @@ const page = {
   offset: z.coerce.number().int().nonnegative().default(0)
 };
 const path = '/workspaces/{workspace}/releases';
+const listed = {
+  channel: z.string().optional().describe('Only those that include the channel'),
+  target: z.string().optional().describe('Only those for the delivery target'),
+  q: z.string().trim().max(100).optional().describe('Part of the name, or the number such as r12'),
+  since: z.iso.datetime().optional().describe('Only those made since then')
+};
 const reader = access({ capability: 'data.view' });
 const publisher = access({ capability: 'schema.edit' });
 
@@ -194,11 +212,29 @@ export const workspaceReleasesContract = {
       .route({ method: 'GET', path, description: 'Newest first' })
       .input(
         workspaceParam.extend({
-          channel: z.string().optional().describe('Only those that include the channel'),
+          ...listed,
+          group: releaseGroupSchema.optional(),
           ...page
         })
       )
       .output(z.array(workspaceReleaseSchema)),
+    counts: oc
+      .meta(reader)
+      .route({
+        method: 'GET',
+        path: `${path}/counts`,
+        description:
+          'How many releases there are in each group. Those that ended without anything sent are only in all.'
+      })
+      .input(workspaceParam.extend(listed))
+      .output(
+        z.object({
+          all: z.number().int(),
+          upcoming: z.number().int(),
+          published: z.number().int(),
+          rolled_back: z.number().int()
+        })
+      ),
     get: oc
       .meta(reader)
       .route({ method: 'GET', path: `${path}/{id}` })
@@ -251,13 +287,24 @@ export const workspaceReleasesContract = {
         description:
           'What each target gets that it did not hold before, by product. Compared when the release was last checked or frozen, so later deliveries do not change it.'
       })
-      .input(params.extend(page))
+      .input(
+        params.extend({
+          kind: releaseChangeSchema.shape.kind.optional(),
+          q: z
+            .string()
+            .trim()
+            .max(100)
+            .optional()
+            .describe('Only products with the text in a value or an external identifier'),
+          ...page
+        })
+      )
       .output(
         z.object({
           recorded: z
             .boolean()
             .describe('False for releases from before this was kept, snapshots and rollbacks'),
-          total: z.number().int().describe('Products'),
+          total: z.number().int().describe('Products that the filters leave'),
           products: z.array(
             z.object({ product_id: z.string(), changes: z.array(releaseChangeSchema) })
           ),

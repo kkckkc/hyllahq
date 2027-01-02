@@ -95000,6 +95000,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -95271,6 +95282,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -95870,6 +95906,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -95886,6 +95923,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -95912,6 +95950,53 @@
             "schema": {
               "type": "string",
               "description": "Only those that include the channel"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only those for the delivery target"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of the name, or the number such as r12"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only those made since then"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "upcoming",
+                "published",
+                "rolled_back"
+              ],
+              "type": "string",
+              "description": "upcoming is still to be sent, or on its way; published was sent, also when only in part; rolled_back was sent and then undone, at least in part"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -95965,6 +96050,17 @@
                       },
                       "created_by": {
                         "type": "string"
+                      },
+                      "created_by_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null when the user is gone"
                       },
                       "created_at": {
                         "type": "string"
@@ -96237,6 +96333,31 @@
                           }
                         ],
                         "description": "The release that a rollback undoes, and why"
+                      },
+                      "rolled_back_by": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The latest rollback that was sent and undoes it, or some of it"
                       },
                       "channels": {
                         "type": "array",
@@ -96836,6 +96957,7 @@
                       "number",
                       "name",
                       "created_by",
+                      "created_by_name",
                       "created_at",
                       "revision",
                       "state",
@@ -96852,9 +96974,108 @@
                       "published_at",
                       "rollback",
                       "rollback_of",
+                      "rolled_back_by",
                       "channels"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/releases/counts": {
+      "get": {
+        "operationId": "workspaceReleases.counts",
+        "description": "How many releases there are in each group. Those that ended without anything sent are only in all.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only those that include the channel"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only those for the delivery target"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of the name, or the number such as r12"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only those made since then"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "all": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "upcoming": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "published": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "rolled_back": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "all",
+                    "upcoming",
+                    "published",
+                    "rolled_back"
+                  ]
                 }
               }
             }
@@ -96906,6 +97127,17 @@
                     },
                     "created_by": {
                       "type": "string"
+                    },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
                     },
                     "created_at": {
                       "type": "string"
@@ -97178,6 +97410,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -97777,6 +98034,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -97793,6 +98051,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -99343,6 +99602,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -99614,6 +99884,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -100213,6 +100508,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -100229,6 +100525,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -100258,6 +100555,31 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "added",
+                "changed",
+                "removed"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Only products with the text in a value or an external identifier"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           },
           {
             "name": "limit",
@@ -100300,7 +100622,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Products"
+                      "description": "Products that the filters leave"
                     },
                     "products": {
                       "type": "array",
@@ -101821,6 +102143,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -102092,6 +102425,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -102691,6 +103049,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -102707,6 +103066,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -102781,6 +103141,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -103052,6 +103423,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -103651,6 +104047,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -103667,6 +104064,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -103741,6 +104139,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -104012,6 +104421,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -104611,6 +105045,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -104627,6 +105062,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -104710,6 +105146,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -104981,6 +105428,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -105580,6 +106052,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -105596,6 +106069,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }
@@ -106025,6 +106499,17 @@
                     "created_by": {
                       "type": "string"
                     },
+                    "created_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null when the user is gone"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -106296,6 +106781,31 @@
                         }
                       ],
                       "description": "The release that a rollback undoes, and why"
+                    },
+                    "rolled_back_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "number"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest rollback that was sent and undoes it, or some of it"
                     },
                     "channels": {
                       "type": "array",
@@ -106895,6 +107405,7 @@
                     "number",
                     "name",
                     "created_by",
+                    "created_by_name",
                     "created_at",
                     "revision",
                     "state",
@@ -106911,6 +107422,7 @@
                     "published_at",
                     "rollback",
                     "rollback_of",
+                    "rolled_back_by",
                     "channels"
                   ]
                 }

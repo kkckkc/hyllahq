@@ -1,28 +1,21 @@
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
-import type { WorkspaceRelease } from '@hyllahq/api-types/workspaceReleasesContract';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import styles from '../channels/ChannelOverview.module.css';
 import { format, t } from '../i18n/i18n';
 import { Pill } from '../lib/Pill';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { currentReleasesQuery, releasesQuery } from './releaseQueries';
-import { publicationStatus, releaseStatus, releaseTime, releaseTitle } from './releaseText';
+import { currentReleasesQuery, releasesPageQuery } from './releaseQueries';
+import {
+  publicationStatus,
+  releaseStatus,
+  releaseTime,
+  releaseTitle,
+  STATE_TONES
+} from './releaseText';
 
 const LATEST = 5;
-
-type PublicationState = NonNullable<WorkspaceRelease['state']>;
-
-/** Those that wait for someone, went wrong or are done; the others are under way. */
-const STATE_TONES: Partial<Record<PublicationState, 'good' | 'warn' | 'bad'>> = {
-  waiting_reviews: 'warn',
-  waiting_approval: 'warn',
-  blocked: 'bad',
-  failed: 'bad',
-  partial: 'warn',
-  published: 'good'
-};
 
 /** The latest releases that include a channel. */
 export const ChannelReleases = ({
@@ -33,8 +26,8 @@ export const ChannelReleases = ({
   targets: readonly DeliveryTarget[];
 }) => {
   const workspace = useWorkspaceId();
-  const releases = useInfiniteQuery(releasesQuery(workspace, channel, LATEST));
-  const items = releases.data?.pages[0] ?? [];
+  const releases = useQuery(releasesPageQuery(workspace, { channel }, 0, LATEST));
+  const items = releases.data ?? [];
   const current = useQuery(currentReleasesQuery(workspace, channel));
   const following = targets.filter(({ follows }) => follows === 'releases');
   const error = releases.error ?? current.error;

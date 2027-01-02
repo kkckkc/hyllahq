@@ -5,12 +5,12 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { Pagination } from '../channels/Pagination';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { IssueList } from './IssueList';
 import styles from './Releases.module.css';
-import { releaseIssuesQuery } from './releaseQueries';
+import { PageFooter } from './PageFooter';
+import { DETAILS, releaseIssuesQuery } from './releaseQueries';
 
 type Shown = {
   release: WorkspaceRelease & { entity_type_id: string };
@@ -48,7 +48,15 @@ const IssuePage = ({
         exclusions={exclusions}
         onExclude={onExclude}
       />
-      <Pagination offset={offset} total={issues.data.total} onChange={setOffset} />
+      {issues.data.total > DETAILS && (
+        <PageFooter
+          offset={offset}
+          shown={Math.min(DETAILS, issues.data.total - offset)}
+          total={issues.data.total}
+          size={DETAILS}
+          onChange={setOffset}
+        />
+      )}
     </>
   );
 };
@@ -83,8 +91,17 @@ export const ReleaseBlockers = (shown: Shown) => {
   return (
     <>
       {isSent && <Refusals release={shown.release} exclusions={[]} />}
-      <section aria-labelledby="release-blockers" className={styles.panel}>
-        <h2 id="release-blockers">{t('releases.blockers')}</h2>
+      <section
+        aria-labelledby="release-blockers"
+        className={styles.panel}
+        data-tone={(blocking.issues.data?.total ?? 0) > 0 ? 'warn' : undefined}
+      >
+        <div className={styles.panelHead}>
+          <h2 id="release-blockers">{t('releases.blockers')}</h2>
+          {(blocking.issues.data?.total ?? 0) > 0 && (
+            <span className={styles.hint}>{t('releases.blockersText')}</span>
+          )}
+        </div>
         {error && <p role="alert">{errorMessage(error)}</p>}
         {blocking.issues.data?.total === 0 && (
           <p className={styles.muted}>{t('releases.noBlockers')}</p>

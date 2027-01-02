@@ -28,42 +28,43 @@ export const IssueList = ({
   const workspace = useWorkspaceId();
   const placeLabel = usePlaceLabel();
   return (
-    <ul className={styles.list}>
+    <ul className={[styles.list, styles.issues].join(' ')}>
       {[...Map.groupBy(issues, issue => issue.product_id)].map(([product, own]) => {
         const title = titles[product] ?? product;
         const excluded = exclusions.includes(product);
         return (
-          <li key={product}>
-            <div className={styles.product}>
-              <strong>{title}</strong>
-              {onExclude && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t(excluded ? 'releases.includeNamed' : 'releases.excludeNamed', {
-                    product: title
-                  })}
-                  onClick={() => onExclude(product, title, !excluded)}
-                >
-                  {t(excluded ? 'releases.include' : 'releases.exclude')}
-                </Button>
-              )}
-            </div>
+          <li key={product} className={styles.issue}>
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{ workspace, entityTypeId, entityId: product }}
+              search={
+                own.some(
+                  ({ entity_id, reason }) => entity_id === product && reason.kind === 'readiness'
+                )
+                  ? { tab: 'readiness' }
+                  : {}
+              }
+              className={styles.link}
+            >
+              {title}
+            </Link>
             <ul className={styles.reasons}>
               {own.map(issue => (
                 <li key={JSON.stringify(issue)}>
-                  <Link
-                    to="/$workspace/catalog/$entityTypeId/$entityId"
-                    params={{ workspace, entityTypeId, entityId: issue.entity_id }}
-                    search={issue.reason.kind === 'readiness' ? { tab: 'readiness' } : {}}
-                    className={styles.link}
-                  >
-                    {issue.entity_id === product
-                      ? t('releases.openRecord')
-                      : (titles[issue.entity_id] ?? issue.entity_id)}
-                  </Link>
+                  {issue.entity_id !== product && (
+                    <>
+                      <Link
+                        to="/$workspace/catalog/$entityTypeId/$entityId"
+                        params={{ workspace, entityTypeId, entityId: issue.entity_id }}
+                        search={issue.reason.kind === 'readiness' ? { tab: 'readiness' } : {}}
+                        className={styles.link}
+                      >
+                        {titles[issue.entity_id] ?? issue.entity_id}
+                      </Link>
+                      {' · '}
+                    </>
+                  )}
                   {[
-                    '',
                     issueReason(issue),
                     placeLabel(issue),
                     ...(issue.target_id === null
@@ -73,6 +74,18 @@ export const IssueList = ({
                 </li>
               ))}
             </ul>
+            {onExclude && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t(excluded ? 'releases.includeNamed' : 'releases.excludeNamed', {
+                  product: title
+                })}
+                onClick={() => onExclude(product, title, !excluded)}
+              >
+                {t(excluded ? 'releases.include' : 'releases.exclude')}
+              </Button>
+            )}
           </li>
         );
       })}
