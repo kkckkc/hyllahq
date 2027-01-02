@@ -299,6 +299,8 @@ test('saves the file layout of a delivery target', async ({ page }) => {
   await saved.getByRole('button', { name: 'Discard' }).click();
   // Dragged by its handle
   const handles = saved.locator('[data-move-id] td:first-child > span');
+  // Both rows are in view first, as no drag starts when the page scrolls under the pressed pointer
+  await handles.first().scrollIntoViewIfNeeded();
   await handles.nth(1).dragTo(handles.first());
   await expect(names.nth(1)).toHaveValue('sku');
 });

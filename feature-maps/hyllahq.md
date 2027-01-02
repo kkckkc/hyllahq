@@ -1899,6 +1899,8 @@
       values, sample rules that write, propose and check values, and downloadable sample photos with persistent
       storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.
+      Sample delivery targets for both channels write downloads and local files without any credentials; one has an
+      hourly schedule that starts paused.
       Bootstrap also offers a compact five-product catalog for automated tests.
 
     - @id:hh.operations.jobs
