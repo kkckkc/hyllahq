@@ -39,7 +39,17 @@
       "suspicious": {
         "noImportCycles": { "level": "error", "options": { "ignoreTypes": true } }
       },
-      "correctness": { "noUndeclaredDependencies": "error" },
+      "correctness": {
+        "noUndeclaredDependencies": "error",
+        "noRestrictedElements": {
+          "level": "error",
+          "options": {
+            "elements": {
+              "select": "Use ChoiceSelect (web/src/channels/ChoiceSelect.tsx) or Select from @hyllahq/components/Select."
+            }
+          }
+        }
+      },
       "performance": { "noBarrelFile": "error" }
     }
   },

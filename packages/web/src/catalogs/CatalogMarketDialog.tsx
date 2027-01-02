@@ -17,6 +17,7 @@ import { type FormEvent, useState } from 'react';
 import dialogStyles from '../categories/CategoryDialog.module.css';
 import { CategoryDialogHeader, DialogField, FormError } from '../categories/CategoryDialogParts';
 import { parseCurrencies } from '../channels/channelDraft';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { LocaleChecks } from '../locales/LocaleChecks';
@@ -99,21 +100,17 @@ export const CatalogMarketDialog = ({
           <DialogBody className={dialogStyles.body}>
             <DialogField label={t('catalogs.country')}>
               {id => (
-                <select
+                <ChoiceSelect
                   id={id}
-                  // biome-ignore lint/a11y/noAutofocus: otherwise the close button of the dialog has the focus
                   autoFocus
-                  className={dialogStyles.select}
+                  label={t('catalogs.country')}
                   value={country}
-                  onChange={event => setCountry(event.target.value)}
-                >
-                  <option value="">{t('catalogs.notSet')}</option>
-                  {countries.map(({ code, name }) => (
-                    <option key={code} value={code}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                  items={[
+                    { value: '', label: t('catalogs.notSet') },
+                    ...countries.map(({ code, name }) => ({ value: code, label: name }))
+                  ]}
+                  onChange={setCountry}
+                />
               )}
             </DialogField>
             <Fieldset>
@@ -132,19 +129,16 @@ export const CatalogMarketDialog = ({
             </DialogField>
             <DialogField label={t('catalogs.sizeSystem')}>
               {id => (
-                <select
+                <ChoiceSelect
                   id={id}
-                  className={dialogStyles.select}
+                  label={t('catalogs.sizeSystem')}
                   value={sizeSystem}
-                  onChange={event => setSizeSystem(event.target.value as SizeSystem | '')}
-                >
-                  <option value="">{t('catalogs.notSet')}</option>
-                  {SIZE_SYSTEMS.map(system => (
-                    <option key={system} value={system}>
-                      {system}
-                    </option>
-                  ))}
-                </select>
+                  items={[
+                    { value: '', label: t('catalogs.notSet') },
+                    ...SIZE_SYSTEMS.map(system => ({ value: system, label: system }))
+                  ]}
+                  onChange={system => setSizeSystem(system as SizeSystem | '')}
+                />
               )}
             </DialogField>
             <p className={dialogStyles.muted}>{t('catalogs.sizeSystemHint')}</p>

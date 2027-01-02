@@ -48,7 +48,7 @@
     justify-content: space-between;
 
     &[data-nested] {
-      padding-inline-start: calc(var(--spacing) * 7);
+      padding-inline-start: calc(var(--spacing) * (3 + 4 * var(--select-level, 1)));
     }
 
     &[data-selected] {

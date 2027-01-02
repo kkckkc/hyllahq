@@ -8,6 +8,7 @@ import { attributesQuery } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { type ExportField, exportFieldsOf } from './deliveryTemplateDraft';
 
 /** The chosen fields, each with a way to remove it, and a list to add one from. */
@@ -48,22 +49,20 @@ const FieldList = ({
         </div>
       );
     })}
-    <select
-      aria-label={label}
-      className={styles.select}
-      required={required && chosen.length === 0}
+    <ChoiceSelect
+      label={label}
       value=""
-      onChange={event => onChange([...chosen, event.target.value])}
-    >
-      <option value="">{t('channels.fastPathAddField')}</option>
-      {fields
+      items={fields
         .filter(field => !taken.includes(field.key))
-        .map(field => (
-          <option key={field.key} value={field.key}>
-            {field.label}
-          </option>
-        ))}
-    </select>
+        .map(field => ({ value: field.key, label: field.label }))}
+      placeholder={t('channels.fastPathAddField')}
+      required={
+        required && chosen.length === 0
+          ? { name: 'fast_path_field', placeholder: t('channels.fastPathAddField') }
+          : undefined
+      }
+      onChange={key => onChange([...chosen, key])}
+    />
   </Field>
 );
 

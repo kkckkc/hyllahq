@@ -782,22 +782,26 @@ const CellEditor = ({
   const options = grid?.options?.(attribute.config);
   if (options) {
     return (
-      <select
-        className={styles.editor}
-        // biome-ignore lint/a11y/noAutofocus: the editor opens where the user is typing
-        autoFocus
-        value={text}
-        onChange={event => finish(event.target.value)}
-        onBlur={() => finish(null)}
-        onKeyDown={event => keys(event, text)}
+      <Select
+        defaultOpen
+        value={options.some(option => option.value === text) ? text : null}
+        items={options}
+        onValueChange={value => finish(value ?? '')}
+        onOpenChange={open => {
+          // After a choice, as that is made before the list closes
+          if (!open) finish(null);
+        }}
       >
-        <option value="" />
-        {options.map(option => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger aria-label={attribute.label} className={styles.editor} />
+        <SelectContent>
+          <SelectItem value={null}>{t('common.none')}</SelectItem>
+          {options.map(option => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
   }
   return (

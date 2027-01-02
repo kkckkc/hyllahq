@@ -6,7 +6,7 @@ import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliver
 import { startFakeSpApi } from '../../../server/src/domain/deliveries/amazon/testing/fakeSpApi';
 import { pickOption } from '../support/dropdown';
 import { amazonPort, e2eEnv } from '../support/env';
-import { createTarget, editTarget, fileForm, saveFile } from '../support/targets';
+import { addFirstField, createTarget, editTarget, fileForm, saveFile } from '../support/targets';
 
 /** Runs the queued delivery, and tells which record it sent first. */
 const deliver = async (targetId: string) => {
@@ -95,9 +95,7 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
     ).toBeHidden();
     // The stock field is the only one to choose
     const updated = fileForm(page).getByRole('combobox', { name: 'Fields to update' });
-    await expect(updated.locator('option')).toHaveCount(2);
-    const stockField = await updated.locator('option').nth(1).getAttribute('value');
-    await updated.selectOption(stockField);
+    const stockField = await addFirstField(updated, 1);
     await saveFile(page);
 
     const api = '/api/workspaces/default/channels/web/deliveries';

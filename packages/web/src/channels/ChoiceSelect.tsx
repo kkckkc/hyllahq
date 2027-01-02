@@ -4,16 +4,22 @@ const NONE = '__none__';
 
 /** A dropdown over `{ value, label }` items; an empty-string value is allowed. */
 export const ChoiceSelect = ({
+  id,
   label,
   value,
   items,
   className,
   describedBy,
   required,
+  placeholder,
   disabled = false,
+  invalid = false,
   unmapped = false,
+  autoFocus = false,
   onChange
 }: {
+  /** For a label outside a field, which points to it */
+  id?: string | undefined;
   label: string;
   value: string;
   items: readonly {
@@ -21,8 +27,8 @@ export const ChoiceSelect = ({
     label: string;
     /** What it is called once chosen, when the list says it shorter */
     fullLabel?: string;
-    /** Belongs to the item above */
-    nested?: boolean;
+    /** Belongs to the item above; a number is how many levels deep */
+    nested?: boolean | number;
     disabled?: boolean;
   }[];
   className?: string | undefined;
@@ -36,9 +42,14 @@ export const ChoiceSelect = ({
         placeholder: string;
       }
     | undefined;
+  /** Shown while nothing is chosen, when that is not one of the items */
+  placeholder?: string | undefined;
   disabled?: boolean;
+  invalid?: boolean;
   /** Marks that a choice is still to be made */
   unmapped?: boolean;
+  /** Takes the focus when it appears, such as in a dialog that starts with it */
+  autoFocus?: boolean;
   onChange: (value: string) => void;
 }) => {
   const options = items.map(item => ({ ...item, value: item.value === '' ? NONE : item.value }));
@@ -55,11 +66,14 @@ export const ChoiceSelect = ({
       }}
     >
       <SelectTrigger
+        id={id}
+        autoFocus={autoFocus}
         aria-label={label}
         aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         data-unmapped={unmapped ? '' : undefined}
         className={className}
-        placeholder={required?.placeholder}
+        placeholder={required?.placeholder ?? placeholder}
       />
       <SelectContent>
         {options.map(item => (

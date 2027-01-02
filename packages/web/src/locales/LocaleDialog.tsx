@@ -15,12 +15,12 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { api } from '../lib/apiClient';
 import { fallbackCandidates, localeCodeProblem } from './localeDraft';
-import styles from './LocalesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a locale, or changes the label, fallback and translation review of an existing one. */
@@ -37,7 +37,6 @@ export const LocaleDialog = ({
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const fallbackId = useId();
   const queryClient = useQueryClient();
   const [code, setCode] = useState(locale?.code ?? '');
   const [label, setLabel] = useState(locale?.label ?? '');
@@ -106,22 +105,19 @@ export const LocaleDialog = ({
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <Field>
-              <FieldLabel htmlFor={fallbackId}>
-                {t('locales.fallbackTriedWhenThisLocale')}
-              </FieldLabel>
-              <select
-                id={fallbackId}
-                className={styles.select}
+              <FieldLabel>{t('locales.fallbackTriedWhenThisLocale')}</FieldLabel>
+              <ChoiceSelect
+                label={t('locales.fallbackTriedWhenThisLocale')}
                 value={fallback}
-                onChange={event => setFallback(event.target.value)}
-              >
-                <option value="">{t('common.none')}</option>
-                {candidates.map(candidate => (
-                  <option key={candidate.code} value={candidate.code}>
-                    {candidate.label} ({candidate.code})
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('common.none') },
+                  ...candidates.map(item => ({
+                    value: item.code,
+                    label: `${item.label} (${item.code})`
+                  }))
+                ]}
+                onChange={setFallback}
+              />
             </Field>
             <Checkbox checked={review} onCheckedChange={setReview}>
               {t('locales.reviewTranslations')}

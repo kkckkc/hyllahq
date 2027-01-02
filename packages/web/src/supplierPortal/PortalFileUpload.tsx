@@ -4,6 +4,7 @@ import {
   type PortalFileSubmissionResult
 } from '@hyllahq/api-types/supplierPortalContract';
 import { Button } from '@hyllahq/components/Button';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
   Table,
@@ -16,6 +17,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import styles from './Portal.module.css';
@@ -122,22 +124,19 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
         </label>
         {preview?.sheets && (
           <>
-            <label className={styles.fileField}>
-              {t('suppliers.fileSheet')}
-              <select
-                className={styles.select}
-                value={sheet}
+            <Field className={styles.fileField}>
+              <FieldLabel>{t('suppliers.fileSheet')}</FieldLabel>
+              <ChoiceSelect
                 disabled={busy}
-                onChange={event => {
-                  setSheet(event.target.value);
+                label={t('suppliers.fileSheet')}
+                value={sheet}
+                items={preview.sheets.map(name => ({ value: name, label: name }))}
+                onChange={name => {
+                  setSheet(name);
                   setDirty(true);
                 }}
-              >
-                {preview.sheets.map(name => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
+              />
+            </Field>
             <label className={styles.fileField} htmlFor={headerRowId}>
               {t('suppliers.fileHeaderRow')}
               <Input

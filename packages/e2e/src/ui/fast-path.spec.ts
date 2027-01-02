@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { chooseForTarget, createTarget, editTarget, fileForm, saveFile } from '../support/targets';
+import {
+  addFirstField,
+  chooseForTarget,
+  createTarget,
+  editTarget,
+  fileForm,
+  saveFile
+} from '../support/targets';
 
 test('sets up price and stock updates on a delivery target', async ({ page }) => {
   const settings = fileForm(page);
@@ -16,8 +23,7 @@ test('sets up price and stock updates on a delivery target', async ({ page }) =>
 
   await enabled.check();
   const updated = settings.getByRole('combobox', { name: 'Fields to update' });
-  const field = await updated.locator('option').nth(1).getAttribute('value');
-  await updated.selectOption(field);
+  const field = await addFirstField(updated);
   await saveFile(page);
   // A rollback leaves the updated fields as they are, so it can be tracked too
   await editTarget(page, 'Updates', dialog =>

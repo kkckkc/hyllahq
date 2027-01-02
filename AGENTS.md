@@ -24,7 +24,7 @@ commands. Use `pnpm` for everything.
 - Use `??`, not `||`, for fallback values
 - Never create barrel `index.ts` files; import from the specific file
 - Never use the native HTML `<select>` in the UI; use `ChoiceSelect` (`web/src/channels/ChoiceSelect.tsx`) or `Select` from
-  `@hyllahq/components/Select`. Some older pages still have one: replace it when you move or rework them, never copy it
+  `@hyllahq/components/Select`. `pnpm lint` fails on it
 - Tests are co-located with sources (`.test.ts`); tests that need a database are named `.db.test.ts` and run
   with `pnpm test:db` (`pnpm test` runs the unit tests only)
 

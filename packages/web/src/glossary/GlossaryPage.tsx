@@ -9,6 +9,7 @@ import {
 } from '@hyllahq/components/AlertDialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
@@ -22,6 +23,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
@@ -129,21 +131,18 @@ export const GlossaryPage = () => {
           </div>
         ))}
       {used.length > 1 && (
-        <label className={styles.filter}>
-          {t('glossary.language')}
-          <select
-            className={styles.select}
-            value={filter ?? '*'}
-            onChange={event => setFilter(event.target.value === '*' ? null : event.target.value)}
-          >
-            <option value="*">{t('glossary.allLanguages')}</option>
-            {used.map(code => (
-              <option key={code} value={code}>
-                {languageName(code)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Field className={styles.filter}>
+          <FieldLabel>{t('glossary.language')}</FieldLabel>
+          <ChoiceSelect
+            label={t('glossary.language')}
+            value={filter ?? ''}
+            items={[
+              { value: '', label: t('glossary.allLanguages') },
+              ...used.map(code => ({ value: code, label: languageName(code) }))
+            ]}
+            onChange={code => setFilter(code === '' ? null : code)}
+          />
+        </Field>
       )}
       {terms.data?.length === 0 && <p className={styles.muted}>{t('glossary.noTerms')}</p>}
       {shown.length > 0 && (

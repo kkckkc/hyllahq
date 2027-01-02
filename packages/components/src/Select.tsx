@@ -1,5 +1,5 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { cx, type Size, type StyledProps } from './cx';
 import { CheckIcon, ChevronDownIcon } from './icons';
 import styles from './Select.module.css';
@@ -46,10 +46,11 @@ export const SelectItem = ({
   nested = false,
   ...props
 }: StyledProps<ComponentProps<typeof BaseSelect.Item>> & {
-  /** Indents the item, as one that belongs to the item above */
-  nested?: boolean;
+  /** Indents the item, as one that belongs to the item above; a number is how many levels deep */
+  nested?: boolean | number;
 }) => (
   <BaseSelect.Item
+    style={{ '--select-level': Number(nested) } as CSSProperties}
     {...props}
     className={cx(styles.item, className)}
     data-nested={nested ? '' : undefined}

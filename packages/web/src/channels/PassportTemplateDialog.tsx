@@ -30,6 +30,7 @@ import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { ModelReport } from '../modelTransfer/ModelReport';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 
 const CATEGORY_LABELS: Record<BatteryCategory, string> = {
   get ev() {
@@ -135,20 +136,14 @@ export const PassportTemplateDialog = ({
           <DialogBody>
             <p className={styles.muted}>{t('channels.batteryPassportLimits')}</p>
             <Field>
-              <FieldLabel htmlFor={`${id}-type`}>{t('common.entityType')}</FieldLabel>
-              <select
-                id={`${id}-type`}
-                required
-                className={styles.select}
+              <FieldLabel>{t('common.entityType')}</FieldLabel>
+              <ChoiceSelect
+                required={{ name: 'entity_type', placeholder: '' }}
+                label={t('common.entityType')}
                 value={input.entity_type}
-                onChange={event => setTypeCode(event.target.value)}
-              >
-                {typeList.map(type => (
-                  <option key={type.id} value={type.code}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
+                items={typeList.map(type => ({ value: type.code, label: type.label }))}
+                onChange={setTypeCode}
+              />
             </Field>
             <Fieldset>
               <FieldsetLegend>{t('channels.batteryCategories')}</FieldsetLegend>
@@ -191,23 +186,17 @@ export const PassportTemplateDialog = ({
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             <Field>
-              <FieldLabel optional htmlFor={`${id}-catalog`}>
-                {t('common.catalog')}
-              </FieldLabel>
-              <select
-                id={`${id}-catalog`}
-                aria-describedby={`${id}-catalog-hint`}
-                className={styles.select}
+              <FieldLabel optional>{t('common.catalog')}</FieldLabel>
+              <ChoiceSelect
+                describedBy={`${id}-catalog-hint`}
+                label={t('common.catalog')}
                 value={catalog}
-                onChange={event => setCatalog(event.target.value)}
-              >
-                <option value="">{t('channels.nonePublishesTheWholeWorkspace')}</option>
-                {catalogs.map(({ code, label }) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('channels.nonePublishesTheWholeWorkspace') },
+                  ...catalogs.map(({ code, label }) => ({ value: code, label }))
+                ]}
+                onChange={setCatalog}
+              />
               <FieldDescription id={`${id}-catalog-hint`}>
                 {t('channels.batteryCatalogHint')}
               </FieldDescription>
@@ -235,28 +224,22 @@ export const PassportTemplateDialog = ({
               </div>
             </Fieldset>
             <Field>
-              <FieldLabel optional htmlFor={`${id}-gtin`}>
-                {t('channels.linkGtin')}
-              </FieldLabel>
-              <select
-                id={`${id}-gtin`}
-                aria-describedby={`${id}-gtin-hint`}
-                className={styles.select}
+              <FieldLabel optional>{t('channels.linkGtin')}</FieldLabel>
+              <ChoiceSelect
+                describedBy={`${id}-gtin-hint`}
+                label={t('channels.linkGtin')}
                 value={gtin}
-                onChange={event => setGtin(event.target.value)}
-              >
-                <option value="">{t('channels.linkNone')}</option>
-                {(attributes.data ?? [])
-                  .filter(
-                    attribute =>
-                      attribute.type === 'text' && !attribute.scopable && !attribute.localizable
-                  )
-                  .map(attribute => (
-                    <option key={attribute.id} value={attribute.code}>
-                      {attribute.label}
-                    </option>
-                  ))}
-              </select>
+                items={[
+                  { value: '', label: t('channels.linkNone') },
+                  ...(attributes.data ?? [])
+                    .filter(
+                      attribute =>
+                        attribute.type === 'text' && !attribute.scopable && !attribute.localizable
+                    )
+                    .map(attribute => ({ value: attribute.code, label: attribute.label }))
+                ]}
+                onChange={setGtin}
+              />
               <FieldDescription id={`${id}-gtin-hint`}>
                 {t('channels.digitalLinkHint')}
               </FieldDescription>

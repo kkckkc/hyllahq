@@ -6,6 +6,7 @@ import { createPublicationApplyJob } from '../../../server/src/domain/workspaceP
 import { createPublicationCaptureJob } from '../../../server/src/domain/workspacePublications/publicationCaptureJob';
 import { createFsStorage } from '../../../server/src/storage/fsStorage';
 import { addCondition } from '../support/conditions';
+import { pickOption } from '../support/dropdown';
 import { e2eEnv } from '../support/env';
 
 const IMAGE =
@@ -137,7 +138,7 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
 
   await subscription.getByRole('button', { name: 'Map content' }).click();
   const mapping = page.getByRole('dialog', { name: /^What to receive from/ });
-  await mapping.getByLabel('Range').selectOption({ label: 'Shelves' });
+  await pickOption(mapping.getByLabel('Range'), 'Shelves');
   await mapping.getByRole('button', { name: 'Save and apply' }).click();
   await expect(mapping).toBeHidden();
   await runJobs();

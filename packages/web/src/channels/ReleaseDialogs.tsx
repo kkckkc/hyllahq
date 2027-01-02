@@ -311,23 +311,16 @@ export const DeliverReleaseDialog = ({
             {items.length > 0 && (
               <Field>
                 <FieldLabel>{t('channels.releases')}</FieldLabel>
-                <select
-                  required
-                  className={styles.select}
-                  aria-label={t('channels.releases')}
+                <ChoiceSelect
+                  required={{ name: 'release', placeholder: t('channels.chooseRelease') }}
+                  label={t('channels.releases')}
                   value={releaseId}
-                  onChange={event => setReleaseId(event.target.value)}
-                >
-                  <option value="" disabled>
-                    {t('channels.chooseRelease')}
-                  </option>
-                  {items.map(item => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {format().dateTime(item.captured_at!)} ·{' '}
-                      {format().number(item.records!)}
-                    </option>
-                  ))}
-                </select>
+                  items={items.map(item => ({
+                    value: item.id,
+                    label: `${item.name} · ${format().dateTime(item.captured_at!)} · ${format().number(item.records!)}`
+                  }))}
+                  onChange={setReleaseId}
+                />
               </Field>
             )}
             {releases.hasNextPage && (

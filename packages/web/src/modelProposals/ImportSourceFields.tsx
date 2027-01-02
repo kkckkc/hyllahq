@@ -5,6 +5,7 @@ import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import styles from './SuggestModelPage.module.css';
 
 type Source = NonNullable<ModelDraft['import_source']>;
@@ -72,19 +73,12 @@ export const ImportSourceFields = ({
           </Field>
           <Field>
             <FieldLabel>{t('modelProposals.identifierColumn')}</FieldLabel>
-            <select
-              className={styles.select}
+            <ChoiceSelect
+              label={t('modelProposals.identifierColumn')}
               value={source.match.column}
-              onChange={event =>
-                change({ ...source, match: { ...source.match, column: event.target.value } })
-              }
-            >
-              {draft.columns.map(({ column }) => (
-                <option key={column} value={column}>
-                  {column}
-                </option>
-              ))}
-            </select>
+              items={draft.columns.map(({ column }) => ({ value: column, label: column }))}
+              onChange={column => change({ ...source, match: { ...source.match, column } })}
+            />
           </Field>
           <Field>
             <FieldLabel>{t('modelProposals.identifierSystem')}</FieldLabel>
@@ -99,46 +93,35 @@ export const ImportSourceFields = ({
           </Field>
           <Field>
             <FieldLabel>{t('modelProposals.createsRecordsOf')}</FieldLabel>
-            <select
-              className={styles.select}
+            <ChoiceSelect
+              label={t('modelProposals.createsRecordsOf')}
               value={source.create?.entity_type ?? ''}
-              onChange={event =>
+              items={[
+                { value: '', label: t('modelProposals.createsNone') },
+                ...draft.entity_types.map(item => ({ value: item.code, label: item.label }))
+              ]}
+              onChange={code =>
                 change({
                   ...source,
-                  create:
-                    event.target.value === ''
-                      ? null
-                      : { entity_type: event.target.value, family: 'default' }
+                  create: code === '' ? null : { entity_type: code, family: 'default' }
                 })
               }
-            >
-              <option value="">{t('modelProposals.createsNone')}</option>
-              {draft.entity_types.map(type => (
-                <option key={type.code} value={type.code}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
           {source.create !== null && families.length > 0 && (
             <Field>
               <FieldLabel>{t('common.family')}</FieldLabel>
-              <select
-                className={styles.select}
+              <ChoiceSelect
+                label={t('common.family')}
                 value={source.create.family}
-                onChange={event =>
-                  change({ ...source, create: { ...source.create!, family: event.target.value } })
-                }
-              >
-                {!families.some(family => family.code === 'default') && (
-                  <option value="default">{t('modelProposals.defaultFamily')}</option>
-                )}
-                {families.map(family => (
-                  <option key={family.code} value={family.code}>
-                    {family.label}
-                  </option>
-                ))}
-              </select>
+                items={[
+                  ...(families.some(family => family.code === 'default')
+                    ? []
+                    : [{ value: 'default', label: t('modelProposals.defaultFamily') }]),
+                  ...families.map(item => ({ value: item.code, label: item.label }))
+                ]}
+                onChange={family => change({ ...source, create: { ...source.create!, family } })}
+              />
             </Field>
           )}
         </div>

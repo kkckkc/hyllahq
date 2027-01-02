@@ -26,7 +26,6 @@ const isTextEntry = (target: EventTarget) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
     target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
     target.getAttribute('role') === 'combobox' ||
     (target instanceof HTMLInputElement &&
       !['checkbox', 'radio', 'button', 'submit'].includes(target.type)));

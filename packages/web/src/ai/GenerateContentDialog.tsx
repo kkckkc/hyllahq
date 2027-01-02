@@ -16,6 +16,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { localesQuery } from '../locales/localeQueries';
 import { api } from '../lib/apiClient';
 import { t } from '../i18n/i18n';
@@ -90,36 +91,24 @@ export const GenerateContentDialog = ({
             <DialogBody>
               <Field>
                 <FieldLabel>{t('common.channel')}</FieldLabel>
-                <select
-                  className={styles.select}
-                  aria-label={t('common.channel')}
+                <ChoiceSelect
+                  label={t('common.channel')}
                   value={channel?.code ?? ''}
-                  onChange={event => {
-                    setChannelCode(event.target.value);
+                  items={channels.map(item => ({ value: item.code, label: item.label }))}
+                  onChange={code => {
+                    setChannelCode(code);
                     setExcluded([]);
                   }}
-                >
-                  {channels.map(item => (
-                    <option key={item.code} value={item.code}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
               <Field>
                 <FieldLabel>{t('common.locale')}</FieldLabel>
-                <select
-                  className={styles.select}
-                  aria-label={t('common.locale')}
+                <ChoiceSelect
+                  label={t('common.locale')}
                   value={locale?.code ?? ''}
-                  onChange={event => setLocaleCode(event.target.value)}
-                >
-                  {channelLocales.map(item => (
-                    <option key={item.code} value={item.code}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                  items={channelLocales.map(item => ({ value: item.code, label: item.label }))}
+                  onChange={setLocaleCode}
+                />
               </Field>
               {CONTENT_KINDS.filter(kind => channel?.content_generation?.[kind]).map(kind => (
                 <label key={kind}>
